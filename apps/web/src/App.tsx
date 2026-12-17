@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { syncExercises } from "./data/sync-exercises";
+import { HistoryTab } from "./history/HistoryTab";
+import { WorkoutDetail } from "./history/WorkoutDetail";
 import { ExerciseDetail } from "./library/ExerciseDetail";
 import { Library } from "./library/Library";
 import { Login } from "./Login";
@@ -41,11 +43,16 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   }, []);
 
   const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
+  const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
 
   return (
     <>
       {detail ? (
-        <ExerciseDetail id={detail} />
+        <ExerciseDetail id={detail} userId={userId} />
+      ) : workoutId ? (
+        <WorkoutDetail id={workoutId} />
+      ) : path.startsWith("/history") ? (
+        <HistoryTab userId={userId} />
       ) : path.startsWith("/exercises") ? (
         <Library syncing={syncing} syncError={syncError} />
       ) : path.startsWith("/profile") ? (

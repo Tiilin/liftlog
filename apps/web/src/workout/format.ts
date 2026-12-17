@@ -52,3 +52,10 @@ export function formatPrevious(set: WorkoutSet | undefined, tracking: TrackingTy
       return set.distanceM != null ? `${formatKg(set.distanceM / 1000)} km` : "–";
   }
 }
+
+/** Workout length for summaries: "55 min", "1 h 5 min". */
+export function formatWorkoutDuration(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60000));
+  const h = Math.floor(min / 60);
+  return h ? `${h} h ${min % 60} min` : `${min} min`;
+}

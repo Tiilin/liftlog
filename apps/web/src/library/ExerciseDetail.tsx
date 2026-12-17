@@ -3,10 +3,11 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { ChevronLeft } from "../icons";
+import { ExerciseHistory } from "../history/ExerciseHistory";
 import { navigate } from "../router";
 import { titleCase } from "./filter";
 
-export function ExerciseDetail({ id }: { id: string }) {
+export function ExerciseDetail({ id, userId }: { id: string; userId: string }) {
   const exercise = useLiveQuery(async () => (await db.exercises.get(id)) ?? null, [id]);
   const frames = exercise?.imagePaths ?? [];
   const [frame, setFrame] = useState(0);
@@ -88,6 +89,8 @@ export function ExerciseDetail({ id }: { id: string }) {
           </ol>
         </section>
       )}
+
+      <ExerciseHistory userId={userId} exerciseId={exercise.id} tracking={exercise.trackingType} />
     </main>
   );
 }

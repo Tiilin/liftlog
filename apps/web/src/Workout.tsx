@@ -5,11 +5,12 @@ import { db } from "./data/db";
 import { getActiveWorkout, recentWorkouts, startWorkout } from "./data/workouts";
 import { Button, Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
-import { formatElapsed } from "./workout/format";
+import { WorkoutCard } from "./history/WorkoutCard";
+import { navigate } from "./router";
 
 export function Workout({ userId }: { userId: string }) {
   const active = useLiveQuery(() => getActiveWorkout(db, userId), [userId]);
-  const recent = useLiveQuery(() => recentWorkouts(db, userId), [userId]);
+  const recent = useLiveQuery(() => recentWorkouts(db, userId, 3), [userId]);
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
   const needsPasskey = !passkeys.isPending && (passkeys.data?.length ?? 0) === 0;
@@ -39,18 +40,10 @@ export function Workout({ userId }: { userId: string }) {
       <section aria-label="Recent workouts" className="flex flex-col gap-2">
         <h2 className="mt-2 text-lg font-semibold">Recent</h2>
         {recent?.length === 0 && <p className="text-sm text-muted">No workouts yet. Your finished workouts show up here.</p>}
-        {recent?.map(({ workout, exerciseCount, setCount, volumeKg }) => (
-          <Card key={workout.id} className="!p-4">
-            <p className="font-semibold">
-              {new Date(workout.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              {formatElapsed(Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt))} · {exerciseCount}{" "}
-              {exerciseCount === 1 ? "exercise" : "exercises"} · {setCount} sets
-              {volumeKg > 0 && ` · ${Math.round(volumeKg).toLocaleString()} kg`}
-            </p>
-          </Card>
-        ))}
+        {recent?.map((summary) => <WorkoutCard key={summary.workout.id} summary={summary} />)}
+        {recent && recent.length > 0 && (
+          <button onClick={() => navigate("/history")} className="py-2 text-sm font-semibold text-accent">See all workouts</button>
+        )}
       </section>
     </main>
   );

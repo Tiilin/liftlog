@@ -1,0 +1,71 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "../data/db";
+import { workoutDetail } from "../data/history";
+import { discardWorkout } from "../data/workouts";
+import { ChevronLeft } from "../icons";
+import { navigate } from "../router";
+import { Button } from "../ui";
+import { formatWorkoutDuration } from "../workout/format";
+import { formatSet } from "./format-set";
+
+export function WorkoutDetail({ id }: { id: string }) {
+  const detail = useLiveQuery(async () => (await workoutDetail(db, id)) ?? null, [id]);
+  const back = () => (history.length > 1 ? history.back() : navigate("/history", { replace: true }));
+  if (detail === undefined) return null;
+  if (detail === null) {
+    return (
+      <main className="mx-auto max-w-md px-4 pt-4">
+        <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+        <p className="mt-8 text-center text-muted">Workout not found.</p>
+      </main>
+    );
+  }
+  const { workout, exercises } = detail;
+  const volume = exercises.flatMap((e) => e.sets).reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
+  const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
+
+  async function remove() {
+    if (!confirm("Delete this workout? This can't be undone.")) return;
+    await discardWorkout(db, workout.id);
+    back();
+  }
+
+  return (
+    <main className="mx-auto max-w-md px-4 pb-28 pt-4">
+      <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+      <h1 className="mt-2 text-2xl font-bold">
+        {new Date(workout.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+      </h1>
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+        {[
+          ["Duration", workout.finishedAt ? formatWorkoutDuration(Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) : "–"],
+          ["Sets", String(sets)],
+          ["Volume", volume ? `${Math.round(volume).toLocaleString()} kg` : "–"],
+        ].map(([k, v]) => (
+          <div key={k} className="rounded-xl bg-surface p-3">
+            <dt className="text-xs text-muted">{k}</dt>
+            <dd className="font-semibold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="mt-4 flex flex-col gap-3">
+        {exercises.map(({ we, exercise, sets }) => (
+          <li key={we.id} className="rounded-2xl bg-surface p-4">
+            <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="text-left font-semibold text-accent">
+              {exercise?.name ?? "Exercise"}
+            </button>
+            <ol className="mt-2 flex flex-col gap-1 text-sm">
+              {sets.map((s, i) => (
+                <li key={s.id} className="flex gap-3">
+                  <span className="w-5 text-muted">{i + 1}</span>
+                  <span className="tabular-nums">{formatSet(s, exercise?.trackingType ?? "weight_reps")}</span>
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ul>
+      <Button variant="ghost" onClick={remove} className="mt-4 text-red-400">Delete workout</Button>
+    </main>
+  );
+}

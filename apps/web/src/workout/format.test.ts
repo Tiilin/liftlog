@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatElapsed, parseDecimal, parseDuration } from "./format";
+import { formatDuration, formatElapsed, formatWorkoutDuration, parseDecimal, parseDuration } from "./format";
 
 describe("format", () => {
   it("parses Swedish decimal commas", () => {
@@ -16,5 +16,9 @@ describe("format", () => {
   it("formats elapsed time", () => {
     expect(formatElapsed(65_000)).toBe("1:05");
     expect(formatElapsed(3_725_000)).toBe("1:02:05");
+  });
+  it("formats workout length", () => {
+    expect(formatWorkoutDuration(55 * 60000)).toBe("55 min");
+    expect(formatWorkoutDuration(65 * 60000)).toBe("1 h 5 min");
   });
 });
