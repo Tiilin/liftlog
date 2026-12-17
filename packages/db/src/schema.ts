@@ -119,6 +119,15 @@ const timestamps = {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 };
 
+/**
+ * Server-assigned time a row was last written by sync. Pull cursors use this,
+ * not the client's updatedAt, so a late push from an offline device is still
+ * picked up by other devices.
+ */
+const synced = {
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+};
+
 export const exercises = pgTable(
   "exercises",
   {
@@ -158,8 +167,9 @@ export const routines = pgTable(
     alternation: alternation("alternation").notNull().default("weekly"),
     heavyWeekParity: weekParity("heavy_week_parity").notNull().default("even"),
     ...timestamps,
+    ...synced,
   },
-  (t) => [index("routines_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [index("routines_user_updated_idx").on(t.userId, t.updatedAt), index("routines_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 export const routineExercises = pgTable(
@@ -178,8 +188,9 @@ export const routineExercises = pgTable(
     position: integer("position").notNull(),
     restSeconds: integer("rest_seconds"),
     ...timestamps,
+    ...synced,
   },
-  (t) => [index("routine_exercises_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [index("routine_exercises_user_updated_idx").on(t.userId, t.updatedAt), index("routine_exercises_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 export const routineExerciseTargets = pgTable(
@@ -197,8 +208,9 @@ export const routineExerciseTargets = pgTable(
     targetReps: integer("target_reps"),
     targetWeightKg: real("target_weight_kg"),
     ...timestamps,
+    ...synced,
   },
-  (t) => [index("routine_exercise_targets_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [index("routine_exercise_targets_user_updated_idx").on(t.userId, t.updatedAt), index("routine_exercise_targets_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 export const workouts = pgTable(
@@ -214,8 +226,9 @@ export const workouts = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     notes: text("notes"),
     ...timestamps,
+    ...synced,
   },
-  (t) => [index("workouts_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [index("workouts_user_updated_idx").on(t.userId, t.updatedAt), index("workouts_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 export const workoutExercises = pgTable(
@@ -234,8 +247,9 @@ export const workoutExercises = pgTable(
     position: integer("position").notNull(),
     notes: text("notes"),
     ...timestamps,
+    ...synced,
   },
-  (t) => [index("workout_exercises_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [index("workout_exercises_user_updated_idx").on(t.userId, t.updatedAt), index("workout_exercises_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 export const workoutSets = pgTable(
@@ -257,6 +271,7 @@ export const workoutSets = pgTable(
     rpe: real("rpe"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     ...timestamps,
+    ...synced,
   },
-  (t) => [index("workout_sets_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [index("workout_sets_user_updated_idx").on(t.userId, t.updatedAt), index("workout_sets_user_synced_idx").on(t.userId, t.syncedAt)],
 );

@@ -1,0 +1,55 @@
+import { z } from "zod";
+import { routineExerciseSchema, routineExerciseTargetSchema, routineSchema } from "./routine";
+import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workout";
+
+/**
+ * Synced tables, in foreign-key order (parents first). Push applies them in this
+ * order; pull returns them grouped the same way.
+ */
+export const SYNC_TABLES = [
+  "routines",
+  "routineExercises",
+  "routineExerciseTargets",
+  "workouts",
+  "workoutExercises",
+  "workoutSets",
+] as const;
+export type SyncTable = (typeof SYNC_TABLES)[number];
+
+export const syncRowSchemas = {
+  routines: routineSchema,
+  routineExercises: routineExerciseSchema,
+  routineExerciseTargets: routineExerciseTargetSchema,
+  workouts: workoutSchema,
+  workoutExercises: workoutExerciseSchema,
+  workoutSets: workoutSetSchema,
+} as const;
+
+const changesShape = Object.fromEntries(
+  SYNC_TABLES.map((t) => [t, z.array(syncRowSchemas[t]).max(2000).default([])]),
+) as { [K in SyncTable]: z.ZodDefault<z.ZodArray<(typeof syncRowSchemas)[K]>> };
+
+export const syncChangesSchema = z.object(changesShape);
+export type SyncChanges = z.infer<typeof syncChangesSchema>;
+
+export const syncPushRequestSchema = z.object({ changes: syncChangesSchema });
+export type SyncPushRequest = z.infer<typeof syncPushRequestSchema>;
+
+export const syncPushResponseSchema = z.object({
+  /** Rows written (inserted or newer than the server copy). */
+  applied: z.number().int(),
+  /** Rows ignored because the server already had a newer version. */
+  skipped: z.number().int(),
+});
+export type SyncPushResponse = z.infer<typeof syncPushResponseSchema>;
+
+export const syncPullResponseSchema = z.object({
+  changes: syncChangesSchema,
+  /** Opaque server cursor to pass as `since` next time. */
+  cursor: z.iso.datetime(),
+  /** True when a table hit the page limit; pull again with the new cursor. */
+  more: z.boolean(),
+});
+export type SyncPullResponse = z.infer<typeof syncPullResponseSchema>;
+
+export const SYNC_PAGE_SIZE = 1000;
