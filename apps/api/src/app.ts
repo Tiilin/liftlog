@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AnyDb, Auth } from "./auth";
+import { createSyncRoutes } from "./sync";
 
 type Vars = { userId: string };
 
@@ -70,6 +71,8 @@ export function createApp(db: AnyDb, auth: Auth) {
     const version = latest?.v ? latest.v.toISOString() : new Date(0).toISOString();
     return c.json(exerciseListResponseSchema.parse({ exercises, version }));
   });
+
+  app.route("/sync", createSyncRoutes(db));
 
   return app;
 }
