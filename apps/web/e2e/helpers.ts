@@ -24,7 +24,7 @@ const exercises = [
   ex(1, "Barbell Bench Press - Medium Grip", "chest", "barbell"),
   ex(2, "Dumbbell Bench Press", "chest", "dumbbell"),
   ex(3, "Barbell Squat", "quadriceps", "barbell"),
-  ex(4, "Plank", "abdominals", null),
+  { ...ex(4, "Plank", "abdominals", null), trackingType: "duration" },
 ];
 
 export async function signedIn(page: Page) {

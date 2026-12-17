@@ -2,6 +2,7 @@ import type { Workout } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
+import { clearTimer } from "../data/rest";
 import { useShowRpe } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { Button } from "../ui";
@@ -25,16 +26,19 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   async function finish() {
     const incomplete = await countIncompleteSets(db, workout.id);
     if (incomplete > 0 && !confirm(`${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed. Finish anyway?`)) return;
+    await clearTimer(db);
     const saved = await finishWorkout(db, workout.id);
     if (!saved) alert("Nothing was logged, so the workout was discarded.");
   }
 
   async function discard() {
-    if (confirm("Discard this workout? Everything logged in it will be removed.")) await discardWorkout(db, workout.id);
+    if (!confirm("Discard this workout? Everything logged in it will be removed.")) return;
+    await clearTimer(db);
+    await discardWorkout(db, workout.id);
   }
 
   return (
-    <main className="mx-auto max-w-md pb-28">
+    <main className="mx-auto max-w-md pb-48">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-bg/95 px-4 py-3 backdrop-blur">
         <div>
           <h1 className="text-lg font-bold">Workout</h1>

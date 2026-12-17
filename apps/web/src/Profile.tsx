@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { authClient } from "./auth-client";
+import { db } from "./data/db";
+import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setShowRpe, useShowRpe } from "./data/settings";
+import { useLiveQuery } from "dexie-react-hooks";
+import { formatDuration } from "./workout/format";
 import { Button, Card } from "./ui";
 
 export function Profile({ email }: { email: string }) {
@@ -8,6 +12,7 @@ export function Profile({ email }: { email: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const hasPasskey = (passkeys.data?.length ?? 0) > 0;
   const showRpe = useShowRpe();
+  const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
 
   async function addPasskey() {
     const res = await authClient.passkey.addPasskey({ name: "iPhone" });
@@ -49,6 +54,22 @@ export function Profile({ email }: { email: string }) {
           onChange={(e) => setShowRpe(e.target.checked)}
           className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
         />
+      </Card>
+      <Card className="flex items-center justify-between gap-4">
+        <label htmlFor="default-rest" className="flex flex-col">
+          <span className="font-semibold">Default rest timer</span>
+          <span className="text-sm text-muted">Starts when you complete a set. Change per exercise under ⋯.</span>
+        </label>
+        <select
+          id="default-rest"
+          value={defaultRest ?? ""}
+          onChange={(e) => setDefaultRest(db, Number(e.target.value))}
+          className="rounded-lg bg-surface-2 px-3 py-2 text-base"
+        >
+          {REST_CHOICES.map((sec) => (
+            <option key={sec} value={sec}>{sec === 0 ? "Off" : formatDuration(sec)}</option>
+          ))}
+        </select>
       </Card>
       <Button variant="secondary" onClick={() => authClient.signOut()}>Sign out</Button>
     </main>

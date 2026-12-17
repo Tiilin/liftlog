@@ -9,6 +9,7 @@ import { Profile } from "./Profile";
 import { usePath } from "./router";
 import { TabBar } from "./TabBar";
 import { Workout } from "./Workout";
+import { RestTimerBar } from "./workout/RestTimerBar";
 
 export function App() {
   const { data, isPending } = authClient.useSession();
@@ -52,6 +53,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
       ) : (
         <Workout userId={userId} />
       )}
+      <RestTimerBar />
       <TabBar path={path} />
     </>
   );

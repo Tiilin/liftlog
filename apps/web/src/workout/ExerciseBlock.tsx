@@ -1,7 +1,9 @@
 import type { WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
+import { getRestSeconds, REST_CHOICES, setRestSeconds } from "../data/rest";
 import { addSet, getPreviousSets, listSets, removeExercise } from "../data/workouts";
+import { formatDuration } from "./format";
 import { navigate } from "../router";
 import { gridCols, SetRow } from "./SetRow";
 
@@ -9,6 +11,7 @@ export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: b
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
   const previous = useLiveQuery(() => getPreviousSets(db, we.userId, we.exerciseId, we.workoutId), [we.id]);
+  const rest = useLiveQuery(() => getRestSeconds(db, we.exerciseId), [we.exerciseId]);
   if (!sets) return null;
 
   const tracking = exercise?.trackingType ?? "weight_reps";
@@ -35,14 +38,26 @@ export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: b
           <select
             aria-label={`${exercise?.name ?? "Exercise"} options`}
             value=""
-            onChange={(e) => e.target.value === "remove" && removeExercise(db, we.id)}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "remove") void removeExercise(db, we.id);
+              else if (v.startsWith("rest:")) void setRestSeconds(db, we.exerciseId, Number(v.slice(5)));
+            }}
             className="absolute inset-0 opacity-0"
           >
             <option value="" disabled>Options</option>
+            <optgroup label="Rest timer">
+              {REST_CHOICES.map((sec) => (
+                <option key={sec} value={`rest:${sec}`}>
+                  {sec === 0 ? "Rest timer off" : `Rest ${formatDuration(sec)}`}{sec === rest ? " ✓" : ""}
+                </option>
+              ))}
+            </optgroup>
             <option value="remove">Remove exercise</option>
           </select>
         </label>
       </header>
+      <p className="-mt-1 mb-2 text-xs text-muted">{rest === 0 ? "Rest timer off" : rest ? `Rest ${formatDuration(rest)}` : ""}</p>
 
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">
         <div role="row" className="grid gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
@@ -52,7 +67,7 @@ export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: b
           <span className="text-right">✓</span>
         </div>
         {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} />
+          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} />
         ))}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">

@@ -1,7 +1,9 @@
 import type { SetType, TrackingType, WorkoutSet } from "@liftlog/shared";
 import { useState } from "react";
 import { db } from "../data/db";
+import { startRest } from "../data/rest";
 import { deleteSet, toggleSetComplete, updateSet, type SetPatch } from "../data/workouts";
+import { unlockAudio } from "./sound";
 import { formatDuration, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
 
 const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
@@ -19,6 +21,8 @@ export const gridCols = (tracking: TrackingType, showRpe: boolean) => {
 
 export function SetRow(props: {
   set: WorkoutSet;
+  workoutId: string;
+  exerciseId: string;
   label: string;
   previous: WorkoutSet | undefined;
   tracking: TrackingType;
@@ -73,7 +77,11 @@ export function SetRow(props: {
       <button
         aria-label={done ? `Undo set ${props.label}` : `Complete set ${props.label}`}
         aria-pressed={done}
-        onClick={() => toggleSetComplete(db, set, previous)}
+        onClick={async () => {
+          if (!done) unlockAudio(); // must run inside the tap for iOS
+          await toggleSetComplete(db, set, previous);
+          if (!done) await startRest(db, props.workoutId, props.exerciseId);
+        }}
         className={`flex h-9 w-9 items-center justify-center justify-self-end rounded-lg text-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
       >
         ✓
