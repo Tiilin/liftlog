@@ -2,6 +2,7 @@ import { exerciseListResponseSchema, type Exercise } from "@liftlog/shared";
 import { schema } from "@liftlog/db";
 import { and, gt, isNull, or, eq, max, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AnyDb, Auth } from "./auth";
 
@@ -31,7 +32,7 @@ export function createApp(db: AnyDb, auth: Auth) {
    * Library + the user's own custom exercises. Incremental via ?since=<ISO>.
    * Clients call this on first launch and then rarely (see SPEC: bandwidth rules).
    */
-  app.get("/exercises", async (c) => {
+  app.get("/exercises", compress(), async (c) => {
     const query = z.object({ since: z.iso.datetime().optional() }).parse(c.req.query());
     const userId = c.get("userId");
     const e = schema.exercises;
@@ -63,6 +64,7 @@ export function createApp(db: AnyDb, auth: Auth) {
         isCustom: r.isCustom,
         ownerId: r.ownerId,
         updatedAt: r.updatedAt.toISOString(),
+        deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
       }));
 
     const version = latest?.v ? latest.v.toISOString() : new Date(0).toISOString();

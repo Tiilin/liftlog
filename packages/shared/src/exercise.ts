@@ -21,6 +21,8 @@ export const exerciseSchema = z.object({
   isCustom: z.boolean(),
   ownerId: z.string().nullable(),
   updatedAt: z.iso.datetime(),
+  /** Set when a custom exercise was deleted; only returned on incremental pulls. */
+  deletedAt: z.iso.datetime().nullable(),
 });
 export type Exercise = z.infer<typeof exerciseSchema>;
 
