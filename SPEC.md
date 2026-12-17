@@ -1,0 +1,120 @@
+# Liftlog – Project Spec
+
+A personal, offline-first workout tracker (inspired by Heavy) delivered as a PWA. Hobby project for personal use and a few friends. Not published to app stores, not monetized.
+
+## Goals
+
+- Fast set logging in the gym, works fully offline
+- Large, searchable exercise library
+- Progress history per exercise
+- Near-zero hosting cost
+
+## Non-goals (for now)
+
+- Native apps, app store distribution
+- Social features, feeds, sharing workouts publicly
+- Real-time features (no WebSockets)
+- Payments
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Language | TypeScript everywhere |
+| Repo | pnpm workspaces monorepo |
+| Frontend | React + Vite + `vite-plugin-pwa`, Tailwind CSS |
+| Offline storage | IndexedDB via Dexie |
+| API | Hono (Node) |
+| Database | Postgres (Neon free tier initially) |
+| ORM / migrations | Drizzle ORM + drizzle-kit |
+| DB driver | `postgres` (postgres.js) – **not** `@neondatabase/serverless`, to stay portable |
+| Validation | Zod schemas in `packages/shared`, used by client and server |
+| Auth | Better Auth – passkeys (Face ID) primary, magic link via Resend as fallback. **Part of MVP.** |
+| Units | kg only |
+| Design reference | Hevy (layout and UX patterns; no copying of its branding or assets) |
+| Target devices | iPhone, installed to Home Screen (iOS 18.4+) |
+| Tests | Vitest (unit/integration), Playwright (e2e) |
+| Hosting | Render: Static Site (web) + Web Service (api), defined in `render.yaml` |
+
+## Repo layout
+
+```
+apps/
+  web/          # React PWA
+  api/          # Hono API
+packages/
+  shared/       # Zod schemas, types, constants
+  db/           # Drizzle schema, migrations, seed scripts
+render.yaml
+CLAUDE.md
+SPEC.md
+```
+
+## Data model
+
+All user-owned tables have `user_id` from day one, even before auth exists. All IDs are UUIDs **generated on the client**. All mutable tables have `created_at`, `updated_at`, `deleted_at` (soft delete) to support sync.
+
+- `users` – id, email, display_name
+- `exercises` – id, slug, name, primary_muscles[], secondary_muscles[], equipment, category, level, force, mechanic, instructions[], image_paths[], is_custom, owner_id (null for library exercises)
+- `routines` – id, user_id, name, notes, variants_enabled (bool), alternation (`weekly` – by ISO week parity | `per_session` – alternate each time the routine is run | `manual`), heavy_week_parity (`even` | `odd`, for `weekly`)
+- `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds
+- `routine_exercise_targets` – id, routine_exercise_id, variant (`heavy` | `light`; routines without variants use `heavy` only), target_sets, target_reps, target_weight_kg
+- `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes
+- `workout_exercises` – id, workout_id, exercise_id, position, notes
+- `workout_sets` – id, workout_exercise_id, position, set_type (`normal` | `warmup` | `dropset` | `failure`), weight_kg, reps, duration_seconds, distance_m, rpe (optional, 1–10, half steps), completed_at
+- Each exercise has a `tracking_type` that decides which set fields are shown: `weight_reps` (default), `reps_only`, `duration` (e.g. plank), `distance_duration` (e.g. rowing)
+
+## Exercise library
+
+- Source: [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense, ~870 exercises)
+- Seed script in `packages/db` imports `dist/exercises.json` into `exercises`; idempotent (upsert on slug)
+- **Images are never served from Render.** Use jsDelivr: `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/<path>`
+- English names only. Users can create custom exercises (`is_custom = true`).
+
+## Sync design
+
+- Client is the source of truth while offline; all writes go to Dexie first
+- Each record carries a client-generated UUID → sync is a plain upsert, no ID mapping
+- **Push:** `POST /sync/push` with changed records since last successful push; server upserts, last-write-wins on `updated_at`
+- **Pull:** `GET /sync/pull?since=<timestamp>` returns only records with `updated_at > since` (including soft-deleted)
+- Sync triggers: app start, coming back online, finishing a workout. **No polling.**
+- Exercise library is pulled once and refreshed rarely (version/etag check)
+
+## Bandwidth rules (Render bills outbound traffic above 5 GB/month on Hobby)
+
+- No WebSockets, no polling
+- Incremental sync only – never return full history on page load
+- Paginate history endpoints
+- Exercise images: load from jsDelivr, cache in service worker **on view** (runtime caching), never precache the full image set
+- Precache only the app shell
+
+## MVP features (build in this order)
+
+0. **Accounts** – Better Auth with passkeys + magic link fallback; invite-only (allowlist of emails) since this is for friends
+1. **Exercise library** – list, search by name, filter by muscle/equipment/category, detail view with images and instructions
+2. **Log a workout** – start empty workout, add exercises, log sets per the exercise's tracking type, set type selector, optional RPE, previous session's values prefilled, mark set complete, finish workout
+3. **Rest timer** – auto-starts on set completion, configurable per exercise. iOS constraints: hold a Screen Wake Lock during an active workout; timer is computed from a stored end timestamp (never interval counting) so it is correct after the screen sleeps or the app is backgrounded; play a sound at the end (no vibration in Safari); no push notifications
+4. **History** – list of past workouts, per-exercise history and charts with a metric toggle: estimated 1RM (Epley: `w × (1 + reps/30)`, default), heaviest weight, best set volume, session volume, total reps. All derived from sets, nothing stored
+5. **Routines** – create templates, start workout from routine
+   - **Heavy/light variants:** optional per routine. Each exercise has targets per variant; light targets are suggested from heavy (≈75 % weight, more reps) and editable
+   - **Alternation:** weekly (ISO week parity), per session, or manual. Start screen shows the suggested variant (e.g. "Week 51 · Light") with a one-tap switch
+   - **Prefill per variant:** when starting a light session, prefill from the last *light* session of that routine (fall back to targets), never from a heavy one
+   - History charts can filter by variant
+6. **Offline sync** – Dexie ↔ API sync per design above
+
+## Later ideas
+
+- Different exercises per variant (e.g. squat on heavy, leg press on light) – MVP assumes the same exercises in both variants
+- PR detection and celebration animation
+- Supersets
+- Plate calculator
+- CSV export
+- Body weight tracking
+- Home Assistant integration (e.g. workout sensor)
+
+## Hosting
+
+- `render.yaml` Blueprint: Static Site for `apps/web`, Web Service (free) for `apps/api`
+- `DATABASE_URL` points to Neon; migration to Render Postgres later = `pg_dump`/`pg_restore` + env var change
+- API cold start (~1 min after 15 min idle) is acceptable because logging is local-first
+- Set a bandwidth alert in the Render dashboard
