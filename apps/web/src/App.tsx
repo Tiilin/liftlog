@@ -13,10 +13,10 @@ import { Workout } from "./Workout";
 export function App() {
   const { data, isPending } = authClient.useSession();
   if (isPending) return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
-  return data ? <SignedIn email={data.user.email} /> : <Login />;
+  return data ? <SignedIn userId={data.user.id} email={data.user.email} /> : <Login />;
 }
 
-function SignedIn({ email }: { email: string }) {
+function SignedIn({ userId, email }: { userId: string; email: string }) {
   const path = usePath();
   const [syncing, setSyncing] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ function SignedIn({ email }: { email: string }) {
       ) : path.startsWith("/profile") ? (
         <Profile email={email} />
       ) : (
-        <Workout />
+        <Workout userId={userId} />
       )}
       <TabBar path={path} />
     </>

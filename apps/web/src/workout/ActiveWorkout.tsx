@@ -1,0 +1,68 @@
+import type { Workout } from "@liftlog/shared";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useEffect, useState } from "react";
+import { db } from "../data/db";
+import { useShowRpe } from "../data/settings";
+import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
+import { Button } from "../ui";
+import { ExerciseBlock } from "./ExerciseBlock";
+import { ExercisePicker } from "./ExercisePicker";
+import { formatElapsed } from "./format";
+import { useWakeLock } from "./useWakeLock";
+
+export function ActiveWorkout({ workout }: { workout: Workout }) {
+  useWakeLock();
+  const showRpe = useShowRpe();
+  const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
+  const [picking, setPicking] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  async function finish() {
+    const incomplete = await countIncompleteSets(db, workout.id);
+    if (incomplete > 0 && !confirm(`${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed. Finish anyway?`)) return;
+    const saved = await finishWorkout(db, workout.id);
+    if (!saved) alert("Nothing was logged, so the workout was discarded.");
+  }
+
+  async function discard() {
+    if (confirm("Discard this workout? Everything logged in it will be removed.")) await discardWorkout(db, workout.id);
+  }
+
+  return (
+    <main className="mx-auto max-w-md pb-28">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-bg/95 px-4 py-3 backdrop-blur">
+        <div>
+          <h1 className="text-lg font-bold">Workout</h1>
+          <p className="text-sm tabular-nums text-muted" aria-label="Elapsed time">{formatElapsed(now - Date.parse(workout.startedAt))}</p>
+        </div>
+        <button onClick={finish} className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-white active:bg-emerald-600">
+          Finish
+        </button>
+      </header>
+
+      <div className="flex flex-col gap-3 px-3 pt-3">
+        {exercises?.length === 0 && (
+          <p className="py-6 text-center text-muted">Add your first exercise to get started.</p>
+        )}
+        {exercises?.map((we) => <ExerciseBlock key={we.id} we={we} showRpe={showRpe} />)}
+        <Button onClick={() => setPicking(true)}>+ Add exercises</Button>
+        <Button variant="ghost" onClick={discard} className="text-red-400">Discard workout</Button>
+      </div>
+
+      {picking && (
+        <ExercisePicker
+          onCancel={() => setPicking(false)}
+          onAdd={async (ids) => {
+            setPicking(false);
+            await addExercises(db, workout, ids);
+          }}
+        />
+      )}
+    </main>
+  );
+}
