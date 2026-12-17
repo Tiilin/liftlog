@@ -1,0 +1,31 @@
+{
+  "name": "@liftlog/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@better-auth/passkey": "^1.7.30",
+    "@hono/node-server": "^2.1.13",
+    "@liftlog/db": "workspace:*",
+    "@liftlog/shared": "workspace:*",
+    "better-auth": "^1.7.30",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.3",
+    "resend": "^6.48.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "echo \"api runs via tsx\"",
+    "typecheck": "tsc -p ."
+  },
+  "exports": {
+    "./app": "./src/app.ts"
+  }
+}

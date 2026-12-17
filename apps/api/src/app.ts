@@ -1,0 +1,73 @@
+import { exerciseListResponseSchema, type Exercise } from "@liftlog/shared";
+import { schema } from "@liftlog/db";
+import { and, gt, isNull, or, eq, max, type SQL } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { AnyDb, Auth } from "./auth";
+
+type Vars = { userId: string };
+
+export function createApp(db: AnyDb, auth: Auth) {
+  const app = new Hono<{ Variables: Vars }>().basePath("/api");
+
+  app.get("/health", (c) => c.json({ ok: true }));
+
+  app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+
+  // Everything below requires a session.
+  app.use("*", async (c, next) => {
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!session) return c.json({ error: "unauthorized" }, 401);
+    c.set("userId", session.user.id);
+    await next();
+  });
+
+  app.get("/me", async (c) => {
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    return c.json({ id: session!.user.id, email: session!.user.email, name: session!.user.name });
+  });
+
+  /**
+   * Library + the user's own custom exercises. Incremental via ?since=<ISO>.
+   * Clients call this on first launch and then rarely (see SPEC: bandwidth rules).
+   */
+  app.get("/exercises", async (c) => {
+    const query = z.object({ since: z.iso.datetime().optional() }).parse(c.req.query());
+    const userId = c.get("userId");
+    const e = schema.exercises;
+
+    const visible = or(isNull(e.ownerId), eq(e.ownerId, userId))!;
+    const where: SQL = query.since ? and(visible, gt(e.updatedAt, new Date(query.since)))! : visible;
+
+    const [rows, [latest]] = await Promise.all([
+      db.select().from(e).where(where),
+      db.select({ v: max(e.updatedAt) }).from(e).where(visible),
+    ]);
+
+    const exercises: Exercise[] = rows
+      .filter((r) => query.since || r.deletedAt === null)
+      .map((r) => ({
+        id: r.id,
+        slug: r.slug,
+        name: r.name,
+        primaryMuscles: r.primaryMuscles,
+        secondaryMuscles: r.secondaryMuscles,
+        equipment: r.equipment,
+        category: r.category,
+        level: r.level,
+        force: r.force,
+        mechanic: r.mechanic,
+        instructions: r.instructions,
+        imagePaths: r.imagePaths,
+        trackingType: r.trackingType,
+        isCustom: r.isCustom,
+        ownerId: r.ownerId,
+        updatedAt: r.updatedAt.toISOString(),
+      }));
+
+    const version = latest?.v ? latest.v.toISOString() : new Date(0).toISOString();
+    return c.json(exerciseListResponseSchema.parse({ exercises, version }));
+  });
+
+  return app;
+}
