@@ -16,5 +16,7 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  return envSchema.parse(source);
+  // Treat empty values (e.g. optional vars left blank on Render) as unset.
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== undefined && v.trim() !== ""));
+  return envSchema.parse(cleaned);
 }
