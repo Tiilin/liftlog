@@ -1,0 +1,28 @@
+import { expect, test } from "@playwright/test";
+import { signedIn } from "./helpers";
+
+test("profile lists passkeys, removes an old one and can always add Face ID for this address", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await signedIn(page);
+  let list = [{ id: "old", name: "iPhone", createdAt: "2026-12-17T20:59:52.605Z" }];
+  await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: list }));
+  let deleted: unknown = null;
+  await page.route("**/api/auth/passkey/delete-passkey", async (r) => {
+    deleted = r.request().postDataJSON();
+    list = [];
+    await r.fulfill({ json: { status: true } });
+  });
+
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  const passkeys = page.getByRole("list", { name: "Passkeys" });
+  await expect(passkeys).toContainText("iPhone");
+  // Even with a passkey on the account, Face ID can be set up for this address.
+  await expect(page.getByRole("button", { name: "Set up Face ID on this device" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove iPhone" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Passkey removed." })).toBeVisible();
+  expect(deleted).toEqual({ id: "old" });
+  await expect(page.getByRole("list", { name: "Passkeys" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Set up Face ID on this device" })).toBeVisible();
+});

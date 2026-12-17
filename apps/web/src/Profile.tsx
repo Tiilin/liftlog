@@ -12,16 +12,29 @@ import { Button, Card } from "./ui";
 export function Profile({ email, userId }: { email: string; userId: string }) {
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
-  const hasPasskey = (passkeys.data?.length ?? 0) > 0;
   const showRpe = useShowRpe();
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
   const sync = useLiveQuery(async () => ({ ...(await getSyncStatus(db)), pending: await pendingCount(db, userId) }), [userId]);
   const [syncing, setSyncing] = useState(false);
 
   async function addPasskey() {
-    const res = await authClient.passkey.addPasskey({ name: "iPhone" });
+    // Passkeys are bound to the domain, so name them after it to tell old ones apart.
+    const res = await authClient.passkey.addPasskey({ name: `iPhone · ${location.hostname}` });
     if (res?.error) setMessage(res.error.message ?? "Could not add Face ID");
-    else setMessage("Face ID sign-in is set up.");
+    else {
+      setMessage("Face ID sign-in is set up on this device.");
+      await passkeys.refetch();
+    }
+  }
+
+  async function removePasskey(id: string, name: string) {
+    if (!confirm(`Remove the passkey "${name}"? You can't sign in with it afterwards.`)) return;
+    const res = await authClient.passkey.deletePasskey({ id });
+    if (res?.error) setMessage(res.error.message ?? "Could not remove the passkey");
+    else {
+      setMessage("Passkey removed.");
+      await passkeys.refetch();
+    }
   }
 
   return (
@@ -34,14 +47,28 @@ export function Profile({ email, userId }: { email: string; userId: string }) {
       {!passkeys.isPending && (
         <Card className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Face ID</h2>
-          {hasPasskey ? (
-            <p className="text-sm text-muted">Face ID sign-in is set up on this account.</p>
+          {passkeys.data?.length ? (
+            <ul aria-label="Passkeys" className="flex flex-col gap-2">
+              {passkeys.data.map((p) => {
+                const name = p.name || "Passkey";
+                return (
+                  <li key={p.id} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{name}</span>
+                      {p.createdAt && <span className="text-xs text-muted">Added {new Date(p.createdAt).toLocaleDateString()}</span>}
+                    </span>
+                    <button onClick={() => removePasskey(p.id, name)} aria-label={`Remove ${name}`} className="shrink-0 text-sm font-semibold text-red-400">
+                      Remove
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <>
-              <p className="text-sm text-muted">Skip the email link and sign in with a passkey.</p>
-              <Button onClick={addPasskey}>Set up Face ID</Button>
-            </>
+            <p className="text-sm text-muted">Skip the email link and sign in with a passkey.</p>
           )}
+          <p className="text-xs text-muted">Face ID doesn't work here? Passkeys belong to one web address – set one up again for this one.</p>
+          <Button variant={passkeys.data?.length ? "secondary" : "primary"} onClick={addPasskey}>Set up Face ID on this device</Button>
           {message && <p role="status" className="text-sm text-muted">{message}</p>}
         </Card>
       )}
