@@ -46,6 +46,10 @@ services:
       - type: rewrite
         source: /api/*
         destination: https://liftlog-api-wag3.onrender.com/api/*
+      # OAuth/MCP discovery documents for Claude live at the origin root.
+      - type: rewrite
+        source: /.well-known/*
+        destination: https://liftlog-api-wag3.onrender.com/.well-known/*
       - type: rewrite
         source: /*
         destination: /index.html

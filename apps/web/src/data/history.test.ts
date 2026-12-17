@@ -3,7 +3,7 @@ import type { WorkoutSet } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import { exerciseHistory, groupByMonth, workoutDetail } from "./history";
-import { metricsFor } from "./metrics";
+import { metricsFor } from "@liftlog/shared";
 import { addExercises, addSet, discardWorkout, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
 const U = "u1";

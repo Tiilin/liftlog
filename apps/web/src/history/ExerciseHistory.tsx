@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
 import { exerciseHistory } from "../data/history";
-import { metricsFor, type MetricId } from "../data/metrics";
+import { metricsFor, type MetricId } from "@liftlog/shared";
 import { navigate } from "../router";
 import { formatMetric, formatSet } from "./format-set";
 import { ProgressChart } from "./ProgressChart";

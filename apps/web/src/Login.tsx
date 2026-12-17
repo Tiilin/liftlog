@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client";
+import { followRedirect } from "./oauth/flow";
 import { Button, Card } from "./ui";
 
-export function Login() {
+export function Login({ oauth = false }: { oauth?: boolean }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -11,7 +12,9 @@ export function Login() {
     e.preventDefault();
     setError(null);
     setState("sending");
-    const { error } = await authClient.signIn.magicLink({ email, callbackURL: "/" });
+    // In an OAuth flow, come back to this page (with its query) after the link is opened.
+    const callbackURL = oauth ? window.location.pathname + window.location.search : "/";
+    const { error } = await authClient.signIn.magicLink({ email, callbackURL });
     if (error) {
       setError(error.message ?? "Could not send link");
       setState("idle");
@@ -24,6 +27,7 @@ export function Login() {
     setError(null);
     const res = await authClient.signIn.passkey();
     if (res?.error) setError(res.error.message ?? "Passkey sign-in failed");
+    else if (oauth && !followRedirect(res?.data)) window.location.reload();
   }
 
   return (
@@ -31,7 +35,7 @@ export function Login() {
       <header className="text-center">
         <img src="/favicon.svg" alt="" className="mx-auto mb-4 h-16 w-16" />
         <h1 className="text-3xl font-bold">Liftlog</h1>
-        <p className="mt-1 text-muted">Track every set.</p>
+        <p className="mt-1 text-muted">{oauth ? "Sign in to connect your training data." : "Track every set."}</p>
       </header>
 
       <Card className="flex flex-col gap-3">

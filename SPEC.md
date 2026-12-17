@@ -126,3 +126,14 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 
 - First sign-in: magic link to an allowlisted email (`ALLOWED_EMAILS`); non-invited emails get no mail and cannot create an account
 - After the first sign-in the app offers to set up a passkey (Face ID); later sign-ins use the passkey
+
+## MCP server (Claude integration)
+
+Remote MCP server at `/api/mcp` (Streamable HTTP, stateless), so Claude can help build routines and analyse training data.
+
+- **Auth:** OAuth 2.1 via Better Auth (`@better-auth/mcp` + `jwt`): dynamic client registration and Client ID Metadata Documents, PKCE, JWT access tokens bound to the MCP resource. Discovery at `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server/api/auth` (proxied from the static site like `/api`)
+- **Pages:** `/oauth/login` (Face ID or magic link, then resumes authorization) and `/oauth/consent` (plain-language scopes, Allow/Deny)
+- **Scopes:** `liftlog:read` (required), `liftlog:write` (routine tools only appear when granted)
+- **Read tools:** `search_exercises`, `get_exercise`, `list_workouts`, `get_workout`, `get_exercise_progress` (same metrics as the app), `training_summary` (sets per muscle, frequency, volume, heavy vs light), `list_routines`
+- **Write tools:** `create_routine`, `update_routine` (heavy/light targets; light suggested from heavy when omitted). No delete tools
+- Reads use the synced server copy; writes stamp `synced_at`, so the phone picks them up on its next sync

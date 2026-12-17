@@ -8,6 +8,8 @@ import { WorkoutDetail } from "./history/WorkoutDetail";
 import { ExerciseDetail } from "./library/ExerciseDetail";
 import { Library } from "./library/Library";
 import { Login } from "./Login";
+import { OAuthConsent } from "./oauth/OAuthConsent";
+import { OAuthLogin } from "./oauth/OAuthLogin";
 import { Profile } from "./Profile";
 import { RoutineEditor } from "./routines/RoutineEditor";
 import { usePath } from "./router";
@@ -16,6 +18,13 @@ import { Workout } from "./Workout";
 import { RestTimerBar } from "./workout/RestTimerBar";
 
 export function App() {
+  // OAuth pages for MCP clients (Claude) render outside the normal app shell.
+  if (window.location.pathname === "/oauth/login") return <OAuthLogin />;
+  if (window.location.pathname === "/oauth/consent") return <OAuthConsent />;
+  return <MainApp />;
+}
+
+function MainApp() {
   const { data, isPending } = authClient.useSession();
   if (isPending) return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
   return data ? <SignedIn userId={data.user.id} email={data.user.email} /> : <Login />;

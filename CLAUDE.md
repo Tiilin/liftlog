@@ -4,7 +4,7 @@ Liftlog – offline-first workout tracker PWA. Read `SPEC.md` before starting an
 
 ## Stack
 
-TypeScript monorepo (pnpm workspaces): React + Vite PWA (`apps/web`), Hono API (`apps/api`), Drizzle + Postgres (`packages/db`), shared Zod schemas (`packages/shared`). Tests: Vitest + Playwright. Hosting: Render (`render.yaml`), DB on Neon.
+TypeScript monorepo (pnpm workspaces): React + Vite PWA (`apps/web`), Hono API (`apps/api`), Drizzle + Postgres (`packages/db`), shared Zod schemas (`packages/shared`). Tests: Vitest + Playwright. Hosting: Render (`render.yaml`), DB on Neon. MCP server for Claude at `/api/mcp` (`apps/api/src/mcp/`), OAuth via Better Auth.
 
 ## Commands
 

@@ -1,5 +1,5 @@
 import type { TrackingType, WorkoutSet } from "@liftlog/shared";
-import type { MetricDef } from "../data/metrics";
+import type { MetricDef } from "@liftlog/shared";
 import { formatDuration, formatKg } from "../workout/format";
 
 export function formatSet(s: WorkoutSet, tracking: TrackingType): string {

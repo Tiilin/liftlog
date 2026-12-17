@@ -28,7 +28,7 @@ export default defineConfig({
         // App shell only (SPEC: bandwidth rules). Images are cached at runtime.
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.hostname === "cdn.jsdelivr.net",
@@ -44,9 +44,9 @@ export default defineConfig({
     }),
   ],
   server: {
-    proxy: { "/api": "http://localhost:8787" },
+    proxy: { "/api": "http://localhost:8787", "/.well-known": "http://localhost:8787" },
   },
   preview: {
-    proxy: { "/api": "http://localhost:8787" },
+    proxy: { "/api": "http://localhost:8787", "/.well-known": "http://localhost:8787" },
   },
 });
