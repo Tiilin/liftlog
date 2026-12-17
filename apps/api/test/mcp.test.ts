@@ -1,0 +1,132 @@
+import { createHash, randomBytes } from "node:crypto";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { syncPullResponseSchema } from "@liftlog/shared";
+import { beforeAll, describe, expect, it } from "vitest";
+import { ORIGIN, setup, SQUAT_ID } from "./helpers";
+
+/**
+ * End-to-end: an MCP client registers itself (DCR), the user signs in and
+ * consents, the client exchanges the code (PKCE) for a token bound to the MCP
+ * resource, then calls tools. Routines created via MCP reach the app via sync.
+ */
+
+let ctx: Awaited<ReturnType<typeof setup>>;
+let cookie: string;
+const REDIRECT = "https://claude.example/api/mcp/auth_callback";
+const RESOURCE = `${ORIGIN}/api/mcp`;
+
+const b64url = (b: Buffer) => b.toString("base64url");
+
+async function authorize(scope: string): Promise<string> {
+  const reg = await ctx.app.request("/api/auth/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ client_name: "Test MCP client", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }),
+  });
+  if (reg.status >= 300) throw new Error(`register ${reg.status}: ${await reg.clone().text()}`);
+  const { client_id } = (await reg.json()) as { client_id: string };
+
+  const verifier = b64url(randomBytes(32));
+  const challenge = b64url(createHash("sha256").update(verifier).digest());
+  const q = new URLSearchParams({
+    response_type: "code",
+    client_id,
+    redirect_uri: REDIRECT,
+    scope,
+    state: "xyz",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    resource: RESOURCE,
+  });
+
+  // Signed-in user hits authorize → sent to our consent page with a signed query.
+  const auth = await ctx.app.request(`/api/auth/oauth2/authorize?${q}`, { headers: { cookie } });
+  const consentUrl = new URL(auth.headers.get("location")!, ORIGIN);
+  expect(consentUrl.pathname).toBe("/oauth/consent");
+
+  const consent = await ctx.app.request("/api/auth/oauth2/consent", {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json", origin: ORIGIN },
+    body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
+  });
+  const { url } = (await consent.json()) as { url: string };
+  const code = new URL(url).searchParams.get("code")!;
+  expect(code).toBeTruthy();
+
+  const token = await ctx.app.request("/api/auth/oauth2/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, client_id, code_verifier: verifier, resource: RESOURCE }),
+  });
+  const body = (await token.json()) as { access_token: string };
+  expect(body.access_token.split(".")).toHaveLength(3); // JWT bound to the resource
+  return body.access_token;
+}
+
+async function connect(token: string) {
+  const client = new Client({ name: "test", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(new URL(RESOURCE), {
+    fetch: (input, init) => {
+      const u = new URL(String(input instanceof Request ? input.url : input));
+      const headers = new Headers(init?.headers);
+      headers.set("authorization", `Bearer ${token}`);
+      return ctx.app.request(u.pathname + u.search, { ...init, headers });
+    },
+  });
+  await client.connect(transport);
+  return client;
+}
+
+const text = (r: { content: unknown }) => JSON.parse((r.content as { text: string }[])[0]!.text);
+
+beforeAll(async () => {
+  ctx = await setup();
+  cookie = (await ctx.signIn("tim@example.com"))!;
+}, 30_000);
+
+describe("mcp", () => {
+  it("rejects requests without a token, pointing to resource metadata", async () => {
+    const res = await ctx.app.request("/api/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain(`${ORIGIN}/.well-known/oauth-protected-resource/api/mcp`);
+    const meta = await ctx.app.request("/.well-known/oauth-protected-resource/api/mcp");
+    expect(await meta.json()).toMatchObject({ resource: RESOURCE, authorization_servers: [`${ORIGIN}/api/auth`] });
+  });
+
+  it("lets an authorized client read data and create a routine that syncs to the app", async () => {
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const tools = (await client.listTools()).tools.map((t) => t.name);
+    expect(tools).toEqual(expect.arrayContaining(["search_exercises", "get_exercise_progress", "training_summary", "create_routine"]));
+
+    const found = text(await client.callTool({ name: "search_exercises", arguments: { query: "squat" } }));
+    expect(found[0]).toMatchObject({ exerciseId: SQUAT_ID, name: "Barbell Squat" });
+
+    const created = text(
+      await client.callTool({
+        name: "create_routine",
+        arguments: {
+          name: "Legs (from Claude)",
+          variantsEnabled: true,
+          alternation: "per_session",
+          exercises: [{ exerciseId: SQUAT_ID, heavy: { sets: 5, reps: 5, weightKg: 100 } }],
+        },
+      }),
+    );
+    expect(created.exercises[0]).toMatchObject({ heavy: { sets: 5, reps: 5, weightKg: 100 }, light: { sets: 5, reps: 8, weightKg: 75 } });
+
+    // The phone's next sync pulls the new routine.
+    const pull = syncPullResponseSchema.parse(await (await ctx.app.request("/api/sync/pull", { headers: { cookie } })).json());
+    expect(pull.changes.routines.map((r) => r.name)).toContain("Legs (from Claude)");
+    expect(pull.changes.routineExerciseTargets).toHaveLength(2);
+
+    const bad = await client.callTool({ name: "create_routine", arguments: { name: "x", exercises: [{ exerciseId: "00000000-0000-4000-8000-000000000000", heavy: { sets: 1, reps: 1 } }] } });
+    expect(bad.isError).toBe(true);
+  });
+
+  it("read-only consent gets no write tools", async () => {
+    const client = await connect(await authorize("openid liftlog:read"));
+    const tools = (await client.listTools()).tools.map((t) => t.name);
+    expect(tools).toContain("list_workouts");
+    expect(tools).not.toContain("create_routine");
+  });
+});

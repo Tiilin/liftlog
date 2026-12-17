@@ -4,7 +4,10 @@ import { and, gt, isNull, or, eq, max, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
-import type { AnyDb, Auth } from "./auth";
+import { requireMcpAuth } from "@better-auth/mcp";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { mcpResource, type AnyDb, type Auth } from "./auth";
+import { buildMcpServer } from "./mcp/server";
 import { createSyncRoutes } from "./sync";
 
 type Vars = { userId: string };
@@ -15,6 +18,26 @@ export function createApp(db: AnyDb, auth: Auth) {
   app.get("/health", (c) => c.json({ ok: true }));
 
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+
+  // MCP endpoint for Claude and other MCP clients. OAuth bearer tokens, not cookies.
+  const resource = mcpResource(String(auth.options.baseURL));
+  const mcpHandler = createMcpHandler((ctx) =>
+    buildMcpServer(db, String(ctx.authInfo?.extra?.userId ?? ""), ctx.authInfo?.scopes ?? []),
+  );
+  const protectedMcp = requireMcpAuth(
+    auth,
+    (req, claims) =>
+      mcpHandler.fetch(req, {
+        authInfo: {
+          token: "",
+          clientId: String(claims.azp ?? claims.client_id ?? ""),
+          scopes: String(claims.scope ?? "").split(" ").filter(Boolean),
+          extra: { userId: claims.sub },
+        },
+      }),
+    { resource, requiredScopes: ["liftlog:read"] },
+  );
+  app.all("/mcp", (c) => protectedMcp(c.req.raw));
 
   // Everything below requires a session.
   app.use("*", async (c, next) => {
@@ -74,5 +97,9 @@ export function createApp(db: AnyDb, auth: Auth) {
 
   app.route("/sync", createSyncRoutes(db));
 
-  return app;
+  // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.
+  const root = new Hono();
+  root.on(["GET", "HEAD"], "/.well-known/*", (c) => auth.handler(c.req.raw));
+  root.route("/", app);
+  return root;
 }

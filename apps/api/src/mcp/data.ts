@@ -1,0 +1,399 @@
+import { schema } from "@liftlog/db";
+import {
+  ALTERNATIONS,
+  metricsFor,
+  suggestLightTargets,
+  WEEK_PARITIES,
+  type TrackingType,
+  type WorkoutSet,
+} from "@liftlog/shared";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { AnyDb } from "../auth";
+
+/**
+ * Data access for the MCP tools. Everything is scoped to one user. Reads use
+ * the synced server copy; writes stamp synced_at so the phone pulls them.
+ */
+
+const { exercises, routines, routineExercises, routineExerciseTargets, workouts, workoutExercises, workoutSets } = schema;
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const round = (n: number | null, step = 0.1) => (n == null ? null : Math.round(n / step) * step);
+
+type SetRow = typeof workoutSets.$inferSelect;
+const toShared = (s: SetRow): WorkoutSet => ({
+  ...s,
+  completedAt: iso(s.completedAt),
+  createdAt: s.createdAt.toISOString(),
+  updatedAt: s.updatedAt.toISOString(),
+  deletedAt: iso(s.deletedAt),
+});
+
+function setLabel(s: SetRow, tracking: TrackingType) {
+  const t = s.setType === "normal" ? "" : `${s.setType} `;
+  const rpe = s.rpe != null ? ` @RPE ${s.rpe}` : "";
+  switch (tracking) {
+    case "weight_reps":
+      return `${t}${s.weightKg ?? "?"} kg × ${s.reps ?? "?"}${rpe}`;
+    case "reps_only":
+      return `${t}${s.reps ?? "?"} reps${rpe}`;
+    case "duration":
+      return `${t}${s.durationSeconds ?? "?"} s${rpe}`;
+    case "distance_duration":
+      return `${t}${s.distanceM ?? "?"} m in ${s.durationSeconds ?? "?"} s`;
+  }
+}
+
+// ---------------------------------------------------------------- exercises
+
+export const searchExercisesInput = z.object({
+  query: z.string().optional().describe("Words in the exercise name, e.g. 'bench press' or 'romanian'"),
+  muscle: z.string().optional().describe("Primary muscle, e.g. chest, quadriceps, hamstrings, lats, shoulders"),
+  equipment: z.string().optional().describe("e.g. barbell, dumbbell, cable, machine, body only, kettlebells"),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+
+export async function searchExercises(db: AnyDb, userId: string, input: z.infer<typeof searchExercisesInput>) {
+  const conds = [or(isNull(exercises.ownerId), eq(exercises.ownerId, userId)), isNull(exercises.deletedAt)];
+  for (const word of (input.query ?? "").trim().split(/\s+/).filter(Boolean)) conds.push(ilike(exercises.name, `%${word}%`));
+  if (input.muscle) conds.push(sql`${input.muscle.toLowerCase()} = any(${exercises.primaryMuscles})`);
+  if (input.equipment) conds.push(eq(exercises.equipment, input.equipment.toLowerCase()));
+  const rows = await db.select().from(exercises).where(and(...conds)).orderBy(asc(exercises.name)).limit(input.limit);
+  return rows.map((e) => ({
+    exerciseId: e.id,
+    name: e.name,
+    primaryMuscles: e.primaryMuscles,
+    secondaryMuscles: e.secondaryMuscles,
+    equipment: e.equipment,
+    level: e.level,
+    trackingType: e.trackingType,
+  }));
+}
+
+export async function getExercise(db: AnyDb, userId: string, exerciseId: string) {
+  const [e] = await db
+    .select()
+    .from(exercises)
+    .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
+  if (!e) return null;
+  return {
+    exerciseId: e.id,
+    name: e.name,
+    category: e.category,
+    primaryMuscles: e.primaryMuscles,
+    secondaryMuscles: e.secondaryMuscles,
+    equipment: e.equipment,
+    level: e.level,
+    mechanic: e.mechanic,
+    force: e.force,
+    trackingType: e.trackingType,
+    instructions: e.instructions,
+  };
+}
+
+// ---------------------------------------------------------------- workouts
+
+export const dateRangeInput = z.object({
+  from: z.iso.date().optional().describe("First day, YYYY-MM-DD (inclusive)"),
+  to: z.iso.date().optional().describe("Last day, YYYY-MM-DD (inclusive)"),
+});
+
+function rangeConds(from?: string, to?: string) {
+  const c = [];
+  if (from) c.push(gte(workouts.startedAt, new Date(`${from}T00:00:00Z`)));
+  if (to) c.push(lte(workouts.startedAt, new Date(`${to}T23:59:59.999Z`)));
+  return c;
+}
+
+async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to?: string; limit?: number; ids?: string[] }) {
+  const ws = await db
+    .select({ w: workouts, routineName: routines.name })
+    .from(workouts)
+    .leftJoin(routines, eq(routines.id, workouts.routineId))
+    .where(
+      and(
+        eq(workouts.userId, userId),
+        isNull(workouts.deletedAt),
+        sql`${workouts.finishedAt} is not null`,
+        ...rangeConds(opts.from, opts.to),
+        ...(opts.ids ? [inArray(workouts.id, opts.ids)] : []),
+      ),
+    )
+    .orderBy(desc(workouts.startedAt))
+    .limit(opts.limit ?? 1000);
+  if (!ws.length) return [];
+
+  const wes = await db
+    .select({ we: workoutExercises, name: exercises.name, tracking: exercises.trackingType, muscles: exercises.primaryMuscles })
+    .from(workoutExercises)
+    .innerJoin(exercises, eq(exercises.id, workoutExercises.exerciseId))
+    .where(and(inArray(workoutExercises.workoutId, ws.map((x) => x.w.id)), isNull(workoutExercises.deletedAt)))
+    .orderBy(asc(workoutExercises.position));
+  const sets = wes.length
+    ? await db
+        .select()
+        .from(workoutSets)
+        .where(and(inArray(workoutSets.workoutExerciseId, wes.map((x) => x.we.id)), isNull(workoutSets.deletedAt), sql`${workoutSets.completedAt} is not null`))
+        .orderBy(asc(workoutSets.position))
+    : [];
+
+  return ws.map(({ w, routineName }) => ({
+    workout: w,
+    routineName,
+    exercises: wes
+      .filter((x) => x.we.workoutId === w.id)
+      .map((x) => ({ ...x, sets: sets.filter((s) => s.workoutExerciseId === x.we.id) })),
+  }));
+}
+
+const volumeOf = (sets: SetRow[]) =>
+  sets.reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
+
+export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(100).default(20) });
+
+export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typeof listWorkoutsInput>) {
+  const ws = await loadWorkouts(db, userId, input);
+  return ws.map(({ workout: w, routineName, exercises: ex }) => ({
+    workoutId: w.id,
+    date: w.startedAt.toISOString(),
+    durationMinutes: w.finishedAt ? Math.round((w.finishedAt.getTime() - w.startedAt.getTime()) / 60000) : null,
+    routine: routineName,
+    variant: w.variant,
+    volumeKg: Math.round(volumeOf(ex.flatMap((e) => e.sets))),
+    exercises: ex.map((e) => ({ name: e.name, sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
+  }));
+}
+
+export async function getWorkout(db: AnyDb, userId: string, workoutId: string) {
+  const [w] = await loadWorkouts(db, userId, { ids: [workoutId], limit: 1 });
+  if (!w) return null;
+  return {
+    workoutId: w.workout.id,
+    startedAt: w.workout.startedAt.toISOString(),
+    finishedAt: iso(w.workout.finishedAt),
+    routine: w.routineName,
+    variant: w.workout.variant,
+    notes: w.workout.notes,
+    exercises: w.exercises.map((e) => ({
+      exerciseId: e.we.exerciseId,
+      name: e.name,
+      sets: e.sets.map((s) => ({
+        setType: s.setType,
+        weightKg: s.weightKg,
+        reps: s.reps,
+        durationSeconds: s.durationSeconds,
+        distanceM: s.distanceM,
+        rpe: s.rpe,
+      })),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- progress
+
+export const exerciseProgressInput = dateRangeInput.extend({
+  exerciseId: z.uuid(),
+  variant: z.enum(["heavy", "light"]).optional().describe("Only sessions from heavy or light routine days"),
+});
+
+export async function exerciseProgress(db: AnyDb, userId: string, input: z.infer<typeof exerciseProgressInput>) {
+  const ex = await getExercise(db, userId, input.exerciseId);
+  if (!ex) return null;
+  const ws = await loadWorkouts(db, userId, input);
+  const metrics = metricsFor(ex.trackingType);
+  const sessions = ws
+    .filter((w) => !input.variant || w.workout.variant === input.variant)
+    .map((w) => ({ w, sets: w.exercises.filter((e) => e.we.exerciseId === input.exerciseId).flatMap((e) => e.sets) }))
+    .filter((x) => x.sets.length)
+    .reverse()
+    .map(({ w, sets }) => ({
+      date: w.workout.startedAt.toISOString().slice(0, 10),
+      variant: w.workout.variant,
+      sets: sets.map((s) => setLabel(s, ex.trackingType)),
+      ...Object.fromEntries(metrics.map((m) => [m.id, round(m.compute(sets.map(toShared)))])),
+    }));
+  const best = Object.fromEntries(
+    metrics.map((m) => {
+      const vals = sessions.map((s) => s[m.id as keyof typeof s] as number | null).filter((v): v is number => v != null);
+      return [m.id, vals.length ? Math.max(...vals) : null];
+    }),
+  );
+  return {
+    exercise: ex.name,
+    trackingType: ex.trackingType,
+    metrics: metrics.map((m) => ({ id: m.id, label: m.label, unit: m.unit })),
+    best,
+    sessions,
+  };
+}
+
+export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<typeof dateRangeInput>) {
+  const ws = await loadWorkouts(db, userId, input);
+  const setsByMuscle: Record<string, number> = {};
+  const byExercise: Record<string, { sessions: number; workingSets: number; volumeKg: number }> = {};
+  const weeks = new Set<string>();
+  let workingSets = 0;
+  let volume = 0;
+  for (const w of ws) {
+    const d = w.workout.startedAt;
+    weeks.add(`${d.getUTCFullYear()}-${Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 604800000)}`);
+    for (const e of w.exercises) {
+      const working = e.sets.filter((s) => s.setType !== "warmup");
+      workingSets += working.length;
+      volume += volumeOf(e.sets);
+      for (const m of e.muscles) setsByMuscle[m] = (setsByMuscle[m] ?? 0) + working.length;
+      const b = (byExercise[e.name] ??= { sessions: 0, workingSets: 0, volumeKg: 0 });
+      b.sessions += 1;
+      b.workingSets += working.length;
+      b.volumeKg += volumeOf(e.sets);
+    }
+  }
+  const first = ws.at(-1)?.workout.startedAt;
+  const last = ws[0]?.workout.startedAt;
+  const spanWeeks = first && last ? Math.max(1, (last.getTime() - first.getTime()) / 604800000) : 1;
+  return {
+    period: { from: input.from ?? iso(first ?? null)?.slice(0, 10) ?? null, to: input.to ?? iso(last ?? null)?.slice(0, 10) ?? null },
+    workouts: ws.length,
+    workoutsPerWeek: Math.round((ws.length / spanWeeks) * 10) / 10,
+    workingSets,
+    volumeKg: Math.round(volume),
+    workingSetsPerPrimaryMuscle: Object.fromEntries(Object.entries(setsByMuscle).sort((a, b) => b[1] - a[1])),
+    exercises: Object.entries(byExercise)
+      .sort((a, b) => b[1].workingSets - a[1].workingSets)
+      .map(([name, v]) => ({ name, ...v, volumeKg: Math.round(v.volumeKg) })),
+    heavyDays: ws.filter((w) => w.workout.variant === "heavy").length,
+    lightDays: ws.filter((w) => w.workout.variant === "light").length,
+  };
+}
+
+// ---------------------------------------------------------------- routines
+
+export async function listRoutines(db: AnyDb, userId: string) {
+  const rs = await db.select().from(routines).where(and(eq(routines.userId, userId), isNull(routines.deletedAt))).orderBy(asc(routines.name));
+  if (!rs.length) return [];
+  const res = await db
+    .select({ re: routineExercises, name: exercises.name })
+    .from(routineExercises)
+    .innerJoin(exercises, eq(exercises.id, routineExercises.exerciseId))
+    .where(and(inArray(routineExercises.routineId, rs.map((r) => r.id)), isNull(routineExercises.deletedAt)))
+    .orderBy(asc(routineExercises.position));
+  const ts = res.length
+    ? await db
+        .select()
+        .from(routineExerciseTargets)
+        .where(and(inArray(routineExerciseTargets.routineExerciseId, res.map((r) => r.re.id)), isNull(routineExerciseTargets.deletedAt)))
+    : [];
+  const target = (reId: string, v: "heavy" | "light") => {
+    const t = ts.find((x) => x.routineExerciseId === reId && x.variant === v);
+    return t ? { sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg } : null;
+  };
+  return rs.map((r) => ({
+    routineId: r.id,
+    name: r.name,
+    variantsEnabled: r.variantsEnabled,
+    alternation: r.alternation,
+    heavyWeekParity: r.heavyWeekParity,
+    exercises: res
+      .filter((x) => x.re.routineId === r.id)
+      .map((x) => ({
+        exerciseId: x.re.exerciseId,
+        name: x.name,
+        heavy: target(x.re.id, "heavy"),
+        light: r.variantsEnabled ? target(x.re.id, "light") : null,
+      })),
+  }));
+}
+
+const targetInput = z.object({
+  sets: z.number().int().min(1).max(20),
+  reps: z.number().int().min(1).max(100),
+  weightKg: z.number().min(0).max(1000).nullable().optional(),
+});
+
+export const routineInput = z.object({
+  name: z.string().min(1).max(80),
+  variantsEnabled: z.boolean().default(false).describe("Separate heavy and light targets, alternating between them"),
+  alternation: z.enum(ALTERNATIONS).default("weekly").describe("weekly = by ISO week, per_session = every other session, manual"),
+  heavyWeekParity: z.enum(WEEK_PARITIES).default("even").describe("For weekly alternation: heavy in even or odd ISO weeks"),
+  exercises: z
+    .array(
+      z.object({
+        exerciseId: z.uuid().describe("From search_exercises"),
+        heavy: targetInput.describe("Targets for heavy days (or the only targets when variants are off)"),
+        light: targetInput.optional().describe("Light-day targets; suggested from heavy (≈75 % weight, more reps) if omitted"),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+
+/** Create or replace a routine. Rows get fresh timestamps so the phone pulls them on next sync. */
+export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<typeof routineInput>, routineId?: string) {
+  const ids = input.exercises.map((e) => e.exerciseId);
+  const known = await db
+    .select({ id: exercises.id })
+    .from(exercises)
+    .where(and(inArray(exercises.id, ids), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
+  const missing = ids.filter((id) => !known.some((k) => k.id === id));
+  if (missing.length) throw new Error(`Unknown exerciseId: ${missing.join(", ")}. Use search_exercises to find IDs.`);
+
+  const now = new Date();
+  const id = routineId ?? crypto.randomUUID();
+  await db.transaction(async (tx) => {
+    if (routineId) {
+      const [existing] = await tx.select().from(routines).where(and(eq(routines.id, routineId), eq(routines.userId, userId), isNull(routines.deletedAt)));
+      if (!existing) throw new Error("Routine not found");
+      await tx
+        .update(routines)
+        .set({ name: input.name, variantsEnabled: input.variantsEnabled, alternation: input.alternation, heavyWeekParity: input.heavyWeekParity, updatedAt: now, syncedAt: now })
+        .where(eq(routines.id, routineId));
+      // Replace the exercise list: soft-delete the old rows so devices drop them.
+      const old = await tx.select({ id: routineExercises.id }).from(routineExercises).where(and(eq(routineExercises.routineId, routineId), isNull(routineExercises.deletedAt)));
+      if (old.length) {
+        await tx.update(routineExercises).set({ deletedAt: now, updatedAt: now, syncedAt: now }).where(inArray(routineExercises.id, old.map((o) => o.id)));
+        await tx
+          .update(routineExerciseTargets)
+          .set({ deletedAt: now, updatedAt: now, syncedAt: now })
+          .where(and(inArray(routineExerciseTargets.routineExerciseId, old.map((o) => o.id)), isNull(routineExerciseTargets.deletedAt)));
+      }
+    } else {
+      await tx.insert(routines).values({
+        id,
+        userId,
+        name: input.name,
+        notes: null,
+        variantsEnabled: input.variantsEnabled,
+        alternation: input.alternation,
+        heavyWeekParity: input.heavyWeekParity,
+        createdAt: now,
+        updatedAt: now,
+        syncedAt: now,
+      });
+    }
+    for (const [position, e] of input.exercises.entries()) {
+      const reId = crypto.randomUUID();
+      await tx.insert(routineExercises).values({ id: reId, userId, routineId: id, exerciseId: e.exerciseId, position, restSeconds: null, createdAt: now, updatedAt: now, syncedAt: now });
+      const heavy = { sets: e.heavy.sets, reps: e.heavy.reps, weightKg: e.heavy.weightKg ?? null };
+      const rows: { variant: "heavy" | "light"; t: typeof heavy }[] = [{ variant: "heavy", t: heavy }];
+      if (input.variantsEnabled) {
+        const light = e.light ? { sets: e.light.sets, reps: e.light.reps, weightKg: e.light.weightKg ?? null } : suggestLightTargets(heavy);
+        rows.push({ variant: "light" as const, t: light as typeof heavy });
+      }
+      for (const { variant, t } of rows) {
+        await tx.insert(routineExerciseTargets).values({
+          id: crypto.randomUUID(),
+          userId,
+          routineExerciseId: reId,
+          variant,
+          targetSets: t.sets,
+          targetReps: t.reps,
+          targetWeightKg: t.weightKg,
+          createdAt: now,
+          updatedAt: now,
+          syncedAt: now,
+        });
+      }
+    }
+  });
+  return (await listRoutines(db, userId)).find((r) => r.routineId === id)!;
+}

@@ -1,3 +1,6 @@
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { isEmailAllowed, parseAllowlist } from "@liftlog/shared";
 import { schema } from "@liftlog/db";
@@ -5,6 +8,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins/magic-link";
+import { jwt } from "better-auth/plugins/jwt";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { Mailer } from "./mailer";
 
@@ -19,6 +23,10 @@ export interface AuthConfig {
   allowedEmails: string;
 }
 
+/** The MCP endpoint, as Claude sees it (same origin as the web app). */
+export const mcpResource = (baseURL: string) => `${baseURL.replace(/\/$/, "")}/api/mcp`;
+export const MCP_SCOPES = ["openid", "profile", "email", "offline_access", "liftlog:read", "liftlog:write"];
+
 export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
   const allowlist = parseAllowlist(config.allowedEmails);
 
@@ -28,6 +36,8 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
     baseURL: config.baseURL,
     basePath: "/api/auth",
     trustedOrigins: [config.webOrigin],
+    // The JWT plugin signs MCP access tokens; its own /token route must be off.
+    disabledPaths: ["/token"],
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
@@ -36,6 +46,14 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
         account: schema.account,
         verification: schema.verification,
         passkey: schema.passkey,
+        jwks: schema.jwks,
+        oauthClient: schema.oauthClient,
+        oauthResource: schema.oauthResource,
+        oauthClientResource: schema.oauthClientResource,
+        oauthRefreshToken: schema.oauthRefreshToken,
+        oauthAccessToken: schema.oauthAccessToken,
+        oauthConsent: schema.oauthConsent,
+        oauthClientAssertion: schema.oauthClientAssertion,
       },
     }),
     session: {
@@ -68,6 +86,18 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
         rpName: "Liftlog",
         origin: config.webOrigin,
       }),
+      // OAuth 2.1 authorization server for MCP clients such as Claude.
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        resource: mcpResource(config.baseURL),
+        loginPage: "/oauth/login",
+        consentPage: "/oauth/consent",
+        scopes: MCP_SCOPES,
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+      }),
+      // Clients that identify with a metadata URL (Client ID Metadata Documents).
+      cimd({ fetchClientMetadataResource }),
     ],
   });
 }
