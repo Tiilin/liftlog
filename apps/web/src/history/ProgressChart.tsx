@@ -101,7 +101,7 @@ export function ProgressChart({
         onBlur={() => setActive(null)}
         className="block outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
       >
-        <title id={titleId}>{`${label} over ${points.length} sessions`}</title>
+        <title id={titleId}>{`${label} over ${points.length} ${points.length === 1 ? "session" : "sessions"}`}</title>
         {geo.ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(t)} y2={geo.sy(t)} stroke="var(--color-border)" strokeWidth={1} />

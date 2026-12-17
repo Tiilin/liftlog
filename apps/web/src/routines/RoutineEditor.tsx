@@ -1,0 +1,210 @@
+import { isoWeek, suggestLightTargets, type Alternation, type WeekParity } from "@liftlog/shared";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useState } from "react";
+import { db } from "../data/db";
+import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
+import { ChevronLeft } from "../icons";
+import { navigate } from "../router";
+import { Button, Card } from "../ui";
+import { ExercisePicker } from "../workout/ExercisePicker";
+import { formatKg, parseDecimal, parseInteger } from "../workout/format";
+
+const EMPTY: TargetDraft = { sets: 3, reps: 8, weightKg: null };
+
+export function RoutineEditor({ id, userId }: { id: string | null; userId: string }) {
+  const loaded = useLiveQuery(async () => (id ? ((await getRoutineFull(db, id)) ?? null) : null), [id]);
+  if (id && loaded === undefined) return null;
+  if (id && loaded === null) {
+    return <main className="mx-auto max-w-md px-4 pt-6 text-center text-muted">Routine not found.</main>;
+  }
+  const initial: RoutineDraft = loaded
+    ? toDraft(loaded)
+    : { name: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] };
+  return <Editor key={id ?? "new"} initial={initial} userId={userId} />;
+}
+
+function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) {
+  const [draft, setDraft] = useState<RoutineDraft>(initial);
+  const [picking, setPicking] = useState(false);
+  const names = useLiveQuery(() => db.exercises.bulkGet(draft.exercises.map((e) => e.exerciseId)), [draft.exercises]);
+  const back = () => (history.length > 1 ? history.back() : navigate("/", { replace: true }));
+
+  const set = (patch: Partial<RoutineDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const setExercise = (i: number, patch: Partial<RoutineDraft["exercises"][number]>) =>
+    setDraft((d) => ({
+      ...d,
+      exercises: d.exercises.map((e, j) => {
+        if (j !== i) return e;
+        const next = { ...e, ...patch };
+        // Light follows heavy until the user edits light by hand.
+        if (patch.heavy && next.lightAuto) next.light = suggestLightTargets(next.heavy);
+        return next;
+      }),
+    }));
+  const move = (i: number, dir: -1 | 1) =>
+    setDraft((d) => {
+      const ex = [...d.exercises];
+      const j = i + dir;
+      if (j < 0 || j >= ex.length) return d;
+      [ex[i], ex[j]] = [ex[j]!, ex[i]!];
+      return { ...d, exercises: ex };
+    });
+
+  const enableVariants = (on: boolean) =>
+    setDraft((d) => ({
+      ...d,
+      variantsEnabled: on,
+      // Fill empty light targets from heavy ones when turning variants on.
+      exercises: on
+        ? d.exercises.map((e) => (e.lightAuto || (e.light.reps == null && e.light.weightKg == null) ? { ...e, light: suggestLightTargets(e.heavy), lightAuto: true } : e))
+        : d.exercises,
+    }));
+
+  async function save() {
+    await saveRoutine(db, userId, { ...draft, name: draft.name.trim() || "My routine" });
+    back();
+  }
+
+  async function remove() {
+    if (!draft.id || !confirm("Delete this routine? Past workouts are kept.")) return;
+    await deleteRoutine(db, draft.id);
+    navigate("/", { replace: true });
+  }
+
+  const week = isoWeek(new Date());
+  const thisWeek = week % 2 === 0 === (draft.heavyWeekParity === "even") ? "heavy" : "light";
+
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
+      <header className="flex items-center justify-between">
+        <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Cancel</button>
+        <button onClick={save} disabled={draft.exercises.length === 0} className="rounded-lg bg-accent px-4 py-2 font-semibold disabled:opacity-40">
+          Save
+        </button>
+      </header>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-sm text-muted">Routine name</span>
+        <input
+          value={draft.name}
+          onChange={(e) => set({ name: e.target.value })}
+          placeholder="e.g. Legs"
+          className="rounded-xl bg-surface-2 px-4 py-3 text-lg font-semibold outline-none focus:ring-2 focus:ring-accent"
+        />
+      </label>
+
+      <Card className="flex flex-col gap-3">
+        <label className="flex items-center justify-between gap-4">
+          <span className="flex flex-col">
+            <span className="font-semibold">Heavy and light days</span>
+            <span className="text-sm text-muted">Separate targets, alternating to vary the load.</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={draft.variantsEnabled}
+            onChange={(e) => enableVariants(e.target.checked)}
+            className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
+          />
+        </label>
+        {draft.variantsEnabled && (
+          <>
+            <label className="flex items-center justify-between gap-3">
+              <span className="text-sm">Alternate</span>
+              <select
+                value={draft.alternation}
+                onChange={(e) => set({ alternation: e.target.value as Alternation })}
+                className="rounded-lg bg-surface-2 px-3 py-2"
+              >
+                <option value="weekly">Every other week</option>
+                <option value="per_session">Every other session</option>
+                <option value="manual">I'll choose each time</option>
+              </select>
+            </label>
+            {draft.alternation === "weekly" && (
+              <label className="flex items-center justify-between gap-3">
+                <span className="text-sm">
+                  Heavy weeks
+                  <span className="block text-xs text-muted">This is week {week} → {thisWeek}</span>
+                </span>
+                <select
+                  value={draft.heavyWeekParity}
+                  onChange={(e) => set({ heavyWeekParity: e.target.value as WeekParity })}
+                  className="rounded-lg bg-surface-2 px-3 py-2"
+                >
+                  <option value="even">Even weeks</option>
+                  <option value="odd">Odd weeks</option>
+                </select>
+              </label>
+            )}
+          </>
+        )}
+      </Card>
+
+      <ul className="flex flex-col gap-3" aria-label="Routine exercises">
+        {draft.exercises.map((e, i) => (
+          <li key={e.id ?? `${e.exerciseId}-${i}`} className="rounded-2xl bg-surface p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate font-semibold">{names?.[i]?.name ?? "…"}</span>
+              <span className="flex shrink-0 gap-1">
+                <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↑</button>
+                <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === draft.exercises.length - 1} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↓</button>
+                <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => setDraft((d) => ({ ...d, exercises: d.exercises.filter((_, j) => j !== i) }))} className="rounded-lg bg-surface-2 px-2.5 py-1 text-red-400">✕</button>
+              </span>
+            </div>
+            <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />
+            {draft.variantsEnabled && (
+              <>
+                <TargetRow label="Light" value={e.light} onChange={(light) => setExercise(i, { light, lightAuto: false })} />
+                <button onClick={() => setExercise(i, { light: suggestLightTargets(e.heavy), lightAuto: true })} className="mt-1 text-xs font-semibold text-accent">
+                  Suggest light from heavy
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>
+      {draft.id && <Button variant="ghost" onClick={remove} className="text-red-400">Delete routine</Button>}
+
+      {picking && (
+        <ExercisePicker
+          onCancel={() => setPicking(false)}
+          onAdd={(ids) => {
+            setPicking(false);
+            setDraft((d) => ({
+              ...d,
+              exercises: [
+                ...d.exercises,
+                ...ids.map((exerciseId) => ({ exerciseId, heavy: { ...EMPTY }, light: suggestLightTargets(EMPTY), lightAuto: true })),
+              ],
+            }));
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function TargetRow({ label, value, onChange }: { label: string; value: TargetDraft; onChange: (v: TargetDraft) => void }) {
+  const cell = "w-full rounded-lg bg-surface-2 px-1 py-2 text-center font-semibold outline-none focus:ring-2 focus:ring-accent";
+  return (
+    <div className="grid grid-cols-[3.5rem_1fr_auto_1fr_auto_1.25fr] items-center gap-1.5 py-1 text-sm">
+      <span className="text-muted">{label}</span>
+      <input aria-label={`${label} sets`} inputMode="numeric" value={value.sets ?? ""} onChange={(e) => onChange({ ...value, sets: parseInteger(e.target.value) })} className={cell} />
+      <span className="text-muted">×</span>
+      <input aria-label={`${label} reps`} inputMode="numeric" value={value.reps ?? ""} onChange={(e) => onChange({ ...value, reps: parseInteger(e.target.value) })} className={cell} />
+      <span className="text-muted">@</span>
+      <input
+        aria-label={`${label} weight in kg`}
+        inputMode="decimal"
+        placeholder="kg"
+        defaultValue={formatKg(value.weightKg)}
+        key={value.weightKg ?? "none"}
+        onBlur={(e) => onChange({ ...value, weightKg: parseDecimal(e.target.value) })}
+        className={cell}
+      />
+    </div>
+  );
+}

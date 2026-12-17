@@ -6,6 +6,7 @@ import { getActiveWorkout, recentWorkouts, startWorkout } from "./data/workouts"
 import { Button, Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
 import { WorkoutCard } from "./history/WorkoutCard";
+import { RoutinesSection } from "./routines/RoutinesSection";
 import { navigate } from "./router";
 
 export function Workout({ userId }: { userId: string }) {
@@ -35,7 +36,9 @@ export function Workout({ userId }: { userId: string }) {
       )}
       {message && <p role="status" className="text-sm text-muted">{message}</p>}
 
-      <Button onClick={() => startWorkout(db, userId)}>Start empty workout</Button>
+      <Button variant="secondary" onClick={() => startWorkout(db, userId)}>Start empty workout</Button>
+
+      <RoutinesSection userId={userId} />
 
       <section aria-label="Recent workouts" className="flex flex-col gap-2">
         <h2 className="mt-2 text-lg font-semibold">Recent</h2>

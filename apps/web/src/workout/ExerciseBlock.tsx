@@ -2,7 +2,8 @@ import type { WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { getRestSeconds, REST_CHOICES, setRestSeconds } from "../data/rest";
-import { addSet, getPreviousSets, listSets, removeExercise } from "../data/workouts";
+import { previousForWorkout } from "../data/routines";
+import { addSet, listSets, removeExercise } from "../data/workouts";
 import { formatDuration } from "./format";
 import { navigate } from "../router";
 import { gridCols, SetRow } from "./SetRow";
@@ -10,7 +11,10 @@ import { gridCols, SetRow } from "./SetRow";
 export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: boolean }) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
-  const previous = useLiveQuery(() => getPreviousSets(db, we.userId, we.exerciseId, we.workoutId), [we.id]);
+  const previous = useLiveQuery(async () => {
+    const w = await db.workouts.get(we.workoutId);
+    return w ? previousForWorkout(db, w, we.exerciseId) : [];
+  }, [we.id]);
   const rest = useLiveQuery(() => getRestSeconds(db, we.exerciseId), [we.exerciseId]);
   if (!sets) return null;
 

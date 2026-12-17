@@ -1,0 +1,97 @@
+import { isoWeek, type Variant } from "@liftlog/shared";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useState } from "react";
+import { db } from "../data/db";
+import { lastVariant, startRoutineWorkout, type RoutineFull } from "../data/routines";
+import { formatKg } from "../workout/format";
+import { Button } from "../ui";
+
+/** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
+export function StartRoutineSheet({
+  full,
+  suggested,
+  userId,
+  onClose,
+  onEdit,
+}: {
+  full: RoutineFull;
+  suggested: Variant;
+  userId: string;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  const { routine, exercises } = full;
+  const [variant, setVariant] = useState<Variant>(suggested);
+  const last = useLiveQuery(() => lastVariant(db, routine.id), [routine.id]);
+  const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [routine.id]);
+
+  const reason =
+    routine.alternation === "weekly"
+      ? `Week ${isoWeek(new Date())} · heavy in ${routine.heavyWeekParity} weeks`
+      : routine.alternation === "per_session"
+        ? last
+          ? `Last time: ${last === "heavy" ? "Heavy" : "Light"}`
+          : "First session"
+        : "You choose each time";
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Start ${routine.name}`} className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
+      <div
+        className="mx-auto w-full max-w-md rounded-t-3xl bg-surface p-5"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-xl font-bold">{routine.name}</h2>
+          <button onClick={onEdit} className="text-sm font-semibold text-accent">Edit</button>
+        </div>
+
+        {routine.variantsEnabled && (
+          <>
+            <div role="radiogroup" aria-label="Variant" className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+              {(["heavy", "light"] as const).map((v) => (
+                <button
+                  key={v}
+                  role="radio"
+                  aria-checked={variant === v}
+                  onClick={() => setVariant(v)}
+                  className={`rounded-lg py-2 font-semibold ${variant === v ? (v === "heavy" ? "bg-orange-500 text-white" : "bg-sky-500 text-white") : "text-muted"}`}
+                >
+                  {v === "heavy" ? "Heavy" : "Light"}
+                  {v === suggested && <span className="ml-1 text-xs font-normal opacity-80">· suggested</span>}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">{reason}</p>
+          </>
+        )}
+
+        <ul className="mt-4 flex max-h-64 flex-col gap-2 overflow-y-auto">
+          {exercises.map((e, i) => {
+            const t = e.targets[routine.variantsEnabled ? variant : "heavy"];
+            const target =
+              t?.targetSets || t?.targetReps
+                ? `${t.targetSets ?? "?"} × ${t.targetReps ?? "?"}${t.targetWeightKg != null ? ` · ${formatKg(t.targetWeightKg)} kg` : ""}`
+                : "";
+            return (
+              <li key={e.re.id} className="flex justify-between gap-3 text-sm">
+                <span className="truncate">{names?.[i]?.name ?? "…"}</span>
+                <span className="shrink-0 tabular-nums text-muted">{target}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        <Button
+          className="mt-5"
+          onClick={async () => {
+            await startRoutineWorkout(db, userId, routine.id, variant);
+            onClose();
+          }}
+        >
+          Start {routine.variantsEnabled ? (variant === "heavy" ? "heavy" : "light") : ""} workout
+        </Button>
+      </div>
+    </div>
+  );
+}

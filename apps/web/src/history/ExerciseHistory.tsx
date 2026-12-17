@@ -1,4 +1,4 @@
-import type { TrackingType } from "@liftlog/shared";
+import type { TrackingType, Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
@@ -9,7 +9,10 @@ import { formatMetric, formatSet } from "./format-set";
 import { ProgressChart } from "./ProgressChart";
 
 export function ExerciseHistory({ userId, exerciseId, tracking }: { userId: string; exerciseId: string; tracking: TrackingType }) {
-  const sessions = useLiveQuery(() => exerciseHistory(db, userId, exerciseId), [userId, exerciseId]);
+  const allSessions = useLiveQuery(() => exerciseHistory(db, userId, exerciseId), [userId, exerciseId]);
+  const [variant, setVariant] = useState<Variant | "all">("all");
+  const hasVariants = !!allSessions?.some((s) => s.workout.variant);
+  const sessions = allSessions?.filter((s) => variant === "all" || s.workout.variant === variant);
   const metrics = metricsFor(tracking);
   const [metricId, setMetricId] = useState<MetricId>(metrics[0]!.id);
   const metric = metrics.find((m) => m.id === metricId) ?? metrics[0]!;
@@ -18,8 +21,8 @@ export function ExerciseHistory({ userId, exerciseId, tracking }: { userId: stri
     .map((s) => ({ date: s.workout.startedAt, value: metric.compute(s.sets) }))
     .filter((p): p is { date: string; value: number } => p.value != null);
 
-  if (!sessions) return null;
-  if (sessions.length === 0) {
+  if (!sessions || !allSessions) return null;
+  if (allSessions.length === 0) {
     return (
       <section className="mt-8">
         <h2 className="text-lg font-semibold">History</h2>
@@ -46,6 +49,22 @@ export function ExerciseHistory({ userId, exerciseId, tracking }: { userId: stri
               className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${m.id === metric.id ? "bg-surface-2 text-white" : "text-muted"}`}
             >
               {m.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {hasVariants && (
+        <div role="radiogroup" aria-label="Variant filter" className="mt-2 flex gap-1">
+          {(["all", "heavy", "light"] as const).map((v) => (
+            <button
+              key={v}
+              role="radio"
+              aria-checked={variant === v}
+              onClick={() => setVariant(v)}
+              className={`rounded-full px-3 py-1 text-sm ${variant === v ? "bg-white text-bg" : "bg-surface text-muted"}`}
+            >
+              {v === "all" ? "All" : v === "heavy" ? "Heavy days" : "Light days"}
             </button>
           ))}
         </div>

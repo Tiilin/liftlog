@@ -8,6 +8,7 @@ import { ExerciseDetail } from "./library/ExerciseDetail";
 import { Library } from "./library/Library";
 import { Login } from "./Login";
 import { Profile } from "./Profile";
+import { RoutineEditor } from "./routines/RoutineEditor";
 import { usePath } from "./router";
 import { TabBar } from "./TabBar";
 import { Workout } from "./Workout";
@@ -44,11 +45,14 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
 
   const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
   const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
+  const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
   return (
     <>
       {detail ? (
         <ExerciseDetail id={detail} userId={userId} />
+      ) : routineMatch ? (
+        <RoutineEditor id={routineMatch === "new" ? null : routineMatch} userId={userId} />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} />
       ) : path.startsWith("/history") ? (

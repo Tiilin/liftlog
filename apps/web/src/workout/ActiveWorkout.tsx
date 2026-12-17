@@ -5,6 +5,7 @@ import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
 import { useShowRpe } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
+import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
@@ -15,6 +16,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   useWakeLock();
   const showRpe = useShowRpe();
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
+  const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
   const [picking, setPicking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -41,7 +43,10 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
     <main className="mx-auto max-w-md pb-48">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-bg/95 px-4 py-3 backdrop-blur">
         <div>
-          <h1 className="text-lg font-bold">Workout</h1>
+          <h1 className="flex items-center gap-2 text-lg font-bold">
+            <span className="truncate">{routine?.name ?? "Workout"}</span>
+            {workout.variant && <VariantBadge variant={workout.variant} />}
+          </h1>
           <p className="text-sm tabular-nums text-muted" aria-label="Elapsed time">{formatElapsed(now - Date.parse(workout.startedAt))}</p>
         </div>
         <button onClick={finish} className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-white active:bg-emerald-600">
