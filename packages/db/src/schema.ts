@@ -1,0 +1,262 @@
+import {
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES } from "@liftlog/shared";
+
+// ---------------------------------------------------------------------------
+// Auth tables (Better Auth core + passkey plugin). Keys are the field names
+// Better Auth expects; columns are snake_case.
+// ---------------------------------------------------------------------------
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("session_user_id_idx").on(t.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("account_user_id_idx").on(t.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("verification_identifier_idx").on(t.identifier)],
+);
+
+export const passkey = pgTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    name: text("name"),
+    publicKey: text("public_key").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    credentialID: text("credential_id").notNull(),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull(),
+    transports: text("transports"),
+    createdAt: timestamp("created_at", { withTimezone: true }),
+    aaguid: text("aaguid"),
+  },
+  (t) => [
+    index("passkey_user_id_idx").on(t.userId),
+    index("passkey_credential_id_idx").on(t.credentialID),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// App tables. IDs are client-generated UUIDs; every mutable table carries
+// created_at / updated_at / deleted_at for incremental sync and soft delete.
+// ---------------------------------------------------------------------------
+
+export const setType = pgEnum("set_type", SET_TYPES);
+export const trackingType = pgEnum("tracking_type", TRACKING_TYPES);
+export const variant = pgEnum("variant", VARIANTS);
+export const alternation = pgEnum("alternation", ALTERNATIONS);
+export const weekParity = pgEnum("week_parity", WEEK_PARITIES);
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+};
+
+export const exercises = pgTable(
+  "exercises",
+  {
+    id: uuid("id").primaryKey(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    primaryMuscles: text("primary_muscles").array().notNull().default([]),
+    secondaryMuscles: text("secondary_muscles").array().notNull().default([]),
+    equipment: text("equipment"),
+    category: text("category").notNull(),
+    level: text("level"),
+    force: text("force"),
+    mechanic: text("mechanic"),
+    instructions: text("instructions").array().notNull().default([]),
+    imagePaths: text("image_paths").array().notNull().default([]),
+    trackingType: trackingType("tracking_type").notNull().default("weight_reps"),
+    isCustom: boolean("is_custom").notNull().default(false),
+    ownerId: text("owner_id").references(() => user.id, { onDelete: "cascade" }),
+    ...timestamps,
+  },
+  (t) => [
+    unique("exercises_slug_owner_uq").on(t.slug, t.ownerId).nullsNotDistinct(),
+    index("exercises_owner_updated_idx").on(t.ownerId, t.updatedAt),
+  ],
+);
+
+export const routines = pgTable(
+  "routines",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    notes: text("notes"),
+    variantsEnabled: boolean("variants_enabled").notNull().default(false),
+    alternation: alternation("alternation").notNull().default("weekly"),
+    heavyWeekParity: weekParity("heavy_week_parity").notNull().default("even"),
+    ...timestamps,
+  },
+  (t) => [index("routines_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const routineExercises = pgTable(
+  "routine_exercises",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    routineId: uuid("routine_id")
+      .notNull()
+      .references(() => routines.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id),
+    position: integer("position").notNull(),
+    restSeconds: integer("rest_seconds"),
+    ...timestamps,
+  },
+  (t) => [index("routine_exercises_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const routineExerciseTargets = pgTable(
+  "routine_exercise_targets",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    routineExerciseId: uuid("routine_exercise_id")
+      .notNull()
+      .references(() => routineExercises.id, { onDelete: "cascade" }),
+    variant: variant("variant").notNull().default("heavy"),
+    targetSets: integer("target_sets"),
+    targetReps: integer("target_reps"),
+    targetWeightKg: real("target_weight_kg"),
+    ...timestamps,
+  },
+  (t) => [index("routine_exercise_targets_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const workouts = pgTable(
+  "workouts",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    routineId: uuid("routine_id").references(() => routines.id, { onDelete: "set null" }),
+    variant: variant("variant"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [index("workouts_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const workoutExercises = pgTable(
+  "workout_exercises",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    workoutId: uuid("workout_id")
+      .notNull()
+      .references(() => workouts.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id),
+    position: integer("position").notNull(),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [index("workout_exercises_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const workoutSets = pgTable(
+  "workout_sets",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    workoutExerciseId: uuid("workout_exercise_id")
+      .notNull()
+      .references(() => workoutExercises.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    setType: setType("set_type").notNull().default("normal"),
+    weightKg: real("weight_kg"),
+    reps: integer("reps"),
+    durationSeconds: integer("duration_seconds"),
+    distanceM: real("distance_m"),
+    rpe: real("rpe"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("workout_sets_user_updated_idx").on(t.userId, t.updatedAt)],
+);
