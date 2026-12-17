@@ -2,3 +2,4 @@ export * from "./enums";
 export * from "./exercise";
 export * from "./auth";
 export * from "./workout";
+export * from "./routine";
