@@ -1,0 +1,153 @@
+import type { Exercise } from "@liftlog/shared";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { db } from "../data/db";
+import { SearchIcon } from "../icons";
+import { navigate } from "../router";
+import { ExerciseThumb } from "./ExerciseImage";
+import { EMPTY_FILTER, facets, filterExercises, titleCase, type LibraryFilter } from "./filter";
+
+const PAGE = 50;
+
+export function Library({ syncing, syncError }: { syncing: boolean; syncError: string | null }) {
+  const all = useLiveQuery(() => db.exercises.toArray(), []);
+  const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
+  const deferred = useDeferredValue(filter);
+  const [limit, setLimit] = useState(PAGE);
+
+  const options = useMemo(() => facets(all ?? []), [all]);
+  const results = useMemo(() => filterExercises(all ?? [], deferred), [all, deferred]);
+
+  // Grow the rendered list as the user scrolls (cheap stand-in for virtualization).
+  const sentinel = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setLimit((l) => l + PAGE);
+    }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [results]);
+
+  const update = (patch: Partial<LibraryFilter>) => {
+    setFilter((f) => ({ ...f, ...patch }));
+    setLimit(PAGE);
+  };
+
+  const empty = all !== undefined && all.length === 0;
+
+  return (
+    <main className="mx-auto max-w-md px-4 pb-28 pt-4">
+      <h1 className="mb-3 text-2xl font-bold">Exercises</h1>
+
+      <div className="sticky top-0 z-10 -mx-4 bg-bg px-4 pb-3 pt-1">
+        <label className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 text-muted focus-within:ring-2 focus-within:ring-accent">
+          <SearchIcon />
+          <span className="sr-only">Search exercises</span>
+          <input
+            type="search"
+            placeholder="Search exercise"
+            value={filter.query}
+            onChange={(e) => update({ query: e.target.value })}
+            className="w-full bg-transparent py-3 text-base text-white outline-none placeholder:text-muted"
+          />
+        </label>
+        <div className="mt-2 flex gap-2">
+          <FilterSelect
+            label="Muscle"
+            allLabel="All muscles"
+            value={filter.muscle}
+            options={options.muscles}
+            onChange={(muscle) => update({ muscle })}
+          />
+          <FilterSelect
+            label="Equipment"
+            allLabel="All equipment"
+            value={filter.equipment}
+            options={options.equipment}
+            onChange={(equipment) => update({ equipment })}
+          />
+        </div>
+      </div>
+
+      {empty && (
+        <p role="status" className="mt-8 text-center text-muted">
+          {syncError
+            ? `Couldn't load exercises: ${syncError}`
+            : syncing
+              ? "Loading the exercise library… The server may need a minute to wake up."
+              : "No exercises yet."}
+        </p>
+      )}
+
+      {!empty && all && (
+        <>
+          <p className="mb-2 text-sm text-muted" aria-live="polite">
+            {results.length} {results.length === 1 ? "exercise" : "exercises"}
+          </p>
+          <ul className="flex flex-col">
+            {results.slice(0, limit).map((e) => (
+              <ExerciseRow key={e.id} exercise={e} />
+            ))}
+            {results.length > limit && <li ref={sentinel} className="h-1" />}
+          </ul>
+          {results.length === 0 && (
+            <p className="mt-6 text-center text-muted">No exercises match. Try another search or filter.</p>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+function ExerciseRow({ exercise: e }: { exercise: Exercise }) {
+  return (
+    <li>
+      <button
+        onClick={() => navigate(`/exercises/${e.id}`)}
+        className="flex w-full items-center gap-3 border-b border-border/60 py-2.5 text-left active:bg-surface"
+      >
+        <ExerciseThumb path={e.imagePaths[0]} className="h-12 w-12 shrink-0" />
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{e.name}</span>
+          <span className="block truncate text-sm text-muted">
+            {titleCase(e.primaryMuscles.join(", ") || e.category)}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function FilterSelect(props: {
+  label: string;
+  allLabel: string;
+  value: string | null;
+  options: string[];
+  onChange: (v: string | null) => void;
+}) {
+  const active = props.value !== null;
+  return (
+    <label
+      className={`relative flex-1 rounded-full px-3 py-2 text-center text-sm font-medium ${active ? "bg-accent text-white" : "bg-surface-2 text-white"}`}
+    >
+      <span className="sr-only">{props.label}</span>
+      <span aria-hidden="true">{active ? titleCase(props.value!) : props.allLabel} ▾</span>
+      {/* Native select: iOS shows its own wheel picker. */}
+      <select
+        aria-label={props.label}
+        value={props.value ?? ""}
+        onChange={(e) => props.onChange(e.target.value || null)}
+        className="absolute inset-0 opacity-0"
+      >
+        <option value="">{props.allLabel}</option>
+        {props.options.map((o) => (
+          <option key={o} value={o}>
+            {titleCase(o)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

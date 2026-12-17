@@ -1,9 +1,58 @@
+import { useEffect, useState } from "react";
 import { authClient } from "./auth-client";
-import { Home } from "./Home";
+import { db } from "./data/db";
+import { syncExercises } from "./data/sync-exercises";
+import { ExerciseDetail } from "./library/ExerciseDetail";
+import { Library } from "./library/Library";
 import { Login } from "./Login";
+import { Profile } from "./Profile";
+import { usePath } from "./router";
+import { TabBar } from "./TabBar";
+import { Workout } from "./Workout";
 
 export function App() {
   const { data, isPending } = authClient.useSession();
   if (isPending) return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
-  return data ? <Home email={data.user.email} /> : <Login />;
+  return data ? <SignedIn email={data.user.email} /> : <Login />;
+}
+
+function SignedIn({ email }: { email: string }) {
+  const path = usePath();
+  const [syncing, setSyncing] = useState(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = () => {
+      setSyncing(true);
+      syncExercises(db)
+        .then(() => !cancelled && setSyncError(null))
+        .catch((e: unknown) => !cancelled && setSyncError(e instanceof Error ? e.message : String(e)))
+        .finally(() => !cancelled && setSyncing(false));
+    };
+    run();
+    // Retry when the phone comes back online (no polling).
+    window.addEventListener("online", run);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", run);
+    };
+  }, []);
+
+  const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
+
+  return (
+    <>
+      {detail ? (
+        <ExerciseDetail id={detail} />
+      ) : path.startsWith("/exercises") ? (
+        <Library syncing={syncing} syncError={syncError} />
+      ) : path.startsWith("/profile") ? (
+        <Profile email={email} />
+      ) : (
+        <Workout />
+      )}
+      <TabBar path={path} />
+    </>
+  );
 }
