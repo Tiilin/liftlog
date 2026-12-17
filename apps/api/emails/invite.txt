@@ -1,0 +1,9 @@
+You're invited to Liftlog
+
+{{{INVITER_NAME}}} invited you to Liftlog, a simple workout tracker.
+
+1. Open {{{APP_URL}}} on your phone.
+2. Enter {{{INVITEE_EMAIL}}} and tap "Email me a sign-in link".
+3. Share -> Add to Home Screen, then set up Face ID under Profile.
+
+Weren't expecting this? You can safely ignore this email.

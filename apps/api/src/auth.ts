@@ -10,7 +10,7 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { jwt } from "better-auth/plugins/jwt";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { createAccess } from "./access";
-import type { Mailer } from "./mailer";
+import { MAGIC_LINK_MINUTES, type Mailer } from "./mailer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyDb = PgDatabase<PgQueryResultHKT, any>;
@@ -75,7 +75,7 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
     },
     plugins: [
       magicLink({
-        expiresIn: 60 * 15,
+        expiresIn: MAGIC_LINK_MINUTES * 60,
         sendMagicLink: async ({ email, url }) => {
           // Silently skip non-invited emails: don't leak who is invited, don't send spam.
           if (!(await access.mayJoin(email))) return;

@@ -1,0 +1,7 @@
+Sign in to Liftlog
+
+Open this link to sign in as {{{USER_EMAIL_ADDRESS}}}:
+{{{SIGN_IN_URL}}}
+
+The link works once and expires in {{{EXPIRES_MINUTES}}} minutes.
+Didn't ask to sign in? You can safely ignore this email.
