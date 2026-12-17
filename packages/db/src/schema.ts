@@ -8,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES } from "@liftlog/shared";
@@ -281,3 +282,20 @@ export const workoutSets = pgTable(
   (t) => [index("workout_sets_user_updated_idx").on(t.userId, t.updatedAt), index("workout_sets_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 export * from "./oauth-schema";
+
+// ---------------------------------------------------------------------------
+// Invites: who may create an account (besides ALLOWED_EMAILS / ADMIN_EMAILS).
+// ---------------------------------------------------------------------------
+
+export const invites = pgTable(
+  "invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Stored lowercase. */
+    email: text("email").notNull(),
+    invitedBy: text("invited_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("invites_email_idx").on(t.email)],
+);

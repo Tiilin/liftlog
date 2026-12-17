@@ -7,3 +7,4 @@ export * from "./sync";
 export * from "./metrics";
 export * from "./connected-apps";
 export * from "./superset";
+export * from "./admin";
