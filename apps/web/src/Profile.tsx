@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { authClient } from "./auth-client";
 import { ConnectedApps } from "./ConnectedApps";
+import { InviteFriends } from "./InviteFriends";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setShowRpe, useShowRpe } from "./data/settings";
@@ -127,6 +128,7 @@ export function Profile({ email, userId }: { email: string; userId: string }) {
           ))}
         </select>
       </Card>
+      <InviteFriends />
       <ConnectedApps />
       <Button variant="secondary" onClick={() => authClient.signOut()}>Sign out</Button>
     </main>

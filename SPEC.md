@@ -125,6 +125,9 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 
 ## Auth flow
 
+- **Admins** (`ADMIN_EMAILS`, set in the Render dashboard) see *Invite friends* under Profile: invite by email (stored in `invites`, emailed via Resend when configured, otherwise a share text), see who joined, remove pending invites. Removing an invite never deletes an account
+- Who may sign up = `ADMIN_EMAILS` ∪ `ALLOWED_EMAILS` ∪ active invites
+
 - First sign-in: magic link to an allowlisted email (`ALLOWED_EMAILS`); non-invited emails get no mail and cannot create an account
 - After the first sign-in the app offers to set up a passkey (Face ID); later sign-ins use the passkey
 
