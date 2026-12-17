@@ -1,5 +1,6 @@
 # Render Blueprint. Both services in Frankfurt (same region as the Neon database).
 # Render adds the Blueprint suffix "-wag3" to service names, so hostnames include it.
+# Public domain: liftlog.lindb.se (custom domain on liftlog-web). Passkeys are bound to RP_ID.
 # The web app proxies /api/* to the API so auth cookies and passkeys are same-origin.
 services:
   - type: web
@@ -18,11 +19,11 @@ services:
       - key: BETTER_AUTH_SECRET
         generateValue: true
       - key: BETTER_AUTH_URL
-        value: https://liftlog-web-wag3.onrender.com
+        value: https://liftlog.lindb.se
       - key: WEB_ORIGIN
-        value: https://liftlog-web-wag3.onrender.com
+        value: https://liftlog.lindb.se
       - key: RP_ID
-        value: liftlog-web-wag3.onrender.com
+        value: liftlog.lindb.se
       - key: ALLOWED_EMAILS
         sync: false
       - key: RESEND_API_KEY
