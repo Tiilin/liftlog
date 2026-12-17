@@ -9,6 +9,7 @@ import { navigate } from "../router";
 import { Button } from "../ui";
 import { formatWorkoutDuration } from "../workout/format";
 import { formatSet } from "./format-set";
+import { ExerciseThumb } from "../library/ExerciseImage";
 
 export function WorkoutDetail({ id }: { id: string }) {
   const detail = useLiveQuery(async () => (await workoutDetail(db, id)) ?? null, [id]);
@@ -56,8 +57,9 @@ export function WorkoutDetail({ id }: { id: string }) {
         {exercises.map(({ we, exercise, sets }, i) => (
           <li key={we.id} className={`rounded-2xl bg-surface p-4 ${positions[i]?.group ? "border-l-4 border-violet-500" : ""}`}>
             {positions[i]?.first && <p className="text-xs font-semibold uppercase tracking-wide text-violet-400">Superset {positions[i]!.letter}</p>}
-            <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="text-left font-semibold text-accent">
-              {exercise?.name ?? "Exercise"}
+            <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="flex items-center gap-3 text-left">
+              <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-10 w-10" />
+              <span className="font-semibold text-accent">{exercise?.name ?? "Exercise"}</span>
             </button>
             {we.notes && <p className="mt-1 whitespace-pre-line text-sm text-amber-200/90">{we.notes}</p>}
             <ol className="mt-2 flex flex-col gap-1 text-sm">

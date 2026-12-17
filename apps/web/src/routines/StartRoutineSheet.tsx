@@ -4,6 +4,7 @@ import { useState } from "react";
 import { db } from "../data/db";
 import { lastVariant, startRoutineWorkout, type RoutineFull } from "../data/routines";
 import { formatKg } from "../workout/format";
+import { ExerciseThumb } from "../library/ExerciseImage";
 import { Button } from "../ui";
 
 /** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
@@ -74,8 +75,11 @@ export function StartRoutineSheet({
                 ? `${t.targetSets ?? "?"} × ${t.targetReps ?? "?"}${t.targetWeightKg != null ? ` · ${formatKg(t.targetWeightKg)} kg` : ""}`
                 : "";
             return (
-              <li key={e.re.id} className="flex justify-between gap-3 text-sm">
-                <span className="truncate">{names?.[i]?.name ?? "…"}</span>
+              <li key={e.re.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <ExerciseThumb path={names?.[i]?.imagePaths[0]} name={names?.[i]?.name} className="h-9 w-9" />
+                  <span className="truncate">{names?.[i]?.name ?? "…"}</span>
+                </span>
                 <span className="shrink-0 tabular-nums text-muted">{target}</span>
               </li>
             );

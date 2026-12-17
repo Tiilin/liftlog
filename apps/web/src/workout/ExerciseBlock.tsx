@@ -5,6 +5,7 @@ import { getRestSeconds, REST_CHOICES, setRestSeconds } from "../data/rest";
 import { previousForWorkout } from "../data/routines";
 import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
 import { NoteField } from "../ui";
+import { ExerciseThumb } from "../library/ExerciseImage";
 import { formatDuration } from "./format";
 import { navigate } from "../router";
 import { gridCols, SetRow } from "./SetRow";
@@ -53,8 +54,9 @@ export function ExerciseBlock({
         </p>
       )}
       <header className="mb-2 flex items-center justify-between gap-2">
-        <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="min-w-0 truncate text-left text-lg font-semibold text-accent">
-          {exercise?.name ?? "…"}
+        <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="flex min-w-0 items-center gap-3 text-left">
+          <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-11 w-11" />
+          <span className="min-w-0 truncate text-lg font-semibold text-accent">{exercise?.name ?? "…"}</span>
         </button>
         <label className="relative shrink-0 px-2 text-xl text-muted">
           <span aria-hidden="true">⋯</span>

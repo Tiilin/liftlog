@@ -45,7 +45,7 @@ export function ExercisePicker({ onCancel, onAdd }: { onCancel: () => void; onAd
                 onClick={() => toggle(e.id)}
                 className={`flex w-full items-center gap-3 border-b border-border/60 py-2.5 text-left ${order >= 0 ? "bg-accent/10" : ""}`}
               >
-                <ExerciseThumb path={e.imagePaths[0]} className="h-11 w-11 shrink-0" />
+                <ExerciseThumb path={e.imagePaths[0]} name={e.name} className="h-11 w-11" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{e.name}</span>
                   <span className="block truncate text-sm text-muted">{titleCase(e.primaryMuscles.join(", ") || e.category)}</span>

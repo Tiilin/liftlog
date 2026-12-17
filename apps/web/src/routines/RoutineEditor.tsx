@@ -8,6 +8,7 @@ import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
 import { Button, Card, NoteField } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
+import { ExerciseThumb } from "../library/ExerciseImage";
 import { formatKg, parseDecimal, parseInteger } from "../workout/format";
 
 const EMPTY: TargetDraft = { sets: 3, reps: 8, weightKg: null };
@@ -164,7 +165,10 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
             <div className={`rounded-2xl bg-surface p-3 ${sp.group ? "border-l-4 border-violet-500" : ""}`}>
             {sp.letter && sp.first && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-violet-400">Superset {sp.letter}</p>}
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate font-semibold">{names?.[i]?.name ?? "…"}</span>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <ExerciseThumb path={names?.[i]?.imagePaths[0]} name={names?.[i]?.name} className="h-10 w-10" />
+                <span className="min-w-0 truncate font-semibold">{names?.[i]?.name ?? "…"}</span>
+              </span>
               <span className="flex shrink-0 gap-1">
                 <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↑</button>
                 <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === draft.exercises.length - 1} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↓</button>

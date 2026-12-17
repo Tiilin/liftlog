@@ -108,7 +108,7 @@ function ExerciseRow({ exercise: e }: { exercise: Exercise }) {
         onClick={() => navigate(`/exercises/${e.id}`)}
         className="flex w-full items-center gap-3 border-b border-border/60 py-2.5 text-left active:bg-surface"
       >
-        <ExerciseThumb path={e.imagePaths[0]} className="h-12 w-12 shrink-0" />
+        <ExerciseThumb path={e.imagePaths[0]} name={e.name} className="h-12 w-12" />
         <span className="min-w-0">
           <span className="block truncate font-medium">{e.name}</span>
           <span className="block truncate text-sm text-muted">

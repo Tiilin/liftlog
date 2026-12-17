@@ -21,6 +21,10 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await page.getByLabel("Dumbbell Bench Press notes").fill("Total weight, one per hand");
   await page.getByRole("button", { name: "Superset Dumbbell Bench Press with next" }).click();
   await expect(page.getByText("Superset A")).toBeVisible();
+  // Each exercise shows a thumbnail (initials when it has no image).
+  const editorList = page.getByRole("list", { name: "Routine exercises" });
+  await expect(editorList.getByTestId("exercise-thumb")).toHaveCount(2);
+  await expect(editorList.getByTestId("exercise-thumb").first()).toHaveText("DB");
   await page.getByRole("button", { name: "Save" }).click();
 
   // Reopen: everything was saved.
@@ -33,6 +37,8 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   const squat = page.getByRole("region", { name: "Barbell Squat" });
   await expect(bench.getByLabel("Dumbbell Bench Press notes")).toHaveValue("Total weight, one per hand");
   await expect(bench).toContainText("Superset A");
+  await expect(bench.getByTestId("exercise-thumb")).toBeVisible();
+  await expect(squat.getByTestId("exercise-thumb")).toHaveText("BS");
   await expect(bench).toContainText("Rest after the last exercise in the superset");
 
   // Completing a set in the first exercise goes straight on – no rest timer.
