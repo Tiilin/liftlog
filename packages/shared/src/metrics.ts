@@ -1,4 +1,5 @@
-import { estimatedOneRepMax, type TrackingType, type WorkoutSet } from "@liftlog/shared";
+import type { TrackingType } from "./enums";
+import { estimatedOneRepMax, type WorkoutSet } from "./workout";
 
 /**
  * Progress metrics, all derived from logged sets (nothing stored – SPEC step 4).

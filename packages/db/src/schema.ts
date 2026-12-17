@@ -275,3 +275,4 @@ export const workoutSets = pgTable(
   },
   (t) => [index("workout_sets_user_updated_idx").on(t.userId, t.updatedAt), index("workout_sets_user_synced_idx").on(t.userId, t.syncedAt)],
 );
+export * from "./oauth-schema";

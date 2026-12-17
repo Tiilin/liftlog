@@ -15,6 +15,13 @@
       "when": 1797544294176,
       "tag": "0001_sync_cursor",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797545077918,
+      "tag": "0002_oauth_mcp",
+      "breakpoints": true
     }
   ]
 }
