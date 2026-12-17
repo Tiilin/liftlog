@@ -15,10 +15,27 @@ test("consent page explains access and returns to Claude on Allow", async ({ pag
   await page.goto(`/oauth/consent?${signedQuery}`);
   await expect(page.getByRole("heading", { name: "Connect Claude to Liftlog?" })).toBeVisible();
   await expect(page.getByText("See your workouts, routines, exercises and progress")).toBeVisible();
-  await expect(page.getByText("Create and change routines in Liftlog")).toBeVisible();
+  const write = page.getByRole("switch", { name: /create and change routines/ });
+  await expect(write).toBeChecked();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL("**/?connected=1");
-  expect(consentBody).toMatchObject({ accept: true, oauth_query: signedQuery });
+  expect(consentBody).toMatchObject({ accept: true, scope: "openid liftlog:read liftlog:write", oauth_query: signedQuery });
+});
+
+test("consent page can grant read-only access", async ({ page }) => {
+  const user = { id: "u1", email: "tim@example.com", name: "Tim" };
+  await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session: { id: "s", userId: "u1", expiresAt: "2027-01-01T00:00:00Z" }, user } }));
+  await page.route("**/api/auth/oauth2/public-client*", (r) => r.fulfill({ json: { client_id: "abc", client_name: "Claude" } }));
+  let consentBody: unknown;
+  await page.route("**/api/auth/oauth2/consent", async (r) => {
+    consentBody = r.request().postDataJSON();
+    await r.fulfill({ json: { redirect: true, url: "/?connected=1" } });
+  });
+  await page.goto(`/oauth/consent?${signedQuery}`);
+  await page.getByRole("switch", { name: /create and change routines/ }).click();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await page.waitForURL("**/?connected=1");
+  expect(consentBody).toMatchObject({ accept: true, scope: "openid liftlog:read" });
 });
 
 test("OAuth login page offers sign-in and continues authorization once signed in", async ({ page }) => {

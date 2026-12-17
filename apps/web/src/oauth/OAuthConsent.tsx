@@ -12,6 +12,8 @@ export function OAuthConsent() {
   const [clientName, setClientName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The user can grant read-only even when the app asks for write access too.
+  const [allowWrite, setAllowWrite] = useState(true);
 
   useEffect(() => {
     if (!clientId) return;
@@ -28,7 +30,11 @@ export function OAuthConsent() {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ accept, oauth_query: window.location.search.slice(1) }),
+      body: JSON.stringify({
+        accept,
+        scope: scopes.filter((s) => s !== "liftlog:write" || allowWrite).join(" "),
+        oauth_query: window.location.search.slice(1),
+      }),
     });
     const body: unknown = await res.json().catch(() => null);
     if (!res.ok || !followRedirect(body)) {
@@ -52,7 +58,7 @@ export function OAuthConsent() {
         <p className="mb-3 text-sm font-semibold">{name} will be able to:</p>
         <ul className="flex flex-col gap-2 text-sm">
           {scopes
-            .filter((s) => SCOPE_TEXT[s] && s !== "openid")
+            .filter((s) => SCOPE_TEXT[s] && s !== "openid" && s !== "liftlog:write")
             .map((s) => (
               <li key={s} className="flex gap-2">
                 <span aria-hidden="true" className={s === "liftlog:write" ? "text-amber-400" : "text-emerald-400"}>●</span>
@@ -60,7 +66,22 @@ export function OAuthConsent() {
               </li>
             ))}
         </ul>
-        {writes && <p className="mt-3 text-xs text-muted">It can't delete workouts. You can disconnect it at any time.</p>}
+        {writes && (
+          <label className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-4">
+            <span className="flex flex-col text-sm">
+              <span className="font-semibold">Also let {name} create and change routines</span>
+              <span className="text-xs text-muted">It can never delete workouts.</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={allowWrite}
+              onChange={(e) => setAllowWrite(e.target.checked)}
+              className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
+            />
+          </label>
+        )}
+        <p className="mt-3 text-xs text-muted">You can disconnect it at any time under Profile.</p>
       </Card>
       {error && <p role="alert" className="text-center text-sm text-red-400">{error}</p>}
       <Button disabled={busy} onClick={() => answer(true)}>Allow</Button>
