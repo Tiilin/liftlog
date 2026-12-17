@@ -1,4 +1,4 @@
-import { exerciseListResponseSchema, type Exercise } from "@liftlog/shared";
+import { exerciseListResponseSchema, meResponseSchema, type Exercise } from "@liftlog/shared";
 import { schema } from "@liftlog/db";
 import { and, gt, isNull, or, eq, max, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
@@ -8,12 +8,25 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { mcpResource, type AnyDb, type Auth } from "./auth";
 import { buildMcpServer } from "./mcp/server";
+import { createAccess, type Access } from "./access";
+import { createAdminRoutes } from "./admin";
 import { createConnectedAppsRoutes, hasConsent } from "./connected-apps";
+import type { Mailer } from "./mailer";
 import { createSyncRoutes } from "./sync";
 
-type Vars = { userId: string };
+type Vars = { userId: string; email: string; name: string };
 
-export function createApp(db: AnyDb, auth: Auth) {
+export interface AppOptions {
+  access?: Access;
+  mailer?: Mailer;
+  /** Public URL of the web app, used in invite emails. */
+  appUrl?: string;
+}
+
+export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
+  const access = opts.access ?? createAccess(db, {});
+  const mailer = opts.mailer ?? { async sendMagicLink() {} };
+  const appUrl = opts.appUrl ?? String(auth.options.baseURL);
   const app = new Hono<{ Variables: Vars }>().basePath("/api");
 
   app.get("/health", (c) => c.json({ ok: true }));
@@ -59,12 +72,21 @@ export function createApp(db: AnyDb, auth: Auth) {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!session) return c.json({ error: "unauthorized" }, 401);
     c.set("userId", session.user.id);
+    c.set("email", session.user.email);
+    c.set("name", session.user.name);
     await next();
   });
 
   app.get("/me", async (c) => {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    return c.json({ id: session!.user.id, email: session!.user.email, name: session!.user.name });
+    return c.json(
+      meResponseSchema.parse({
+        id: session!.user.id,
+        email: session!.user.email,
+        name: session!.user.name,
+        isAdmin: access.isAdmin(session!.user.email),
+      }),
+    );
   });
 
   /**
@@ -112,6 +134,7 @@ export function createApp(db: AnyDb, auth: Auth) {
 
   app.route("/sync", createSyncRoutes(db));
   app.route("/connected-apps", createConnectedAppsRoutes(db));
+  app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));
 
   // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.
   const root = new Hono();

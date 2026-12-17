@@ -2,7 +2,6 @@ import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
-import { isEmailAllowed, parseAllowlist } from "@liftlog/shared";
 import { schema } from "@liftlog/db";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
@@ -10,6 +9,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { jwt } from "better-auth/plugins/jwt";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { createAccess } from "./access";
 import type { Mailer } from "./mailer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,6 +21,7 @@ export interface AuthConfig {
   webOrigin: string;
   rpID: string;
   allowedEmails: string;
+  adminEmails?: string;
 }
 
 /** The MCP endpoint, as Claude sees it (same origin as the web app). */
@@ -28,7 +29,7 @@ export const mcpResource = (baseURL: string) => `${baseURL.replace(/\/$/, "")}/a
 export const MCP_SCOPES = ["openid", "profile", "email", "offline_access", "liftlog:read", "liftlog:write"];
 
 export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
-  const allowlist = parseAllowlist(config.allowedEmails);
+  const access = createAccess(db, config);
 
   return betterAuth({
     appName: "Liftlog",
@@ -65,7 +66,7 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
       user: {
         create: {
           before: async (user) => {
-            if (!isEmailAllowed(allowlist, user.email)) {
+            if (!(await access.mayJoin(user.email))) {
               throw new APIError("FORBIDDEN", { message: "This email is not invited to Liftlog" });
             }
           },
@@ -77,7 +78,7 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
         expiresIn: 60 * 15,
         sendMagicLink: async ({ email, url }) => {
           // Silently skip non-invited emails: don't leak who is invited, don't send spam.
-          if (!isEmailAllowed(allowlist, email)) return;
+          if (!(await access.mayJoin(email))) return;
           await mailer.sendMagicLink(email, url);
         },
       }),

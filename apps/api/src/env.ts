@@ -8,6 +8,8 @@ const envSchema = z.object({
   WEB_ORIGIN: z.url(),
   RP_ID: z.string().min(1),
   ALLOWED_EMAILS: z.string().default(""),
+  /** Comma-separated admin emails. Admins can invite friends. */
+  ADMIN_EMAILS: z.string().default(""),
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default("Liftlog <onboarding@resend.dev>"),
   PORT: z.coerce.number().default(8787),

@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { createDb, fetchLibraryRows, libraryExerciseCount, runMigrations, upsertLibraryExercises } from "@liftlog/db";
+import { createAccess } from "./access";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import { loadEnv } from "./env";
@@ -16,6 +17,9 @@ if ((await libraryExerciseCount(db)) === 0) {
   console.log(`Seeded ${n} library exercises`);
 }
 
+const mailer = createMailer(env.RESEND_API_KEY, env.MAIL_FROM);
+const access = createAccess(db, { allowedEmails: env.ALLOWED_EMAILS, adminEmails: env.ADMIN_EMAILS });
+
 const auth = createAuth(
   db,
   {
@@ -24,10 +28,11 @@ const auth = createAuth(
     webOrigin: env.WEB_ORIGIN,
     rpID: env.RP_ID,
     allowedEmails: env.ALLOWED_EMAILS,
+    adminEmails: env.ADMIN_EMAILS,
   },
-  createMailer(env.RESEND_API_KEY, env.MAIL_FROM),
+  mailer,
 );
 
-serve({ fetch: createApp(db, auth).fetch, port: env.PORT }, (info) => {
+serve({ fetch: createApp(db, auth, { access, mailer, appUrl: env.WEB_ORIGIN }).fetch, port: env.PORT }, (info) => {
   console.log(`Liftlog API listening on :${info.port}`);
 });

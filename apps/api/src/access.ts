@@ -1,0 +1,30 @@
+import { schema } from "@liftlog/db";
+import { isEmailAllowed, parseAllowlist } from "@liftlog/shared";
+import { and, eq, isNull } from "drizzle-orm";
+import type { AnyDb } from "./auth";
+
+/**
+ * Who may use Liftlog. Admins come from ADMIN_EMAILS, fixed invites from
+ * ALLOWED_EMAILS, and admins invite friends at runtime (invites table).
+ */
+export interface Access {
+  isAdmin(email: string): boolean;
+  mayJoin(email: string): Promise<boolean>;
+}
+
+export function createAccess(db: AnyDb, opts: { allowedEmails?: string; adminEmails?: string }): Access {
+  const admins = parseAllowlist(opts.adminEmails);
+  const fixed = parseAllowlist(opts.allowedEmails);
+  return {
+    isAdmin: (email) => isEmailAllowed(admins, email),
+    async mayJoin(email) {
+      if (isEmailAllowed(admins, email) || isEmailAllowed(fixed, email)) return true;
+      const [row] = await db
+        .select({ id: schema.invites.id })
+        .from(schema.invites)
+        .where(and(eq(schema.invites.email, email.trim().toLowerCase()), isNull(schema.invites.revokedAt)))
+        .limit(1);
+      return !!row;
+    },
+  };
+}

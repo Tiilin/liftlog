@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { MIGRATIONS_FOLDER, schema, upsertLibraryExercises } from "@liftlog/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { createAccess } from "../src/access";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth";
 import type { Mailer } from "../src/mailer";
@@ -9,16 +10,20 @@ import type { Mailer } from "../src/mailer";
 export const ORIGIN = "http://localhost:5173";
 export const SQUAT_ID = "11111111-1111-5111-8111-111111111111";
 
-export async function setup(allowedEmails = "tim@example.com, Friend@Example.com") {
+export async function setup(allowedEmails = "tim@example.com, Friend@Example.com", adminEmails = "") {
   const sent: { to: string; url: string }[] = [];
-  const mailer: Mailer = { async sendMagicLink(to, url) { sent.push({ to, url }); } };
+  const invitesSent: string[] = [];
+  const mailer: Mailer = {
+    async sendMagicLink(to, url) { sent.push({ to, url }); },
+    async sendInvite(to) { invitesSent.push(to); return true; },
+  };
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
   await upsertLibraryExercises(db, [
     { id: SQUAT_ID, slug: "Barbell_Squat", name: "Barbell Squat", category: "strength", equipment: "barbell", primaryMuscles: ["quadriceps"], imagePaths: ["Barbell_Squat/0.jpg"] },
   ]);
-  const auth = createAuth(db, { secret: "test-secret-test-secret-test-secret-123", baseURL: ORIGIN, webOrigin: ORIGIN, rpID: "localhost", allowedEmails }, mailer);
-  const app = createApp(db, auth);
+  const auth = createAuth(db, { secret: "test-secret-test-secret-test-secret-123", baseURL: ORIGIN, webOrigin: ORIGIN, rpID: "localhost", allowedEmails, adminEmails }, mailer);
+  const app = createApp(db, auth, { access: createAccess(db, { allowedEmails, adminEmails }), mailer, appUrl: ORIGIN });
 
   async function signIn(email: string): Promise<string | null> {
     const before = sent.length;
@@ -34,5 +39,5 @@ export async function setup(allowedEmails = "tim@example.com, Friend@Example.com
     const cookie = res.headers.get("set-cookie");
     return cookie ? cookie.split(";")[0]! : null;
   }
-  return { app, db, signIn };
+  return { app, db, signIn, invitesSent };
 }
