@@ -18,7 +18,7 @@ const RESOURCE = `${ORIGIN}/api/mcp`;
 
 const b64url = (b: Buffer) => b.toString("base64url");
 
-async function authorize(scope: string): Promise<string> {
+async function authorize(scope: string, grantedScope?: string): Promise<string> {
   const reg = await ctx.app.request("/api/auth/oauth2/register", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -48,7 +48,7 @@ async function authorize(scope: string): Promise<string> {
   const consent = await ctx.app.request("/api/auth/oauth2/consent", {
     method: "POST",
     headers: { cookie, "content-type": "application/json", origin: ORIGIN },
-    body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
+    body: JSON.stringify({ accept: true, ...(grantedScope ? { scope: grantedScope } : {}), oauth_query: consentUrl.search.slice(1) }),
   });
   const { url } = (await consent.json()) as { url: string };
   const code = new URL(url).searchParams.get("code")!;
@@ -90,6 +90,8 @@ describe("mcp", () => {
     const res = await ctx.app.request("/api/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toContain(`${ORIGIN}/.well-known/oauth-protected-resource/api/mcp`);
+    // Clients request exactly the challenged scopes, so both must be named.
+    expect(res.headers.get("www-authenticate")).toContain('scope="liftlog:read liftlog:write"');
     const meta = await ctx.app.request("/.well-known/oauth-protected-resource/api/mcp");
     expect(await meta.json()).toMatchObject({ resource: RESOURCE, authorization_servers: [`${ORIGIN}/api/auth`] });
   });
@@ -181,6 +183,13 @@ describe("mcp", () => {
     expect(raw).not.toContain("\n");
     expect(r.structuredContent).toBeUndefined();
     expect(raw.length).toBeLessThan(MAX_RESULT_BYTES);
+  });
+
+  it("the user can grant less than the app asked for", async () => {
+    const client = await connect(await authorize("openid liftlog:read liftlog:write", "openid liftlog:read"));
+    const tools = (await client.listTools()).tools.map((t) => t.name);
+    expect(tools).toContain("list_routines");
+    expect(tools).not.toContain("create_routine");
   });
 
   it("read-only consent gets no write tools", async () => {

@@ -48,7 +48,9 @@ export function createApp(db: AnyDb, auth: Auth) {
         },
       });
     },
-    { resource, requiredScopes: ["liftlog:read"] },
+    // Advertise both scopes in the 401 challenge: MCP clients (Claude) request exactly
+    // what the challenge names, and the user picks on the consent page.
+    { resource, requiredScopes: ["liftlog:read"], challengeScopes: ["liftlog:read", "liftlog:write"] },
   );
   app.all("/mcp", (c) => protectedMcp(c.req.raw));
 
