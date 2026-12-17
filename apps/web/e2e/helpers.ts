@@ -62,6 +62,7 @@ export function createSyncStore() {
 
 export async function signedIn(page: Page, syncStore = createSyncStore()) {
   await syncStore.install(page);
+  await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
   const user = { id: "u1", email: "tim@example.com", name: "Tim", emailVerified: true, createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   const session = { id: "s1", userId: "u1", token: "t", expiresAt: "2027-03-01T00:00:00Z", createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));

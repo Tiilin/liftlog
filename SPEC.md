@@ -137,3 +137,5 @@ Remote MCP server at `/api/mcp` (Streamable HTTP, stateless), so Claude can help
 - **Read tools:** `search_exercises`, `get_exercise`, `list_workouts`, `get_workout`, `get_exercise_progress` (same metrics as the app), `training_summary` (sets per muscle, frequency, volume, heavy vs light), `list_routines`
 - **Write tools:** `create_routine`, `update_routine` (heavy/light targets; light suggested from heavy when omitted). No delete tools
 - Reads use the synced server copy; writes stamp `synced_at`, so the phone picks them up on its next sync
+- **Bandwidth:** tool results are compact JSON sent once (no duplicate structured content), capped at ~48 kB; `list_workouts` returns at most 30 workouts (default 10)
+- **Disconnect:** Profile → Connected apps lists OAuth consents; Disconnect deletes the consent and revokes the app's tokens. Every MCP request checks the consent, so access stops immediately even for unexpired JWTs
