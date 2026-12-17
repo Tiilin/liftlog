@@ -124,6 +124,35 @@ describe("mcp", () => {
     expect(bad.isError).toBe(true);
   });
 
+  it("creates routines with notes and supersets that sync to the app", async () => {
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const created = text(
+      await client.callTool({
+        name: "create_routine",
+        arguments: {
+          name: "Supersets",
+          notes: "Warm up: row",
+          exercises: [
+            { exerciseId: SQUAT_ID, notes: "Pause at the bottom", supersetGroup: 4, restSeconds: 30, heavy: { sets: 3, reps: 8 } },
+            { exerciseId: SQUAT_ID, supersetGroup: 4, heavy: { sets: 3, reps: 8 } },
+            { exerciseId: SQUAT_ID, supersetGroup: 9, heavy: { sets: 1, reps: 1 } },
+          ],
+        },
+      }),
+    );
+    expect(created.notes).toBe("Warm up: row");
+    expect(created.exercises.map((e: { notes?: string; supersetGroup?: number }) => [e.notes ?? null, e.supersetGroup ?? null])).toEqual([
+      ["Pause at the bottom", 1],
+      [null, 1],
+      [null, null], // a single-exercise "superset" is dropped
+    ]);
+    expect(created.exercises[0].restSeconds).toBe(30);
+
+    const pull = syncPullResponseSchema.parse(await (await ctx.app.request("/api/sync/pull", { headers: { cookie } })).json());
+    const rows = pull.changes.routineExercises.filter((r) => r.routineId === created.routineId).sort((a, b) => a.position - b.position);
+    expect(rows.map((r) => [r.notes, r.supersetGroup])).toEqual([["Pause at the bottom", 1], [null, 1], [null, null]]);
+  });
+
   it("lists the connected app and disconnecting revokes access immediately", async () => {
     const token = await authorize("openid liftlog:read");
     const client = await connect(token);

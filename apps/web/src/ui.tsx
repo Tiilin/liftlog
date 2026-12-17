@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 export function Button({
   variant = "primary",
@@ -20,4 +20,56 @@ export function Button({
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-2xl bg-surface p-5 ${className}`}>{children}</div>;
+}
+
+/**
+ * Auto-growing note input (Hevy-style "Add notes here…").
+ * `onChange` fires on every keystroke (editor drafts); `onCommit` fires on blur
+ * with the final text (direct writes, e.g. during a workout).
+ */
+export function NoteField({
+  label,
+  value,
+  onChange,
+  onCommit,
+  placeholder = "Add notes here…",
+  className = "",
+}: {
+  label: string;
+  value: string;
+  onChange?: (v: string) => void;
+  onCommit?: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  const [text, setText] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  // Follow outside changes (e.g. sync) unless the user is typing.
+  if (!focused && text !== value) setText(value);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
+  return (
+    <textarea
+      ref={ref}
+      aria-label={label}
+      rows={1}
+      value={text}
+      placeholder={placeholder}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange?.(e.target.value);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        if (text !== value) onCommit?.(text);
+      }}
+      className={`w-full resize-none overflow-hidden rounded-lg bg-transparent px-1 py-1 text-sm text-amber-200/90 outline-none placeholder:text-muted/70 focus:bg-surface-2 focus:ring-2 focus:ring-accent ${className}`}
+    />
+  );
 }

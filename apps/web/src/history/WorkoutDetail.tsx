@@ -1,3 +1,4 @@
+import { supersetPositions } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { workoutDetail } from "../data/history";
@@ -24,6 +25,7 @@ export function WorkoutDetail({ id }: { id: string }) {
   const { workout, exercises } = detail;
   const volume = exercises.flatMap((e) => e.sets).reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
   const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
+  const positions = supersetPositions(exercises.map((e) => e.we.supersetGroup));
 
   async function remove() {
     if (!confirm("Delete this workout? This can't be undone.")) return;
@@ -51,11 +53,13 @@ export function WorkoutDetail({ id }: { id: string }) {
         ))}
       </dl>
       <ul className="mt-4 flex flex-col gap-3">
-        {exercises.map(({ we, exercise, sets }) => (
-          <li key={we.id} className="rounded-2xl bg-surface p-4">
+        {exercises.map(({ we, exercise, sets }, i) => (
+          <li key={we.id} className={`rounded-2xl bg-surface p-4 ${positions[i]?.group ? "border-l-4 border-violet-500" : ""}`}>
+            {positions[i]?.first && <p className="text-xs font-semibold uppercase tracking-wide text-violet-400">Superset {positions[i]!.letter}</p>}
             <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="text-left font-semibold text-accent">
               {exercise?.name ?? "Exercise"}
             </button>
+            {we.notes && <p className="mt-1 whitespace-pre-line text-sm text-amber-200/90">{we.notes}</p>}
             <ol className="mt-2 flex flex-col gap-1 text-sm">
               {sets.map((s, i) => (
                 <li key={s.id} className="flex gap-3">

@@ -27,6 +27,8 @@ export function SetRow(props: {
   previous: WorkoutSet | undefined;
   tracking: TrackingType;
   showRpe: boolean;
+  /** False for exercises inside a superset except the last: go straight to the next exercise. */
+  restAfter?: boolean;
 }) {
   const { set, previous, tracking, showRpe } = props;
   const done = set.completedAt !== null;
@@ -80,7 +82,7 @@ export function SetRow(props: {
         onClick={async () => {
           if (!done) unlockAudio(); // must run inside the tap for iOS
           await toggleSetComplete(db, set, previous);
-          if (!done) await startRest(db, props.workoutId, props.exerciseId);
+          if (!done && props.restAfter !== false) await startRest(db, props.workoutId, props.exerciseId);
         }}
         className={`flex h-9 w-9 items-center justify-center justify-self-end rounded-lg text-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
       >

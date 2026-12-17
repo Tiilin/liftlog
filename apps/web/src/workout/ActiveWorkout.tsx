@@ -1,4 +1,4 @@
-import type { Workout } from "@liftlog/shared";
+import { isLinkedToNext, supersetPositions, type Workout } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
@@ -19,6 +19,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
   const [picking, setPicking] = useState(false);
+  const positions = supersetPositions((exercises ?? []).map((x) => x.supersetGroup));
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -61,7 +62,19 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
         {exercises?.length === 0 && (
           <p className="py-6 text-center text-muted">Add your first exercise to get started.</p>
         )}
-        {exercises?.map((we) => <ExerciseBlock key={we.id} we={we} showRpe={showRpe} />)}
+        {routine?.notes && (
+          <p aria-label="Routine notes" className="whitespace-pre-line rounded-2xl bg-surface p-3 text-sm text-amber-200/90">{routine.notes}</p>
+        )}
+        {exercises?.map((we, i) => (
+          <ExerciseBlock
+            key={we.id}
+            we={we}
+            showRpe={showRpe}
+            superset={positions[i]}
+            linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)}
+            hasNext={i < exercises.length - 1}
+          />
+        ))}
         <Button onClick={() => setPicking(true)}>+ Add exercises</Button>
         <Button variant="ghost" onClick={discard} className="text-red-400">Discard workout</Button>
       </div>

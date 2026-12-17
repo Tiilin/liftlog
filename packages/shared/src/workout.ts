@@ -25,6 +25,7 @@ export const workoutExerciseSchema = z.object({
   exerciseId: z.uuid(),
   position: z.number().int(),
   notes: z.string().nullable(),
+  supersetGroup: z.number().int().positive().nullable().default(null),
   ...syncFields,
 });
 export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;

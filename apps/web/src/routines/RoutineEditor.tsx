@@ -1,4 +1,4 @@
-import { isoWeek, suggestLightTargets, type Alternation, type WeekParity } from "@liftlog/shared";
+import { isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, supersetPositions, toggleSupersetLink, type Alternation, type WeekParity } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
@@ -6,7 +6,7 @@ import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft,
 import { requestSync } from "../data/sync";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
-import { Button, Card } from "../ui";
+import { Button, Card, NoteField } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { formatKg, parseDecimal, parseInteger } from "../workout/format";
 
@@ -20,7 +20,7 @@ export function RoutineEditor({ id, userId }: { id: string | null; userId: strin
   }
   const initial: RoutineDraft = loaded
     ? toDraft(loaded)
-    : { name: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] };
+    : { name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] };
   return <Editor key={id ?? "new"} initial={initial} userId={userId} />;
 }
 
@@ -48,8 +48,16 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
       const j = i + dir;
       if (j < 0 || j >= ex.length) return d;
       [ex[i], ex[j]] = [ex[j]!, ex[i]!];
-      return { ...d, exercises: ex };
+      return { ...d, exercises: withGroups(ex, normalizeSupersets(ex.map((e) => e.supersetGroup))) };
     });
+  const remove = (i: number) =>
+    setDraft((d) => {
+      const ex = d.exercises.filter((_, j) => j !== i);
+      return { ...d, exercises: withGroups(ex, normalizeSupersets(ex.map((e) => e.supersetGroup))) };
+    });
+  const toggleLink = (i: number) =>
+    setDraft((d) => ({ ...d, exercises: withGroups(d.exercises, toggleSupersetLink(d.exercises.map((e) => e.supersetGroup), i)) }));
+  const positions = supersetPositions(draft.exercises.map((e) => e.supersetGroup));
 
   const enableVariants = (on: boolean) =>
     setDraft((d) => ({
@@ -67,7 +75,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
     back();
   }
 
-  async function remove() {
+  async function removeRoutine() {
     if (!draft.id || !confirm("Delete this routine? Past workouts are kept.")) return;
     await deleteRoutine(db, draft.id);
     requestSync();
@@ -95,6 +103,8 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
           className="rounded-xl bg-surface-2 px-4 py-3 text-lg font-semibold outline-none focus:ring-2 focus:ring-accent"
         />
       </label>
+
+      <NoteField label="Routine notes" value={draft.notes} onChange={(notes) => set({ notes })} placeholder="Routine notes (warm-up, setup…)" />
 
       <Card className="flex flex-col gap-3">
         <label className="flex items-center justify-between gap-4">
@@ -144,15 +154,21 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
         )}
       </Card>
 
-      <ul className="flex flex-col gap-3" aria-label="Routine exercises">
-        {draft.exercises.map((e, i) => (
-          <li key={e.id ?? `${e.exerciseId}-${i}`} className="rounded-2xl bg-surface p-3">
+      <ul className="flex flex-col" aria-label="Routine exercises">
+        {draft.exercises.map((e, i) => {
+          const sp = positions[i]!;
+          const linked = isLinkedToNext(draft.exercises.map((x) => x.supersetGroup), i);
+          const name = names?.[i]?.name ?? "exercise";
+          return (
+          <li key={e.id ?? `${e.exerciseId}-${i}`} className="flex flex-col">
+            <div className={`rounded-2xl bg-surface p-3 ${sp.group ? "border-l-4 border-violet-500" : ""}`}>
+            {sp.letter && sp.first && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-violet-400">Superset {sp.letter}</p>}
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="min-w-0 truncate font-semibold">{names?.[i]?.name ?? "…"}</span>
               <span className="flex shrink-0 gap-1">
                 <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↑</button>
                 <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === draft.exercises.length - 1} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↓</button>
-                <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => setDraft((d) => ({ ...d, exercises: d.exercises.filter((_, j) => j !== i) }))} className="rounded-lg bg-surface-2 px-2.5 py-1 text-red-400">✕</button>
+                <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => remove(i)} className="rounded-lg bg-surface-2 px-2.5 py-1 text-red-400">✕</button>
               </span>
             </div>
             <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />
@@ -164,12 +180,26 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
                 </button>
               </>
             )}
+            <NoteField label={`${name} notes`} value={e.notes} onChange={(notes) => setExercise(i, { notes })} className="mt-2" />
+            </div>
+            {i < draft.exercises.length - 1 && (
+              <button
+                onClick={() => toggleLink(i)}
+                aria-pressed={linked}
+                aria-label={linked ? `Unlink ${name} from superset` : `Superset ${name} with next`}
+                className={`mx-auto my-1 rounded-full px-3 py-1 text-xs font-semibold ${linked ? "bg-violet-500/20 text-violet-300" : "text-muted"}`}
+              >
+                {linked ? "⛓ Superset" : "+ Superset with next"}
+              </button>
+            )}
+            {i === draft.exercises.length - 1 && <div className="h-3" />}
           </li>
-        ))}
+          );
+        })}
       </ul>
 
       <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>
-      {draft.id && <Button variant="ghost" onClick={remove} className="text-red-400">Delete routine</Button>}
+      {draft.id && <Button variant="ghost" onClick={removeRoutine} className="text-red-400">Delete routine</Button>}
 
       {picking && (
         <ExercisePicker
@@ -180,7 +210,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
               ...d,
               exercises: [
                 ...d.exercises,
-                ...ids.map((exerciseId) => ({ exerciseId, heavy: { ...EMPTY }, light: suggestLightTargets(EMPTY), lightAuto: true })),
+                ...ids.map((exerciseId) => ({ exerciseId, notes: "", supersetGroup: null, heavy: { ...EMPTY }, light: suggestLightTargets(EMPTY), lightAuto: true })),
               ],
             }));
           }}
@@ -188,6 +218,10 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
       )}
     </main>
   );
+}
+
+function withGroups<T extends { supersetGroup: number | null }>(ex: T[], groups: (number | null)[]): T[] {
+  return ex.map((e, i) => (e.supersetGroup === groups[i] ? e : { ...e, supersetGroup: groups[i] ?? null }));
 }
 
 function TargetRow({ label, value, onChange }: { label: string; value: TargetDraft; onChange: (v: TargetDraft) => void }) {

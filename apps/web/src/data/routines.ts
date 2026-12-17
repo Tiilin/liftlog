@@ -1,4 +1,5 @@
 import {
+  normalizeSupersets,
   suggestVariant,
   type Alternation,
   type Routine,
@@ -26,11 +27,21 @@ export interface TargetDraft {
 export interface RoutineDraft {
   id?: string;
   name: string;
+  notes: string;
   variantsEnabled: boolean;
   alternation: Alternation;
   heavyWeekParity: WeekParity;
   /** lightAuto: editor-only flag – light targets follow heavy until edited by hand. */
-  exercises: { id?: string; exerciseId: string; heavy: TargetDraft; light: TargetDraft; lightAuto?: boolean }[];
+  exercises: {
+    id?: string;
+    exerciseId: string;
+    notes: string;
+    /** Consecutive exercises with the same number form a superset. */
+    supersetGroup: number | null;
+    heavy: TargetDraft;
+    light: TargetDraft;
+    lightAuto?: boolean;
+  }[];
 }
 
 export interface RoutineFull {
@@ -69,10 +80,18 @@ export function toDraft(full: RoutineFull): RoutineDraft {
   return {
     id: full.routine.id,
     name: full.routine.name,
+    notes: full.routine.notes ?? "",
     variantsEnabled: full.routine.variantsEnabled,
     alternation: full.routine.alternation,
     heavyWeekParity: full.routine.heavyWeekParity,
-    exercises: full.exercises.map((e) => ({ id: e.re.id, exerciseId: e.re.exerciseId, heavy: t(e.targets.heavy), light: t(e.targets.light) })),
+    exercises: full.exercises.map((e) => ({
+      id: e.re.id,
+      exerciseId: e.re.exerciseId,
+      notes: e.re.notes ?? "",
+      supersetGroup: e.re.supersetGroup ?? null,
+      heavy: t(e.targets.heavy),
+      light: t(e.targets.light),
+    })),
   };
 }
 
@@ -80,13 +99,15 @@ export function toDraft(full: RoutineFull): RoutineDraft {
 export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineDraft, clock: Clock = () => new Date()): Promise<string> {
   const now = clock().toISOString();
   const routineId = draft.id ?? uuid();
+  const groups = normalizeSupersets(draft.exercises.map((e) => e.supersetGroup));
+  const text = (v: string | null | undefined) => v?.trim() || null;
   await db.transaction("rw", db.routines, db.routineExercises, db.routineExerciseTargets, async () => {
     const existing = await db.routines.get(routineId);
     await db.routines.put({
       id: routineId,
       userId,
       name: draft.name.trim() || "Routine",
-      notes: existing?.notes ?? null,
+      notes: text(draft.notes),
       variantsEnabled: draft.variantsEnabled,
       alternation: draft.alternation,
       heavyWeekParity: draft.heavyWeekParity,
@@ -107,6 +128,8 @@ export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineD
         exerciseId: e.exerciseId,
         position,
         restSeconds: prev?.restSeconds ?? null,
+        notes: text(e.notes),
+        supersetGroup: groups[position] ?? null,
         createdAt: prev?.createdAt ?? now,
         updatedAt: now,
         deletedAt: null,
@@ -253,7 +276,9 @@ export async function startRoutineWorkout(
         workoutId: workout.id,
         exerciseId: re.exerciseId,
         position,
-        notes: null,
+        // Carry the routine's exercise note and superset into the session.
+        notes: re.notes ?? null,
+        supersetGroup: re.supersetGroup ?? null,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,

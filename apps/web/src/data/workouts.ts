@@ -1,4 +1,4 @@
-import type { SetType, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import { toggleSupersetLink, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 
 /**
@@ -90,6 +90,7 @@ export async function addExercises(
         exerciseId,
         position: position++,
         notes: null,
+        supersetGroup: null,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -158,6 +159,25 @@ export async function removeExercise(db: LiftlogDB, workoutExerciseId: string, c
     await db.workoutExercises.update(workoutExerciseId, { deletedAt: now, updatedAt: now });
     const sets = await listSets(db, workoutExerciseId);
     await Promise.all(sets.map((s) => db.workoutSets.update(s.id, { deletedAt: now, updatedAt: now })));
+  });
+}
+
+export async function updateExerciseNotes(db: LiftlogDB, workoutExerciseId: string, notes: string, clock: Clock = () => new Date()) {
+  await db.workoutExercises.update(workoutExerciseId, { notes: notes.trim() || null, updatedAt: iso(clock) });
+}
+
+/** Link (or unlink) a workout exercise with the next one in a superset. */
+export async function toggleWorkoutSuperset(db: LiftlogDB, workoutExerciseId: string, clock: Clock = () => new Date()) {
+  const now = iso(clock);
+  await db.transaction("rw", db.workoutExercises, async () => {
+    const we = await db.workoutExercises.get(workoutExerciseId);
+    if (!we) return;
+    const all = await listWorkoutExercises(db, we.workoutId);
+    const i = all.findIndex((x) => x.id === workoutExerciseId);
+    const next = toggleSupersetLink(all.map((x) => x.supersetGroup), i);
+    for (const [k, x] of all.entries()) {
+      if ((x.supersetGroup ?? null) !== next[k]) await db.workoutExercises.update(x.id, { supersetGroup: next[k] ?? null, updatedAt: now });
+    }
   });
 }
 

@@ -57,10 +57,10 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - `users` – id, email, display_name
 - `exercises` – id, slug, name, primary_muscles[], secondary_muscles[], equipment, category, level, force, mechanic, instructions[], image_paths[], is_custom, owner_id (null for library exercises)
 - `routines` – id, user_id, name, notes, variants_enabled (bool), alternation (`weekly` – by ISO week parity | `per_session` – alternate each time the routine is run | `manual`), heavy_week_parity (`even` | `odd`, for `weekly`)
-- `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds
+- `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds, notes, superset_group
 - `routine_exercise_targets` – id, routine_exercise_id, variant (`heavy` | `light`; routines without variants use `heavy` only), target_sets, target_reps, target_weight_kg
 - `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes
-- `workout_exercises` – id, workout_id, exercise_id, position, notes
+- `workout_exercises` – id, workout_id, exercise_id, position, notes, superset_group
 - `workout_sets` – id, workout_exercise_id, position, set_type (`normal` | `warmup` | `dropset` | `failure`), weight_kg, reps, duration_seconds, distance_m, rpe (optional, 1–10, half steps), completed_at
 - Each exercise has a `tracking_type` that decides which set fields are shown: `weight_reps` (default), `reps_only`, `duration` (e.g. plank), `distance_duration` (e.g. rowing)
 
@@ -100,13 +100,14 @@ All user-owned tables have `user_id` from day one, including child tables (routi
    - **Alternation:** weekly (ISO week parity), per session, or manual. Start screen shows the suggested variant (e.g. "Week 51 · Light") with a one-tap switch
    - **Prefill per variant:** when starting a light session, prefill from the last *light* session of that routine (fall back to targets), never from a heavy one
    - History charts can filter by variant
+   - **Notes:** routine notes and per-exercise notes; exercise notes are copied into the workout and can be edited there without changing the routine
+   - **Supersets:** consecutive exercises with the same `superset_group` (routine or workout) are a superset, shown as A, B, C…; the rest timer only starts after the last exercise in the superset. Linked in the routine editor or from the exercise menu during a workout
 6. **Offline sync** – Dexie ↔ API sync per design above
 
 ## Later ideas
 
 - Different exercises per variant (e.g. squat on heavy, leg press on light) – MVP assumes the same exercises in both variants
 - PR detection and celebration animation
-- Supersets
 - Plate calculator
 - CSV export
 - Body weight tracking

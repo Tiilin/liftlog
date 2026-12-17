@@ -1,14 +1,27 @@
-import type { WorkoutExercise } from "@liftlog/shared";
+import type { SupersetPosition, WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { getRestSeconds, REST_CHOICES, setRestSeconds } from "../data/rest";
 import { previousForWorkout } from "../data/routines";
-import { addSet, listSets, removeExercise } from "../data/workouts";
+import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
+import { NoteField } from "../ui";
 import { formatDuration } from "./format";
 import { navigate } from "../router";
 import { gridCols, SetRow } from "./SetRow";
 
-export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: boolean }) {
+export function ExerciseBlock({
+  we,
+  showRpe,
+  superset,
+  linkedToNext = false,
+  hasNext = false,
+}: {
+  we: WorkoutExercise;
+  showRpe: boolean;
+  superset?: SupersetPosition;
+  linkedToNext?: boolean;
+  hasNext?: boolean;
+}) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
   const previous = useLiveQuery(async () => {
@@ -32,7 +45,13 @@ export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: b
   const labels = sets.map((s) => (s.setType === "warmup" ? "W" : String(++n)));
 
   return (
-    <section aria-label={exercise?.name ?? "Exercise"} className="rounded-2xl bg-surface p-3">
+    <section aria-label={exercise?.name ?? "Exercise"} className={`rounded-2xl bg-surface p-3 ${superset?.group ? "border-l-4 border-violet-500" : ""}`}>
+      {superset?.letter && (
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-violet-400">
+          Superset {superset.letter}
+          {!superset.last && <span className="ml-1 font-normal normal-case text-muted">· next exercise, no rest</span>}
+        </p>
+      )}
       <header className="mb-2 flex items-center justify-between gap-2">
         <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="min-w-0 truncate text-left text-lg font-semibold text-accent">
           {exercise?.name ?? "…"}
@@ -45,6 +64,7 @@ export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: b
             onChange={(e) => {
               const v = e.target.value;
               if (v === "remove") void removeExercise(db, we.id);
+              else if (v === "superset") void toggleWorkoutSuperset(db, we.id);
               else if (v.startsWith("rest:")) void setRestSeconds(db, we.exerciseId, Number(v.slice(5)));
             }}
             className="absolute inset-0 opacity-0"
@@ -57,11 +77,15 @@ export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: b
                 </option>
               ))}
             </optgroup>
+            {hasNext && <option value="superset">{linkedToNext ? "Unlink superset with next" : "Superset with next"}</option>}
             <option value="remove">Remove exercise</option>
           </select>
         </label>
       </header>
-      <p className="-mt-1 mb-2 text-xs text-muted">{rest === 0 ? "Rest timer off" : rest ? `Rest ${formatDuration(rest)}` : ""}</p>
+      <NoteField label={`${exercise?.name ?? "Exercise"} notes`} value={we.notes ?? ""} onCommit={(v) => void updateExerciseNotes(db, we.id, v)} className="-mt-1 mb-1" />
+      <p className="mb-2 text-xs text-muted">
+        {superset?.group && !superset.last ? "Rest after the last exercise in the superset" : rest === 0 ? "Rest timer off" : rest ? `Rest ${formatDuration(rest)}` : ""}
+      </p>
 
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">
         <div role="row" className="grid gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
@@ -71,7 +95,7 @@ export function ExerciseBlock({ we, showRpe }: { we: WorkoutExercise; showRpe: b
           <span className="text-right">✓</span>
         </div>
         {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} />
+          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} />
         ))}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">

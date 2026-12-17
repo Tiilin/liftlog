@@ -4,6 +4,7 @@ import {
   metricsFor,
   suggestLightTargets,
   WEEK_PARITIES,
+  normalizeSupersets,
   type TrackingType,
   type WorkoutSet,
 } from "@liftlog/shared";
@@ -177,6 +178,8 @@ export async function getWorkout(db: AnyDb, userId: string, workoutId: string) {
     exercises: w.exercises.map((e) => ({
       exerciseId: e.we.exerciseId,
       name: e.name,
+      ...(e.we.notes ? { notes: e.we.notes } : {}),
+      ...(e.we.supersetGroup ? { supersetGroup: e.we.supersetGroup } : {}),
       sets: e.sets.map((s) => ({
         setType: s.setType,
         weightKg: s.weightKg,
@@ -290,6 +293,7 @@ export async function listRoutines(db: AnyDb, userId: string) {
   return rs.map((r) => ({
     routineId: r.id,
     name: r.name,
+    notes: r.notes,
     variantsEnabled: r.variantsEnabled,
     alternation: r.alternation,
     heavyWeekParity: r.heavyWeekParity,
@@ -298,6 +302,10 @@ export async function listRoutines(db: AnyDb, userId: string) {
       .map((x) => ({
         exerciseId: x.re.exerciseId,
         name: x.name,
+        // Omitted when empty to keep results compact.
+        ...(x.re.notes ? { notes: x.re.notes } : {}),
+        ...(x.re.supersetGroup ? { supersetGroup: x.re.supersetGroup } : {}),
+        ...(x.re.restSeconds != null ? { restSeconds: x.re.restSeconds } : {}),
         heavy: target(x.re.id, "heavy"),
         light: r.variantsEnabled ? target(x.re.id, "light") : null,
       })),
@@ -312,6 +320,7 @@ const targetInput = z.object({
 
 export const routineInput = z.object({
   name: z.string().min(1).max(80),
+  notes: z.string().max(2000).nullable().optional().describe("Routine-level notes, e.g. warm-up"),
   variantsEnabled: z.boolean().default(false).describe("Separate heavy and light targets, alternating between them"),
   alternation: z.enum(ALTERNATIONS).default("weekly").describe("weekly = by ISO week, per_session = every other session, manual"),
   heavyWeekParity: z.enum(WEEK_PARITIES).default("even").describe("For weekly alternation: heavy in even or odd ISO weeks"),
@@ -319,6 +328,16 @@ export const routineInput = z.object({
     .array(
       z.object({
         exerciseId: z.uuid().describe("From search_exercises"),
+        notes: z.string().max(2000).nullable().optional().describe("Note shown on this exercise during the workout (form cues, setup, rep range)"),
+        supersetGroup: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .nullable()
+          .optional()
+          .describe("Give consecutive exercises the same number to make them a superset (done back to back, rest after the last)"),
+        restSeconds: z.number().int().min(0).max(600).nullable().optional().describe("Planned rest between sets"),
         heavy: targetInput.describe("Targets for heavy days (or the only targets when variants are off)"),
         light: targetInput.optional().describe("Light-day targets; suggested from heavy (≈75 % weight, more reps) if omitted"),
       }),
@@ -345,7 +364,7 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
       if (!existing) throw new Error("Routine not found");
       await tx
         .update(routines)
-        .set({ name: input.name, variantsEnabled: input.variantsEnabled, alternation: input.alternation, heavyWeekParity: input.heavyWeekParity, updatedAt: now, syncedAt: now })
+        .set({ name: input.name, notes: input.notes?.trim() || null, variantsEnabled: input.variantsEnabled, alternation: input.alternation, heavyWeekParity: input.heavyWeekParity, updatedAt: now, syncedAt: now })
         .where(eq(routines.id, routineId));
       // Replace the exercise list: soft-delete the old rows so devices drop them.
       const old = await tx.select({ id: routineExercises.id }).from(routineExercises).where(and(eq(routineExercises.routineId, routineId), isNull(routineExercises.deletedAt)));
@@ -361,7 +380,7 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
         id,
         userId,
         name: input.name,
-        notes: null,
+        notes: input.notes?.trim() || null,
         variantsEnabled: input.variantsEnabled,
         alternation: input.alternation,
         heavyWeekParity: input.heavyWeekParity,
@@ -370,9 +389,22 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
         syncedAt: now,
       });
     }
+    const groups = normalizeSupersets(input.exercises.map((e) => e.supersetGroup));
     for (const [position, e] of input.exercises.entries()) {
       const reId = crypto.randomUUID();
-      await tx.insert(routineExercises).values({ id: reId, userId, routineId: id, exerciseId: e.exerciseId, position, restSeconds: null, createdAt: now, updatedAt: now, syncedAt: now });
+      await tx.insert(routineExercises).values({
+        id: reId,
+        userId,
+        routineId: id,
+        exerciseId: e.exerciseId,
+        position,
+        restSeconds: e.restSeconds ?? null,
+        notes: e.notes?.trim() || null,
+        supersetGroup: groups[position] ?? null,
+        createdAt: now,
+        updatedAt: now,
+        syncedAt: now,
+      });
       const heavy = { sets: e.heavy.sets, reps: e.heavy.reps, weightKg: e.heavy.weightKg ?? null };
       const rows: { variant: "heavy" | "light"; t: typeof heavy }[] = [{ variant: "heavy", t: heavy }];
       if (input.variantsEnabled) {

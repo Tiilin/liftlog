@@ -24,7 +24,7 @@ function workoutChanges(updatedAt: string, weightKg: number): SyncChanges {
   return {
     ...empty(),
     workouts: [{ id: W, routineId: null, variant: null, startedAt: "2026-12-17T10:00:00.000Z", finishedAt: "2026-12-17T11:00:00.000Z", notes: null, ...ts }],
-    workoutExercises: [{ id: WE, workoutId: W, exerciseId: SQUAT_ID, position: 0, notes: null, ...ts }],
+    workoutExercises: [{ id: WE, workoutId: W, exerciseId: SQUAT_ID, position: 0, notes: null, supersetGroup: null, ...ts }],
     workoutSets: [{ id: S1, workoutExerciseId: WE, position: 0, setType: "normal", weightKg, reps: 5, durationSeconds: null, distanceM: null, rpe: null, completedAt: "2026-12-17T10:10:00.000Z", ...ts }],
   };
 }
@@ -61,6 +61,25 @@ describe("sync", () => {
     const later = await pull(tim, first.cursor);
     expect(later.changes.workoutSets.map((s) => s.weightKg)).toEqual([105]);
     expect(later.more).toBe(false);
+  });
+
+  it("round-trips exercise notes and supersets, and accepts clients without them", async () => {
+    const R = "bbbbbbbb-0000-4000-8000-000000000001";
+    const RE = "bbbbbbbb-0000-4000-8000-000000000002";
+    const ts = { userId: "x", createdAt: "2026-12-17T10:00:00.000Z", updatedAt: "2026-12-17T10:00:00.000Z", deletedAt: null };
+    const routine = { id: R, name: "Arms", notes: "Warm up", variantsEnabled: false, alternation: "weekly" as const, heavyWeekParity: "even" as const, ...ts };
+    await push(tim, { ...empty(), routines: [routine], routineExercises: [{ id: RE, routineId: R, exerciseId: SQUAT_ID, position: 0, restSeconds: 30, notes: "Elbows on bench", supersetGroup: 1, ...ts }] });
+    const got = (await pull(tim)).changes.routineExercises.find((r) => r.id === RE);
+    expect(got).toMatchObject({ notes: "Elbows on bench", supersetGroup: 1 });
+
+    // A client from before this feature omits the fields; the push is still valid.
+    const old = { id: RE, routineId: R, exerciseId: SQUAT_ID, position: 0, restSeconds: 30, ...ts, updatedAt: "2026-12-17T11:00:00.000Z" };
+    const res = await ctx.app.request("/api/sync/push", {
+      method: "POST",
+      headers: { cookie: tim, "content-type": "application/json" },
+      body: JSON.stringify({ changes: { routineExercises: [old] } }),
+    });
+    expect(res.status).toBe(200);
   });
 
   it("never leaks or overwrites another user's rows", async () => {

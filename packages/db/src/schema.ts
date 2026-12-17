@@ -187,6 +187,9 @@ export const routineExercises = pgTable(
       .references(() => exercises.id),
     position: integer("position").notNull(),
     restSeconds: integer("rest_seconds"),
+    notes: text("notes"),
+    /** Consecutive exercises with the same group number form a superset. */
+    supersetGroup: integer("superset_group"),
     ...timestamps,
     ...synced,
   },
@@ -246,6 +249,8 @@ export const workoutExercises = pgTable(
       .references(() => exercises.id),
     position: integer("position").notNull(),
     notes: text("notes"),
+    /** Consecutive exercises with the same group number form a superset. */
+    supersetGroup: integer("superset_group"),
     ...timestamps,
     ...synced,
   },

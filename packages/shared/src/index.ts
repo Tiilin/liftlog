@@ -6,3 +6,4 @@ export * from "./routine";
 export * from "./sync";
 export * from "./metrics";
 export * from "./connected-apps";
+export * from "./superset";
