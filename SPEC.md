@@ -52,7 +52,7 @@ SPEC.md
 
 ## Data model
 
-All user-owned tables have `user_id` from day one, even before auth exists. All IDs are UUIDs **generated on the client**. All mutable tables have `created_at`, `updated_at`, `deleted_at` (soft delete) to support sync.
+All user-owned tables have `user_id` from day one, including child tables (routine exercises, targets, workout exercises, sets) so sync can filter every table by user directly. All IDs are UUIDs **generated on the client**. All mutable tables have `created_at`, `updated_at`, `deleted_at` (soft delete) to support sync.
 
 - `users` – id, email, display_name
 - `exercises` – id, slug, name, primary_muscles[], secondary_muscles[], equipment, category, level, force, mechanic, instructions[], image_paths[], is_custom, owner_id (null for library exercises)
@@ -118,3 +118,11 @@ All user-owned tables have `user_id` from day one, even before auth exists. All 
 - `DATABASE_URL` points to Neon; migration to Render Postgres later = `pg_dump`/`pg_restore` + env var change
 - API cold start (~1 min after 15 min idle) is acceptable because logging is local-first
 - Set a bandwidth alert in the Render dashboard
+- The static site rewrites `/api/*` to the API service, so the browser only ever talks to one origin. This keeps auth cookies first-party (Safari blocks cross-site cookies) and lets passkeys use the web origin
+- Render's free plan has no pre-deploy step, so the API runs Drizzle migrations and seeds the exercise library (if empty) on boot; both are idempotent
+- Library exercise IDs are UUIDv5 of the free-exercise-db id, so they are stable across re-seeds
+
+## Auth flow
+
+- First sign-in: magic link to an allowlisted email (`ALLOWED_EMAILS`); non-invited emails get no mail and cannot create an account
+- After the first sign-in the app offers to set up a passkey (Face ID); later sign-ins use the passkey
