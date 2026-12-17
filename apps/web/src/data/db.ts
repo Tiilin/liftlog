@@ -1,4 +1,4 @@
-import type { Exercise, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import type { Exercise, Routine, RoutineExercise, RoutineExerciseTarget, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import Dexie, { type EntityTable } from "dexie";
 
 export interface MetaRow {
@@ -12,6 +12,9 @@ export class LiftlogDB extends Dexie {
   workouts!: EntityTable<Workout, "id">;
   workoutExercises!: EntityTable<WorkoutExercise, "id">;
   workoutSets!: EntityTable<WorkoutSet, "id">;
+  routines!: EntityTable<Routine, "id">;
+  routineExercises!: EntityTable<RoutineExercise, "id">;
+  routineExerciseTargets!: EntityTable<RoutineExerciseTarget, "id">;
 
   constructor(name = "liftlog") {
     super(name);
@@ -23,6 +26,12 @@ export class LiftlogDB extends Dexie {
       workouts: "id, userId, startedAt, updatedAt",
       workoutExercises: "id, workoutId, exerciseId, updatedAt",
       workoutSets: "id, workoutExerciseId, updatedAt",
+    });
+    this.version(3).stores({
+      workouts: "id, userId, routineId, startedAt, updatedAt",
+      routines: "id, userId, updatedAt",
+      routineExercises: "id, routineId, exerciseId, updatedAt",
+      routineExerciseTargets: "id, routineExerciseId, updatedAt",
     });
   }
 }
