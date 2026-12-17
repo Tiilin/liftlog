@@ -1,0 +1,116 @@
+import "fake-indexeddb/auto";
+import { SYNC_TABLES, type SyncChanges } from "@liftlog/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { LiftlogDB } from "./db";
+import { pendingCount, pull, push, syncNow, type FetchLike } from "./sync";
+import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
+
+const U = "u1";
+const SQUAT = "00000000-0000-5000-8000-000000000001";
+
+/** In-memory server with the same semantics as the API: LWW on updatedAt, cursor by server time. */
+function fakeServer() {
+  const rows = new Map<string, { table: string; row: { id: string; updatedAt: string }; syncedAt: number }>();
+  let clock = 1_000;
+  const fetchFn: FetchLike = async (input, init) => {
+    const url = new URL(input, "http://x");
+    if (url.pathname === "/api/sync/push") {
+      const { changes } = JSON.parse(String(init!.body)) as { changes: SyncChanges };
+      let applied = 0;
+      for (const table of SYNC_TABLES) {
+        for (const row of changes[table] as { id: string; updatedAt: string }[]) {
+          const cur = rows.get(row.id);
+          if (cur && cur.row.updatedAt >= row.updatedAt) continue;
+          rows.set(row.id, { table, row: { ...row, userId: U } as never, syncedAt: ++clock });
+          applied++;
+        }
+      }
+      return Response.json({ applied, skipped: 0 });
+    }
+    const since = url.searchParams.get("since");
+    const sinceN = since ? Date.parse(since) : 0;
+    const changes = Object.fromEntries(SYNC_TABLES.map((t) => [t, [] as unknown[]]));
+    for (const r of rows.values()) if (r.syncedAt > sinceN) changes[r.table]!.push(r.row);
+    return Response.json({ changes, cursor: new Date(clock).toISOString(), more: false });
+  };
+  return { fetchFn, rows };
+}
+
+let phone: LiftlogDB;
+let laptop: LiftlogDB;
+let t = Date.parse("2026-12-17T10:00:00Z");
+const clock = () => new Date((t += 1000));
+
+beforeEach(async () => {
+  phone = new LiftlogDB(`phone-${crypto.randomUUID()}`);
+  laptop = new LiftlogDB(`laptop-${crypto.randomUUID()}`);
+  await Promise.all([phone.open(), laptop.open()]);
+});
+
+async function logOnPhone(kg: number) {
+  const w = await startWorkout(phone, U, clock);
+  await addExercises(phone, w, [SQUAT], clock);
+  const [we] = await listWorkoutExercises(phone, w.id);
+  const [s] = await listSets(phone, we!.id);
+  await updateSet(phone, s!.id, { weightKg: kg, reps: 5 }, clock);
+  await toggleSetComplete(phone, s!, undefined, clock);
+  await finishWorkout(phone, w.id, clock);
+  return { w, setId: s!.id };
+}
+
+describe("sync", () => {
+  it("marks local writes dirty, pushes them and clears the flag", async () => {
+    const server = fakeServer();
+    await logOnPhone(100);
+    expect(await pendingCount(phone, U)).toBe(3);
+    expect(await push(phone, U, server.fetchFn)).toBe(3);
+    expect(await pendingCount(phone, U)).toBe(0);
+    expect(server.rows.size).toBe(3);
+    // Nothing is sent twice.
+    expect(await push(phone, U, server.fetchFn)).toBe(0);
+  });
+
+  it("pulls onto a second device without marking rows dirty", async () => {
+    const server = fakeServer();
+    const { setId } = await logOnPhone(100);
+    await syncNow(phone, U, server.fetchFn);
+    await syncNow(laptop, U, server.fetchFn);
+    expect((await laptop.workoutSets.get(setId))?.weightKg).toBe(100);
+    expect(await pendingCount(laptop, U)).toBe(0);
+  });
+
+  it("resolves conflicts by last write and keeps unpushed newer local edits", async () => {
+    const server = fakeServer();
+    const { setId } = await logOnPhone(100);
+    await syncNow(phone, U, server.fetchFn);
+    await syncNow(laptop, U, server.fetchFn);
+
+    // Laptop edits first, phone edits later: phone's edit wins everywhere.
+    await updateSet(laptop, setId, { weightKg: 101 }, clock);
+    await updateSet(phone, setId, { weightKg: 102.5 }, clock);
+    await syncNow(laptop, U, server.fetchFn);
+    await syncNow(phone, U, server.fetchFn);
+    await syncNow(laptop, U, server.fetchFn);
+    expect((await laptop.workoutSets.get(setId))?.weightKg).toBe(102.5);
+    expect((await phone.workoutSets.get(setId))?.weightKg).toBe(102.5);
+  });
+
+  it("only pushes rows that belong to the signed-in user", async () => {
+    const server = fakeServer();
+    const w = await startWorkout(phone, "someone-else", clock);
+    expect(await push(phone, U, server.fetchFn)).toBe(0);
+    expect(await pendingCount(phone, "someone-else")).toBe(1);
+    void w;
+  });
+
+  it("records errors instead of throwing", async () => {
+    await logOnPhone(100);
+    await syncNow(phone, U, async () => new Response("down", { status: 503 }));
+    expect((await phone.meta.get("sync.lastError"))?.value).toContain("503");
+    expect(await pendingCount(phone, U)).toBe(3);
+    const server = fakeServer();
+    await syncNow(phone, U, server.fetchFn);
+    expect(await phone.meta.get("sync.lastError")).toBeUndefined();
+    void pull;
+  });
+});

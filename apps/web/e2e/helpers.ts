@@ -27,7 +27,41 @@ const exercises = [
   { ...ex(4, "Plank", "abdominals", null), trackingType: "duration" },
 ];
 
-export async function signedIn(page: Page) {
+const SYNC_TABLES = ["routines", "routineExercises", "routineExerciseTargets", "workouts", "workoutExercises", "workoutSets"];
+
+/** In-memory stand-in for the sync API (same semantics: LWW on updatedAt, server cursor). Share one between pages to simulate two devices. */
+export function createSyncStore() {
+  const rows = new Map<string, { table: string; row: { id: string; updatedAt: string }; syncedAt: number }>();
+  let clock = Date.parse("2026-01-01T00:00:00Z");
+  return {
+    rows,
+    async install(page: Page) {
+      await page.route("**/api/sync/push", async (route) => {
+        const { changes } = route.request().postDataJSON() as { changes: Record<string, { id: string; updatedAt: string }[]> };
+        let applied = 0;
+        for (const table of SYNC_TABLES) {
+          for (const row of changes[table] ?? []) {
+            const cur = rows.get(row.id);
+            if (cur && cur.row.updatedAt >= row.updatedAt) continue;
+            rows.set(row.id, { table, row: { ...row, userId: "u1" } as typeof row, syncedAt: ++clock });
+            applied++;
+          }
+        }
+        await route.fulfill({ json: { applied, skipped: 0 } });
+      });
+      await page.route("**/api/sync/pull*", async (route) => {
+        const since = new URL(route.request().url()).searchParams.get("since");
+        const sinceN = since ? Date.parse(since) : 0;
+        const changes: Record<string, unknown[]> = Object.fromEntries(SYNC_TABLES.map((t) => [t, []]));
+        for (const r of rows.values()) if (r.syncedAt > sinceN) changes[r.table]!.push(r.row);
+        await route.fulfill({ json: { changes, cursor: new Date(clock).toISOString(), more: false } });
+      });
+    },
+  };
+}
+
+export async function signedIn(page: Page, syncStore = createSyncStore()) {
+  await syncStore.install(page);
   const user = { id: "u1", email: "tim@example.com", name: "Tim", emailVerified: true, createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   const session = { id: "s1", userId: "u1", token: "t", expiresAt: "2027-03-01T00:00:00Z", createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));

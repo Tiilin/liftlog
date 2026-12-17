@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { workoutDetail } from "../data/history";
+import { requestSync } from "../data/sync";
 import { discardWorkout } from "../data/workouts";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
@@ -27,6 +28,7 @@ export function WorkoutDetail({ id }: { id: string }) {
   async function remove() {
     if (!confirm("Delete this workout? This can't be undone.")) return;
     await discardWorkout(db, workout.id);
+    requestSync();
     back();
   }
 

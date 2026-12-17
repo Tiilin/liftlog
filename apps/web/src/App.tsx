@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { syncExercises } from "./data/sync-exercises";
+import { setSyncRequester, syncNow } from "./data/sync";
 import { HistoryTab } from "./history/HistoryTab";
 import { WorkoutDetail } from "./history/WorkoutDetail";
 import { ExerciseDetail } from "./library/ExerciseDetail";
@@ -27,21 +28,37 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
 
   useEffect(() => {
     let cancelled = false;
+    let lastSync = 0;
+    const syncData = () => {
+      lastSync = Date.now();
+      void syncNow(db, userId);
+    };
     const run = () => {
       setSyncing(true);
       syncExercises(db)
         .then(() => !cancelled && setSyncError(null))
         .catch((e: unknown) => !cancelled && setSyncError(e instanceof Error ? e.message : String(e)))
         .finally(() => !cancelled && setSyncing(false));
+      syncData();
     };
+    // Resuming the app counts as "app start", at most every 5 minutes. No polling.
+    const onVisible = () => document.visibilityState === "visible" && Date.now() - lastSync > 5 * 60_000 && syncData();
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    setSyncRequester(() => {
+      clearTimeout(debounce);
+      debounce = setTimeout(syncData, 1500);
+    });
     run();
-    // Retry when the phone comes back online (no polling).
     window.addEventListener("online", run);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      clearTimeout(debounce);
+      setSyncRequester(null);
       window.removeEventListener("online", run);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [userId]);
 
   const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
   const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
@@ -60,7 +77,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
       ) : path.startsWith("/exercises") ? (
         <Library syncing={syncing} syncError={syncError} />
       ) : path.startsWith("/profile") ? (
-        <Profile email={email} />
+        <Profile email={email} userId={userId} />
       ) : (
         <Workout userId={userId} />
       )}

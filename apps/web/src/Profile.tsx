@@ -3,16 +3,19 @@ import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setShowRpe, useShowRpe } from "./data/settings";
+import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDuration } from "./workout/format";
 import { Button, Card } from "./ui";
 
-export function Profile({ email }: { email: string }) {
+export function Profile({ email, userId }: { email: string; userId: string }) {
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
   const hasPasskey = (passkeys.data?.length ?? 0) > 0;
   const showRpe = useShowRpe();
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
+  const sync = useLiveQuery(async () => ({ ...(await getSyncStatus(db)), pending: await pendingCount(db, userId) }), [userId]);
+  const [syncing, setSyncing] = useState(false);
 
   async function addPasskey() {
     const res = await authClient.passkey.addPasskey({ name: "iPhone" });
@@ -41,6 +44,31 @@ export function Profile({ email }: { email: string }) {
           {message && <p role="status" className="text-sm text-muted">{message}</p>}
         </Card>
       )}
+      <Card className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col" role="status" aria-label="Sync status">
+          <span className="font-semibold">Sync</span>
+          <span className="text-sm text-muted">
+            {sync?.lastError
+              ? `Not synced: ${sync.lastError}`
+              : sync?.pending
+                ? `${sync.pending} ${sync.pending === 1 ? "change" : "changes"} waiting to sync`
+                : sync?.lastSyncedAt
+                  ? `Up to date · ${new Date(sync.lastSyncedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`
+                  : "Not synced yet"}
+          </span>
+        </div>
+        <button
+          disabled={syncing}
+          onClick={async () => {
+            setSyncing(true);
+            await syncNow(db, userId);
+            setSyncing(false);
+          }}
+          className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold disabled:opacity-50"
+        >
+          {syncing ? "Syncing…" : "Sync now"}
+        </button>
+      </Card>
       <Card className="flex items-center justify-between gap-4">
         <label htmlFor="rpe" className="flex flex-col">
           <span className="font-semibold">Track RPE</span>

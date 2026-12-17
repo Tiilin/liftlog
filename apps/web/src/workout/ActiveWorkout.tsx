@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
+import { requestSync } from "../data/sync";
 import { useShowRpe } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { VariantBadge } from "../routines/VariantBadge";
@@ -30,6 +31,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
     if (incomplete > 0 && !confirm(`${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed. Finish anyway?`)) return;
     await clearTimer(db);
     const saved = await finishWorkout(db, workout.id);
+    requestSync();
     if (!saved) alert("Nothing was logged, so the workout was discarded.");
   }
 
@@ -37,6 +39,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
     if (!confirm("Discard this workout? Everything logged in it will be removed.")) return;
     await clearTimer(db);
     await discardWorkout(db, workout.id);
+    requestSync();
   }
 
   return (

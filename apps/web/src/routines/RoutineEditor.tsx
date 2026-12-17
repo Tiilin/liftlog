@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
 import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
+import { requestSync } from "../data/sync";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
 import { Button, Card } from "../ui";
@@ -62,12 +63,14 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
 
   async function save() {
     await saveRoutine(db, userId, { ...draft, name: draft.name.trim() || "My routine" });
+    requestSync();
     back();
   }
 
   async function remove() {
     if (!draft.id || !confirm("Delete this routine? Past workouts are kept.")) return;
     await deleteRoutine(db, draft.id);
+    requestSync();
     navigate("/", { replace: true });
   }
 

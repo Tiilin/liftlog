@@ -1,5 +1,6 @@
 import type { Exercise, Routine, RoutineExercise, RoutineExerciseTarget, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import Dexie, { type EntityTable } from "dexie";
+import { installSyncHooks } from "./sync";
 
 export interface MetaRow {
   key: string;
@@ -33,6 +34,14 @@ export class LiftlogDB extends Dexie {
       routineExercises: "id, routineId, exerciseId, updatedAt",
       routineExerciseTargets: "id, routineExerciseId, updatedAt",
     });
+    // v4: sync dirty-tracking. Everything logged before sync existed must be pushed once.
+    this.version(4).upgrade(async (tx) => {
+      for (const name of ["routines", "routineExercises", "routineExerciseTargets", "workouts", "workoutExercises", "workoutSets"]) {
+        await tx.table(name).toCollection().modify({ _dirty: 1 });
+      }
+    });
+    // Mark local writes for sync (see sync.ts).
+    installSyncHooks(this);
   }
 }
 
