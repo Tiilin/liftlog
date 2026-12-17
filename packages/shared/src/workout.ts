@@ -1,0 +1,52 @@
+import { z } from "zod";
+import { SET_TYPES, VARIANTS } from "./enums";
+
+const syncFields = {
+  userId: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  deletedAt: z.iso.datetime().nullable(),
+};
+
+export const workoutSchema = z.object({
+  id: z.uuid(),
+  routineId: z.uuid().nullable(),
+  variant: z.enum(VARIANTS).nullable(),
+  startedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime().nullable(),
+  notes: z.string().nullable(),
+  ...syncFields,
+});
+export type Workout = z.infer<typeof workoutSchema>;
+
+export const workoutExerciseSchema = z.object({
+  id: z.uuid(),
+  workoutId: z.uuid(),
+  exerciseId: z.uuid(),
+  position: z.number().int(),
+  notes: z.string().nullable(),
+  ...syncFields,
+});
+export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;
+
+export const workoutSetSchema = z.object({
+  id: z.uuid(),
+  workoutExerciseId: z.uuid(),
+  position: z.number().int(),
+  setType: z.enum(SET_TYPES),
+  weightKg: z.number().nonnegative().nullable(),
+  reps: z.number().int().nonnegative().nullable(),
+  durationSeconds: z.number().int().nonnegative().nullable(),
+  distanceM: z.number().nonnegative().nullable(),
+  rpe: z.number().min(1).max(10).nullable(),
+  completedAt: z.iso.datetime().nullable(),
+  ...syncFields,
+});
+export type WorkoutSet = z.infer<typeof workoutSetSchema>;
+
+/** Epley estimated one-rep max. Returns null when not computable. */
+export function estimatedOneRepMax(weightKg: number | null, reps: number | null): number | null {
+  if (weightKg == null || reps == null || reps <= 0) return null;
+  if (reps === 1) return weightKg;
+  return weightKg * (1 + reps / 30);
+}

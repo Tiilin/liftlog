@@ -29,3 +29,14 @@ describe("exerciseImageUrl", () => {
     );
   });
 });
+
+import { estimatedOneRepMax } from "../src";
+
+describe("estimatedOneRepMax", () => {
+  it("uses Epley and handles edge cases", () => {
+    expect(estimatedOneRepMax(100, 5)).toBeCloseTo(116.67, 1);
+    expect(estimatedOneRepMax(100, 1)).toBe(100);
+    expect(estimatedOneRepMax(null, 5)).toBeNull();
+    expect(estimatedOneRepMax(100, 0)).toBeNull();
+  });
+});
