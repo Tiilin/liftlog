@@ -50,7 +50,7 @@ export const searchExercisesInput = z.object({
   query: z.string().optional().describe("Words in the exercise name, e.g. 'bench press' or 'romanian'"),
   muscle: z.string().optional().describe("Primary muscle, e.g. chest, quadriceps, hamstrings, lats, shoulders"),
   equipment: z.string().optional().describe("e.g. barbell, dumbbell, cable, machine, body only, kettlebells"),
-  limit: z.number().int().min(1).max(50).default(20),
+  limit: z.number().int().min(1).max(30).default(15),
 });
 
 export async function searchExercises(db: AnyDb, userId: string, input: z.infer<typeof searchExercisesInput>) {
@@ -149,7 +149,7 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
 const volumeOf = (sets: SetRow[]) =>
   sets.reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
 
-export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(100).default(20) });
+export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(30).default(10).describe("Max workouts to return (newest first)") });
 
 export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typeof listWorkoutsInput>) {
   const ws = await loadWorkouts(db, userId, input);

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { syncPullResponseSchema } from "@liftlog/shared";
+import { connectedAppsResponseSchema, syncPullResponseSchema } from "@liftlog/shared";
+import { MAX_RESULT_BYTES } from "../src/mcp/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ORIGIN, setup, SQUAT_ID } from "./helpers";
 
@@ -66,7 +67,7 @@ async function authorize(scope: string): Promise<string> {
 async function connect(token: string) {
   const client = new Client({ name: "test", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL(RESOURCE), {
-    fetch: (input, init) => {
+    fetch: async (input, init) => {
       const u = new URL(String(input instanceof Request ? input.url : input));
       const headers = new Headers(init?.headers);
       headers.set("authorization", `Bearer ${token}`);
@@ -121,6 +122,36 @@ describe("mcp", () => {
 
     const bad = await client.callTool({ name: "create_routine", arguments: { name: "x", exercises: [{ exerciseId: "00000000-0000-4000-8000-000000000000", heavy: { sets: 1, reps: 1 } }] } });
     expect(bad.isError).toBe(true);
+  });
+
+  it("lists the connected app and disconnecting revokes access immediately", async () => {
+    const token = await authorize("openid liftlog:read");
+    const client = await connect(token);
+    expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+
+    const list = connectedAppsResponseSchema.parse(await (await ctx.app.request("/api/connected-apps", { headers: { cookie } })).json());
+    expect(list.apps.map((a) => a.name)).toContain("Test MCP client");
+
+    for (const a of list.apps) await ctx.app.request(`/api/connected-apps/${encodeURIComponent(a.clientId)}`, { method: "DELETE", headers: { cookie } });
+    const after = connectedAppsResponseSchema.parse(await (await ctx.app.request("/api/connected-apps", { headers: { cookie } })).json());
+    expect(after.apps).toEqual([]);
+
+    // The still-unexpired JWT is refused.
+    const res = await ctx.app.request("/api/mcp", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("keeps tool results compact and within the size cap", async () => {
+    const client = await connect(await authorize("openid liftlog:read"));
+    const r = await client.callTool({ name: "search_exercises", arguments: { query: "squat" } });
+    const raw = (r.content as { text: string }[])[0]!.text;
+    expect(raw).not.toContain("\n");
+    expect(r.structuredContent).toBeUndefined();
+    expect(raw.length).toBeLessThan(MAX_RESULT_BYTES);
   });
 
   it("read-only consent gets no write tools", async () => {

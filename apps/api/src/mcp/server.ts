@@ -23,11 +23,18 @@ Routines can have heavy and light variants that alternate (weekly by ISO week, o
 workouts started from such a routine are tagged heavy or light.
 New or changed routines appear in the user's app the next time it syncs (on app start or when coming online).`;
 
-const ok = (data: unknown) => ({
-  content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
-  structuredContent: { result: data } as Record<string, unknown>,
-});
+/** Keeps each tool response small (Render bills outbound bandwidth). */
+export const MAX_RESULT_BYTES = 48_000;
+
 const fail = (message: string) => ({ content: [{ type: "text" as const, text: message }], isError: true });
+const ok = (data: unknown) => {
+  // Compact JSON, sent once (no duplicate structuredContent).
+  const text = JSON.stringify(data);
+  if (text.length > MAX_RESULT_BYTES) {
+    return fail(`Result too large (${Math.round(text.length / 1000)} kB). Narrow the date range or lower the limit and try again.`);
+  }
+  return { content: [{ type: "text" as const, text }] };
+};
 
 /** One MCP server instance per request, bound to the authenticated user. */
 export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly string[]) {

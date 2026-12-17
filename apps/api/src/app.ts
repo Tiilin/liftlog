@@ -8,6 +8,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { mcpResource, type AnyDb, type Auth } from "./auth";
 import { buildMcpServer } from "./mcp/server";
+import { createConnectedAppsRoutes, hasConsent } from "./connected-apps";
 import { createSyncRoutes } from "./sync";
 
 type Vars = { userId: string };
@@ -26,15 +27,27 @@ export function createApp(db: AnyDb, auth: Auth) {
   );
   const protectedMcp = requireMcpAuth(
     auth,
-    (req, claims) =>
-      mcpHandler.fetch(req, {
+    async (req, claims) => {
+      const clientId = String(claims.azp ?? claims.client_id ?? "");
+      // Disconnected in the app → refuse at once, even if the JWT has not expired.
+      if (!claims.sub || !(await hasConsent(db, claims.sub, clientId))) {
+        return new Response(JSON.stringify({ error: "invalid_token", error_description: "Access was revoked" }), {
+          status: 401,
+          headers: {
+            "content-type": "application/json",
+            "www-authenticate": `Bearer error="invalid_token", resource_metadata="${new URL(resource).origin}/.well-known/oauth-protected-resource/api/mcp"`,
+          },
+        });
+      }
+      return mcpHandler.fetch(req, {
         authInfo: {
           token: "",
-          clientId: String(claims.azp ?? claims.client_id ?? ""),
+          clientId,
           scopes: String(claims.scope ?? "").split(" ").filter(Boolean),
           extra: { userId: claims.sub },
         },
-      }),
+      });
+    },
     { resource, requiredScopes: ["liftlog:read"] },
   );
   app.all("/mcp", (c) => protectedMcp(c.req.raw));
@@ -96,6 +109,7 @@ export function createApp(db: AnyDb, auth: Auth) {
   });
 
   app.route("/sync", createSyncRoutes(db));
+  app.route("/connected-apps", createConnectedAppsRoutes(db));
 
   // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.
   const root = new Hono();
