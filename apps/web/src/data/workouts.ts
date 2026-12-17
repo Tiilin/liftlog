@@ -1,0 +1,272 @@
+import type { SetType, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import type { LiftlogDB } from "./db";
+
+/**
+ * Local workout operations. Everything is written to IndexedDB first; the sync
+ * layer (SPEC step 6) pushes rows with updatedAt newer than the last push.
+ * Deletes are soft (deletedAt) so they can be synced.
+ */
+
+type Clock = () => Date;
+const iso = (clock: Clock) => clock().toISOString();
+const uuid = () => crypto.randomUUID();
+
+const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
+
+export async function getActiveWorkout(db: LiftlogDB, userId: string): Promise<Workout | null> {
+  const rows = await db.workouts.where("userId").equals(userId).filter((w) => alive(w) && w.finishedAt === null).toArray();
+  rows.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  return rows[0] ?? null;
+}
+
+export async function startWorkout(db: LiftlogDB, userId: string, clock: Clock = () => new Date()): Promise<Workout> {
+  const existing = await getActiveWorkout(db, userId);
+  if (existing) return existing;
+  const now = iso(clock);
+  const workout: Workout = {
+    id: uuid(),
+    userId,
+    routineId: null,
+    variant: null,
+    startedAt: now,
+    finishedAt: null,
+    notes: null,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+  await db.workouts.add(workout);
+  return workout;
+}
+
+export async function listWorkoutExercises(db: LiftlogDB, workoutId: string): Promise<WorkoutExercise[]> {
+  const rows = await db.workoutExercises.where("workoutId").equals(workoutId).filter(alive).toArray();
+  return rows.sort((a, b) => a.position - b.position);
+}
+
+export async function listSets(db: LiftlogDB, workoutExerciseId: string): Promise<WorkoutSet[]> {
+  const rows = await db.workoutSets.where("workoutExerciseId").equals(workoutExerciseId).filter(alive).toArray();
+  return rows.sort((a, b) => a.position - b.position);
+}
+
+function newSet(userId: string, workoutExerciseId: string, position: number, now: string, from?: Partial<WorkoutSet>): WorkoutSet {
+  return {
+    id: uuid(),
+    userId,
+    workoutExerciseId,
+    position,
+    setType: from?.setType ?? "normal",
+    weightKg: null,
+    reps: null,
+    durationSeconds: null,
+    distanceM: null,
+    rpe: null,
+    completedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+}
+
+/**
+ * Add exercises to a workout. Each gets as many empty sets as it had last time
+ * (min 1), keeping set types, so the "previous" column lines up.
+ */
+export async function addExercises(
+  db: LiftlogDB,
+  workout: Workout,
+  exerciseIds: string[],
+  clock: Clock = () => new Date(),
+): Promise<void> {
+  const now = iso(clock);
+  await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
+    const current = await listWorkoutExercises(db, workout.id);
+    let position = current.length ? Math.max(...current.map((c) => c.position)) + 1 : 0;
+    for (const exerciseId of exerciseIds) {
+      const we: WorkoutExercise = {
+        id: uuid(),
+        userId: workout.userId,
+        workoutId: workout.id,
+        exerciseId,
+        position: position++,
+        notes: null,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      };
+      await db.workoutExercises.add(we);
+      const previous = await getPreviousSets(db, workout.userId, exerciseId, workout.id);
+      const template = previous.length ? previous : [undefined];
+      await db.workoutSets.bulkAdd(template.map((p, i) => newSet(workout.userId, we.id, i, now, p)));
+    }
+    await touchWorkout(db, workout.id, now);
+  });
+}
+
+export async function addSet(db: LiftlogDB, workoutExercise: WorkoutExercise, clock: Clock = () => new Date()) {
+  const now = iso(clock);
+  const sets = await listSets(db, workoutExercise.id);
+  const position = sets.length ? Math.max(...sets.map((s) => s.position)) + 1 : 0;
+  await db.workoutSets.add(newSet(workoutExercise.userId, workoutExercise.id, position, now));
+}
+
+export type SetPatch = Partial<Pick<WorkoutSet, "setType" | "weightKg" | "reps" | "durationSeconds" | "distanceM" | "rpe" | "completedAt">>;
+
+export async function updateSet(db: LiftlogDB, setId: string, patch: SetPatch, clock: Clock = () => new Date()) {
+  await db.workoutSets.update(setId, { ...patch, updatedAt: iso(clock) });
+}
+
+/**
+ * Toggle a set's completion. When completing a set with empty fields, take the
+ * values from the matching previous set (Hevy behaviour: tap ✓ to repeat last time).
+ */
+export async function toggleSetComplete(
+  db: LiftlogDB,
+  set: WorkoutSet,
+  previous: WorkoutSet | undefined,
+  clock: Clock = () => new Date(),
+) {
+  // Re-read: an input may have just committed a value on blur.
+  set = (await db.workoutSets.get(set.id)) ?? set;
+  if (set.completedAt) {
+    await updateSet(db, set.id, { completedAt: null }, clock);
+    return;
+  }
+  const fill = <K extends keyof SetPatch>(k: K): SetPatch[K] => (set[k] ?? previous?.[k] ?? null) as SetPatch[K];
+  await updateSet(
+    db,
+    set.id,
+    {
+      weightKg: fill("weightKg"),
+      reps: fill("reps"),
+      durationSeconds: fill("durationSeconds"),
+      distanceM: fill("distanceM"),
+      completedAt: iso(clock),
+    },
+    clock,
+  );
+}
+
+export async function deleteSet(db: LiftlogDB, setId: string, clock: Clock = () => new Date()) {
+  const now = iso(clock);
+  await db.workoutSets.update(setId, { deletedAt: now, updatedAt: now });
+}
+
+export async function removeExercise(db: LiftlogDB, workoutExerciseId: string, clock: Clock = () => new Date()) {
+  const now = iso(clock);
+  await db.transaction("rw", db.workoutExercises, db.workoutSets, async () => {
+    await db.workoutExercises.update(workoutExerciseId, { deletedAt: now, updatedAt: now });
+    const sets = await listSets(db, workoutExerciseId);
+    await Promise.all(sets.map((s) => db.workoutSets.update(s.id, { deletedAt: now, updatedAt: now })));
+  });
+}
+
+/** Count sets that are not completed, to warn before finishing. */
+export async function countIncompleteSets(db: LiftlogDB, workoutId: string): Promise<number> {
+  let n = 0;
+  for (const we of await listWorkoutExercises(db, workoutId)) {
+    n += (await listSets(db, we.id)).filter((s) => !s.completedAt).length;
+  }
+  return n;
+}
+
+/**
+ * Finish a workout: drop incomplete sets, drop exercises left without sets,
+ * and stamp finishedAt. Returns false (and discards) if nothing was logged.
+ */
+export async function finishWorkout(db: LiftlogDB, workoutId: string, clock: Clock = () => new Date()): Promise<boolean> {
+  const now = iso(clock);
+  return db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
+    let completed = 0;
+    for (const we of await listWorkoutExercises(db, workoutId)) {
+      const sets = await listSets(db, we.id);
+      const done = sets.filter((s) => s.completedAt);
+      completed += done.length;
+      for (const s of sets.filter((s) => !s.completedAt)) {
+        await db.workoutSets.update(s.id, { deletedAt: now, updatedAt: now });
+      }
+      if (!done.length) await db.workoutExercises.update(we.id, { deletedAt: now, updatedAt: now });
+    }
+    if (completed === 0) {
+      await db.workouts.update(workoutId, { deletedAt: now, updatedAt: now });
+      return false;
+    }
+    await db.workouts.update(workoutId, { finishedAt: now, updatedAt: now });
+    return true;
+  });
+}
+
+export async function discardWorkout(db: LiftlogDB, workoutId: string, clock: Clock = () => new Date()) {
+  const now = iso(clock);
+  await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
+    for (const we of await listWorkoutExercises(db, workoutId)) await removeExercise(db, we.id, clock);
+    await db.workouts.update(workoutId, { deletedAt: now, updatedAt: now });
+  });
+}
+
+async function touchWorkout(db: LiftlogDB, workoutId: string, now: string) {
+  await db.workouts.update(workoutId, { updatedAt: now });
+}
+
+/**
+ * Sets from the most recent finished workout containing this exercise
+ * (completed sets only, in order). Later: filter by routine variant (SPEC step 5).
+ */
+export async function getPreviousSets(
+  db: LiftlogDB,
+  userId: string,
+  exerciseId: string,
+  excludeWorkoutId?: string,
+): Promise<WorkoutSet[]> {
+  const wes = await db.workoutExercises
+    .where("exerciseId")
+    .equals(exerciseId)
+    .filter((we) => alive(we) && we.userId === userId && we.workoutId !== excludeWorkoutId)
+    .toArray();
+  if (!wes.length) return [];
+
+  const workouts = await db.workouts.bulkGet([...new Set(wes.map((w) => w.workoutId))]);
+  const finished = new Map(
+    workouts.filter((w): w is Workout => !!w && alive(w) && w.finishedAt !== null).map((w) => [w.id, w]),
+  );
+  const candidates = wes
+    .filter((we) => finished.has(we.workoutId))
+    .sort((a, b) => finished.get(b.workoutId)!.startedAt.localeCompare(finished.get(a.workoutId)!.startedAt) || b.position - a.position);
+  const latest = candidates[0];
+  if (!latest) return [];
+  return (await listSets(db, latest.id)).filter((s) => s.completedAt);
+}
+
+export interface WorkoutSummary {
+  workout: Workout;
+  exerciseCount: number;
+  setCount: number;
+  volumeKg: number;
+}
+
+export async function recentWorkouts(db: LiftlogDB, userId: string, limit = 10): Promise<WorkoutSummary[]> {
+  const workouts = (await db.workouts.where("userId").equals(userId).filter((w) => alive(w) && w.finishedAt !== null).toArray())
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .slice(0, limit);
+  const out: WorkoutSummary[] = [];
+  for (const workout of workouts) {
+    const wes = await listWorkoutExercises(db, workout.id);
+    let setCount = 0;
+    let volumeKg = 0;
+    for (const we of wes) {
+      for (const s of await listSets(db, we.id)) {
+        setCount += 1;
+        if (s.setType !== "warmup" && s.weightKg != null && s.reps != null) volumeKg += s.weightKg * s.reps;
+      }
+    }
+    out.push({ workout, exerciseCount: wes.length, setCount, volumeKg });
+  }
+  return out;
+}
+
+export const SET_TYPE_LABEL: Record<SetType, string> = {
+  normal: "Normal",
+  warmup: "Warm-up",
+  dropset: "Drop set",
+  failure: "Failure",
+};
