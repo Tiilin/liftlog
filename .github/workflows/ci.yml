@@ -18,6 +18,12 @@ env:
 permissions:
   contents: read
 
+# A new push to a PR cancels that PR's older run. Pushes to main each get their own group,
+# so every main commit is checked and released.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -31,7 +37,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test
       - name: Migration history is consistent
         run: node scripts/check-migrations.mjs
       - name: Schema and migrations are in sync
@@ -43,6 +48,19 @@ jobs:
             exit 1
           fi
 
+  # Vitest runs in its own job so it overlaps with typecheck and lint.
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -53,8 +71,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @liftlog/web exec playwright install --with-deps chromium
+      # Uses the Google Chrome that ships on the runner image instead of downloading
+      # Playwright's Chromium and its system packages on every run.
       - run: pnpm test:e2e
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
 
   # Applies the PR's migrations to a fresh copy of prod. The branch is recreated on every push
   # and deleted when the PR closes (neon-cleanup.yml); it also expires after 7 days.
@@ -98,7 +119,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, e2e]
+    needs: [checks, unit, e2e]
     runs-on: ubuntu-latest
     concurrency:
       group: release-prod

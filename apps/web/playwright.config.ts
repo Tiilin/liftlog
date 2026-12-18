@@ -6,5 +6,6 @@ export default defineConfig({
     // Use a locally installed Chrome when the Playwright download is unavailable.
     launchOptions: process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
   },
-  webServer: { command: "pnpm build && pnpm preview --port 4173", port: 4173, reuseExistingServer: true },
+  // vite build without tsc: type errors are caught by `pnpm typecheck`, not the e2e run.
+  webServer: { command: "pnpm exec vite build && pnpm preview --port 4173", port: 4173, reuseExistingServer: true },
 });
