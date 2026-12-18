@@ -1,5 +1,5 @@
 import { effectiveTracking, useTrackingOverrides } from "../data/tracking";
-import { exerciseImageUrl } from "@liftlog/shared";
+import { exerciseImageUrl, FLATICON_CREDITS, isIllustration } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
@@ -73,11 +73,12 @@ export function ExerciseDetail({
               src={exerciseImageUrl(p)}
               alt={i === 0 ? `${exercise.name} demonstration` : ""}
               onError={() => setImagesFailed(true)}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${i === frame ? "opacity-100" : "opacity-0"}`}
+              className={`absolute inset-0 h-full w-full transition-opacity duration-300 ${isIllustration(p) ? "bg-white object-contain" : "object-cover"} ${i === frame ? "opacity-100" : "opacity-0"}`}
             />
           ))}
         </div>
       )}
+      {frames.length > 0 && !imagesFailed && <ImageCredit slug={exercise.slug} />}
 
       <section className="mt-4 flex flex-wrap gap-2" aria-label="Details">
         {tags.map((t) => (
@@ -151,5 +152,19 @@ function BackButton({ onClick, label }: { onClick: () => void; label: string }) 
       <ChevronLeft />
       {label}
     </button>
+  );
+}
+
+/** Flaticon's free licence requires attribution wherever its icons are shown (issue #60). */
+function ImageCredit({ slug }: { slug: string }) {
+  const credit = FLATICON_CREDITS[slug];
+  if (!credit) return null;
+  return (
+    <p className="mt-1 text-right text-xs text-muted">
+      Illustration by {credit.author} from{" "}
+      <a href={credit.url} target="_blank" rel="noreferrer" className="underline">
+        Flaticon
+      </a>
+    </p>
   );
 }

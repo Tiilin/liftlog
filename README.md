@@ -36,7 +36,7 @@ Routines can switch between heavy and light variants by week, every other sessio
 
 ### Exercise library and progress
 
-Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions, plus 47 yoga poses from [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (held for time, with Sanskrit names) with its public-domain illustrations where available. Everything is searchable, browsable by category (Strength, Stretching, Cardio, Plyometrics, Yoga) and filterable by muscle and equipment, both in the library and when adding exercises to a workout. A *Pregnancy* chip lists a curated set of pregnancy-friendly exercises and poses based on [ACOG's guidance](https://www.acog.org/womens-health/faqs/exercise-during-pregnancy), with a reminder to talk to your midwife or doctor; the app never asks or stores whether you are pregnant. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days. The share button on an exercise opens the iPhone share sheet with a link to it (or copies the link on desktop), so you can send a friend the move you mean; the link opens that exercise in the app, after sign-in if needed.
+Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions, plus 47 yoga poses from [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (held for time, with Sanskrit names) with its public-domain illustrations, and for the rest icons by dDara and monkik from [Flaticon](https://www.flaticon.com/free-icons/yoga). Everything is searchable, browsable by category (Strength, Stretching, Cardio, Plyometrics, Yoga) and filterable by muscle and equipment, both in the library and when adding exercises to a workout. A *Pregnancy* chip lists a curated set of pregnancy-friendly exercises and poses based on [ACOG's guidance](https://www.acog.org/womens-health/faqs/exercise-during-pregnancy), with a reminder to talk to your midwife or doctor; the app never asks or stores whether you are pregnant. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days. The share button on an exercise opens the iPhone share sheet with a link to it (or copies the link on desktop), so you can send a friend the move you mean; the link opens that exercise in the app, after sign-in if needed.
 
 <p align="center">
   <img src="docs/screenshots/library.png" width="250" alt="Exercise library with search, category chips and filters">
@@ -136,3 +136,10 @@ pnpm --filter @liftlog/web screenshots
 ```
 
 They are written to `docs/screenshots/`.
+
+## Credits
+
+- Exercises and photos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense)
+- Yoga poses: [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (MIT), with its CC0 illustrations
+- <a href="https://www.flaticon.com/free-icons/yoga" title="yoga icons">Yoga icons created by dDara - Flaticon</a>
+- <a href="https://www.flaticon.com/free-icons/easy" title="easy icons">Easy icons created by monkik - Flaticon</a>
