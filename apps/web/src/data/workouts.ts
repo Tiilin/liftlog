@@ -269,19 +269,22 @@ export async function recentWorkouts(db: LiftlogDB, userId: string, limit = 10):
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
     .slice(0, limit);
   const out: WorkoutSummary[] = [];
-  for (const workout of workouts) {
-    const wes = await listWorkoutExercises(db, workout.id);
-    let setCount = 0;
-    let volumeKg = 0;
-    for (const we of wes) {
-      for (const s of await listSets(db, we.id)) {
-        setCount += 1;
-        if (s.setType !== "warmup" && s.weightKg != null && s.reps != null) volumeKg += s.weightKg * s.reps;
-      }
-    }
-    out.push({ workout, exerciseCount: wes.length, setCount, volumeKg });
-  }
+  for (const workout of workouts) out.push(await summarizeWorkout(db, workout));
   return out;
+}
+
+/** Exercise and set counts and volume of one workout, for a workout card. */
+export async function summarizeWorkout(db: LiftlogDB, workout: Workout): Promise<WorkoutSummary> {
+  const wes = await listWorkoutExercises(db, workout.id);
+  let setCount = 0;
+  let volumeKg = 0;
+  for (const we of wes) {
+    for (const s of await listSets(db, we.id)) {
+      setCount += 1;
+      if (s.setType !== "warmup" && s.weightKg != null && s.reps != null) volumeKg += s.weightKg * s.reps;
+    }
+  }
+  return { workout, exerciseCount: wes.length, setCount, volumeKg };
 }
 
 /** Exercises from the most recent finished workouts, newest first, without duplicates. */

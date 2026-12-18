@@ -67,8 +67,11 @@ Badges for milestones such as workout counts, streaks and total weight lifted. E
 
 Once Liftlog is on the Home Screen, turn on notifications in Settings and pick what you want: friend requests, a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
 
+Tapping the Friday summary opens **Your week** (also linked from the weekly goal on Profile): the week's workouts, time and volume, new personal records, badges unlocked and muscles trained, with earlier weeks a swipe of the arrow away.
+
 <p align="center">
   <img src="docs/screenshots/notifications.png" width="250" alt="Notification settings with friend requests, streak reminders and Friday summary">
+  <img src="docs/screenshots/week.png" width="250" alt="Your week: workouts, totals and new personal records">
 </p>
 
 ### Light and dark

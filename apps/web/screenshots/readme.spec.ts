@@ -181,3 +181,10 @@ test("notifications in Settings", async ({ page }) => {
   await settle(page);
   await shot(page, "notifications");
 });
+
+test("your week", async ({ page }) => {
+  await open(page, "/week");
+  await page.getByRole("region", { name: "Highlight" }).waitFor();
+  await settle(page);
+  await shot(page, "week");
+});
