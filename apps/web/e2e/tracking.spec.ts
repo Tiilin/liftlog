@@ -37,9 +37,12 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
   await expect(table.getByLabel("Time (m:ss)").first()).toHaveValue("0:30");
 
   // Stopwatch-style stop: second set stopped early records the time so far.
+  // Pause the clock so the real time the clicks take (rounded to seconds on stop) can't add a second.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   await table.getByRole("button", { name: "Start set 2 timer" }).click();
   await page.clock.runFor(12_000);
   await table.getByRole("button", { name: "Stop set 2 timer" }).click();
+  await page.clock.resume();
   await expect(table.getByLabel("Time (m:ss)").nth(1)).toHaveValue("0:12");
   await expect(table.getByRole("button", { name: "Undo set 2" })).toBeVisible();
 
