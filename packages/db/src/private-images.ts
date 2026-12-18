@@ -24,18 +24,38 @@ export function checkSvg(svg: string): string | null {
   return null;
 }
 
-export const toDataUrl = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg.trim()).toString("base64")}`;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Read `<dir>/yoga/<slug>.svg` for every Flaticon-credited pose that has a file. Throws on an unsafe file. */
+/** Reject anything that is not a reasonably small PNG. */
+export function checkPng(png: Buffer): string | null {
+  if (png.byteLength > MAX_BYTES) return `larger than ${MAX_BYTES} bytes`;
+  if (png.byteLength < PNG_SIGNATURE.length || !png.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return "not a PNG";
+  return null;
+}
+
+export const toDataUrl = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg.trim()).toString("base64")}`;
+export const pngToDataUrl = (png: Buffer) => `data:image/png;base64,${png.toString("base64")}`;
+
+/**
+ * Read `<dir>/yoga/<slug>.png` (Flaticon's free licence only offers PNG downloads) or `<slug>.svg`
+ * for every Flaticon-credited pose that has a file. Throws on an unsafe file.
+ */
 export function loadPrivateImages(dir: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const slug of Object.keys(FLATICON_CREDITS)) {
-    const file = join(dir, "yoga", `${slug}.svg`);
-    if (!existsSync(file)) continue;
-    const svg = readFileSync(file, "utf8");
-    const problem = checkSvg(svg);
-    if (problem) throw new Error(`${file}: ${problem}`);
-    out.set(slug, toDataUrl(svg));
+    const png = join(dir, "yoga", `${slug}.png`);
+    const svg = join(dir, "yoga", `${slug}.svg`);
+    if (existsSync(png)) {
+      const bytes = readFileSync(png);
+      const problem = checkPng(bytes);
+      if (problem) throw new Error(`${png}: ${problem}`);
+      out.set(slug, pngToDataUrl(bytes));
+    } else if (existsSync(svg)) {
+      const text = readFileSync(svg, "utf8");
+      const problem = checkSvg(text);
+      if (problem) throw new Error(`${svg}: ${problem}`);
+      out.set(slug, toDataUrl(text));
+    }
   }
   return out;
 }

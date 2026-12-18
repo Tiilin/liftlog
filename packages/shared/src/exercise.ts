@@ -45,7 +45,7 @@ export function exerciseImageUrl(path: string): string {
 }
 
 /** True for vector illustrations (yoga poses), which are shown whole rather than cropped. */
-export const isIllustration = (path: string) => path.startsWith("data:image/svg") || path.endsWith(".svg");
+export const isIllustration = (path: string) => path.startsWith("data:image/") || path.endsWith(".svg");
 
 /**
  * Yoga poses whose illustration is a Flaticon icon (free licence, attribution required, no

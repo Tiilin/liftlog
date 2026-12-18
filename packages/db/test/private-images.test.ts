@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { toYogaRows } from "../src/exercise-import";
 import { MIGRATIONS_FOLDER } from "../src/migrate";
-import { applyPrivateImages, checkSvg, loadPrivateImages, toDataUrl } from "../src/private-images";
+import { applyPrivateImages, checkPng, checkSvg, loadPrivateImages, pngToDataUrl, toDataUrl } from "../src/private-images";
 import * as schema from "../src/schema";
 import { upsertLibraryExercises } from "../src/seed-exercises";
 
@@ -28,7 +28,31 @@ describe("checkSvg", () => {
   });
 });
 
+// Smallest valid PNG (1x1 transparent pixel).
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+
+describe("checkPng", () => {
+  it("accepts a PNG and rejects other or oversized files", () => {
+    expect(checkPng(PNG)).toBeNull();
+    expect(checkPng(Buffer.from(SVG))).toMatch(/not a PNG/);
+    expect(checkPng(Buffer.concat([PNG, Buffer.alloc(70_000)]))).toMatch(/larger/);
+  });
+});
+
 describe("private images", () => {
+  it("prefer PNG over SVG for the same pose", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assets-"));
+    mkdirSync(join(dir, "yoga"));
+    writeFileSync(join(dir, "yoga", "Yoga_Lotus_Pose.png"), PNG);
+    writeFileSync(join(dir, "yoga", "Yoga_Lotus_Pose.svg"), SVG);
+    writeFileSync(join(dir, "yoga", "Yoga_Boat_Pose.png"), "not a png");
+    expect(() => loadPrivateImages(dir)).toThrow(/Yoga_Boat_Pose.png: not a PNG/);
+    writeFileSync(join(dir, "yoga", "Yoga_Boat_Pose.png"), PNG);
+    const images = loadPrivateImages(dir);
+    expect(images.get("Yoga_Lotus_Pose")).toBe(pngToDataUrl(PNG));
+    expect(images.get("Yoga_Lotus_Pose")).toMatch(/^data:image\/png;base64,/);
+  });
+
   it("load from the assets dir and update only changed library rows", async () => {
     const dir = mkdtempSync(join(tmpdir(), "assets-"));
     mkdirSync(join(dir, "yoga"));
