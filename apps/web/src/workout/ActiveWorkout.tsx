@@ -81,6 +81,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
 
       {picking && (
         <ExercisePicker
+          userId={workout.userId}
           onCancel={() => setPicking(false)}
           onAdd={async (ids) => {
             setPicking(false);

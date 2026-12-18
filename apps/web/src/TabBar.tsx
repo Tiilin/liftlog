@@ -10,7 +10,15 @@ const tabs: { path: string; label: string; icon: ReactNode }[] = [
 ];
 
 export function TabBar({ path }: { path: string }) {
-  const active = (p: string) => (p === "/" ? path === "/" : p === "/history" ? path.startsWith("/history") || path.startsWith("/workouts") : path.startsWith(p));
+  const profilePaths = ["/profile", "/settings", "/statistics", "/calendar"];
+  const active = (p: string) =>
+    p === "/"
+      ? path === "/"
+      : p === "/history"
+        ? path.startsWith("/history") || path.startsWith("/workouts")
+        : p === "/profile"
+          ? profilePaths.some((x) => path.startsWith(x))
+          : path.startsWith(p);
   return (
     <nav
       aria-label="Main"

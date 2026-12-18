@@ -13,7 +13,7 @@ test("profile lists connected apps and disconnects Claude", async ({ page }) => 
     await r.fulfill({ json: { ok: true } });
   });
 
-  await page.goto("/profile");
+  await page.goto("/settings");
   const section = page.getByRole("region", { name: "Connected apps" });
   await expect(section).toContainText("Claude");
   await expect(section).toContainText("Reads your data and edits routines");

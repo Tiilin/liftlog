@@ -1,70 +1,163 @@
+import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
-import { SearchIcon } from "../icons";
+import { recentExerciseIds } from "../data/workouts";
+import { CheckIcon, InfoIcon, SearchIcon } from "../icons";
+import { ExerciseDetail } from "../library/ExerciseDetail";
 import { ExerciseThumb } from "../library/ExerciseImage";
-import { EMPTY_FILTER, filterExercises, titleCase } from "../library/filter";
+import { EMPTY_FILTER, facets, filterExercises, titleCase, type LibraryFilter } from "../library/filter";
 
-export function ExercisePicker({ onCancel, onAdd }: { onCancel: () => void; onAdd: (ids: string[]) => void }) {
+const PAGE = 60;
+
+/**
+ * Hevy-style "Add Exercise": search, equipment and muscle filters, round thumbnails
+ * with a check badge, a highlighted row per pick, ⓘ for details, and one add button.
+ * Picks are added in the order they were tapped.
+ */
+export function ExercisePicker({ userId, onCancel, onAdd }: { userId: string; onCancel: () => void; onAdd: (ids: string[]) => void }) {
   const all = useLiveQuery(() => db.exercises.toArray(), []);
-  const [query, setQuery] = useState("");
-  const deferred = useDeferredValue(query);
+  const recentIds = useLiveQuery(() => recentExerciseIds(db, userId, 8), [userId]);
+  const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
+  const deferred = useDeferredValue(filter);
   const [selected, setSelected] = useState<string[]>([]);
-  const results = useMemo(() => filterExercises(all ?? [], { ...EMPTY_FILTER, query: deferred }).slice(0, 80), [all, deferred]);
+  const [info, setInfo] = useState<string | null>(null);
+  const [limit, setLimit] = useState(PAGE);
 
+  const options = useMemo(() => facets(all ?? []), [all]);
+  const results = useMemo(() => filterExercises(all ?? [], deferred), [all, deferred]);
+  const byId = useMemo(() => new Map((all ?? []).map((e) => [e.id, e])), [all]);
+  const unfiltered = !deferred.query && !deferred.muscle && !deferred.equipment;
+  const recent = unfiltered ? (recentIds ?? []).map((id) => byId.get(id)).filter((e): e is Exercise => !!e) : [];
+
+  const list = useRef<HTMLUListElement>(null);
+  const sentinel = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setLimit((l) => l + PAGE), {
+      root: list.current,
+      rootMargin: "600px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [results]);
+
+  const update = (patch: Partial<LibraryFilter>) => {
+    setFilter((f) => ({ ...f, ...patch }));
+    setLimit(PAGE);
+    list.current?.scrollTo({ top: 0 });
+  };
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const row = (e: Exercise) => <PickerRow key={e.id} exercise={e} picked={selected.includes(e.id)} onToggle={toggle} onInfo={setInfo} />;
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Add exercises" className="fixed inset-0 z-30 flex flex-col bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-      <header className="flex items-center justify-between px-4 py-3">
-        <button onClick={onCancel} className="text-accent">Cancel</button>
-        <h2 className="font-semibold">Add exercises</h2>
-        <span className="w-12" />
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3">
+        <button onClick={onCancel} className="justify-self-start rounded-full bg-surface px-4 py-2 text-accent active:bg-surface-2">
+          Cancel
+        </button>
+        <h2 className="text-lg font-semibold">Add Exercise</h2>
+        <span />
       </header>
-      <div className="px-4 pb-2">
-        <label className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 text-muted">
+
+      <div className="flex flex-col gap-2 px-4 pb-3">
+        <label className="flex items-center gap-2 rounded-xl bg-surface px-3 text-muted focus-within:ring-2 focus-within:ring-accent">
           <SearchIcon />
           <input
-            autoFocus
             type="search"
             aria-label="Search exercises"
             placeholder="Search exercise"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={filter.query}
+            onChange={(e) => update({ query: e.target.value })}
             className="w-full bg-transparent py-3 text-base text-white outline-none placeholder:text-muted"
           />
         </label>
+        <div className="grid grid-cols-2 gap-2">
+          <FilterButton label="Equipment" allLabel="All Equipment" value={filter.equipment} options={options.equipment} onChange={(equipment) => update({ equipment })} />
+          <FilterButton label="Muscle" allLabel="All Muscles" value={filter.muscle} options={options.muscles} onChange={(muscle) => update({ muscle })} />
+        </div>
       </div>
-      <ul className="flex-1 overflow-y-auto px-4 pb-28">
-        {results.map((e) => {
-          const order = selected.indexOf(e.id);
-          return (
-            <li key={e.id}>
-              <button
-                aria-pressed={order >= 0}
-                onClick={() => toggle(e.id)}
-                className={`flex w-full items-center gap-3 border-b border-border/60 py-2.5 text-left ${order >= 0 ? "bg-accent/10" : ""}`}
-              >
-                <ExerciseThumb path={e.imagePaths[0]} name={e.name} className="h-11 w-11" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{e.name}</span>
-                  <span className="block truncate text-sm text-muted">{titleCase(e.primaryMuscles.join(", ") || e.category)}</span>
-                </span>
-                {order >= 0 && (
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold">{order + 1}</span>
-                )}
-              </button>
-            </li>
-          );
-        })}
+
+      <ul ref={list} aria-label="Exercises" className="flex-1 overflow-y-auto pb-32">
+        {recent.length > 0 && (
+          <>
+            <li className="px-4 pb-1 pt-2 text-sm font-semibold text-muted">Recent Exercises</li>
+            {recent.map(row)}
+            <li className="px-4 pb-1 pt-5 text-sm font-semibold text-muted">All Exercises</li>
+          </>
+        )}
+        {results.slice(0, limit).map(row)}
+        {results.length > limit && <li ref={sentinel} className="h-1" />}
+        {all && results.length === 0 && <li className="px-4 py-10 text-center text-muted">No exercises match. Try another search or filter.</li>}
       </ul>
+
       {selected.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 px-4 pt-3" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}>
-          <button onClick={() => onAdd(selected)} className="w-full rounded-xl bg-accent py-3.5 font-semibold">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 px-4 pt-6" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}>
+          <button onClick={() => onAdd(selected)} className="pointer-events-auto w-full rounded-xl bg-accent py-3.5 text-lg font-semibold shadow-lg shadow-black/40 active:brightness-90">
             Add {selected.length} {selected.length === 1 ? "exercise" : "exercises"}
           </button>
         </div>
       )}
+
+      {info && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+          <ExerciseDetail id={info} userId={userId} onBack={() => setInfo(null)} />
+        </div>
+      )}
     </div>
+  );
+}
+
+function PickerRow({ exercise: e, picked, onToggle, onInfo }: { exercise: Exercise; picked: boolean; onToggle: (id: string) => void; onInfo: (id: string) => void }) {
+  return (
+    <li className={`relative flex items-center border-b border-border/60 ${picked ? "bg-accent/15" : ""}`}>
+      {picked && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-accent" />}
+      <button aria-pressed={picked} onClick={() => onToggle(e.id)} className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 text-left active:bg-surface/60">
+        <span className="relative shrink-0">
+          <ExerciseThumb path={e.imagePaths[0]} name={e.name} className="h-14 w-14 rounded-full!" />
+          {picked && (
+            <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white ring-2 ring-bg">
+              <CheckIcon />
+            </span>
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[17px] font-medium">{e.name}</span>
+          <span className="block truncate text-muted">{titleCase(e.primaryMuscles[0] ?? e.category)}</span>
+        </span>
+      </button>
+      <button
+        onClick={() => onInfo(e.id)}
+        aria-label="Details"
+        title={`${e.name} details`}
+        className="mx-3 flex h-11 w-11 shrink-0 items-center justify-center"
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2 text-muted">
+          <InfoIcon />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function FilterButton(props: { label: string; allLabel: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
+  const active = props.value !== null;
+  return (
+    <label className={`relative rounded-xl px-3 py-3 text-center font-semibold ${active ? "bg-accent text-white" : "bg-surface text-white"}`}>
+      <span aria-hidden="true" className="block truncate">{active ? titleCase(props.value!) : props.allLabel}</span>
+      {/* Native select: iOS shows its own wheel picker. */}
+      <select
+        aria-label={props.label}
+        value={props.value ?? ""}
+        onChange={(e) => props.onChange(e.target.value || null)}
+        className="absolute inset-0 w-full opacity-0"
+      >
+        <option value="">{props.allLabel}</option>
+        {props.options.map((o) => (
+          <option key={o} value={o}>{titleCase(o)}</option>
+        ))}
+      </select>
+    </label>
   );
 }

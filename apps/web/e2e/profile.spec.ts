@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+import { logSquatWorkout, signedIn } from "./helpers";
+
+test("profile shows stats, weekly chart, dashboard and recent workouts", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T17:00:00") });
+  page.on("dialog", (d) => d.accept());
+  await signedIn(page);
+  await page.goto("/profile");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tim");
+  await expect(page.getByText("No data yet")).toBeVisible();
+
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"], ["100", "5"]]);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+
+  const overview = page.getByRole("region", { name: "Overview" });
+  await expect(overview).toContainText("Workouts1");
+  await expect(overview).toContainText("This week1");
+  await expect(overview).toContainText("Week streak1");
+
+  await page.getByRole("radio", { name: "Volume" }).click();
+  await expect(page.getByRole("status", { name: "Selected week" })).toContainText("1,000 kg");
+  await expect(page.getByRole("status", { name: "Selected week" })).toContainText("This week");
+  await page.getByRole("radio", { name: "Reps" }).click();
+  await expect(page.getByRole("status", { name: "Selected week" })).toContainText("10 reps");
+
+  await expect(page.getByRole("region", { name: "Workouts" })).toContainText("1 exercise · 2 sets");
+
+  await page.getByRole("button", { name: "Statistics" }).click();
+  await expect(page.getByRole("region", { name: "Sets per muscle" })).toContainText("Quadriceps");
+  await page.getByRole("button", { name: "Back" }).click();
+
+  await page.getByRole("button", { name: "Calendar" }).click();
+  await expect(page.getByRole("button", { name: /December 16, workout/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Selected day" })).toContainText("1,000 kg");
+  await page.getByRole("button", { name: "Back" }).click();
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+});

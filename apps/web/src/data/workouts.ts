@@ -284,6 +284,20 @@ export async function recentWorkouts(db: LiftlogDB, userId: string, limit = 10):
   return out;
 }
 
+/** Exercises from the most recent finished workouts, newest first, without duplicates. */
+export async function recentExerciseIds(db: LiftlogDB, userId: string, limit = 10): Promise<string[]> {
+  const workouts = (await db.workouts.where("userId").equals(userId).filter((w) => alive(w) && w.finishedAt !== null).toArray())
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const ids: string[] = [];
+  for (const w of workouts) {
+    for (const we of await listWorkoutExercises(db, w.id)) {
+      if (!ids.includes(we.exerciseId)) ids.push(we.exerciseId);
+      if (ids.length >= limit) return ids;
+    }
+  }
+  return ids;
+}
+
 export const SET_TYPE_LABEL: Record<SetType, string> = {
   normal: "Normal",
   warmup: "Warm-up",

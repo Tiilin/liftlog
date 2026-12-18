@@ -7,7 +7,8 @@ import { ExerciseHistory } from "../history/ExerciseHistory";
 import { navigate } from "../router";
 import { titleCase } from "./filter";
 
-export function ExerciseDetail({ id, userId }: { id: string; userId: string }) {
+/** `onBack` turns the page into an overlay (used from the exercise picker so the selection survives). */
+export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: string; onBack?: () => void }) {
   const exercise = useLiveQuery(async () => (await db.exercises.get(id)) ?? null, [id]);
   const frames = exercise?.imagePaths ?? [];
   const [frame, setFrame] = useState(0);
@@ -20,13 +21,13 @@ export function ExerciseDetail({ id, userId }: { id: string; userId: string }) {
     return () => clearInterval(t);
   }, [frames.length]);
 
-  const back = () => (history.length > 1 ? history.back() : navigate("/exercises", { replace: true }));
+  const back = onBack ?? (() => (history.length > 1 ? history.back() : navigate("/exercises", { replace: true })));
 
   if (exercise === undefined) return null;
   if (exercise === null) {
     return (
       <main className="mx-auto max-w-md px-4 pt-4">
-        <BackButton onClick={back} />
+        <BackButton onClick={back} label={onBack ? "Back" : "Exercises"} />
         <p className="mt-8 text-center text-muted">Exercise not found.</p>
       </main>
     );
@@ -40,7 +41,7 @@ export function ExerciseDetail({ id, userId }: { id: string; userId: string }) {
 
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-      <BackButton onClick={back} />
+      <BackButton onClick={back} label={onBack ? "Back" : "Exercises"} />
       <h1 className="mt-2 text-2xl font-bold">{exercise.name}</h1>
 
       {frames.length > 0 && !imagesFailed && (
@@ -95,11 +96,11 @@ export function ExerciseDetail({ id, userId }: { id: string; userId: string }) {
   );
 }
 
-function BackButton({ onClick }: { onClick: () => void }) {
+function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
     <button onClick={onClick} className="-ml-2 flex items-center text-accent">
       <ChevronLeft />
-      Exercises
+      {label}
     </button>
   );
 }

@@ -8,9 +8,12 @@ import { setShowRpe, useShowRpe } from "./data/settings";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDuration } from "./workout/format";
+import { ChevronLeft } from "./icons";
+import { navigate } from "./router";
 import { Button, Card } from "./ui";
 
-export function Profile({ email, userId }: { email: string; userId: string }) {
+/** Account and app settings (the gear on the profile page). */
+export function Settings({ email, userId }: { email: string; userId: string }) {
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
   const showRpe = useShowRpe();
@@ -40,7 +43,12 @@ export function Profile({ email, userId }: { email: string; userId: string }) {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
-      <h1 className="text-2xl font-bold">Profile</h1>
+      <header className="flex items-center gap-1">
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/profile"))} className="-ml-2 flex items-center text-accent" aria-label="Back to profile">
+          <ChevronLeft />
+        </button>
+        <h1 className="text-2xl font-bold">Settings</h1>
+      </header>
       <Card>
         <p className="text-sm text-muted">Signed in as</p>
         <p className="font-medium">{email}</p>

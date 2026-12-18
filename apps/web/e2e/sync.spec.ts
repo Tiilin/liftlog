@@ -13,6 +13,7 @@ test("a workout logged on one device appears on another after sync", async ({ br
 
   // Finishing triggers a sync; Profile reports it.
   await phone.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await phone.getByRole("button", { name: "Settings" }).click();
   await expect(phone.getByRole("status", { name: "Sync status" })).toContainText("Up to date");
   expect([...server.rows.values()].filter((r) => r.table === "workoutSets")).toHaveLength(2);
 
@@ -32,6 +33,7 @@ test("changes made offline sync when back online", async ({ page, context }) => 
   await context.setOffline(true);
   await logSquatWorkout(page, [["80", "8"]]);
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("status", { name: "Sync status" })).not.toContainText("Up to date");
   expect(server.rows.size).toBe(0);
 

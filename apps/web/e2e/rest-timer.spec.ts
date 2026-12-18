@@ -6,7 +6,7 @@ test("rest timer starts on a completed set, adjusts, ends and is configurable", 
   page.on("dialog", (d) => d.accept());
   await signedIn(page);
 
-  await page.goto("/profile");
+  await page.goto("/settings");
   await page.getByLabel("Default rest timer").selectOption("30");
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();

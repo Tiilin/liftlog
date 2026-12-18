@@ -11,6 +11,7 @@ import {
   getPreviousSets,
   listSets,
   listWorkoutExercises,
+  recentExerciseIds,
   recentWorkouts,
   startWorkout,
   toggleSetComplete,
@@ -117,5 +118,21 @@ describe("workouts", () => {
     expect(await getActiveWorkout(db, U)).toBeNull();
     expect(await listWorkoutExercises(db, w.id)).toEqual([]);
     expect((await db.workoutSets.toArray()).every((s) => s.deletedAt !== null)).toBe(true);
+  });
+});
+
+describe("recentExerciseIds", () => {
+  it("lists exercises from finished workouts, newest first, once each", async () => {
+    const first = await startWorkout(db, U, clock);
+    await addExercises(db, first, [SQUAT, BENCH], clock);
+    await db.workouts.update(first.id, { finishedAt: clock().toISOString() });
+    const second = await startWorkout(db, U, clock);
+    await addExercises(db, second, [BENCH], clock);
+    await db.workouts.update(second.id, { finishedAt: clock().toISOString() });
+    const active = await startWorkout(db, U, clock);
+    await addExercises(db, active, ["00000000-0000-5000-8000-000000000003"], clock);
+
+    expect(await recentExerciseIds(db, U)).toEqual([BENCH, SQUAT]);
+    expect(await recentExerciseIds(db, U, 1)).toEqual([BENCH]);
   });
 });

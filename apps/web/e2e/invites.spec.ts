@@ -3,7 +3,7 @@ import { signedIn } from "./helpers";
 
 test("non-admins don't see invites", async ({ page }) => {
   await signedIn(page);
-  await page.goto("/profile");
+  await page.goto("/settings");
   await expect(page.getByRole("region", { name: "Connected apps" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Invite friends" })).toHaveCount(0);
 });
@@ -28,7 +28,7 @@ test("admin invites a friend and can share the link when email is off", async ({
     await r.fulfill({ json: { ok: true } });
   });
 
-  await page.goto("/profile");
+  await page.goto("/settings");
   const section = page.getByRole("region", { name: "Invite friends" });
   await expect(section).toContainText("joined@example.com");
   await expect(section).toContainText("Joined");

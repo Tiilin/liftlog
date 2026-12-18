@@ -15,6 +15,7 @@ test("profile lists passkeys, removes an old one and can always add Face ID for 
 
   await page.goto("/");
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   const passkeys = page.getByRole("list", { name: "Passkeys" });
   await expect(passkeys).toContainText("iPhone");
   // Even with a passkey on the account, Face ID can be set up for this address.

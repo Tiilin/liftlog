@@ -10,7 +10,10 @@ import { Library } from "./library/Library";
 import { Login } from "./Login";
 import { OAuthConsent } from "./oauth/OAuthConsent";
 import { OAuthLogin } from "./oauth/OAuthLogin";
-import { Profile } from "./Profile";
+import { CalendarPage } from "./profile/CalendarPage";
+import { Profile } from "./profile/Profile";
+import { Statistics } from "./profile/Statistics";
+import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
 import { usePath } from "./router";
 import { TabBar } from "./TabBar";
@@ -27,10 +30,10 @@ export function App() {
 function MainApp() {
   const { data, isPending } = authClient.useSession();
   if (isPending) return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
-  return data ? <SignedIn userId={data.user.id} email={data.user.email} /> : <Login />;
+  return data ? <SignedIn userId={data.user.id} email={data.user.email} name={data.user.name} /> : <Login />;
 }
 
-function SignedIn({ userId, email }: { userId: string; email: string }) {
+function SignedIn({ userId, email, name }: { userId: string; email: string; name: string | null }) {
   const path = usePath();
   const [syncing, setSyncing] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -85,8 +88,14 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
         <HistoryTab userId={userId} />
       ) : path.startsWith("/exercises") ? (
         <Library syncing={syncing} syncError={syncError} />
+      ) : path.startsWith("/settings") ? (
+        <Settings email={email} userId={userId} />
+      ) : path.startsWith("/statistics") ? (
+        <Statistics userId={userId} />
+      ) : path.startsWith("/calendar") ? (
+        <CalendarPage userId={userId} />
       ) : path.startsWith("/profile") ? (
-        <Profile email={email} userId={userId} />
+        <Profile email={email} userId={userId} name={name} />
       ) : (
         <Workout userId={userId} />
       )}

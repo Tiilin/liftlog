@@ -207,6 +207,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
 
       {picking && (
         <ExercisePicker
+          userId={userId}
           onCancel={() => setPicking(false)}
           onAdd={(ids) => {
             setPicking(false);

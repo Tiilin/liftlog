@@ -1,0 +1,126 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import { useState } from "react";
+import { authClient } from "../auth-client";
+import { db } from "../data/db";
+import { weekStreak, weeklyBuckets, workoutFacts } from "../data/profile-stats";
+import { recentWorkouts } from "../data/workouts";
+import { WorkoutCard } from "../history/WorkoutCard";
+import { CalendarIcon, ChartIcon, ClockIcon, GearIcon, ListIcon, PencilIcon } from "../icons";
+import { navigate } from "../router";
+import { WeeklyChart, type WeeklyMetric } from "./WeeklyChart";
+
+const METRICS: { id: WeeklyMetric; label: string }[] = [
+  { id: "duration", label: "Duration" },
+  { id: "volume", label: "Volume" },
+  { id: "reps", label: "Reps" },
+];
+
+export function displayName(name: string | null | undefined, email: string) {
+  return name?.trim() || email.split("@")[0]!;
+}
+
+/** Profile in the style of Hevy: who you are, how you've trained lately, shortcuts and recent workouts. */
+export function Profile({ userId, email, name }: { userId: string; email: string; name: string | null }) {
+  const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
+  const recent = useLiveQuery(() => recentWorkouts(db, userId, 3), [userId]);
+  const [metric, setMetric] = useState<WeeklyMetric>("duration");
+  const shown = displayName(name, email);
+
+  const now = new Date();
+  const buckets = weeklyBuckets(facts ?? [], now, 12);
+  const thisWeek = buckets[buckets.length - 1]?.workouts ?? 0;
+  const streak = weekStreak(facts ?? [], now);
+
+  async function editName() {
+    const next = prompt("Your name", name ?? "");
+    if (next === null || !next.trim()) return;
+    await authClient.updateUser({ name: next.trim() });
+  }
+
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="truncate text-3xl font-bold">{shown}</h1>
+        <div className="flex shrink-0 items-center gap-1 rounded-full bg-surface px-2 py-1">
+          <button onClick={editName} aria-label="Edit name" className="rounded-full p-2 text-white active:bg-surface-2">
+            <PencilIcon />
+          </button>
+          <button onClick={() => navigate("/settings")} aria-label="Settings" className="rounded-full p-2 text-white active:bg-surface-2">
+            <GearIcon />
+          </button>
+        </div>
+      </header>
+
+      <section aria-label="Overview" className="flex items-center gap-5">
+        <div
+          aria-hidden="true"
+          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-strong text-3xl font-bold"
+        >
+          {shown.slice(0, 1).toUpperCase()}
+        </div>
+        <dl className="grid flex-1 grid-cols-3 gap-2">
+          {[
+            ["Workouts", facts?.length ?? 0],
+            ["This week", thisWeek],
+            ["Week streak", streak],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">
+        {facts && <WeeklyChart key={metric} buckets={buckets} metric={metric} />}
+      </section>
+      <div role="radiogroup" aria-label="Chart metric" className="-mt-2 flex gap-2">
+        {METRICS.map((m) => (
+          <button
+            key={m.id}
+            role="radio"
+            aria-checked={metric === m.id}
+            onClick={() => setMetric(m.id)}
+            className={`rounded-full px-4 py-2 font-medium ${metric === m.id ? "bg-accent text-white" : "bg-surface text-white"}`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      <section aria-label="Dashboard">
+        <h2 className="mb-3 text-xl font-bold">Dashboard</h2>
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { label: "Statistics", icon: <ChartIcon />, to: "/statistics" },
+            { label: "Exercises", icon: <ListIcon />, to: "/exercises" },
+            { label: "Calendar", icon: <CalendarIcon />, to: "/calendar" },
+            { label: "History", icon: <ClockIcon />, to: "/history" },
+          ].map((t) => (
+              <button key={t.label} onClick={() => navigate(t.to)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left font-semibold active:bg-surface-2">
+                {t.icon}
+                {t.label}
+              </button>
+            ))}
+        </div>
+      </section>
+
+      <section aria-label="Workouts" className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold">Workouts</h2>
+          {recent && recent.length > 0 && (
+            <button onClick={() => navigate("/history")} className="text-sm font-semibold text-accent">See all</button>
+          )}
+        </div>
+        {recent?.length === 0 && (
+          <div className="rounded-2xl bg-surface p-6 text-center text-muted">
+            <p>No workouts yet.</p>
+            <button onClick={() => navigate("/")} className="mt-2 font-semibold text-accent">Start your first workout</button>
+          </div>
+        )}
+        {recent?.map((s) => <WorkoutCard key={s.workout.id} summary={s} />)}
+      </section>
+    </main>
+  );
+}
