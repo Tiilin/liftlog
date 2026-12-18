@@ -4,6 +4,8 @@ import { useState } from "react";
 import { db } from "../data/db";
 import { lastVariant, startRoutineWorkout, type RoutineFull } from "../data/routines";
 import { formatKg } from "../workout/format";
+import { ChevronRight } from "../icons";
+import { ExerciseDetail } from "../library/ExerciseDetail";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { Button } from "../ui";
 
@@ -23,6 +25,8 @@ export function StartRoutineSheet({
 }) {
   const { routine, exercises } = full;
   const [variant, setVariant] = useState<Variant>(suggested);
+  /** Exercise shown on top of the sheet; Back returns to the routine. */
+  const [info, setInfo] = useState<string | null>(null);
   const last = useLiveQuery(() => lastVariant(db, routine.id), [routine.id]);
   const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [routine.id]);
 
@@ -75,12 +79,20 @@ export function StartRoutineSheet({
                 ? `${t.targetSets ?? "?"} × ${t.targetReps ?? "?"}${t.targetWeightKg != null ? ` · ${formatKg(t.targetWeightKg)} kg` : ""}`
                 : "";
             return (
-              <li key={e.re.id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <ExerciseThumb path={names?.[i]?.imagePaths[0]} name={names?.[i]?.name} className="h-9 w-9" />
-                  <span className="truncate">{names?.[i]?.name ?? "…"}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-muted">{target}</span>
+              <li key={e.re.id}>
+                <button
+                  onClick={() => setInfo(e.re.exerciseId)}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-xl px-2 py-1 text-left text-sm active:bg-surface-2"
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <ExerciseThumb path={names?.[i]?.imagePaths[0]} name={names?.[i]?.name} className="h-9 w-9" />
+                    <span className="truncate">{names?.[i]?.name ?? "…"}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 tabular-nums text-muted">
+                    {target}
+                    <ChevronRight />
+                  </span>
+                </button>
               </li>
             );
           })}
@@ -96,6 +108,11 @@ export function StartRoutineSheet({
           Start {routine.variantsEnabled ? (variant === "heavy" ? "heavy" : "light") : ""} workout
         </Button>
       </div>
+      {info && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }} onClick={(e) => e.stopPropagation()}>
+          <ExerciseDetail id={info} userId={userId} onBack={() => setInfo(null)} />
+        </div>
+      )}
     </div>
   );
 }

@@ -42,3 +42,6 @@ export const CheckIcon = () => (
 export const UsersIcon = () => (
   <svg {...base} aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5" /></svg>
 );
+export const ChevronRight = () => (
+  <svg {...base} width={16} height={16} aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+);

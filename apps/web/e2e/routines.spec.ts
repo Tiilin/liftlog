@@ -31,6 +31,11 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   // First session: heavy suggested, sets and previous come from heavy targets.
   await page.getByRole("button", { name: "Legs, suggested heavy" }).click();
   await expect(page.getByRole("radio", { name: /Heavy/ })).toHaveAttribute("aria-checked", "true");
+  // Tapping an exercise shows its details; Back returns to the same sheet.
+  await page.getByRole("dialog", { name: "Start Legs" }).getByRole("button", { name: /Barbell Squat/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Barbell Squat" })).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("radio", { name: /Heavy/ })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Start heavy workout" }).click();
   await expect(page.getByRole("heading", { name: /Legs.*Heavy/ })).toBeVisible();
   await expect(table(page).getByLabel("Reps")).toHaveCount(5);
