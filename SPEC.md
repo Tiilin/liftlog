@@ -187,6 +187,7 @@ Planned work lives in GitHub issues, not in this file.
 - The static site rewrites `/api/*` to the API service, so the browser only ever talks to one origin. This keeps auth cookies first-party (Safari blocks cross-site cookies) and lets passkeys use the web origin
 - Migrations run in CI, not on boot: GitHub Actions applies them to a Neon branch copied from prod on every PR, and to prod (plus the library seed if empty) on push to `main`. Render services use `autoDeployTrigger: checksPass`, so new code deploys only after the database is migrated. Migrations must be backward compatible with the code currently running (expand first, remove columns in a later release)
 - Neon branches: `main` = prod, `dev` = shared local development, `preview/pr-<n>` = created and deleted by CI
+- Every `uses:` in `.github/workflows/` is pinned to a full commit SHA with the version as a trailing comment, so a moved tag can't run new code with access to `NEON_API_KEY`. Dependabot (`.github/dependabot.yml`) opens one grouped weekly PR to bump the pins
 - Library exercise IDs are UUIDv5 of the free-exercise-db id, so they are stable across re-seeds
 
 ## Auth flow
