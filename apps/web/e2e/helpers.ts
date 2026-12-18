@@ -128,3 +128,23 @@ export async function dismissCelebration(page: Page) {
     .click({ timeout: 2500 })
     .catch(() => {});
 }
+
+/** Achievement ids this device has stored as already celebrated (Dexie `meta` row "achievements.seen"). */
+export function seenAchievementIds(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const req = indexedDB.open("liftlog");
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const get = req.result.transaction("meta").objectStore("meta").get("achievements.seen");
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () => {
+            req.result.close();
+            const raw = (get.result as { value?: string } | undefined)?.value;
+            resolve(raw ? ((JSON.parse(raw) as { ids?: string[] }).ids ?? []) : []);
+          };
+        };
+      }),
+  );
+}
