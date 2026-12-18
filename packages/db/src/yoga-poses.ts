@@ -2,7 +2,9 @@
 // Source: Yoga API by Alexandre C., https://github.com/alexcumplido/yoga-api (MIT),
 // commit 0c5b47bec4bb54c3e9271759fe8e82e09d91657c. Names, levels and instructions come from
 // its database; Sanskrit typos are fixed, and the muscle mapping is our own.
-// Images are the CC0 ("red") illustrations, copied into this repo (see SPEC: Exercise library).
+// Illustrations (issue #54): only the CC0 ("red") set from the same project, copied into
+// assets/exercises/yoga/ and served via jsDelivr. Poses whose only illustrations are Flaticon-licensed
+// (the green and pink sets) have no image and show initials.
 
 export interface YogaPose {
   /** Pose id in the source database; also names the image file. */
@@ -1043,3 +1045,36 @@ export const YOGA_POSES: YogaPose[] =
   }
 ]
 ;
+
+/** Poses with a CC0 illustration in assets/exercises/yoga/<slug>.svg */
+export const YOGA_IMAGES: ReadonlySet<string> = new Set([
+  "Yoga_Bow_Pose",
+  "Yoga_Camel_Pose",
+  "Yoga_Cat_Pose",
+  "Yoga_Childs_Pose",
+  "Yoga_Corpse_Pose",
+  "Yoga_Cow_Pose",
+  "Yoga_Crescent_Lunge",
+  "Yoga_Crescent_Moon_Pose",
+  "Yoga_Downward_Facing_Dog",
+  "Yoga_Forward_Bend_with_Shoulder_Opener",
+  "Yoga_Half_Moon_Pose",
+  "Yoga_Handstand",
+  "Yoga_King_Pigeon_Pose",
+  "Yoga_Low_Lunge",
+  "Yoga_Plank_Pose",
+  "Yoga_Plow_Pose",
+  "Yoga_Pyramid_Pose",
+  "Yoga_Seated_Forward_Bend",
+  "Yoga_Seated_Wide_Angle_Forward_Bend",
+  "Yoga_Shoulder_Stand",
+  "Yoga_Side_Plank_Pose",
+  "Yoga_Splits",
+  "Yoga_Triangle_Pose",
+  "Yoga_Upward_Facing_Dog",
+  "Yoga_Warrior_III",
+  "Yoga_Warrior_II",
+  "Yoga_Warrior_I",
+  "Yoga_Wheel_Pose",
+  "Yoga_Wild_Thing",
+]);

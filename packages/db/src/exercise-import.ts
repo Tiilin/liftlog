@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { exercises } from "./schema";
 import { isPregnancyFriendly } from "./pregnancy";
 import { uuidV5, YOGA_NAMESPACE } from "./uuid";
-import { YOGA_POSES } from "./yoga-poses";
+import { YOGA_IMAGES, YOGA_POSES } from "./yoga-poses";
 
 export const FREE_EXERCISE_DB_URL =
   "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json";
@@ -33,6 +33,9 @@ export function toExerciseRows(raw: unknown): ExerciseInsert[] {
   }));
 }
 
+/** Illustration for a yoga pose, under assets/exercises/ (see exerciseImageUrl). */
+export const yogaImagePath = (slug: string) => `yoga/${slug}.svg`;
+
 /** Yoga poses (issue #14): category "yoga", held for time, no equipment. */
 export function toYogaRows(): ExerciseInsert[] {
   return YOGA_POSES.map((p) => ({
@@ -47,7 +50,7 @@ export function toYogaRows(): ExerciseInsert[] {
     force: "static",
     mechanic: null,
     instructions: p.instructions,
-    imagePaths: [],
+    imagePaths: YOGA_IMAGES.has(p.slug) ? [yogaImagePath(p.slug)] : [],
     trackingType: "duration",
     pregnancyFriendly: isPregnancyFriendly(p.slug),
     isCustom: false,

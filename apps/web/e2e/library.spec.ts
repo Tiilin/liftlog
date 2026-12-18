@@ -100,13 +100,16 @@ test("the workout exercise picker has the same category filter", async ({ page }
 const yogaAndPregnancy = [
   { ...ex(1, "Barbell Squat", "quadriceps", "barbell") },
   { ...ex(2, "Leg Press", "quadriceps", "machine"), pregnancyFriendly: true },
-  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), category: "yoga", trackingType: "duration", pregnancyFriendly: true },
+  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), category: "yoga", trackingType: "duration", pregnancyFriendly: true, imagePaths: ["yoga/Yoga_Warrior_II.svg"] },
   { ...ex(4, "Handstand (Adho Mukha Vrksasana)", "shoulders", "body only"), category: "yoga", trackingType: "duration", pregnancyFriendly: false },
 ];
 
 test("browse yoga poses and pregnancy-friendly picks, with the advice note", async ({ page }) => {
   await signedIn(page);
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: yogaAndPregnancy, version: "2026-12-18T00:00:00.000Z" } }));
+  await page.route("https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/**", (r) =>
+    r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>' }),
+  );
   await page.goto("/exercises");
   await expect(page.getByText("4 exercises")).toBeVisible();
 
@@ -116,6 +119,11 @@ test("browse yoga poses and pregnancy-friendly picks, with the advice note", asy
   await expect(page.getByText("2 exercises")).toBeVisible();
   await page.getByPlaceholder("Search exercise").fill("warrior");
   await expect(page.getByText("1 exercise", { exact: true })).toBeVisible();
+  // Our own yoga illustrations come from this repo via jsDelivr, never from our API.
+  await expect(page.getByRole("button", { name: /Warrior II/ }).locator("img")).toHaveAttribute(
+    "src",
+    "https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/exercises/yoga/Yoga_Warrior_II.svg",
+  );
   await page.getByPlaceholder("Search exercise").fill("");
 
   await expect(page.getByRole("note")).toHaveCount(0);
