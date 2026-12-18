@@ -48,11 +48,11 @@ export function RestTimerBar() {
       className="fixed inset-x-0 z-20 px-3"
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 4rem)" }}
     >
-      <div className={`mx-auto max-w-md overflow-hidden rounded-2xl shadow-lg shadow-black/40 ${done ? "bg-emerald-600" : "bg-surface-2"}`}>
+      <div className={`mx-auto max-w-md overflow-hidden rounded-2xl shadow-lg shadow-black/40 ${done ? "bg-emerald-600 text-white" : "bg-surface-2"}`}>
         <div className="h-1 bg-accent transition-[width] duration-200" style={{ width: `${progress * 100}%` }} />
         <div className="flex items-center gap-2 px-3 py-2">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-white/70">{done ? "Rest over" : `Rest · ${exercise?.name ?? ""}`}</p>
+            <p className="truncate text-xs opacity-70">{done ? "Rest over" : `Rest · ${exercise?.name ?? ""}`}</p>
             <p className="text-2xl font-bold tabular-nums" aria-live={done ? "assertive" : "off"}>
               {done ? "Go!" : formatElapsed(left + 999)}
             </p>
@@ -63,7 +63,7 @@ export function RestTimerBar() {
               <button onClick={() => adjustTimer(db, 15)} className="rounded-lg bg-surface px-3 py-2 text-sm font-semibold" aria-label="Add 15 seconds">+15</button>
             </>
           )}
-          <button onClick={() => clearTimer(db)} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold">
+          <button onClick={() => clearTimer(db)} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">
             {done ? "Close" : "Skip"}
           </button>
         </div>

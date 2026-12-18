@@ -8,10 +8,10 @@ import { formatDuration, formatKg, formatPrevious, parseDecimal, parseDuration, 
 
 const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
 const TYPE_COLOR: Record<SetType, string> = {
-  normal: "text-white",
-  warmup: "text-amber-400",
+  normal: "text-fg",
+  warmup: "text-warn",
   dropset: "text-purple-400",
-  failure: "text-red-400",
+  failure: "text-danger",
 };
 
 export const gridCols = (tracking: TrackingType, showRpe: boolean) => {

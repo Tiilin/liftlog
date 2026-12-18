@@ -90,7 +90,7 @@ export function InviteFriends() {
             Invite
           </Button>
         </form>
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {result && (
           <div role="status" className="rounded-xl bg-surface-2 p-3 text-sm">
             {result.emailed ? (
@@ -123,7 +123,7 @@ export function InviteFriends() {
                   </span>
                 </span>
                 {!i.joinedAt && (
-                  <button onClick={() => remove(i)} className="shrink-0 text-sm font-semibold text-red-400">
+                  <button onClick={() => remove(i)} className="shrink-0 text-sm font-semibold text-danger">
                     Remove
                   </button>
                 )}

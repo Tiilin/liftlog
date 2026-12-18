@@ -1,19 +1,44 @@
 @import "tailwindcss";
 
+/* Dark is the default; light overrides the same tokens (see theme.ts). */
 @theme {
   --color-bg: #0f1115;
   --color-surface: #1a1d23;
   --color-surface-2: #23272f;
   --color-border: #2e333c;
+  --color-fg: #ffffff;
   --color-muted: #8b93a1;
   --color-accent: #3b82f6;
   --color-accent-strong: #2563eb;
+  --color-danger: #f87171;
+  --color-warn: #fbbf24;
+  --color-good: #34d399;
+  --color-note: #fde68ae6;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+}
+
+:root { color-scheme: dark; }
+
+/* `.light` on <html> is set before first paint by the inline script in index.html. */
+:root.light {
+  color-scheme: light;
+  --color-bg: #f2f3f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #e8eaee;
+  --color-border: #d7dae0;
+  --color-fg: #0f1115;
+  --color-muted: #5f6672;
+  --color-accent: #2f6fe4;
+  --color-accent-strong: #2563eb;
+  --color-danger: #dc2626;
+  --color-warn: #b45309;
+  --color-good: #059669;
+  --color-note: #92400e;
 }
 
 html, body, #root { height: 100%; }
 body {
-  @apply bg-bg text-white font-sans antialiased;
+  @apply bg-bg text-fg font-sans antialiased;
   -webkit-tap-highlight-color: transparent;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);

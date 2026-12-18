@@ -10,6 +10,20 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Liftlog</title>
+    <script>
+      // Set light/dark before first paint (mirrors applyTheme in src/theme.ts).
+      (function () {
+        try {
+          var c = localStorage.getItem("liftlog.theme");
+          var light = c === "light" || (c !== "dark" && matchMedia("(prefers-color-scheme: light)").matches);
+          if (light) {
+            document.documentElement.classList.add("light");
+            document.querySelector('meta[name="theme-color"]').setAttribute("content", "#f2f3f5");
+            document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute("content", "default");
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

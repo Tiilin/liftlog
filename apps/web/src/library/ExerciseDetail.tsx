@@ -84,7 +84,7 @@ export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: str
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold">
                   {i + 1}
                 </span>
-                <span className="text-[15px] leading-relaxed text-white/90">{step}</span>
+                <span className="text-[15px] leading-relaxed text-fg/90">{step}</span>
               </li>
             ))}
           </ol>

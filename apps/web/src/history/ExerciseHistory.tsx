@@ -46,7 +46,7 @@ export function ExerciseHistory({ userId, exerciseId, tracking }: { userId: stri
               role="radio"
               aria-checked={m.id === metric.id}
               onClick={() => setMetricId(m.id)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${m.id === metric.id ? "bg-surface-2 text-white" : "text-muted"}`}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${m.id === metric.id ? "bg-surface-2 text-fg" : "text-muted"}`}
             >
               {m.label}
             </button>
@@ -62,7 +62,7 @@ export function ExerciseHistory({ userId, exerciseId, tracking }: { userId: stri
               role="radio"
               aria-checked={variant === v}
               onClick={() => setVariant(v)}
-              className={`rounded-full px-3 py-1 text-sm ${variant === v ? "bg-white text-bg" : "bg-surface text-muted"}`}
+              className={`rounded-full px-3 py-1 text-sm ${variant === v ? "bg-fg text-bg" : "bg-surface text-muted"}`}
             >
               {v === "all" ? "All" : v === "heavy" ? "Heavy days" : "Light days"}
             </button>
@@ -72,7 +72,7 @@ export function ExerciseHistory({ userId, exerciseId, tracking }: { userId: stri
 
       {best != null && (
         <p className="mt-4 text-sm text-muted">
-          Best <span className="block text-3xl font-bold text-white tabular-nums">{fmt(best)}</span>
+          Best <span className="block text-3xl font-bold text-fg tabular-nums">{fmt(best)}</span>
         </p>
       )}
 
@@ -94,7 +94,7 @@ export function ExerciseHistory({ userId, exerciseId, tracking }: { userId: stri
                   <span className="font-medium">
                     {new Date(s.workout.startedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
                   </span>
-                  {v != null && <span className="text-sm tabular-nums text-muted">{metric.label}: <strong className="text-white">{fmt(v)}</strong></span>}
+                  {v != null && <span className="text-sm tabular-nums text-muted">{metric.label}: <strong className="text-fg">{fmt(v)}</strong></span>}
                 </span>
                 <span className="mt-1 block text-sm text-muted">{s.sets.map((x) => formatSet(x, tracking)).join(" · ")}</span>
               </button>

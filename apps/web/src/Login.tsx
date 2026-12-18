@@ -63,7 +63,7 @@ export function Login({ oauth = false }: { oauth?: boolean }) {
             </Button>
           </form>
         )}
-        {error && <p role="alert" className="text-center text-sm text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
       </Card>
     </main>
   );

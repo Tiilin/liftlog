@@ -5,6 +5,7 @@ import { InviteFriends } from "./InviteFriends";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setShowRpe, useShowRpe } from "./data/settings";
+import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDuration } from "./workout/format";
@@ -17,6 +18,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
   const showRpe = useShowRpe();
+  const [theme, setTheme] = useThemeChoice();
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
   const sync = useLiveQuery(async () => ({ ...(await getSyncStatus(db)), pending: await pendingCount(db, userId) }), [userId]);
   const [syncing, setSyncing] = useState(false);
@@ -66,7 +68,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
                       <span className="block truncate font-medium">{name}</span>
                       {p.createdAt && <span className="text-xs text-muted">Added {new Date(p.createdAt).toLocaleDateString()}</span>}
                     </span>
-                    <button onClick={() => removePasskey(p.id, name)} aria-label={`Remove ${name}`} className="shrink-0 text-sm font-semibold text-red-400">
+                    <button onClick={() => removePasskey(p.id, name)} aria-label={`Remove ${name}`} className="shrink-0 text-sm font-semibold text-danger">
                       Remove
                     </button>
                   </li>
@@ -106,6 +108,22 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           {syncing ? "Syncing…" : "Sync now"}
         </button>
       </Card>
+      <Card className="flex flex-col gap-3">
+        <span id="appearance" className="font-semibold">Appearance</span>
+        <div role="radiogroup" aria-labelledby="appearance" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+          {(["system", "light", "dark"] as ThemeChoice[]).map((c) => (
+            <button
+              key={c}
+              role="radio"
+              aria-checked={theme === c}
+              onClick={() => setTheme(c)}
+              className={`rounded-lg py-2 text-sm font-semibold ${theme === c ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
+            >
+              {{ system: "System", light: "Light", dark: "Dark" }[c]}
+            </button>
+          ))}
+        </div>
+      </Card>
       <Card className="flex items-center justify-between gap-4">
         <label htmlFor="rpe" className="flex flex-col">
           <span className="font-semibold">Track RPE</span>
@@ -117,7 +135,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           role="switch"
           checked={showRpe}
           onChange={(e) => setShowRpe(e.target.checked)}
-          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
+          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
         />
       </Card>
       <Card className="flex items-center justify-between gap-4">

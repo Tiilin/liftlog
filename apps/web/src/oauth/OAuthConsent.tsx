@@ -61,7 +61,7 @@ export function OAuthConsent() {
             .filter((s) => SCOPE_TEXT[s] && s !== "openid" && s !== "liftlog:write")
             .map((s) => (
               <li key={s} className="flex gap-2">
-                <span aria-hidden="true" className={s === "liftlog:write" ? "text-amber-400" : "text-emerald-400"}>●</span>
+                <span aria-hidden="true" className={s === "liftlog:write" ? "text-warn" : "text-good"}>●</span>
                 {SCOPE_TEXT[s]}
               </li>
             ))}
@@ -77,13 +77,13 @@ export function OAuthConsent() {
               role="switch"
               checked={allowWrite}
               onChange={(e) => setAllowWrite(e.target.checked)}
-              className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
+              className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
             />
           </label>
         )}
         <p className="mt-3 text-xs text-muted">You can disconnect it at any time under Profile.</p>
       </Card>
-      {error && <p role="alert" className="text-center text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
       <Button disabled={busy} onClick={() => answer(true)}>Allow</Button>
       <Button variant="secondary" disabled={busy} onClick={() => answer(false)}>Deny</Button>
     </main>

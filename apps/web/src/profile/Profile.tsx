@@ -42,10 +42,10 @@ export function Profile({ userId, email, name }: { userId: string; email: string
       <header className="flex items-center justify-between gap-3">
         <h1 className="truncate text-3xl font-bold">{shown}</h1>
         <div className="flex shrink-0 items-center gap-1 rounded-full bg-surface px-2 py-1">
-          <button onClick={editName} aria-label="Edit name" className="rounded-full p-2 text-white active:bg-surface-2">
+          <button onClick={editName} aria-label="Edit name" className="rounded-full p-2 text-fg active:bg-surface-2">
             <PencilIcon />
           </button>
-          <button onClick={() => navigate("/settings")} aria-label="Settings" className="rounded-full p-2 text-white active:bg-surface-2">
+          <button onClick={() => navigate("/settings")} aria-label="Settings" className="rounded-full p-2 text-fg active:bg-surface-2">
             <GearIcon />
           </button>
         </div>
@@ -54,7 +54,7 @@ export function Profile({ userId, email, name }: { userId: string; email: string
       <section aria-label="Overview" className="flex items-center gap-5">
         <div
           aria-hidden="true"
-          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-strong text-3xl font-bold"
+          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-strong text-3xl font-bold text-white"
         >
           {shown.slice(0, 1).toUpperCase()}
         </div>
@@ -82,7 +82,7 @@ export function Profile({ userId, email, name }: { userId: string; email: string
             role="radio"
             aria-checked={metric === m.id}
             onClick={() => setMetric(m.id)}
-            className={`rounded-full px-4 py-2 font-medium ${metric === m.id ? "bg-accent text-white" : "bg-surface text-white"}`}
+            className={`rounded-full px-4 py-2 font-medium ${metric === m.id ? "bg-accent text-white" : "bg-surface text-fg"}`}
           >
             {m.label}
           </button>

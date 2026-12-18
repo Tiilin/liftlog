@@ -50,7 +50,7 @@ export function Library({ syncing, syncError }: { syncing: boolean; syncError: s
             placeholder="Search exercise"
             value={filter.query}
             onChange={(e) => update({ query: e.target.value })}
-            className="w-full bg-transparent py-3 text-base text-white outline-none placeholder:text-muted"
+            className="w-full bg-transparent py-3 text-base text-fg outline-none placeholder:text-muted"
           />
         </label>
         <div className="mt-2 flex gap-2">
@@ -130,7 +130,7 @@ function FilterSelect(props: {
   const active = props.value !== null;
   return (
     <label
-      className={`relative flex-1 rounded-full px-3 py-2 text-center text-sm font-medium ${active ? "bg-accent text-white" : "bg-surface-2 text-white"}`}
+      className={`relative flex-1 rounded-full px-3 py-2 text-center text-sm font-medium ${active ? "bg-accent text-white" : "bg-surface-2 text-fg"}`}
     >
       <span className="sr-only">{props.label}</span>
       <span aria-hidden="true">{active ? titleCase(props.value!) : props.allLabel} ▾</span>

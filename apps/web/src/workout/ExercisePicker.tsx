@@ -70,7 +70,7 @@ export function ExercisePicker({ userId, onCancel, onAdd }: { userId: string; on
             placeholder="Search exercise"
             value={filter.query}
             onChange={(e) => update({ query: e.target.value })}
-            className="w-full bg-transparent py-3 text-base text-white outline-none placeholder:text-muted"
+            className="w-full bg-transparent py-3 text-base text-fg outline-none placeholder:text-muted"
           />
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -94,7 +94,7 @@ export function ExercisePicker({ userId, onCancel, onAdd }: { userId: string; on
 
       {selected.length > 0 && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 px-4 pt-6" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}>
-          <button onClick={() => onAdd(selected)} className="pointer-events-auto w-full rounded-xl bg-accent py-3.5 text-lg font-semibold shadow-lg shadow-black/40 active:brightness-90">
+          <button onClick={() => onAdd(selected)} className="pointer-events-auto w-full rounded-xl bg-accent py-3.5 text-lg font-semibold text-white shadow-lg shadow-black/40 active:brightness-90">
             Add {selected.length} {selected.length === 1 ? "exercise" : "exercises"}
           </button>
         </div>
@@ -144,7 +144,7 @@ function PickerRow({ exercise: e, picked, onToggle, onInfo }: { exercise: Exerci
 function FilterButton(props: { label: string; allLabel: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
   const active = props.value !== null;
   return (
-    <label className={`relative rounded-xl px-3 py-3 text-center font-semibold ${active ? "bg-accent text-white" : "bg-surface text-white"}`}>
+    <label className={`relative rounded-xl px-3 py-3 text-center font-semibold ${active ? "bg-accent text-white" : "bg-surface text-fg"}`}>
       <span aria-hidden="true" className="block truncate">{active ? titleCase(props.value!) : props.allLabel}</span>
       {/* Native select: iOS shows its own wheel picker. */}
       <select

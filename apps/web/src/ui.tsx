@@ -7,8 +7,8 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" }) {
   const styles = {
     primary: "bg-accent active:bg-accent-strong text-white",
-    secondary: "bg-surface-2 active:bg-border text-white",
-    ghost: "text-muted active:text-white",
+    secondary: "bg-surface-2 active:bg-border text-fg",
+    ghost: "text-muted active:text-fg",
   }[variant];
   return (
     <button
@@ -69,7 +69,7 @@ export function NoteField({
         setFocused(false);
         if (text !== value) onCommit?.(text);
       }}
-      className={`w-full resize-none overflow-hidden rounded-lg bg-transparent px-1 py-1 text-sm text-amber-200/90 outline-none placeholder:text-muted/70 focus:bg-surface-2 focus:ring-2 focus:ring-accent ${className}`}
+      className={`w-full resize-none overflow-hidden rounded-lg bg-transparent px-1 py-1 text-sm text-note outline-none placeholder:text-muted/70 focus:bg-surface-2 focus:ring-2 focus:ring-accent ${className}`}
     />
   );
 }

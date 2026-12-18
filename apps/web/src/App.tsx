@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSystemThemeFollow } from "./theme";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { syncExercises } from "./data/sync-exercises";
@@ -21,6 +22,7 @@ import { Workout } from "./Workout";
 import { RestTimerBar } from "./workout/RestTimerBar";
 
 export function App() {
+  useSystemThemeFollow();
   // OAuth pages for MCP clients (Claude) render outside the normal app shell.
   if (window.location.pathname === "/oauth/login") return <OAuthLogin />;
   if (window.location.pathname === "/oauth/consent") return <OAuthConsent />;

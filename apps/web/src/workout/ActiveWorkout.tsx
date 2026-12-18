@@ -63,7 +63,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
           <p className="py-6 text-center text-muted">Add your first exercise to get started.</p>
         )}
         {routine?.notes && (
-          <p aria-label="Routine notes" className="whitespace-pre-line rounded-2xl bg-surface p-3 text-sm text-amber-200/90">{routine.notes}</p>
+          <p aria-label="Routine notes" className="whitespace-pre-line rounded-2xl bg-surface p-3 text-sm text-note">{routine.notes}</p>
         )}
         {exercises?.map((we, i) => (
           <ExerciseBlock
@@ -76,7 +76,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
           />
         ))}
         <Button onClick={() => setPicking(true)}>+ Add exercises</Button>
-        <Button variant="ghost" onClick={discard} className="text-red-400">Discard workout</Button>
+        <Button variant="ghost" onClick={discard} className="text-danger">Discard workout</Button>
       </div>
 
       {picking && (

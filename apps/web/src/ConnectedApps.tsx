@@ -47,12 +47,12 @@ export function ConnectedApps() {
                 {new Date(app.connectedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
               </p>
             </div>
-            <button onClick={() => disconnect(app)} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-red-400">
+            <button onClick={() => disconnect(app)} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-danger">
               Disconnect
             </button>
           </div>
         ))}
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="rounded-xl bg-surface-2 p-3">
           <p className="text-xs text-muted">Connect Claude: add a custom connector with this URL</p>
           <div className="mt-1 flex items-center gap-2">

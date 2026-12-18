@@ -61,7 +61,7 @@ export function WorkoutDetail({ id }: { id: string }) {
               <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-10 w-10" />
               <span className="font-semibold text-accent">{exercise?.name ?? "Exercise"}</span>
             </button>
-            {we.notes && <p className="mt-1 whitespace-pre-line text-sm text-amber-200/90">{we.notes}</p>}
+            {we.notes && <p className="mt-1 whitespace-pre-line text-sm text-note">{we.notes}</p>}
             <ol className="mt-2 flex flex-col gap-1 text-sm">
               {sets.map((s, i) => (
                 <li key={s.id} className="flex gap-3">
@@ -73,7 +73,7 @@ export function WorkoutDetail({ id }: { id: string }) {
           </li>
         ))}
       </ul>
-      <Button variant="ghost" onClick={remove} className="mt-4 text-red-400">Delete workout</Button>
+      <Button variant="ghost" onClick={remove} className="mt-4 text-danger">Delete workout</Button>
     </main>
   );
 }

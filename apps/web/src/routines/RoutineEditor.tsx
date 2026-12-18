@@ -90,7 +90,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <header className="flex items-center justify-between">
         <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Cancel</button>
-        <button onClick={save} disabled={draft.exercises.length === 0} className="rounded-lg bg-accent px-4 py-2 font-semibold disabled:opacity-40">
+        <button onClick={save} disabled={draft.exercises.length === 0} className="rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-40">
           Save
         </button>
       </header>
@@ -118,7 +118,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
             role="switch"
             checked={draft.variantsEnabled}
             onChange={(e) => enableVariants(e.target.checked)}
-            className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
+            className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
           />
         </label>
         {draft.variantsEnabled && (
@@ -172,7 +172,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
               <span className="flex shrink-0 gap-1">
                 <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↑</button>
                 <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === draft.exercises.length - 1} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↓</button>
-                <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => remove(i)} className="rounded-lg bg-surface-2 px-2.5 py-1 text-red-400">✕</button>
+                <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => remove(i)} className="rounded-lg bg-surface-2 px-2.5 py-1 text-danger">✕</button>
               </span>
             </div>
             <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />
@@ -203,7 +203,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
       </ul>
 
       <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>
-      {draft.id && <Button variant="ghost" onClick={removeRoutine} className="text-red-400">Delete routine</Button>}
+      {draft.id && <Button variant="ghost" onClick={removeRoutine} className="text-danger">Delete routine</Button>}
 
       {picking && (
         <ExercisePicker
