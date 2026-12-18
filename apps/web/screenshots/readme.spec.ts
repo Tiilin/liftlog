@@ -1,0 +1,160 @@
+import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { test, type Page } from "@playwright/test";
+import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
+
+const OUT = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url));
+mkdirSync(OUT, { recursive: true });
+
+const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
+
+async function demo(page: Page) {
+  const library = await loadLibrary();
+  const rows = buildDemoRows(library);
+  await page.clock.install({ time: NOW });
+  // Exercise images come from jsDelivr in the app; serve the same files from GitHub here.
+  await page.route("https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/**", async (r) => {
+    const path = new URL(r.request().url()).pathname.split("/exercises/")[1];
+    const res = await fetch(`${FREE_EXERCISE_DB}/exercises/${path}`);
+    await r.fulfill({ status: res.status, contentType: "image/jpeg", body: Buffer.from(await res.arrayBuffer()) });
+  });
+  await page.route("**/api/sync/push", (r) => r.fulfill({ json: { applied: 0, skipped: 0 } }));
+  await page.route("**/api/sync/pull*", (r) => {
+    const since = new URL(r.request().url()).searchParams.get("since");
+    const changes = since ? Object.fromEntries(Object.keys(rows).map((k) => [k, []])) : rows;
+    return r.fulfill({ json: { changes, cursor: NOW.toISOString(), more: false } });
+  });
+  await page.route("**/api/profile/settings", (r) => r.fulfill({ json: { weeklyGoal: 3, shareProfile: true, shareRecords: true } }));
+  await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0 } }));
+  await page.route("**/api/friends", (r) => r.fulfill({ json: friends }));
+  await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { id: user.id, email: user.email, name: user.name, isAdmin: false } }));
+  const session = { id: "s1", userId: user.id, token: "t", expiresAt: "2027-03-01T00:00:00Z", createdAt: user.createdAt, updatedAt: user.createdAt };
+  await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));
+  await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1" }] }));
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
+}
+
+const friends = {
+  friends: [
+    { userId: "f1", name: "Sam", updatedAt: "2026-12-17T07:00:00.000Z", givenHighFives: [], summary: {
+      weekStart: "2026-12-14", weeklyGoal: 4, thisWeek: 3, streak: 9, workoutsThisMonth: 11, totalWorkouts: 164,
+      lastWorkout: { id: "00000000-0000-4000-8000-0000000f0001", day: "2026-12-17", label: "Push" },
+      achievements: { unlocked: 18, total: 40, recent: [] }, records: [] } },
+    { userId: "f2", name: "Robin", updatedAt: "2026-12-16T19:00:00.000Z", givenHighFives: [], summary: {
+      weekStart: "2026-12-14", weeklyGoal: 3, thisWeek: 1, streak: 4, workoutsThisMonth: 6, totalWorkouts: 58,
+      lastWorkout: { id: "00000000-0000-4000-8000-0000000f0002", day: "2026-12-16", label: "Legs" },
+      achievements: { unlocked: 9, total: 40, recent: [] }, records: [] } },
+  ],
+  incoming: [],
+  outgoing: [],
+  highFives: [],
+};
+
+const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}${name}.png` });
+
+async function open(page: Page, path = "/") {
+  await demo(page);
+  // Wait on the Workout tab for the first sync to land in Dexie, then open the page.
+  await page.goto("/");
+  await page.getByRole("button", { name: /Wednesday, Dec 16/ }).waitFor();
+  if (path !== "/") await page.goto(path);
+  await page.getByRole("navigation", { name: "Main" }).waitFor();
+  await page.waitForLoadState("networkidle");
+}
+
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(400);
+}
+
+test("workout tab and starting a heavy/light routine", async ({ page }) => {
+  await open(page);
+  await settle(page);
+  await shot(page, "workout");
+  await page.getByRole("button", { name: /^Upper, suggested/ }).click();
+  await settle(page);
+  await page.waitForTimeout(1000);
+  await shot(page, "start-routine");
+});
+
+test("logging a workout: rewards, rest timer and plate calculator", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /^Upper, suggested/ }).click();
+  await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
+  const bench = page.getByRole("table", { name: "Barbell Bench Press - Medium Grip sets" });
+  await bench.waitFor();
+  await page.clock.fastForward("14:12");
+  await bench.getByRole("button", { name: /^Complete set/ }).first().click();
+  await bench.getByLabel("Weight in kg").nth(1).fill("100");
+  await bench.getByLabel("Reps").nth(1).fill("5");
+  await bench.getByRole("button", { name: "Complete set 1" }).click();
+  await bench.getByLabel("Reps").nth(2).fill("6");
+  await bench.getByRole("button", { name: "Complete set 2" }).click();
+  await page.clock.fastForward("00:41");
+  await settle(page);
+  await shot(page, "logging");
+  await page.getByRole("timer", { name: "Rest timer" }).getByRole("button", { name: /Skip|Close/ }).click();
+  await bench.getByRole("button", { name: "Plates for set 1" }).click();
+  await page.getByRole("dialog", { name: "Plates" }).waitFor();
+  await settle(page);
+  await shot(page, "plates");
+});
+
+test("routine editor with heavy and light days", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /^Lower, suggested/ }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await settle(page);
+  await page.mouse.wheel(0, 250);
+  await settle(page);
+  await shot(page, "routine-editor");
+});
+
+test("exercise library and progress", async ({ page }) => {
+  await open(page, "/exercises");
+  await settle(page);
+  await page.waitForTimeout(800);
+  await shot(page, "library");
+  await page.getByPlaceholder("Search exercise").fill("squat");
+  await page.getByRole("button", { name: /^Barbell Squat/ }).first().click();
+  await settle(page);
+  await page.waitForTimeout(800);
+  await shot(page, "exercise");
+  await page.getByRole("region", { name: "History" }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70));
+  await settle(page);
+  await shot(page, "progress");
+});
+
+test("profile, statistics, calendar and achievements", async ({ page }) => {
+  await open(page, "/profile");
+  await settle(page);
+  await shot(page, "profile");
+  await page.goto("/statistics");
+  await settle(page);
+  await shot(page, "statistics");
+  await page.goto("/calendar");
+  await settle(page);
+  await page.getByRole("button", { name: /16/ }).first().click();
+  await settle(page);
+  await shot(page, "calendar");
+  await page.goto("/achievements");
+  await settle(page);
+  await shot(page, "achievements");
+  await page.goto("/friends");
+  await settle(page);
+  await shot(page, "friends");
+});
+
+test("dark theme", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await open(page, "/profile");
+  await settle(page);
+  await shot(page, "profile-dark");
+  await page.goto("/history");
+  await settle(page);
+  await page.getByRole("button", { name: /Wednesday, Dec 16/ }).click();
+  await settle(page);
+  await shot(page, "workout-detail-dark");
+});
