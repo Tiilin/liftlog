@@ -1,0 +1,123 @@
+# Liftlog
+
+An offline-first workout tracker for the gym, built as a PWA for iPhone. Log sets fast without signal, follow routines that alternate heavy and light days, and watch your lifts go up.
+
+Liftlog is a hobby project for personal use and a few friends. It is not published to an app store or monetized.
+
+<p align="center">
+  <img src="docs/screenshots/workout.png" width="250" alt="Workout tab with routines and recent workouts">
+  <img src="docs/screenshots/logging.png" width="250" alt="Logging sets with personal record badges and a rest timer">
+  <img src="docs/screenshots/progress.png" width="250" alt="Estimated one-rep max chart for Barbell Squat">
+</p>
+
+## Features
+
+### Log a workout, even offline
+
+Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time or distance. Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
+
+- **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
+- **Rest timer** starts when you complete a set, configurable per exercise, and stays correct when the screen sleeps
+- **Plate calculator** on barbell lifts shows which plates go on each side
+
+<p align="center">
+  <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
+  <img src="docs/screenshots/plates.png" width="250" alt="Plate calculator showing 25 and 15 kg per side for 100 kg">
+</p>
+
+### Routines with heavy and light days
+
+Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Routines also support notes and supersets.
+
+<p align="center">
+  <img src="docs/screenshots/start-routine.png" width="250" alt="Starting the Upper routine with Heavy suggested for week 51">
+  <img src="docs/screenshots/routine-editor.png" width="250" alt="Routine editor with heavy and light targets per exercise">
+</p>
+
+### Exercise library and progress
+
+Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions, searchable and filterable by muscle and equipment. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days.
+
+<p align="center">
+  <img src="docs/screenshots/library.png" width="250" alt="Exercise library with search and filters">
+  <img src="docs/screenshots/exercise.png" width="250" alt="Barbell Squat detail with image and instructions">
+  <img src="docs/screenshots/progress.png" width="250" alt="Progress chart for Barbell Squat">
+</p>
+
+### Profile, statistics and calendar
+
+A weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with working sets per muscle, and a calendar of training days. Everything is computed on the phone from your own workouts.
+
+<p align="center">
+  <img src="docs/screenshots/profile.png" width="250" alt="Profile with workouts, weekly goal, streak and weekly chart">
+  <img src="docs/screenshots/statistics.png" width="250" alt="Statistics for the last 30 days with sets per muscle">
+  <img src="docs/screenshots/calendar.png" width="250" alt="Calendar with training days highlighted">
+</p>
+
+### Achievements and friends
+
+Badges for milestones such as workout counts, streaks and total weight lifted. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
+
+<p align="center">
+  <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">
+  <img src="docs/screenshots/friends.png" width="250" alt="Friends list with streaks">
+</p>
+
+### Light and dark
+
+Follows the system theme, or pick light or dark in Settings.
+
+<p align="center">
+  <img src="docs/screenshots/profile-dark.png" width="250" alt="Profile in dark theme">
+  <img src="docs/screenshots/workout-detail-dark.png" width="250" alt="Workout detail in dark theme">
+</p>
+
+### And more
+
+- **Sign in with Face ID** (passkeys), with a magic link as fallback. Sign-up is invite only
+- **Import from Hevy:** bring your history over from Hevy's CSV export
+- **Save a workout as a routine**
+- **Claude integration:** an MCP server at `/api/mcp` lets Claude build routines and analyse your training, with OAuth and read/write scopes
+
+## How it works
+
+| Layer | Choice |
+|---|---|
+| Frontend | React + Vite PWA, Tailwind CSS, Dexie (IndexedDB) |
+| API | Hono on Node |
+| Database | Postgres via Drizzle ORM and postgres.js |
+| Auth | Better Auth (passkeys + magic link) |
+| Shared | Zod schemas in `packages/shared` |
+| Tests | Vitest and Playwright |
+| Hosting | Render (static site + web service), Postgres on Neon |
+
+The phone is the source of truth while offline. Writes go to IndexedDB and sync incrementally with the API on app start, when coming back online and after finishing a workout. There are no WebSockets and no polling, which keeps hosting near free. See [SPEC.md](SPEC.md) for the architecture, data model and sync design.
+
+```
+apps/web         React PWA
+apps/api         Hono API and MCP server
+packages/shared  Zod schemas and shared logic
+packages/db      Drizzle schema, migrations and exercise seed
+```
+
+## Development
+
+Requires Node 22+ and pnpm.
+
+```sh
+pnpm install
+cp .env.example .env   # then fill in DATABASE_URL and friends
+pnpm dev               # web + api
+pnpm typecheck && pnpm lint && pnpm test
+pnpm test:e2e          # Playwright, all API calls mocked
+```
+
+### Updating the screenshots
+
+The screenshots above are captured by Playwright from the real app with made-up demo data (`apps/web/screenshots/demo-data.ts`) and the API mocked, on an iPhone 15 viewport:
+
+```sh
+pnpm --filter @liftlog/web screenshots
+```
+
+They are written to `docs/screenshots/`.
