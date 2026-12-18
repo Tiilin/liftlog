@@ -47,6 +47,8 @@ A task is only done when `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass 
 
 ## Workflow (several agents work in parallel)
 
+- Work comes from GitHub issues. Pick an open issue labelled `ready` that nobody is assigned to, assign it (or comment) before starting, and name the branch after it (e.g. `feat/2-plate-calculator`). Issues labelled `needs-spec` need decisions from Timothy first – don't start them
+- At most one open PR with the `migration` label at a time; check before starting such an issue
 - Never commit to, push to or build against `main`. Every task gets its own worktree and branch:
   ```
   git fetch origin main
@@ -56,7 +58,7 @@ A task is only done when `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass 
 - Keep the change scoped to the task. No drive-by refactors or reformatting of unrelated files, since other agents are editing the same repo
 - `pnpm dev` ports: set `PORT` (API) and pass `--port` to Vite if another worktree is already running
 - Keep commits small with clear messages. If the spec is ambiguous, ask instead of guessing
-- When done: rebase on `origin/main`, run the checks, push the branch and open a PR to `main`. Merge only when the user asks you to ship it, and only with green CI
+- When done: rebase on `origin/main`, run the checks, push the branch and open a PR to `main` with `Closes #<issue>` in the body. Merge only when the user asks you to ship it, and only with green CI
 - Pushing to `main` deploys: CI runs, migrates prod, and Render deploys only after all checks pass
 - After merge: `git worktree remove ../liftlog-<task>` and delete the branch
 
