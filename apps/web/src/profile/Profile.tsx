@@ -101,7 +101,7 @@ export function Profile({ userId, email, name }: { userId: string; email: string
         <div className="grid grid-cols-2 gap-3">
           {[
             { label: "Statistics", icon: <ChartIcon />, to: "/statistics" },
-            { label: "Exercises", icon: <ListIcon />, to: "/exercises" },
+            { label: "Exercises", icon: <ListIcon />, to: "/my-exercises" },
             { label: "Calendar", icon: <CalendarIcon />, to: "/calendar" },
             { label: "History", icon: <ClockIcon />, to: "/history" },
           ].map((t) => (

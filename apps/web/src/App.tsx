@@ -5,6 +5,7 @@ import { syncExercises } from "./data/sync-exercises";
 import { afterSync } from "./data/social";
 import { setSyncRequester, syncNow } from "./data/sync";
 import { HistoryTab } from "./history/HistoryTab";
+import { MyExercises } from "./profile/MyExercises";
 import { WorkoutDetail } from "./history/WorkoutDetail";
 import { ExerciseDetail } from "./library/ExerciseDetail";
 import { Library } from "./library/Library";
@@ -112,6 +113,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <WorkoutDetail id={workoutId} />
       ) : path.startsWith("/history") ? (
         <HistoryTab userId={userId} />
+      ) : path.startsWith("/my-exercises") ? (
+        <MyExercises userId={userId} />
       ) : path.startsWith("/exercises") ? (
         <Library syncing={syncing} syncError={syncError} />
       ) : path.startsWith("/settings") ? (
