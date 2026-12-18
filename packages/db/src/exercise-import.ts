@@ -1,7 +1,9 @@
 import { freeExerciseDbRecordSchema, inferTrackingType } from "@liftlog/shared";
 import { z } from "zod";
 import type { exercises } from "./schema";
-import { uuidV5 } from "./uuid";
+import { isPregnancyFriendly } from "./pregnancy";
+import { uuidV5, YOGA_NAMESPACE } from "./uuid";
+import { YOGA_POSES } from "./yoga-poses";
 
 export const FREE_EXERCISE_DB_URL =
   "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json";
@@ -25,6 +27,29 @@ export function toExerciseRows(raw: unknown): ExerciseInsert[] {
     instructions: r.instructions,
     imagePaths: r.images,
     trackingType: inferTrackingType({ name: r.name, category: r.category, equipment: r.equipment ?? null }),
+    pregnancyFriendly: isPregnancyFriendly(r.id),
+    isCustom: false,
+    ownerId: null,
+  }));
+}
+
+/** Yoga poses (issue #14): category "yoga", held for time, no equipment. */
+export function toYogaRows(): ExerciseInsert[] {
+  return YOGA_POSES.map((p) => ({
+    id: uuidV5(p.slug, YOGA_NAMESPACE),
+    slug: p.slug,
+    name: p.name,
+    primaryMuscles: p.primaryMuscles,
+    secondaryMuscles: p.secondaryMuscles,
+    equipment: "body only",
+    category: "yoga",
+    level: p.level,
+    force: "static",
+    mechanic: null,
+    instructions: p.instructions,
+    imagePaths: [],
+    trackingType: "duration",
+    pregnancyFriendly: isPregnancyFriendly(p.slug),
     isCustom: false,
     ownerId: null,
   }));

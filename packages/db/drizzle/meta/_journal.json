@@ -71,6 +71,13 @@
       "when": 1797616052737,
       "tag": "0009_fix_tracking_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797617871147,
+      "tag": "0010_yoga_pregnancy",
+      "breakpoints": true
     }
   ]
 }

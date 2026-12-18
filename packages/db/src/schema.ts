@@ -147,6 +147,8 @@ export const exercises = pgTable(
     instructions: text("instructions").array().notNull().default([]),
     imagePaths: text("image_paths").array().notNull().default([]),
     trackingType: trackingType("tracking_type").notNull().default("weight_reps"),
+    /** Curated library exercises commonly suitable during pregnancy (issue #15). */
+    pregnancyFriendly: boolean("pregnancy_friendly").notNull().default(false),
     isCustom: boolean("is_custom").notNull().default(false),
     ownerId: text("owner_id").references(() => user.id, { onDelete: "cascade" }),
     ...timestamps,

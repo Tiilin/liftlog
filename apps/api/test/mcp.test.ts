@@ -1,3 +1,4 @@
+import { upsertLibraryExercises } from "@liftlog/db";
 import { createHash, randomBytes } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { connectedAppsResponseSchema, syncPullResponseSchema } from "@liftlog/shared";
@@ -103,6 +104,13 @@ describe("mcp", () => {
 
     const found = text(await client.callTool({ name: "search_exercises", arguments: { query: "squat" } }));
     expect(found[0]).toMatchObject({ exerciseId: SQUAT_ID, name: "Barbell Squat" });
+
+    await upsertLibraryExercises(ctx.db, [
+      { id: "22222222-2222-5222-8222-222222222222", slug: "Yoga_Warrior_II", name: "Warrior II (Virabhadrasana II)", category: "yoga", trackingType: "duration", pregnancyFriendly: true },
+    ]);
+    const safe = text(await client.callTool({ name: "search_exercises", arguments: { pregnancyFriendly: true } }));
+    expect(safe).toEqual([expect.objectContaining({ name: "Warrior II (Virabhadrasana II)", category: "yoga", pregnancyFriendly: true })]);
+    expect(text(await client.callTool({ name: "search_exercises", arguments: { category: "yoga" } }))).toHaveLength(1);
 
     const created = text(
       await client.callTool({

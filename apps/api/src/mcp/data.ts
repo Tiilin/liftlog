@@ -52,6 +52,11 @@ export const searchExercisesInput = z.object({
   query: z.string().optional().describe("Words in the exercise name, e.g. 'bench press' or 'romanian'"),
   muscle: z.string().optional().describe("Primary muscle, e.g. chest, quadriceps, hamstrings, lats, shoulders"),
   equipment: z.string().optional().describe("e.g. barbell, dumbbell, cable, machine, body only, kettlebells"),
+  category: z.string().optional().describe("e.g. strength, stretching, yoga, cardio, plyometrics"),
+  pregnancyFriendly: z
+    .boolean()
+    .optional()
+    .describe("true = only exercises curated as commonly suitable during pregnancy (general guidance, not medical advice)"),
   limit: z.number().int().min(1).max(30).default(15),
 });
 
@@ -60,6 +65,8 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
   for (const word of (input.query ?? "").trim().split(/\s+/).filter(Boolean)) conds.push(ilike(exercises.name, `%${word}%`));
   if (input.muscle) conds.push(sql`${input.muscle.toLowerCase()} = any(${exercises.primaryMuscles})`);
   if (input.equipment) conds.push(eq(exercises.equipment, input.equipment.toLowerCase()));
+  if (input.category) conds.push(eq(exercises.category, input.category.toLowerCase()));
+  if (input.pregnancyFriendly) conds.push(eq(exercises.pregnancyFriendly, true));
   const rows = await db.select().from(exercises).where(and(...conds)).orderBy(asc(exercises.name)).limit(input.limit);
   return rows.map((e) => ({
     exerciseId: e.id,
@@ -67,8 +74,10 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
     primaryMuscles: e.primaryMuscles,
     secondaryMuscles: e.secondaryMuscles,
     equipment: e.equipment,
+    category: e.category,
     level: e.level,
     trackingType: e.trackingType,
+    pregnancyFriendly: e.pregnancyFriendly,
   }));
 }
 
@@ -89,6 +98,7 @@ export async function getExercise(db: AnyDb, userId: string, exerciseId: string)
     mechanic: e.mechanic,
     force: e.force,
     trackingType: e.trackingType,
+    pregnancyFriendly: e.pregnancyFriendly,
     instructions: e.instructions,
   };
 }

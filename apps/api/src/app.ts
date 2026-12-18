@@ -134,6 +134,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
         instructions: r.instructions,
         imagePaths: r.imagePaths,
         trackingType: r.trackingType,
+        pregnancyFriendly: r.pregnancyFriendly,
         isCustom: r.isCustom,
         ownerId: r.ownerId,
         updatedAt: r.updatedAt.toISOString(),

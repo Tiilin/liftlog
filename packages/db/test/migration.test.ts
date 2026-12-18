@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "../src/migrate";
 import * as schema from "../src/schema";
 import { libraryExerciseCount, upsertLibraryExercises } from "../src/seed-exercises";
-import { toExerciseRows } from "../src/exercise-import";
+import { toExerciseRows, toYogaRows } from "../src/exercise-import";
+import { PREGNANCY_FRIENDLY_LIBRARY } from "../src/pregnancy";
 
 const sample = [
   {
@@ -89,5 +90,55 @@ describe("migrations", () => {
     }
     const [custom] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, customId));
     expect(custom?.trackingType).toBe("weight_reps");
+  }, 30_000);
+
+  it("0010 adds the yoga poses and pregnancy flags to an existing library", async () => {
+    const db = drizzle(new PGlite(), { schema });
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    // On a fresh database the migration inserts nothing, so the release step still seeds.
+    expect(await libraryExerciseCount(db)).toBe(0);
+
+    const flagged = PREGNANCY_FRIENDLY_LIBRARY.map((id) => ({ ...sample[0]!, id, name: id.replace(/_/g, " ") }));
+    const rows = toExerciseRows([...sample, ...flagged]);
+    // As in prod before 0010: library imported without flags or yoga
+    const past = new Date("2026-01-01T00:00:00Z");
+    await upsertLibraryExercises(db, rows.map((r) => ({ ...r, pregnancyFriendly: false })));
+    await db.update(schema.exercises).set({ updatedAt: past });
+    await db.insert(schema.user).values({ id: "u1", name: "Tim", email: "t@x.se" });
+    const customId = crypto.randomUUID();
+    await db.insert(schema.exercises).values({ ...rows[1]!, id: customId, isCustom: true, ownerId: "u1", pregnancyFriendly: false });
+
+    // Re-run the data part (everything after the ALTER TABLE)
+    const sql = readFileSync(join(MIGRATIONS_FOLDER, "0010_yoga_pregnancy.sql"), "utf8").split("--> statement-breakpoint").slice(1).join(";\n");
+    await db.$client.exec(sql);
+    await db.$client.exec(sql); // idempotent
+
+    const library = await db.select().from(schema.exercises).where(isNull(schema.exercises.ownerId));
+    const yoga = toYogaRows();
+    expect(library).toHaveLength(rows.length + yoga.length);
+    for (const r of [...rows, ...yoga]) {
+      const got = library.find((x) => x.id === r.id)!;
+      expect(got, r.slug).toBeDefined();
+      expect(got.pregnancyFriendly, r.slug).toBe(r.pregnancyFriendly);
+      if (r.pregnancyFriendly) expect(got.updatedAt.getTime()).toBeGreaterThan(past.getTime());
+    }
+    for (const r of yoga) {
+      const got = library.find((x) => x.id === r.id)!;
+      expect({ ...got, createdAt: undefined, updatedAt: undefined, deletedAt: undefined }).toMatchObject({ ...r, createdAt: undefined });
+    }
+    expect(library.find((x) => x.slug === "Barbell_Squat")?.updatedAt.getTime()).toBe(past.getTime());
+    const [custom] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, customId));
+    expect(custom?.pregnancyFriendly).toBe(false);
+  }, 30_000);
+
+  it("seeds yoga poses with the library", async () => {
+    const db = drizzle(new PGlite(), { schema });
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    await upsertLibraryExercises(db, [...toExerciseRows(sample), ...toYogaRows()]);
+    const yoga = await db.select().from(schema.exercises).where(eq(schema.exercises.category, "yoga"));
+    expect(yoga.length).toBeGreaterThan(40);
+    expect(yoga.every((e) => e.trackingType === "duration")).toBe(true);
+    expect(yoga.find((e) => e.slug === "Yoga_Warrior_II")).toMatchObject({ name: "Warrior II (Virabhadrasana II)", pregnancyFriendly: true });
+    expect(yoga.find((e) => e.slug === "Yoga_Handstand")?.pregnancyFriendly).toBe(false);
   }, 30_000);
 });
