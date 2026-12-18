@@ -65,6 +65,12 @@ describe("exerciseImageUrl", () => {
       "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/3_4_Sit-Up/0.jpg",
     );
   });
+
+  it("serves our own yoga illustrations from this repo via jsDelivr", () => {
+    expect(exerciseImageUrl("yoga/Yoga_Warrior_II.svg")).toBe(
+      "https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/exercises/yoga/Yoga_Warrior_II.svg",
+    );
+  });
 });
 
 import { estimatedOneRepMax } from "../src";

@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
@@ -17,6 +17,11 @@ async function demo(page: Page) {
     const path = new URL(r.request().url()).pathname.split("/exercises/")[1];
     const res = await fetch(`${FREE_EXERCISE_DB}/exercises/${path}`);
     await r.fulfill({ status: res.status, contentType: "image/jpeg", body: Buffer.from(await res.arrayBuffer()) });
+  });
+  // Our own yoga illustrations: serve the committed files (jsDelivr has them only after merge).
+  await page.route("https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/**", async (r) => {
+    const path = new URL(r.request().url()).pathname.split("/assets/")[1]!;
+    await r.fulfill({ contentType: "image/svg+xml", body: readFileSync(new URL(`../../../assets/${decodeURIComponent(path)}`, import.meta.url)) });
   });
   await page.route("**/api/sync/push", (r) => r.fulfill({ json: { applied: 0, skipped: 0 } }));
   await page.route("**/api/sync/pull*", (r) => {
@@ -121,6 +126,10 @@ test("exercise library and progress", async ({ page }) => {
   await settle(page);
   await page.waitForTimeout(800);
   await shot(page, "library-pregnancy");
+  await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Yoga" }).click();
+  await settle(page);
+  await page.waitForTimeout(800);
+  await shot(page, "library-yoga");
   await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "All" }).click();
   await page.getByPlaceholder("Search exercise").fill("squat");
   await page.getByRole("button", { name: /^Barbell Squat/ }).first().click();

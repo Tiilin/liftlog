@@ -3,6 +3,9 @@ import { TRACKING_TYPES } from "./enums";
 
 export const EXERCISE_IMAGE_BASE =
   "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/";
+/** Our own illustrations (yoga poses, issue #54), committed under assets/exercises/ and served by jsDelivr, never Render. */
+export const OWN_IMAGE_BASE = "https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/exercises/";
+const OWN_IMAGE_PREFIX = "yoga/";
 
 export const exerciseSchema = z.object({
   id: z.uuid(),
@@ -35,7 +38,8 @@ export const exerciseListResponseSchema = z.object({
 export type ExerciseListResponse = z.infer<typeof exerciseListResponseSchema>;
 
 export function exerciseImageUrl(path: string): string {
-  return EXERCISE_IMAGE_BASE + path.split("/").map(encodeURIComponent).join("/");
+  const base = path.startsWith(OWN_IMAGE_PREFIX) ? OWN_IMAGE_BASE : EXERCISE_IMAGE_BASE;
+  return base + path.split("/").map(encodeURIComponent).join("/");
 }
 
 /** Raw record shape in free-exercise-db's dist/exercises.json */
