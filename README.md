@@ -17,7 +17,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time or distance. Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge. The finished workout tells you what you lifted in it (about a hippo, say)
-- **Rest timer** starts when you complete a set and stays correct when the screen sleeps. Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
+- **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
 - **Plate calculator** on barbell lifts shows which plates go on each side
 
 <p align="center">
@@ -48,10 +48,11 @@ Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-e
 
 ### Profile, statistics and calendar
 
-A weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with working sets per muscle, and a calendar of training days. Everything is computed on the phone from your own workouts.
+Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with working sets per muscle, and a calendar of training days. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. Everything except the picture is computed on the phone from your own workouts.
 
 <p align="center">
   <img src="docs/screenshots/profile.png" width="250" alt="Profile with workouts, weekly goal, streak and weekly chart">
+  <img src="docs/screenshots/my-exercises.png" width="250" alt="My exercises with sessions, last date and estimated 1RM per exercise">
   <img src="docs/screenshots/statistics.png" width="250" alt="Statistics for the last 30 days with sets per muscle">
   <img src="docs/screenshots/calendar.png" width="250" alt="Calendar with training days highlighted">
 </p>

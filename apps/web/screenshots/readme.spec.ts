@@ -34,20 +34,27 @@ async function demo(page: Page) {
   await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0 } }));
   await page.route("**/api/friends", (r) => r.fulfill({ json: friends }));
   await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
-  await page.route("**/api/me", (r) => r.fulfill({ json: { id: user.id, email: user.email, name: user.name, isAdmin: false } }));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { id: user.id, email: user.email, name: user.name, isAdmin: false, avatarHash: AVATAR_HASH } }));
+  // Made-up profile pictures (abstract shapes, no real people).
+  await page.route("**/api/avatars/*/*", (r) => {
+    const id = new URL(r.request().url()).pathname.split("/")[3]!;
+    return r.fulfill({ contentType: "image/jpeg", body: readFileSync(new URL(`./avatars/${id}.jpg`, import.meta.url)) });
+  });
   const session = { id: "s1", userId: user.id, token: "t", expiresAt: "2027-03-01T00:00:00Z", createdAt: user.createdAt, updatedAt: user.createdAt };
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));
   await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1" }] }));
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
 }
 
+const AVATAR_HASH = "0a1b2c3d4e5f6a7b";
+
 const friends = {
   friends: [
-    { userId: "f1", name: "Sam", updatedAt: "2026-12-17T07:00:00.000Z", givenHighFives: [], summary: {
+    { userId: "f1", name: "Sam", avatarHash: AVATAR_HASH, updatedAt: "2026-12-17T07:00:00.000Z", givenHighFives: [], summary: {
       weekStart: "2026-12-14", weeklyGoal: 4, thisWeek: 3, streak: 9, workoutsThisMonth: 11, totalWorkouts: 164,
       lastWorkout: { id: "00000000-0000-4000-8000-0000000f0001", day: "2026-12-17", label: "Push" },
       achievements: { unlocked: 18, total: 40, recent: [] }, records: [] } },
-    { userId: "f2", name: "Robin", updatedAt: "2026-12-16T19:00:00.000Z", givenHighFives: [], summary: {
+    { userId: "f2", name: "Robin", avatarHash: AVATAR_HASH, updatedAt: "2026-12-16T19:00:00.000Z", givenHighFives: [], summary: {
       weekStart: "2026-12-14", weeklyGoal: 3, thisWeek: 1, streak: 4, workoutsThisMonth: 6, totalWorkouts: 58,
       lastWorkout: { id: "00000000-0000-4000-8000-0000000f0002", day: "2026-12-16", label: "Legs" },
       achievements: { unlocked: 9, total: 40, recent: [] }, records: [] } },
@@ -145,6 +152,10 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await open(page, "/profile");
   await settle(page);
   await shot(page, "profile");
+  await page.goto("/my-exercises");
+  await settle(page);
+  await page.waitForTimeout(800);
+  await shot(page, "my-exercises");
   await page.goto("/statistics");
   await settle(page);
   await shot(page, "statistics");
