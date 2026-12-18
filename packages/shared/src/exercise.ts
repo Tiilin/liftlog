@@ -18,6 +18,8 @@ export const exerciseSchema = z.object({
   instructions: z.array(z.string()),
   imagePaths: z.array(z.string()),
   trackingType: z.enum(TRACKING_TYPES),
+  /** Curated as commonly suitable during pregnancy. Missing on rows cached before the field existed. */
+  pregnancyFriendly: z.boolean().optional(),
   isCustom: z.boolean(),
   ownerId: z.string().nullable(),
   updatedAt: z.iso.datetime(),

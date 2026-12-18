@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 /** Namespace for library exercise IDs (UUIDv5 of the free-exercise-db id). */
 export const EXERCISE_NAMESPACE = "6f1c9a52-3d6e-4b8a-9c2f-1e0b7d4a5c38";
+/** Namespace for yoga pose IDs (UUIDv5 of the pose slug), so they can never collide with the above. */
+export const YOGA_NAMESPACE = "2b8e4f71-9a3c-4d5e-8f60-7c1d2e3a4b59";
 
 /** RFC 4122 UUID v5. Deterministic, so re-seeding keeps IDs stable for clients. */
 export function uuidV5(name: string, namespace: string = EXERCISE_NAMESPACE): string {
