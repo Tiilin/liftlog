@@ -322,7 +322,33 @@ export const profiles = pgTable("profiles", {
   summary: jsonb("summary"),
   summaryUpdatedAt: timestamp("summary_updated_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Push notification types (all off until the user enables notifications). */
+  notifyFriends: boolean("notify_friends").notNull().default(false),
+  notifyNudges: boolean("notify_nudges").notNull().default(false),
+  notifySummary: boolean("notify_summary").notNull().default(false),
+  /** IANA time zone of the user's device, so scheduled pushes land at a local hour. */
+  timeZone: text("time_zone"),
+  /** Local day ("YYYY-MM-DD") of the last nudge, so the hourly job sends at most one a day. */
+  lastNudgeDay: text("last_nudge_day"),
+  /** Week start of the last Friday summary sent. */
+  lastSummaryWeek: text("last_summary_week"),
 });
+
+/** Web Push subscriptions, one per device/browser. Removed when the push service says 404/410. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_idx").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);
 
 export const friendships = pgTable(
   "friendships",

@@ -59,6 +59,14 @@ describe("sharing", () => {
     expect(noRecords.records).toBeUndefined();
   });
 
+  it("adds this week's totals for the owner's Friday summary: volume, time and PRs", async () => {
+    await logSquat([[100, 5], [110, 3]]);
+    await logSquat([[120, 2]]); // heavier than the previous best: 1 PR
+    await logSquat([[115, 5]]);
+    const s = await buildSummary(db, U, { weeklyGoal: 3, shareProfile: true, shareRecords: false }, new Date(t));
+    expect(s.week).toEqual({ volumeKg: 500 + 330 + 240 + 575, minutes: 0, prs: 1 });
+  });
+
   it("publishes only when something changed", async () => {
     await logSquat([[100, 5]]);
     const api = fakeApi();

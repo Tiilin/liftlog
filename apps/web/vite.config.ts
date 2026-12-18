@@ -28,6 +28,8 @@ export default defineConfig({
         // App shell only (SPEC: bandwidth rules). Images are cached at runtime.
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "/index.html",
+        // Web Push: show notifications and open the app on tap (public/push-sw.js).
+        importScripts: ["push-sw.js"],
         navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         runtimeCaching: [
           {

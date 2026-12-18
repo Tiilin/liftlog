@@ -1,6 +1,6 @@
 import { upsertLibraryExercises } from "@liftlog/db";
 import { createAccess } from "../src/access";
-import { createApp } from "../src/app";
+import { createApp, type AppOptions } from "../src/app";
 import { createAuth } from "../src/auth";
 import type { Mailer } from "../src/mailer";
 import { migratedDb } from "./db";
@@ -8,7 +8,7 @@ import { migratedDb } from "./db";
 export const ORIGIN = "http://localhost:5173";
 export const SQUAT_ID = "11111111-1111-5111-8111-111111111111";
 
-export async function setup(allowedEmails = "tim@example.com, Friend@Example.com", adminEmails = "") {
+export async function setup(allowedEmails = "tim@example.com, Friend@Example.com", adminEmails = "", extra: (db: Awaited<ReturnType<typeof migratedDb>>) => Partial<AppOptions> = () => ({})) {
   const sent: { to: string; url: string }[] = [];
   const invitesSent: string[] = [];
   const mailer: Mailer = {
@@ -20,7 +20,7 @@ export async function setup(allowedEmails = "tim@example.com, Friend@Example.com
     { id: SQUAT_ID, slug: "Barbell_Squat", name: "Barbell Squat", category: "strength", equipment: "barbell", primaryMuscles: ["quadriceps"], imagePaths: ["Barbell_Squat/0.jpg"] },
   ]);
   const auth = createAuth(db, { secret: "test-secret-test-secret-test-secret-123", baseURL: ORIGIN, webOrigin: ORIGIN, rpID: "localhost", allowedEmails, adminEmails }, mailer);
-  const app = createApp(db, auth, { access: createAccess(db, { allowedEmails, adminEmails }), mailer, appUrl: ORIGIN });
+  const app = createApp(db, auth, { access: createAccess(db, { allowedEmails, adminEmails }), mailer, appUrl: ORIGIN, ...extra(db) });
 
   async function signIn(email: string): Promise<string | null> {
     const before = sent.length;

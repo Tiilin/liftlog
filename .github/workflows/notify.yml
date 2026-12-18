@@ -1,0 +1,37 @@
+name: Notifications
+
+# Hourly trigger for scheduled push notifications (nudges and the Friday summary, issue #26).
+# The API decides per user, from their local time, whether anything is due; this job only
+# wakes it up. Needs the NOTIFY_JOB_SECRET repository secret (same value as on Render).
+# GitHub may delay or skip scheduled runs; the API accepts a few hours' window and sends once.
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call POST /api/jobs/notify
+        env:
+          NOTIFY_JOB_SECRET: ${{ secrets.NOTIFY_JOB_SECRET }}
+          APP_URL: ${{ vars.LIFTLOG_URL || 'https://liftlog.lindb.se' }}
+        run: |
+          if [ -z "$NOTIFY_JOB_SECRET" ]; then
+            echo "::notice::NOTIFY_JOB_SECRET is not set; skipping."
+            exit 0
+          fi
+          # The free Render service may be asleep: allow time for a cold start and retry.
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST -H "Authorization: Bearer $NOTIFY_JOB_SECRET" \
+            "$APP_URL/api/jobs/notify"
