@@ -5,11 +5,12 @@ import { InviteFriends } from "./InviteFriends";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setShowRpe, useShowRpe } from "./data/settings";
+import { PLATE_CHOICES_KG, setBarKg, setPlatesKg, usePlateSettings } from "./data/plates";
 import { publishSummary, updateSettings, useSharingSettings } from "./data/social";
 import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
-import { formatDuration } from "./workout/format";
+import { formatDuration, formatKg, parseDecimal } from "./workout/format";
 import { ChevronLeft } from "./icons";
 import { navigate } from "./router";
 import { Button, Card } from "./ui";
@@ -27,6 +28,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
     await publishSummary(db, userId).catch(() => undefined);
   };
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
+  const plates = usePlateSettings(db);
   const sync = useLiveQuery(async () => ({ ...(await getSyncStatus(db)), pending: await pendingCount(db, userId) }), [userId]);
   const [syncing, setSyncing] = useState(false);
 
@@ -193,6 +195,47 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           ))}
         </select>
       </Card>
+      {plates && (
+        <Card className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor="bar-weight" className="flex flex-col">
+              <span className="font-semibold">Plate calculator</span>
+              <span className="text-sm text-muted">Bar weight in kg. Tap the plate icon on a barbell set to see what to load.</span>
+            </label>
+            <input
+              id="bar-weight"
+              aria-label="Bar weight in kg"
+              inputMode="decimal"
+              key={plates.barKg}
+              defaultValue={formatKg(plates.barKg)}
+              onBlur={(e) => {
+                const kg = parseDecimal(e.target.value);
+                if (kg != null && kg !== plates.barKg) void setBarKg(db, kg);
+                else e.target.value = formatKg(plates.barKg);
+              }}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="w-20 shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-center text-base font-semibold"
+            />
+          </div>
+          <span id="available-plates" className="text-sm text-muted">Available plates (kg)</span>
+          <div role="group" aria-labelledby="available-plates" className="flex flex-wrap gap-2">
+            {PLATE_CHOICES_KG.map((p) => {
+              const on = plates.platesKg.includes(p);
+              return (
+                <button
+                  key={p}
+                  aria-pressed={on}
+                  aria-label={`${formatKg(p)} kg plate`}
+                  onClick={() => void setPlatesKg(db, on ? plates.platesKg.filter((x) => x !== p) : [...plates.platesKg, p])}
+                  className={`min-w-12 rounded-lg px-3 py-2 text-sm font-semibold tabular-nums ${on ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
+                >
+                  {formatKg(p)}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      )}
       <Card className="flex items-center justify-between gap-4">
         <div className="flex flex-col">
           <span className="font-semibold">Import from Hevy</span>
