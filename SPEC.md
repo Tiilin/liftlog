@@ -113,7 +113,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
    - **Supersets:** consecutive exercises with the same `superset_group` (routine or workout) are a superset, shown as A, B, C…; the rest timer only starts after the last exercise in the superset. Linked in the routine editor or from the exercise menu during a workout
    - **Save as routine:** see [below](#save-workout-as-routine)
 6. **Offline sync** – Dexie ↔ API sync per design above
-7. **Profile, statistics and calendar**, **achievements**, **friends**, **Hevy import** and **appearance** – see the sections below
+7. **Profile, statistics and calendar**, **achievements**, **friends**, **Hevy import**, **CSV export** and **appearance** – see the sections below
 8. **Rewards while logging** – derived on the device from local sets, nothing stored or fetched
    - **Beat last time:** a completed set that beats its `previous` set (same one used for the placeholder, so light days compare with the last light session) gets a chip like "↑ +2.5 kg". `weight_reps`: more weight at ≥ reps, or more reps at ≥ weight; `reps_only`: more reps; `duration`: longer; `distance_duration`: longer distance, or the same distance faster. Never for warm-ups, without a previous, or when a value only went down
    - **Live PR:** a completed set that beats the all-time best (finished workouts, all variants) on a per-set history metric (est. 1RM, heaviest, best set; most reps; longest) and every set completed before it in this workout gets a "New PR" badge instead. No PR for an exercise without history
@@ -162,6 +162,15 @@ Import workout history from Hevy's *Export Workouts* CSV (`apps/web/src/import/`
 - **Parsing** (`hevy.ts`): RFC 4180 CSV reader; one row per set, grouped into workouts by start time + title and into exercise blocks whenever the exercise changes. Converts lbs and miles to kg and metres; reads set type, reps, duration, distance, RPE, supersets, exercise notes; workout title + description become the workout notes. A missing or invalid end time becomes start + 1 h. Unreadable rows are reported by line number
 - **Exercise matching:** a curated alias table of common Hevy titles → library slugs (`hevy-aliases.ts`), then fuzzy token matching that weighs equipment and never adds a movement Hevy didn't name. Only confident matches import without asking; the rest are listed under *Check these* with suggestions, a search, or *leave out*. Choices are remembered per device in Dexie `meta` and reused on the next import
 - **Writing:** all rows are written to Dexie in one transaction as finished workouts without a routine or variant, then synced normally (push is sent in batches of 500 rows). A workout that starts in the same minute as an existing one is skipped, so importing the same file twice is harmless
+
+## Export data (CSV)
+
+Settings → *Export data* (`apps/web/src/export/`). Built on the phone from Dexie; no API endpoint and no server traffic.
+
+- **Format:** Hevy's *Export Workouts* columns (`title` … `rpe`, local times as "15 Jan 2024, 10:00"), so the file works with tools that read Hevy exports and with our own importer, plus Liftlog columns at the end: `routine_name`, `variant`, `tracking_type`. One row per completed set of finished, non-deleted workouts, oldest first. UTF-8 with a BOM (for Excel), CRLF
+- **Fields per tracking type:** only the exercise's (effective, per-user) tracking fields are filled, so a stale value from another type isn't exported. `title` is the routine name, else the first line of the notes, else "Workout"; `description` is the workout notes. Supersets are numbered from 0 per workout, as in Hevy
+- **Round trip:** the importer recognises a Liftlog export by its `tracking_type` column and then uses `description` alone as the notes; exercise names that exactly match a library exercise (library before custom) are matched without asking. Re-importing into the same account skips every workout (same start minute). Routine and variant are not restored on import yet (issue #36)
+- **Delivery:** on touch devices that can share files, the Web Share API opens the share sheet (iOS: Save to Files, AirDrop…); elsewhere an `<a download>`. `<a download>` is avoided on iPhone because in the installed web app it opens a preview with no way back. The file is built when Settings opens, so the tap can call `share()` while Safari still counts it as a user gesture; if the share is refused anyway, the next tap shares the already-built file
 
 ## Save workout as routine
 

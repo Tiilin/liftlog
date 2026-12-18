@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import { logSquatWorkout, signedIn } from "./helpers";
+
+test("export on iPhone opens the share sheet with a CSV that re-imports cleanly", async ({ page }) => {
+  // Stand-in for iOS's share sheet: keeps what was shared.
+  await page.addInitScript(() => {
+    const w = window as unknown as { shared: { name: string; type: string; text: string }[] };
+    w.shared = [];
+    Object.defineProperty(navigator, "canShare", { value: (d: ShareData) => !!d.files?.length, configurable: true });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (d: ShareData) => {
+        for (const f of d.files ?? []) w.shared.push({ name: f.name, type: f.type, text: await f.text() });
+      },
+    });
+  });
+  await page.clock.install({ time: new Date("2026-12-15T17:00:00Z") });
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"], ["105", "3"]]);
+
+  await page.goto("/settings");
+  await expect(page.getByText("All workouts as a CSV file (1 workout)")).toBeVisible();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(page.getByRole("status", { name: "Export status" })).toHaveText("Exported 1 workout.");
+
+  const shared = await page.evaluate(() => (window as unknown as { shared: { name: string; type: string; text: string }[] }).shared);
+  expect(shared).toHaveLength(1);
+  expect(shared[0]!.name).toBe("liftlog-workouts-2026-12-15.csv");
+  expect(shared[0]!.type).toBe("text/csv");
+  const lines = shared[0]!.text.replace(/^\uFEFF/, "").trim().split("\r\n");
+  expect(lines[0]).toBe(
+    "title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe,routine_name,variant,tracking_type",
+  );
+  expect(lines.slice(1).map((l) => l.split(",").slice(-10))).toEqual([
+    ["0", "normal", "100", "5", "", "", "", "", "", "weight_reps"],
+    ["1", "normal", "105", "3", "", "", "", "", "", "weight_reps"],
+  ]);
+
+  // The file reads back through the Hevy importer: exercises match by name, and the workout is already here.
+  await page.goto("/import");
+  await page.getByLabel("Hevy export file").setInputFiles({ name: shared[0]!.name, mimeType: "text/csv", buffer: Buffer.from(shared[0]!.text) });
+  await expect(page.getByRole("region", { name: "Check these" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Import 1 workouts?$/ }).click();
+  await expect(page.getByText("1 already in Liftlog, skipped")).toBeVisible();
+});
+
+test("export downloads the CSV where files can't be shared", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false, configurable: true }));
+  page.on("dialog", (d) => d.accept()); // "1 set is not completed…" when finishing
+  await page.clock.install({ time: new Date("2026-12-15T17:00:00Z") });
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["80", "8"]]);
+  await page.goto("/settings");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/^liftlog-workouts-\d{4}-\d{2}-\d{2}\.csv$/);
+  await expect(page.getByRole("status", { name: "Export status" })).toHaveText("Exported 1 workout.");
+});
+
+test("export with no workouts says so", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(page.getByRole("status", { name: "Export status" })).toHaveText("No finished workouts to export yet.");
+});

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { authClient } from "./auth-client";
 import { ConnectedApps } from "./ConnectedApps";
 import { InviteFriends } from "./InviteFriends";
+import { ExportData } from "./export/ExportData";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setRewards, setShowRpe, useRewards, useShowRpe } from "./data/settings";
@@ -260,6 +261,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           Import
         </button>
       </Card>
+      <ExportData userId={userId} />
       <InviteFriends userId={userId} />
       <ConnectedApps />
       <Button variant="secondary" onClick={() => authClient.signOut()}>Sign out</Button>

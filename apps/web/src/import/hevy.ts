@@ -121,6 +121,9 @@ export function parseHevyCsv(text: string): ParseResult {
   for (const required of ["title", "start_time", "exercise_title"]) {
     if (col(required) < 0) throw new Error("This doesn't look like a Hevy workout export (missing a “" + required + "” column).");
   }
+  // Liftlog's own export (export/csv.ts) puts the workout notes in "description" and a derived name in
+  // "title", so the title must not be added to the notes again.
+  const liftlogExport = col("tracking_type") >= 0;
   const get = (r: string[], name: string) => {
     const i = col(name);
     return i < 0 ? undefined : r[i];
@@ -149,7 +152,7 @@ export function parseHevyCsv(text: string): ParseResult {
         title,
         startedAt: start.toISOString(),
         finishedAt: (end && end > start ? end : new Date(start.getTime() + 3600_000)).toISOString(),
-        notes: [title, description].filter(Boolean).join("\n\n") || null,
+        notes: (liftlogExport ? description : [title, description].filter(Boolean).join("\n\n")) || null,
         exercises: [],
       };
       byKey.set(key, w);
@@ -276,6 +279,10 @@ export function matchExercises(names: string[], exercises: Exercise[], saved: Re
   const bySlug = new Map(exercises.map((e) => [e.slug, e]));
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const toks = exercises.map((e) => [e, tokens(e.name)] as const);
+  // Exact names first (Liftlog's own export uses library names); library exercises win over custom ones.
+  const byName = new Map<string, Exercise>();
+  const live = exercises.filter((e) => !e.deletedAt).sort((a, b) => (b.isCustom ? 1 : 0) - (a.isCustom ? 1 : 0));
+  for (const e of live) byName.set(e.name.trim().toLowerCase(), e);
   const out = new Map<string, MatchResult>();
 
   for (const name of names) {
@@ -288,7 +295,8 @@ export function matchExercises(names: string[], exercises: Exercise[], saved: Re
       .filter((x) => x.s > 0.3)
       .sort((a, b) => b.s - a.s)
       .slice(0, 6);
-    const pick = remembered || alias;
+    const exact = byName.get(name.trim().toLowerCase());
+    const pick = remembered || alias || exact;
     if (pick) {
       out.set(name, { exerciseId: pick.id, sure: true, suggestions: [pick, ...ranked.map((x) => x.e).filter((e) => e.id !== pick.id)].slice(0, 6) });
       continue;
