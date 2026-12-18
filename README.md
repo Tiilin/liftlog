@@ -16,7 +16,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time or distance. Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
-- **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
+- **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge. The finished workout tells you what you lifted in it (about a hippo, say)
 - **Rest timer** starts when you complete a set, configurable per exercise, and stays correct when the screen sleeps
 - **Plate calculator** on barbell lifts shows which plates go on each side
 
@@ -56,7 +56,7 @@ A weekly goal and week streak, a 12-week chart of duration, volume or reps, stat
 
 ### Achievements and friends
 
-Badges for milestones such as workout counts, streaks and total weight lifted. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
+Badges for milestones such as workout counts, streaks and total weight lifted. Each workout also shows what it lifted on its own, from a grand piano to a fire engine. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
 
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">

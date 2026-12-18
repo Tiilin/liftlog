@@ -116,7 +116,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 8. **Rewards while logging** – derived on the device from local sets, nothing stored or fetched
    - **Beat last time:** a completed set that beats its `previous` set (same one used for the placeholder, so light days compare with the last light session) gets a chip like "↑ +2.5 kg". `weight_reps`: more weight at ≥ reps, or more reps at ≥ weight; `reps_only`: more reps; `duration`: longer; `distance_duration`: longer distance, or the same distance faster. Never for warm-ups, without a previous, or when a value only went down
    - **Live PR:** a completed set that beats the all-time best (finished workouts, all variants) on a per-set history metric (est. 1RM, heaviest, best set; most reps; longest) and every set completed before it in this workout gets a "New PR" badge instead. No PR for an exercise without history
-   - A short Web Audio sound plays when the user completes the set; the finished-workout summary ("4 sets beat last time · 1 new PR") stays on the Workout tab until dismissed (kept in local `meta`, not synced)
+   - A short Web Audio sound plays when the user completes the set; the finished-workout summary ("4 sets beat last time · 1 new PR", plus the workout's total lifted badge, see [Achievements](#achievements)) stays on the Workout tab until dismissed (kept in local `meta`, not synced). A workout without PRs or beaten sets still gets the summary when it reaches a total lifted tier
    - A single *Rewards* switch in Settings (on by default) turns chips, badges, sounds and the summary off
 
 The tab bar has four tabs: Workout (`/`), Exercises, Friends, Profile. Statistics, Calendar, Achievements, History, Import and Settings are pages under Profile (`apps/web/src/TabBar.tsx`, routing in `apps/web/src/App.tsx`).
@@ -140,6 +140,7 @@ Badges for milestones (`apps/web/src/data/achievements.ts`, UI in `apps/web/src/
 - **Where shown:** a strip on the Profile (recent unlocks) and `/achievements` (all, grouped, with progress bars)
 - **Celebration** (`Celebration.tsx`): a popup with rays when an achievement unlocks; closes on tap anywhere. Which ones have been celebrated is kept per device in Dexie `meta` (`achievements.seen`) together with the time the device started watching, so history pulled in by sync or an import never triggers a burst of old celebrations
 - Friends see the unlocked count and up to 8 recent unlocks through the published summary
+- **Total lifted per workout** (`apps/web/src/data/workout-badges.ts`): a workout's own volume (weight × reps over working sets) compared with a real object, in tiers from 500 kg (grand piano) to 20 t (fire engine); the highest tier reached is shown on the workout detail page and in the finished-workout summary. It belongs to that workout only: derived from its sets, never stored, not an achievement (not in `/achievements`, the Profile strip, celebrations or the friends summary)
 
 ## Friends
 

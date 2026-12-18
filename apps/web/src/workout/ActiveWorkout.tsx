@@ -5,6 +5,7 @@ import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
 import { requestSync } from "../data/sync";
 import { saveFinishSummary, workoutRewards } from "../data/rewards";
+import { loggedVolume } from "../data/workout-badges";
 import { useRewards, useShowRpe } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { VariantBadge } from "../routines/VariantBadge";
@@ -36,7 +37,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
     // Rewards are judged against history, so compute them before this workout joins it.
     const rewards = rewardsOn ? await workoutRewards(db, workout) : null;
     const saved = await finishWorkout(db, workout.id);
-    if (saved && rewards) await saveFinishSummary(db, workout.id, rewards);
+    if (saved && rewards) await saveFinishSummary(db, workout.id, rewards, await loggedVolume(db, workout.id));
     requestSync();
     if (!saved) alert("Nothing was logged, so the workout was discarded.");
   }

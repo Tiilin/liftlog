@@ -1,13 +1,16 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { dismissFinishSummary, getFinishSummary, summaryLine } from "../data/rewards";
+import { formatKg, workoutVolumeTier } from "../data/workout-badges";
 import { Card } from "../ui";
 
-/** "4 sets beat last time · 1 new PR" after finishing a workout, listing which, until dismissed. */
+/** "4 sets beat last time · 1 new PR" after finishing a workout, listing which and the total lifted, until dismissed. */
 export function FinishSummary() {
   const summary = useLiveQuery(() => getFinishSummary(db), []);
-  const line = summary && summaryLine(summary);
-  if (!summary || !line) return null;
+  if (!summary) return null;
+  const tier = workoutVolumeTier(summary.volumeKg ?? 0);
+  const line = summaryLine(summary) ?? (tier && `You lifted about ${tier.object}`);
+  if (!line) return null;
 
   return (
     <Card className="flex flex-col gap-2">
@@ -18,6 +21,12 @@ export function FinishSummary() {
         </button>
       </div>
       <ul className="flex flex-col gap-1 text-sm">
+        {tier && (
+          <li className="flex gap-2">
+            <span aria-hidden="true">{tier.icon}</span>
+            <span><span className="font-semibold">Lifted {formatKg(summary.volumeKg!)}</span> <span className="text-muted">· about {tier.object}</span></span>
+          </li>
+        )}
         {summary.prs.map((r, i) => (
           <li key={`pr${i}`} className="flex gap-2">
             <span aria-hidden="true">🏆</span>

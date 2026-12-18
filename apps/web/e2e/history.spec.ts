@@ -23,6 +23,10 @@ test("history list, workout detail and exercise progress chart", async ({ page }
   await page.getByRole("region", { name: /December 2026/ }).getByRole("button").first().click();
   await expect(page.getByText("105 kg × 5")).toBeVisible();
   await expect(page.getByText("1,245 kg")).toBeVisible();
+  // Total lifted in this workout, compared with a real object; not an achievement.
+  const badge = page.getByRole("region", { name: "Total lifted in this workout" });
+  await expect(badge).toContainText("Bison");
+  await expect(badge).toContainText("You lifted about a bison in this workout");
 
   // Exercise detail → history with chart and metric toggle.
   await page.getByRole("button", { name: "Barbell Squat" }).click();
