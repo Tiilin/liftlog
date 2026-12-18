@@ -12,8 +12,8 @@ const closeCelebrations = (page: Page) =>
     await dialog.getByRole("button", { name: "Nice!" }).click();
   });
 
-test("export on iPhone opens the share sheet with a CSV that re-imports cleanly", async ({ page }) => {
-  // Stand-in for iOS's share sheet: keeps what was shared.
+test("export on a phone opens the share sheet with a CSV that re-imports cleanly", { tag: "@android" }, async ({ page }) => {
+  // Stand-in for the iOS/Android share sheet: keeps what was shared.
   await page.addInitScript(() => {
     const w = window as unknown as { shared: { name: string; type: string; text: string }[] };
     w.shared = [];

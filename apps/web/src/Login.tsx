@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client";
 import { followRedirect } from "./oauth/flow";
+import { unlockName } from "./device";
 import { Button, Card } from "./ui";
 
 export function Login({ oauth = false }: { oauth?: boolean }) {
@@ -47,7 +48,7 @@ export function Login({ oauth = false }: { oauth?: boolean }) {
       </header>
 
       <Card className="flex flex-col gap-3">
-        <Button onClick={passkeySignIn}>Sign in with Face ID</Button>
+        <Button onClick={passkeySignIn}>Sign in with {unlockName()}</Button>
         <p className="text-center text-sm text-muted">First time here? Get a sign-in link.</p>
         {state === "sent" ? (
           <p role="status" className="rounded-xl bg-surface-2 p-4 text-center">

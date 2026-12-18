@@ -20,7 +20,7 @@ async function stubShare(page: Page, { share }: { share: boolean }) {
   }, share);
 }
 
-test("share an exercise with the native share sheet", async ({ page }) => {
+test("share an exercise with the native share sheet", { tag: "@android" }, async ({ page }) => {
   await stubShare(page, { share: true });
   await signedIn(page);
   await page.goto("/exercises");
@@ -30,7 +30,7 @@ test("share an exercise with the native share sheet", async ({ page }) => {
   expect(shared).toEqual([{ title: "Barbell Squat", url: `${new URL(page.url()).origin}/exercises/${squatId}` }]);
 });
 
-test("copy the link when the browser can't share, and open it", async ({ page }) => {
+test("copy the link when the browser can't share, and open it", { tag: "@android" }, async ({ page }) => {
   await stubShare(page, { share: false });
   await signedIn(page);
   await page.goto("/exercises");

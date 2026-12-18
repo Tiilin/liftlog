@@ -15,11 +15,14 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { formatDuration, formatKg, parseDecimal } from "./workout/format";
 import { ChevronLeft } from "./icons";
 import { navigate } from "./router";
+import { InstallApp } from "./InstallApp";
+import { capitalized, deviceName, unlockName } from "./device";
 import { Button, Card } from "./ui";
 
 /** Account and app settings (the gear on the profile page). */
 export function Settings({ email, userId }: { email: string; userId: string }) {
   const passkeys = authClient.useListPasskeys();
+  const unlock = unlockName();
   const [message, setMessage] = useState<string | null>(null);
   const showRpe = useShowRpe();
   const rewards = useRewards();
@@ -37,10 +40,10 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
 
   async function addPasskey() {
     // Passkeys are bound to the domain, so name them after it to tell old ones apart.
-    const res = await authClient.passkey.addPasskey({ name: `iPhone · ${location.hostname}` });
-    if (res?.error) setMessage(res.error.message ?? "Could not add Face ID");
+    const res = await authClient.passkey.addPasskey({ name: `${deviceName()} · ${location.hostname}` });
+    if (res?.error) setMessage(res.error.message ?? `Could not add ${unlock}`);
     else {
-      setMessage("Face ID sign-in is set up on this device.");
+      setMessage(`${capitalized(unlock)} sign-in is set up on this device.`);
       await passkeys.refetch();
     }
   }
@@ -67,9 +70,10 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
         <p className="text-sm text-muted">Signed in as</p>
         <p className="font-medium">{email}</p>
       </Card>
+      <InstallApp />
       {!passkeys.isPending && (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Face ID</h2>
+          <h2 className="text-lg font-semibold">{capitalized(unlock)}</h2>
           {passkeys.data?.length ? (
             <ul aria-label="Passkeys" className="flex flex-col gap-2">
               {passkeys.data.map((p) => {
@@ -90,8 +94,8 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           ) : (
             <p className="text-sm text-muted">Skip the email link and sign in with a passkey.</p>
           )}
-          <p className="text-xs text-muted">Face ID doesn't work here? Passkeys belong to one web address – set one up again for this one.</p>
-          <Button variant={passkeys.data?.length ? "secondary" : "primary"} onClick={addPasskey}>Set up Face ID on this device</Button>
+          <p className="text-xs text-muted">{capitalized(unlock)} doesn't work here? Passkeys belong to one web address – set one up again for this one.</p>
+          <Button variant={passkeys.data?.length ? "secondary" : "primary"} onClick={addPasskey}>Set up {unlock} on this device</Button>
           {message && <p role="status" className="text-sm text-muted">{message}</p>}
         </Card>
       )}

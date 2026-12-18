@@ -21,10 +21,13 @@ async function notificationsApi(page: Page, publicKey: string | null = "BEl62iUY
   return api;
 }
 
-/** Pretend to be the Home Screen app with a browser push service (no real push service in tests). */
-async function fakeInstalledPush(page: Page, answer: NotificationPermission = "granted") {
-  await page.addInitScript((answer) => {
-    Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+/**
+ * A browser push service with a scripted permission answer (no real push service in tests).
+ * `installed` pretends to be the Home Screen app, which iOS needs for push; Android Chrome doesn't.
+ */
+async function fakePush(page: Page, { answer = "granted", installed = false }: { answer?: NotificationPermission; installed?: boolean } = {}) {
+  await page.addInitScript(({ answer, installed }) => {
+    if (installed) Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
     let permission: NotificationPermission = "default";
     Object.defineProperty(Notification, "permission", { get: () => permission, configurable: true });
     Notification.requestPermission = async () => (permission = answer);
@@ -39,11 +42,11 @@ async function fakeInstalledPush(page: Page, answer: NotificationPermission = "g
     } as unknown as PushSubscription;
     PushManager.prototype.subscribe = async () => (sub = fake);
     PushManager.prototype.getSubscription = async () => sub;
-  }, answer);
+  }, { answer, installed });
 }
 
-test("notifications: enable from Settings, then choose which types to get", async ({ page }) => {
-  await fakeInstalledPush(page);
+test("notifications: enable from Settings, then choose which types to get", { tag: "@android" }, async ({ page }) => {
+  await fakePush(page, { installed: true });
   await signedIn(page);
   const api = await notificationsApi(page);
   await page.goto("/settings");
@@ -70,13 +73,15 @@ test("notifications: enable from Settings, then choose which types to get", asyn
   await expect(page.getByRole("switch", { name: "Friend requests" })).toBeChecked();
 });
 
-test("notifications: a blocked permission explains where to allow it", async ({ page }) => {
-  await fakeInstalledPush(page, "denied");
+test("notifications: a blocked permission explains where to allow it", { tag: "@android" }, async ({ page }) => {
+  await fakePush(page, { answer: "denied", installed: true });
   await signedIn(page);
   const api = await notificationsApi(page);
   await page.goto("/settings");
   await page.getByRole("button", { name: "Enable notifications" }).click();
   await expect(page.getByText(/Notifications are blocked/)).toBeVisible();
+  // Android has no Settings → Notifications per web app; point to Chrome's site settings instead.
+  if (/Android/.test(await page.evaluate(() => navigator.userAgent))) await expect(page.getByText(/In Chrome, tap the icon left of the address/)).toBeVisible();
   expect(api.subscriptions).toEqual([]);
   expect(api.prefs.friends).toBe(false);
 });
@@ -87,4 +92,15 @@ test("notifications: in Safari (not on the Home Screen) it explains Add to Home 
   await page.goto("/settings");
   await expect(page.getByText(/add Liftlog to your Home Screen first/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Enable notifications" })).toHaveCount(0);
+});
+
+test("notifications: on Android Chrome they work in the browser, without installing", { tag: "@android-only" }, async ({ page }) => {
+  await fakePush(page);
+  await signedIn(page);
+  const api = await notificationsApi(page);
+  await page.goto("/settings");
+  await expect(page.getByText(/Home Screen/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Enable notifications" }).click();
+  await expect(page.getByRole("switch", { name: "Friend requests" })).toBeChecked();
+  expect(api.subscriptions).toHaveLength(1);
 });

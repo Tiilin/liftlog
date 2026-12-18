@@ -3,7 +3,7 @@ import { signedIn } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 600 } });
 
-test("a new page starts at the top, and the tab bar stays at the bottom", async ({ page }) => {
+test("a new page starts at the top, and the tab bar stays at the bottom", { tag: "@android" }, async ({ page }) => {
   await signedIn(page);
   await page.goto("/profile");
   await page.getByRole("heading", { name: "Dashboard" }).waitFor();
