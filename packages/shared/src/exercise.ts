@@ -52,12 +52,46 @@ export const freeExerciseDbRecordSchema = z.object({
 });
 export type FreeExerciseDbRecord = z.infer<typeof freeExerciseDbRecordSchema>;
 
+/**
+ * Library exercises whose name, category and equipment point the wrong way (issue #46).
+ * Keyed by free-exercise-db name.
+ */
+const TRACKING_OVERRIDES: Record<string, (typeof TRACKING_TYPES)[number]> = {
+  "Push Up to Side Plank": "reps_only",
+  "Side Bridge": "duration",
+  "Isometric Neck Exercise - Front And Back": "duration",
+  "Isometric Neck Exercise - Sides": "duration",
+  "Isometric Chest Squeezes": "duration",
+  "Balance Board": "duration",
+  "Battling Ropes": "duration",
+  "Downward Facing Balance": "reps_only",
+  // Cardio with no meaningful distance
+  Stairmaster: "duration",
+  "Step Mill": "duration",
+  "Rope Jumping": "duration",
+  "Shadow Boxing": "duration",
+  Burpees: "reps_only",
+  "Jumping Jacks": "reps_only",
+};
+
+/** Bodyweight moves that free-exercise-db files under equipment "other" (bars, rings, straps). */
+const BODYWEIGHT_OTHER =
+  /pull-?ups?\b|\bchin|\bdips?\b|muscle up|inverted row|bodyweight|suspended|hyperextensions? \(|ab roller|parallel bars|rope climb|hamstring slides|high box squat|london bridges/;
+
 /** Infer how sets are tracked for a library exercise. */
 export function inferTrackingType(r: Pick<FreeExerciseDbRecord, "category" | "equipment" | "name">): (typeof TRACKING_TYPES)[number] {
+  const override = TRACKING_OVERRIDES[r.name];
+  if (override) return override;
   const name = r.name.toLowerCase();
   if (r.category === "cardio") return "distance_duration";
-  if (r.category === "stretching" || /\b(plank|hold|wall sit|hang)\b/.test(name)) return "duration";
-  if (r.equipment === "body only" && r.category !== "plyometrics") return "reps_only";
+  // "hang" alone would also catch Hang Clean / Hang Snatch
+  if (r.category === "stretching" || /\b(plank|hold|wall sit|dead hang)\b/.test(name)) return "duration";
+  if (r.equipment === "body only") return "reps_only";
+  if (r.category === "plyometrics" && r.equipment === "other") return "reps_only";
+  if (!name.includes("weighted")) {
+    if (r.equipment === "exercise ball") return "reps_only";
+    if (r.equipment === "other" && BODYWEIGHT_OTHER.test(name)) return "reps_only";
+  }
   return "weight_reps";
 }
 

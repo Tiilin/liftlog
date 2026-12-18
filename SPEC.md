@@ -77,6 +77,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - Seed script in `packages/db` imports `dist/exercises.json` into `exercises`; idempotent (upsert on slug)
 - **Images are never served from Render.** Use jsDelivr: `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/<path>`
 - English names only. Users can create custom exercises (`is_custom = true`).
+- **Default tracking type** comes from `inferTrackingType()` in `packages/shared`: a small name-keyed override table first, then cardio → distance & time; stretching and holds (plank, hold, wall sit, dead hang; not hang cleans/snatches) → time; body-only moves, unweighted plyometrics and bodyweight moves on bars, rings, straps and exercise balls → reps; everything else, and any name with "weighted", → weight & reps. The release step only seeds an empty library, so a rule change that should reach existing rows ships with a data migration that updates them by slug and bumps `updated_at` (e.g. `0009_fix_tracking_defaults`), so clients pull only the changed rows. Carries and sled work have no weight & distance type yet (issue #47)
 
 ## Sync design
 
