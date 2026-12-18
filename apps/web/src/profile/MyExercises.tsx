@@ -31,7 +31,7 @@ function useSessionState<T extends string>(key: string, initial: T): [T, (v: T) 
 export function MyExercises({ userId }: { userId: string }) {
   const overrides = useTrackingOverrides(db, userId);
   const all = useLiveQuery(() => (overrides ? myExercises(db, userId, overrides) : undefined), [userId, overrides]);
-  const [query, setQuery] = useSessionState("myExercises.query", "");
+  const [query, setQuery] = useSessionState<string>("myExercises.query", "");
   const [sort, setSort] = useSessionState<MyExercisesSort>("myExercises.sort", "recent");
   const list = useMemo(() => (all ? sortMyExercises(filterMyExercises(all, query), sort) : []), [all, query, sort]);
 

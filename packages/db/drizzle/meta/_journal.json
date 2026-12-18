@@ -85,6 +85,13 @@
       "when": 1797619520790,
       "tag": "0011_yoga_images",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797635863229,
+      "tag": "0012_user_avatars",
+      "breakpoints": true
     }
   ]
 }

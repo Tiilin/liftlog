@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -410,3 +411,21 @@ export const exercisePrefs = pgTable(
   },
   (t) => [index("exercise_prefs_user_updated_idx").on(t.userId, t.updatedAt), index("exercise_prefs_user_synced_idx").on(t.userId, t.syncedAt)],
 );
+
+/** Postgres `bytea`; postgres.js returns a Buffer, PGlite a Uint8Array (both are Uint8Arrays). */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
+
+/**
+ * Profile pictures (issue #11): one small square image per user, resized on the phone
+ * (256 px WebP or JPEG). Stored in Postgres to keep the database portable. Served by
+ * `GET /api/avatars/<userId>/<hash>` with an immutable cache header; `hash` changes with the image.
+ */
+export const userAvatars = pgTable("user_avatars", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  hash: text("hash").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

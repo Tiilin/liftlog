@@ -14,7 +14,7 @@ import { Hono } from "hono";
 import type { AnyDb } from "./auth";
 import { noPush, type Push } from "./push";
 
-const { user, profiles, friendships, highFives } = schema;
+const { user, profiles, friendships, highFives, userAvatars } = schema;
 type Vars = { Variables: { userId: string; email: string; name: string } };
 
 const DEFAULTS: ProfileSettings = { weeklyGoal: 3, shareProfile: true, shareRecords: true };
@@ -79,9 +79,10 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     const ids = await friendIds(me);
     const people = ids.length
       ? await db
-          .select({ id: user.id, name: user.name, email: user.email, summary: profiles.summary, updatedAt: profiles.summaryUpdatedAt, shareProfile: profiles.shareProfile, shareRecords: profiles.shareRecords })
+          .select({ id: user.id, name: user.name, email: user.email, summary: profiles.summary, updatedAt: profiles.summaryUpdatedAt, shareProfile: profiles.shareProfile, shareRecords: profiles.shareRecords, avatarHash: userAvatars.hash })
           .from(user)
           .leftJoin(profiles, eq(profiles.userId, user.id))
+          .leftJoin(userAvatars, eq(userAvatars.userId, user.id))
           .where(inArray(user.id, ids))
       : [];
     // High-fives from the last ~2 months are enough to mark the current streak week and last workout as "sent".
@@ -125,6 +126,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
               summary,
               updatedAt: summary && p.updatedAt ? p.updatedAt.toISOString() : null,
               givenHighFives: given.filter((g) => g.to === p.id).map((g) => ({ kind: g.kind, ref: g.ref })),
+              avatarHash: p.avatarHash,
             };
           })
           .sort((a, b) => (b.summary?.streak ?? -1) - (a.summary?.streak ?? -1) || a.name.localeCompare(b.name)),

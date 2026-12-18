@@ -39,6 +39,16 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         runtimeCaching: [
           {
+            // Profile pictures: the URL includes the picture's hash, so a cached copy never goes stale.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/avatars/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "avatars",
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             urlPattern: ({ url }) => url.hostname === "cdn.jsdelivr.net",
             handler: "CacheFirst",
             options: {

@@ -1,6 +1,7 @@
 import { summaryAsOf, type Friend } from "@liftlog/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import { navigate } from "../router";
+import { Avatar } from "../Avatar";
 import { Button } from "../ui";
 import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
@@ -92,7 +93,7 @@ function FriendRow({ f, week }: { f: Friend; week: string }) {
   const now = s ? summaryAsOf(s, week) : null;
   return (
     <button onClick={() => navigate(`/friends/${f.userId}`)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left active:bg-surface-2">
-      <Avatar name={f.name} />
+      <Avatar name={f.name} userId={f.userId} hash={f.avatarHash} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{f.name}</span>
         <span className="block truncate text-sm text-muted">
@@ -165,15 +166,6 @@ function AddFriend({ userId }: { userId: string }) {
       )}
       <p className="text-xs text-muted">They need to accept before either of you sees anything.</p>
     </section>
-  );
-}
-
-export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
-  const dims = size === "lg" ? "h-20 w-20 text-3xl" : "h-11 w-11 text-lg";
-  return (
-    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-strong font-bold text-white ${dims}`}>
-      {name.slice(0, 1).toUpperCase()}
-    </span>
   );
 }
 

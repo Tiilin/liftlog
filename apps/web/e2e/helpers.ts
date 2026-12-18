@@ -92,7 +92,7 @@ export async function signedIn(page: Page, syncStore = createSyncStore(), social
   // Push not configured unless a test sets up /api/notifications itself (later routes win).
   await page.route("**/api/notifications/config", (r) => r.fulfill({ json: { publicKey: null } }));
   await page.route("**/api/notifications/settings", (r) => r.fulfill({ json: { friends: false, nudges: false, summary: false, timeZone: null } }));
-  await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", email: "tim@example.com", name: "Tim", isAdmin: false } }));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", email: "tim@example.com", name: "Tim", isAdmin: false, avatarHash: null } }));
   const user = { id: "u1", email: "tim@example.com", name: "Tim", emailVerified: true, createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   const session = { id: "s1", userId: "u1", token: "t", expiresAt: "2027-03-01T00:00:00Z", createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));

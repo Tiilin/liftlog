@@ -69,6 +69,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
   - `profiles` – user_id (PK), weekly_goal (1–7, default 3), share_profile, share_records, summary (jsonb `ProfileSummary`), summary_updated_at, updated_at, notify_friends / notify_nudges / notify_summary (default false), time_zone (IANA), last_nudge_day, last_summary_week
   - `push_subscriptions` – id, user_id, endpoint (unique), p256dh, auth, created_at, updated_at, deleted_at (set when the push service answers 404/410 or the device turns notifications off)
   - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
+  - `user_avatars` – user_id (PK), content_type (`image/webp` | `image/jpeg`), data (bytea), hash (first 16 hex of its SHA-256), updated_at. One row per user with a picture; removing the picture deletes the row (the image itself has no history worth keeping)
   - `high_fives` – id, from_user_id, to_user_id, kind (`streak` | `workout`), ref (week start or workout id), created_at, seen_at; unique per (from, to, kind, ref)
 
 ## Exercise library
@@ -98,6 +99,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - Paginate history endpoints
 - Exercise images: load from jsDelivr, cache in service worker **on view** (runtime caching), never precache the full image set
 - Precache only the app shell
+- Profile pictures: 256 px, < 50 kB, immutable URLs (hash in the path), runtime-cached; see [Profile](#profile-statistics-and-calendar)
 
 ## Core features (built)
 
@@ -139,6 +141,7 @@ Hevy-style profile page. Everything is derived on the phone from finished local 
 - **Statistics** (`/statistics`, `Statistics.tsx`): period 7 days / 30 days / 3 months; totals (workouts, time, volume, reps) and working sets per primary muscle (warm-ups excluded; each set counts once for every primary muscle of its exercise)
 - **My exercises** (`/my-exercises`, `MyExercises.tsx`, `data/my-exercises.ts`), opened from *Exercises* on the Profile: every exercise (library or custom) with at least one completed working set in a finished, non-deleted workout, with thumbnail, number of sessions, last date and the current best of its (per-user) tracking type: est. 1RM for weight & reps (heaviest, then most reps when no weight was logged), most reps, longest time, or longest distance in one session. Sorted by last performed, or by name or number of sessions; with a search. Search and sort are kept in `sessionStorage`. A row opens the exercise page with its history and chart; back returns to the list. Derived from Dexie, no API. The full library stays on the Exercises tab and in the exercise picker
 - **Calendar** (`/calendar`, `CalendarPage.tsx`): month grid starting Monday, training days highlighted, number of training days in the month; tapping a day lists its workouts with duration and volume and links to them
+- **Profile picture** (issue #11, `profile/ProfileAvatar.tsx`, `data/avatar.ts`, `apps/api/src/avatars.ts`): tapping the avatar opens a sheet with *Choose photo* (`<input type="file" accept="image/*">`: Photo Library, Take Photo or Choose File on iPhone) and *Remove picture*. The phone crops the centre square (EXIF orientation applied), resizes it to 256 × 256 and encodes WebP, or JPEG where the browser can't (older Safari), stepping the quality down until it is under 50 kB; the original photo is never uploaded. `PUT /api/me/avatar` takes the image bytes (≤ 200 kB, type checked from the file signature, not the header) and returns its hash; `DELETE /api/me/avatar` removes it. Stored in Postgres (`user_avatars`), not on Render's disk, so the database stays portable. Served by `GET /api/avatars/<userId>/<hash>` (signed-in users) with `Cache-Control: public, max-age=31536000, immutable`; the URL changes with the picture, so the browser and the service worker (runtime cache `avatars`) download each version about once per viewer. The hash comes with `GET /api/me` (own picture; checked once per app start when the Profile opens, cached in `localStorage`) and with each friend in `GET /api/friends`. Shown on the Profile, the Friends list and a friend's page; without a picture, the initial. Uploading needs a connection (an error says so); it isn't queued offline
 - **Weekly goal** (1–7 workouts, default 3) is set in Settings. It lives on the account (`profiles.weekly_goal`) so it follows the user between devices, with a local copy in Dexie `meta` for offline use; see [Friends](#friends) for how it syncs
 
 ## Your week

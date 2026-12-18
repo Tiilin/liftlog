@@ -10,3 +10,4 @@ export * from "./superset";
 export * from "./admin";
 export * from "./social";
 export * from "./notifications";
+export * from "./avatar";
