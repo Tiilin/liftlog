@@ -6,6 +6,7 @@ import { finishSetTimer, startSetTimer, timerDisplay, useSetTimer } from "../dat
 import { deleteSet, toggleSetComplete, updateSet, type SetPatch } from "../data/workouts";
 import { playChime, unlockAudio } from "./sound";
 import { formatClock, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
+import { PlateSheet } from "./PlateSheet";
 
 const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
 const TYPE_COLOR: Record<SetType, string> = {
@@ -30,6 +31,8 @@ export function SetRow(props: {
   showRpe: boolean;
   /** False for exercises inside a superset except the last: go straight to the next exercise. */
   restAfter?: boolean;
+  /** Barbell exercise: offer the plate calculator for the set's weight. */
+  barbell?: boolean;
 }) {
   const { set, previous, tracking, showRpe } = props;
   const done = set.completedAt !== null;
@@ -46,6 +49,9 @@ export function SetRow(props: {
     return () => clearInterval(i);
   }, [running]);
   const shown = running ? timerDisplay(running) : null;
+  const [platesOpen, setPlatesOpen] = useState(false);
+  const plateWeight = set.weightKg ?? previous?.weightKg ?? null;
+  const showPlates = props.barbell && tracking === "weight_reps" && plateWeight != null && plateWeight > 0;
 
   async function completeAndRest() {
     await toggleSetComplete(db, set, previous);
@@ -113,6 +119,21 @@ export function SetRow(props: {
         ) : (
           <span className="truncate text-sm text-muted">{formatPrevious(previous, tracking)}</span>
         )}
+        {showPlates && (
+          <button
+            aria-label={`Plates for set ${props.label}`}
+            onClick={() => setPlatesOpen(true)}
+            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+              <rect x="1" y="11" width="22" height="2" rx="1" />
+              <rect x="5" y="5" width="3" height="14" rx="1" />
+              <rect x="9" y="7" width="2" height="10" rx="1" />
+              <rect x="16" y="5" width="3" height="14" rx="1" />
+              <rect x="13" y="7" width="2" height="10" rx="1" />
+            </svg>
+          </button>
+        )}
         {timed && !done && (
           <button
             aria-label={running ? `Stop set ${props.label} timer` : `Start set ${props.label} timer`}
@@ -143,6 +164,7 @@ export function SetRow(props: {
       >
         ✓
       </button>
+      {platesOpen && plateWeight != null && <PlateSheet weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
     </div>
   );
 }
