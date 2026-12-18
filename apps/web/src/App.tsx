@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useSystemThemeFollow } from "./theme";
-import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { syncExercises } from "./data/sync-exercises";
 import { afterSync } from "./data/social";
@@ -10,6 +9,7 @@ import { WorkoutDetail } from "./history/WorkoutDetail";
 import { ExerciseDetail } from "./library/ExerciseDetail";
 import { Library } from "./library/Library";
 import { Login } from "./Login";
+import { useAppSession } from "./session";
 import { OAuthConsent } from "./oauth/OAuthConsent";
 import { OAuthLogin } from "./oauth/OAuthLogin";
 import { AchievementsPage } from "./achievements/AchievementsPage";
@@ -37,9 +37,20 @@ export function App() {
 }
 
 function MainApp() {
-  const { data, isPending } = authClient.useSession();
-  if (isPending) return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
-  return data ? <SignedIn userId={data.user.id} email={data.user.email} name={data.user.name} /> : <Login />;
+  const session = useAppSession();
+  if (session.status === "pending") return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
+  if (session.status === "signedOut") return <Login unreachable={session.unreachable} />;
+  const { user, offline } = session;
+  return (
+    <>
+      {offline && (
+        <p role="status" className="bg-surface-2 px-4 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 text-center text-sm text-muted">
+          Can't reach Liftlog right now. Your workouts are saved on this phone and sync later.
+        </p>
+      )}
+      <SignedIn userId={user.id} email={user.email} name={user.name} />
+    </>
+  );
 }
 
 function SignedIn({ userId, email, name }: { userId: string; email: string; name: string | null }) {
