@@ -61,8 +61,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
-  e2e:
+  # Split across two runners: on one 2-vCPU runner more Playwright workers don't help.
+  e2e-shard:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: e2e shard ${{ matrix.shard }}/2
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,9 +79,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Uses the Google Chrome that ships on the runner image instead of downloading
       # Playwright's Chromium and its system packages on every run.
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
         env:
           CHROME_PATH: /usr/bin/google-chrome
+
+  # Keeps a single check named "e2e" (required by the branch ruleset on main) that passes
+  # only when every shard passed.
+  e2e:
+    if: ${{ !cancelled() }}
+    needs: [e2e-shard]
+    runs-on: ubuntu-latest
+    steps:
+      - if: needs.e2e-shard.result != 'success'
+        run: |
+          echo "::error::An e2e shard did not pass (result: ${{ needs.e2e-shard.result }})"
+          exit 1
+      - run: echo "All e2e shards passed"
 
   # Applies the PR's migrations to a fresh copy of prod. The branch is recreated on every push
   # and deleted when the PR closes (neon-cleanup.yml); it also expires after 7 days.
