@@ -1,24 +1,18 @@
 import type { ReactNode } from "react";
-import { ClockIcon, DumbbellIcon, ListIcon, UserIcon } from "./icons";
+import { DumbbellIcon, ListIcon, UserIcon } from "./icons";
 import { navigate } from "./router";
 
 const tabs: { path: string; label: string; icon: ReactNode }[] = [
   { path: "/", label: "Workout", icon: <DumbbellIcon /> },
-  { path: "/history", label: "History", icon: <ClockIcon /> },
   { path: "/exercises", label: "Exercises", icon: <ListIcon /> },
   { path: "/profile", label: "Profile", icon: <UserIcon /> },
 ];
 
 export function TabBar({ path }: { path: string }) {
-  const profilePaths = ["/profile", "/settings", "/statistics", "/calendar"];
+  // History, workouts and settings are reached from the profile, so they keep that tab lit.
+  const profilePaths = ["/profile", "/settings", "/statistics", "/calendar", "/history", "/workouts"];
   const active = (p: string) =>
-    p === "/"
-      ? path === "/"
-      : p === "/history"
-        ? path.startsWith("/history") || path.startsWith("/workouts")
-        : p === "/profile"
-          ? profilePaths.some((x) => path.startsWith(x))
-          : path.startsWith(p);
+    p === "/" ? path === "/" : p === "/profile" ? profilePaths.some((x) => path.startsWith(x)) : path.startsWith(p);
   return (
     <nav
       aria-label="Main"

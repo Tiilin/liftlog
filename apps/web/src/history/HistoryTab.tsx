@@ -1,3 +1,4 @@
+import { PageHeader } from "../profile/PageHeader";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { groupByMonth } from "../data/history";
@@ -9,7 +10,7 @@ export function HistoryTab({ userId }: { userId: string }) {
   if (!all) return null;
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-      <h1 className="text-2xl font-bold">History</h1>
+      <PageHeader title="History" />
       {all.length === 0 && <p className="mt-4 text-muted">No workouts yet. Finished workouts show up here.</p>}
       {groupByMonth(all, (s) => s.workout.startedAt).map((g) => (
         <section key={g.month} aria-label={g.month} className="mt-5">

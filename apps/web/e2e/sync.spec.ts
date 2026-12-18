@@ -21,7 +21,7 @@ test("a workout logged on one device appears on another after sync", async ({ br
   await signedIn(laptop, server);
   await laptop.goto("/history");
   await expect(laptop.getByRole("main")).toContainText("1 exercise · 2 sets · 815 kg");
-  await laptop.getByRole("main").getByRole("button").first().click();
+  await laptop.getByRole("main").getByRole("button", { name: /1 exercise/ }).click();
   await expect(laptop.getByText("105 kg × 3")).toBeVisible();
 });
 

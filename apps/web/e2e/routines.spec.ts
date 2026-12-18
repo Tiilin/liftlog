@@ -60,7 +60,8 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await page.getByRole("button", { name: "Discard workout" }).click();
 
   // History shows variant badges; exercise chart can filter by variant.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "History" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("region", { name: "Dashboard" }).getByRole("button", { name: "History" }).click();
   await expect(page.getByRole("main")).toContainText("Heavy");
   await expect(page.getByRole("main")).toContainText("Light");
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exercises" }).click();
