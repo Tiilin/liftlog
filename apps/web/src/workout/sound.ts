@@ -47,3 +47,35 @@ export function playChime() {
     // ignore
   }
 }
+
+/**
+ * Reward sound when a completed set beats last time ("beat": a soft two-note blip) or sets a
+ * personal record ("pr": a short rising arpeggio). Uses the context unlocked by the ✓ tap.
+ */
+export function playReward(kind: "beat" | "pr") {
+  try {
+    if (!ctx) return;
+    if (ctx.state === "suspended") void ctx.resume();
+    const t0 = ctx.currentTime;
+    const notes = kind === "pr" ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 987.77];
+    const step = kind === "pr" ? 0.09 : 0.07;
+    const peak = kind === "pr" ? 0.35 : 0.2;
+    notes.forEach((freq, i) => {
+      const at = t0 + i * step;
+      const len = i === notes.length - 1 ? 0.3 : 0.12;
+      const osc = ctx!.createOscillator();
+      const gain = ctx!.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(peak, at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      osc.connect(gain).connect(ctx!.destination);
+      osc.start(at);
+      osc.stop(at + len + 0.02);
+    });
+    if (kind === "pr") navigator.vibrate?.(80);
+  } catch {
+    // No audio – the visual reward still shows.
+  }
+}

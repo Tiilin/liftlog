@@ -1,10 +1,11 @@
 import type { SetType, TrackingType, WorkoutSet } from "@liftlog/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
 import { startRest } from "../data/rest";
 import { finishSetTimer, startSetTimer, timerDisplay, useSetTimer } from "../data/set-timer";
 import { deleteSet, toggleSetComplete, updateSet, type SetPatch } from "../data/workouts";
-import { playChime, unlockAudio } from "./sound";
+import type { Reward } from "../data/rewards";
+import { playChime, playReward, unlockAudio } from "./sound";
 import { formatClock, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
 import { PlateSheet } from "./PlateSheet";
 
@@ -33,6 +34,8 @@ export function SetRow(props: {
   restAfter?: boolean;
   /** Barbell exercise: offer the plate calculator for the set's weight. */
   barbell?: boolean;
+  /** Beat-last-time or PR reward for this set (already filtered by the Rewards setting). */
+  reward?: Reward;
 }) {
   const { set, previous, tracking, showRpe } = props;
   const done = set.completedAt !== null;
@@ -53,7 +56,17 @@ export function SetRow(props: {
   const plateWeight = set.weightKg ?? previous?.weightKg ?? null;
   const showPlates = props.barbell && tracking === "weight_reps" && plateWeight != null && plateWeight > 0;
 
+  // Play the reward sound only for a set the user just completed here, not when rows load.
+  const justCompleted = useRef(false);
+  const reward = done ? props.reward : undefined;
+  useEffect(() => {
+    if (!reward || !justCompleted.current) return;
+    justCompleted.current = false;
+    playReward(reward.kind);
+  }, [reward]);
+
   async function completeAndRest() {
+    justCompleted.current = true;
     await toggleSetComplete(db, set, previous);
     if (props.restAfter !== false) await startRest(db, props.workoutId, props.exerciseId);
   }
@@ -116,6 +129,8 @@ export function SetRow(props: {
           <span role="timer" aria-label={`Set ${props.label} timer`} className="text-lg font-bold tabular-nums text-accent">
             {Math.floor(shown.seconds / 60)}:{String(shown.seconds % 60).padStart(2, "0")}
           </span>
+        ) : reward ? (
+          <RewardChip reward={reward} label={props.label} />
         ) : (
           <span className="truncate text-sm text-muted">{formatPrevious(previous, tracking)}</span>
         )}
@@ -157,7 +172,10 @@ export function SetRow(props: {
         onClick={async () => {
           if (!done) unlockAudio(); // must run inside the tap for iOS
           if (running) await finishSetTimer(db, set.id); // ticking it off by hand stops its timer
-          if (done) await toggleSetComplete(db, set, previous);
+          if (done) {
+            justCompleted.current = false;
+            await toggleSetComplete(db, set, previous);
+          }
           else await completeAndRest();
         }}
         className={`flex h-9 w-9 items-center justify-center justify-self-end rounded-lg text-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
@@ -166,6 +184,32 @@ export function SetRow(props: {
       </button>
       {platesOpen && plateWeight != null && <PlateSheet weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
     </div>
+  );
+}
+
+function RewardChip({ reward, label }: { reward: Reward; label: string }) {
+  if (reward.kind === "pr") {
+    return (
+      <span
+        role="status"
+        aria-label={`Set ${label} new personal record: ${reward.label}`}
+        title={reward.label}
+        className="reward-pr inline-flex min-w-0 items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-black"
+      >
+        <span aria-hidden="true">🏆</span>
+        <span className="truncate">New PR</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      role="status"
+      aria-label={`Set ${label} beat last time: ${reward.label}`}
+      className="reward-pop inline-flex min-w-0 items-center gap-0.5 rounded-full bg-good/20 px-2 py-0.5 text-xs font-semibold text-good"
+    >
+      <span aria-hidden="true">↑</span>
+      <span className="truncate">{reward.label}</span>
+    </span>
   );
 }
 

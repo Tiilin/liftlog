@@ -18,3 +18,14 @@ export const DEFAULT_WEEKLY_GOAL = 3;
 export function useWeeklyGoal(): number {
   return useLiveQuery(async () => Number((await db.meta.get(GOAL_KEY))?.value) || DEFAULT_WEEKLY_GOAL, [], DEFAULT_WEEKLY_GOAL);
 }
+
+const REWARDS_KEY = "settings.rewards";
+
+/** "Beat last time" chips, live PR badges, their sounds and the finish summary. On by default. */
+export function useRewards(): boolean {
+  return useLiveQuery(async () => (await db.meta.get(REWARDS_KEY))?.value !== "0", [], true);
+}
+
+export async function setRewards(on: boolean) {
+  await db.meta.put({ key: REWARDS_KEY, value: on ? "1" : "0" });
+}

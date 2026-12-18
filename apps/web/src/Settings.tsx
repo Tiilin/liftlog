@@ -4,7 +4,7 @@ import { ConnectedApps } from "./ConnectedApps";
 import { InviteFriends } from "./InviteFriends";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
-import { setShowRpe, useShowRpe } from "./data/settings";
+import { setRewards, setShowRpe, useRewards, useShowRpe } from "./data/settings";
 import { PLATE_CHOICES_KG, setBarKg, setPlatesKg, usePlateSettings } from "./data/plates";
 import { publishSummary, updateSettings, useSharingSettings } from "./data/social";
 import { useThemeChoice, type ThemeChoice } from "./theme";
@@ -20,6 +20,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
   const showRpe = useShowRpe();
+  const rewards = useRewards();
   const [theme, setTheme] = useThemeChoice();
   const sharing = useSharingSettings(db);
   const weeklyGoal = sharing.weeklyGoal;
@@ -176,6 +177,20 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           role="switch"
           checked={showRpe}
           onChange={(e) => setShowRpe(e.target.checked)}
+          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
+        />
+      </Card>
+      <Card className="flex items-center justify-between gap-4">
+        <label htmlFor="rewards" className="flex flex-col">
+          <span className="font-semibold">Rewards</span>
+          <span className="text-sm text-muted">Celebrate sets that beat last time and new personal records, with a sound.</span>
+        </label>
+        <input
+          id="rewards"
+          type="checkbox"
+          role="switch"
+          checked={rewards}
+          onChange={(e) => setRewards(e.target.checked)}
           className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
         />
       </Card>
