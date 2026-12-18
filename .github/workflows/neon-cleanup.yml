@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [closed]
 
+# Read-only GITHUB_TOKEN: no job needs to write to the repo.
+permissions:
+  contents: read
+
 jobs:
   delete-branch:
     runs-on: ubuntu-latest

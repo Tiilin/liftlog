@@ -94,7 +94,7 @@ for name, html, txt in [("magic", magic, magic_text), ("invite", invite, invite_
     open(f"{ {"magic": "magic-link"}.get(name, name)}.html", "w").write(html)
     open(f"{ {"magic": "magic-link"}.get(name, name)}.txt", "w").write(txt)
     sample = (html.replace("{{{SIGN_IN_URL}}}", "https://liftlog.lindb.se/api/auth/magic-link/verify?token=abc123")
-        .replace("{{{USER_EMAIL_ADDRESS}}}", "timothy.lindberg@proton.me").replace("{{{EXPIRES_MINUTES}}}", "15")
+        .replace("{{{USER_EMAIL_ADDRESS}}}", "tim@example.com").replace("{{{EXPIRES_MINUTES}}}", "15")
         .replace("{{{INVITER_NAME}}}", "Timothy").replace("{{{APP_URL}}}", "https://liftlog.lindb.se").replace("{{{INVITEE_EMAIL}}}", "anna@example.com"))
     open(f"{name}-preview.html", "w").write(sample)
 print(len(magic), len(invite))

@@ -14,6 +14,10 @@ env:
   NEON_DATABASE: liftlog
   NEON_ROLE: liftlog_owner
 
+# Read-only GITHUB_TOKEN: no job needs to write to the repo.
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
