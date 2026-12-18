@@ -33,6 +33,8 @@ node scripts/check-migrations.mjs   # migration history sanity check
 
 A task is only done when `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass and the PR's CI is green. New features need tests; user-facing flows need a Playwright test.
 
+A PR that adds a major feature or visibly changes the UI also updates `README.md` in the same PR: describe the feature, and add or update its screenshots in `apps/web/screenshots/readme.spec.ts` (fake demo data only, never real users), then regenerate them with `pnpm --filter @liftlog/web screenshots` and commit the changed files in `docs/screenshots/`.
+
 ## Conventions
 
 - All request/response shapes are Zod schemas in `packages/shared`; never duplicate types between web and api
