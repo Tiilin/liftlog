@@ -22,6 +22,8 @@ export interface TargetDraft {
   sets: number | null;
   reps: number | null;
   weightKg: number | null;
+  durationSeconds?: number | null;
+  distanceM?: number | null;
 }
 
 export interface RoutineDraft {
@@ -76,6 +78,8 @@ export function toDraft(full: RoutineFull): RoutineDraft {
     sets: x?.targetSets ?? null,
     reps: x?.targetReps ?? null,
     weightKg: x?.targetWeightKg ?? null,
+    durationSeconds: x?.targetDurationSeconds ?? null,
+    distanceM: x?.targetDistanceM ?? null,
   });
   return {
     id: full.routine.id,
@@ -151,6 +155,8 @@ export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineD
           targetSets: d.sets,
           targetReps: d.reps,
           targetWeightKg: d.weightKg,
+          targetDurationSeconds: d.durationSeconds ?? null,
+          targetDistanceM: d.distanceM ?? null,
           createdAt: existingTarget?.createdAt ?? now,
           updatedAt: now,
           deletedAt: null,
@@ -189,8 +195,9 @@ export async function suggestedVariant(db: LiftlogDB, routine: Routine, now: Dat
 
 /** Pseudo sets built from targets, used as "previous" before a variant has history. */
 function targetSets(t: RoutineExerciseTarget | undefined, userId: string): WorkoutSet[] {
-  if (!t?.targetSets) return [];
-  return Array.from({ length: t.targetSets }, (_, i) => ({
+  const count = t?.targetSets ?? (t?.targetDurationSeconds || t?.targetDistanceM ? 1 : 0);
+  if (!t || !count) return [];
+  return Array.from({ length: count }, (_, i) => ({
     id: `target-${t.id}-${i}`,
     userId,
     workoutExerciseId: "",
@@ -198,8 +205,8 @@ function targetSets(t: RoutineExerciseTarget | undefined, userId: string): Worko
     setType: "normal" as const,
     weightKg: t.targetWeightKg,
     reps: t.targetReps,
-    durationSeconds: null,
-    distanceM: null,
+    durationSeconds: t.targetDurationSeconds ?? null,
+    distanceM: t.targetDistanceM ?? null,
     rpe: null,
     completedAt: null,
     createdAt: t.createdAt,

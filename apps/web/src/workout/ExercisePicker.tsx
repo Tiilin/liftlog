@@ -42,7 +42,8 @@ export function ExercisePicker({
   const options = useMemo(() => facets(all ?? []), [all]);
   const results = useMemo(() => filterExercises(all ?? [], deferred), [all, deferred]);
   const byId = useMemo(() => new Map((all ?? []).map((e) => [e.id, e])), [all]);
-  const unfiltered = !deferred.query && !deferred.muscle && !deferred.equipment;
+  // From the live filter (not the deferred one) so "Recent" hides as soon as you type.
+  const unfiltered = !filter.query && !filter.muscle && !filter.equipment;
   const recent = unfiltered ? (recentIds ?? []).map((id) => byId.get(id)).filter((e): e is Exercise => !!e) : [];
 
   const list = useRef<HTMLUListElement>(null);

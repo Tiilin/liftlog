@@ -29,6 +29,7 @@ const TABLES = {
   workouts: schema.workouts,
   workoutExercises: schema.workoutExercises,
   workoutSets: schema.workoutSets,
+  exercisePrefs: schema.exercisePrefs,
 } satisfies Record<SyncTable, PgTable>;
 
 const DATE_FIELDS = new Set(["createdAt", "updatedAt", "deletedAt", "startedAt", "finishedAt", "completedAt"]);

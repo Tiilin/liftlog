@@ -1,8 +1,9 @@
-import type { SupersetPosition, WorkoutExercise } from "@liftlog/shared";
+import { TRACKING_TYPES, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { getRestSeconds, REST_CHOICES, setRestSeconds } from "../data/rest";
 import { previousForWorkout } from "../data/routines";
+import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
 import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
 import { NoteField } from "../ui";
 import { ExerciseThumb } from "../library/ExerciseImage";
@@ -30,9 +31,10 @@ export function ExerciseBlock({
     return w ? previousForWorkout(db, w, we.exerciseId) : [];
   }, [we.id]);
   const rest = useLiveQuery(() => getRestSeconds(db, we.exerciseId), [we.exerciseId]);
+  const overrides = useTrackingOverrides(db, we.userId);
   if (!sets) return null;
 
-  const tracking = exercise?.trackingType ?? "weight_reps";
+  const tracking = effectiveTracking(exercise, overrides);
   const heads = [
     tracking === "weight_reps" && "kg",
     tracking === "distance_duration" && "km",
@@ -68,6 +70,10 @@ export function ExerciseBlock({
               if (v === "remove") void removeExercise(db, we.id);
               else if (v === "superset") void toggleWorkoutSuperset(db, we.id);
               else if (v.startsWith("rest:")) void setRestSeconds(db, we.exerciseId, Number(v.slice(5)));
+              else if (v.startsWith("track:")) {
+                const t = v.slice(6) as TrackingType;
+                void setTracking(db, we.userId, we.exerciseId, t === exercise?.trackingType ? null : t);
+              }
             }}
             className="absolute inset-0 opacity-0"
           >
@@ -76,6 +82,14 @@ export function ExerciseBlock({
               {REST_CHOICES.map((sec) => (
                 <option key={sec} value={`rest:${sec}`}>
                   {sec === 0 ? "Rest timer off" : `Rest ${formatDuration(sec)}`}{sec === rest ? " ✓" : ""}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Log as">
+              {TRACKING_TYPES.map((t) => (
+                <option key={t} value={`track:${t}`}>
+                  Log as {TRACKING_LABEL[t].toLowerCase()}
+                  {t === tracking ? " ✓" : ""}
                 </option>
               ))}
             </optgroup>

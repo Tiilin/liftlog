@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { workoutDetail } from "../data/history";
 import { requestSync } from "../data/sync";
+import { effectiveTracking, trackingOverrides } from "../data/tracking";
 import { discardWorkout } from "../data/workouts";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
@@ -13,6 +14,10 @@ import { ExerciseThumb } from "../library/ExerciseImage";
 
 export function WorkoutDetail({ id }: { id: string }) {
   const detail = useLiveQuery(async () => (await workoutDetail(db, id)) ?? null, [id]);
+  const overrides = useLiveQuery(async () => {
+    const w = await db.workouts.get(id);
+    return w ? trackingOverrides(db, w.userId) : undefined;
+  }, [id]);
   const back = () => (history.length > 1 ? history.back() : navigate("/history", { replace: true }));
   if (detail === undefined) return null;
   if (detail === null) {
@@ -66,7 +71,7 @@ export function WorkoutDetail({ id }: { id: string }) {
               {sets.map((s, i) => (
                 <li key={s.id} className="flex gap-3">
                   <span className="w-5 text-muted">{i + 1}</span>
-                  <span className="tabular-nums">{formatSet(s, exercise?.trackingType ?? "weight_reps")}</span>
+                  <span className="tabular-nums">{formatSet(s, effectiveTracking(exercise, overrides))}</span>
                 </li>
               ))}
             </ol>

@@ -17,7 +17,7 @@ const W = "aaaaaaaa-0000-4000-8000-000000000001";
 const WE = "aaaaaaaa-0000-4000-8000-000000000002";
 const S1 = "aaaaaaaa-0000-4000-8000-000000000003";
 
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [] });
 
 function workoutChanges(updatedAt: string, weightKg: number): SyncChanges {
   const ts = { userId: "ignored-by-server", createdAt: "2026-12-17T10:00:00.000Z", updatedAt, deletedAt: null };

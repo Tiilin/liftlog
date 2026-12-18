@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
 import { lastVariant, startRoutineWorkout, type RoutineFull } from "../data/routines";
-import { formatKg } from "../workout/format";
+import { effectiveTracking, formatTarget, useTrackingOverrides } from "../data/tracking";
 import { ChevronRight } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { ExerciseThumb } from "../library/ExerciseImage";
@@ -29,6 +29,7 @@ export function StartRoutineSheet({
   const [info, setInfo] = useState<string | null>(null);
   const last = useLiveQuery(() => lastVariant(db, routine.id), [routine.id]);
   const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [routine.id]);
+  const overrides = useTrackingOverrides(db, userId);
 
   const reason =
     routine.alternation === "weekly"
@@ -74,10 +75,12 @@ export function StartRoutineSheet({
         <ul className="mt-4 flex max-h-64 flex-col gap-2 overflow-y-auto">
           {exercises.map((e, i) => {
             const t = e.targets[routine.variantsEnabled ? variant : "heavy"];
-            const target =
-              t?.targetSets || t?.targetReps
-                ? `${t.targetSets ?? "?"} × ${t.targetReps ?? "?"}${t.targetWeightKg != null ? ` · ${formatKg(t.targetWeightKg)} kg` : ""}`
-                : "";
+            const target = t
+              ? formatTarget(
+                  { sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg, durationSeconds: t.targetDurationSeconds, distanceM: t.targetDistanceM },
+                  effectiveTracking(names?.[i] ?? undefined, overrides),
+                )
+              : "";
             return (
               <li key={e.re.id}>
                 <button

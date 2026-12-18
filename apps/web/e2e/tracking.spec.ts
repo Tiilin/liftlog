@@ -1,0 +1,79 @@
+import { expect, test } from "@playwright/test";
+import { createSyncStore, dismissCelebration, signedIn } from "./helpers";
+
+test("timed exercise: routine target in seconds, timer counts down and fills in the set", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await page.clock.install({ time: new Date("2026-12-18T10:00:00") });
+  await signedIn(page);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "+ New routine" }).click();
+  await page.getByPlaceholder("e.g. Legs").fill("Core");
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("plank");
+  await page.getByRole("button", { name: /^Plank/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  // Starts as 3 × 45 s, with a time field instead of reps/kg.
+  await expect(page.getByLabel("Target sets")).toHaveValue("3");
+  await expect(page.getByLabel("Target time")).toHaveValue("0:45");
+  await expect(page.getByLabel("Target reps")).toHaveCount(0);
+  await page.getByLabel("Target sets").fill("2");
+  await page.getByLabel("Target time").fill("0:30");
+  await page.getByLabel("Target time").blur();
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await page.getByRole("button", { name: /^Core/ }).click();
+  await expect(page.getByRole("dialog", { name: "Start Core" })).toContainText("2 × 30 s");
+  await page.getByRole("dialog", { name: "Start Core" }).getByRole("button", { name: /Start .*workout/ }).click();
+
+  const table = page.getByRole("table", { name: "Plank sets" });
+  await expect(table.getByRole("row").nth(1)).toContainText("30 s");
+  await table.getByRole("button", { name: "Start set 1 timer" }).click();
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole("timer", { name: "Set 1 timer" })).toHaveText("0:20");
+  await page.clock.runFor(21_000);
+  await expect(page.getByRole("timer", { name: "Set 1 timer" })).toHaveCount(0);
+  await expect(table.getByRole("button", { name: "Undo set 1" })).toBeVisible();
+  await expect(table.getByLabel("Time (m:ss)").first()).toHaveValue("0:30");
+
+  // Stopwatch-style stop: second set stopped early records the time so far.
+  await table.getByRole("button", { name: "Start set 2 timer" }).click();
+  await page.clock.runFor(12_000);
+  await table.getByRole("button", { name: "Stop set 2 timer" }).click();
+  await expect(table.getByLabel("Time (m:ss)").nth(1)).toHaveValue("0:12");
+  await expect(table.getByRole("button", { name: "Undo set 2" })).toBeVisible();
+
+  const timer = page.getByRole("timer", { name: "Rest timer" });
+  if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
+  await page.getByRole("button", { name: "Finish" }).click();
+  await dismissCelebration(page);
+});
+
+test("'Log as' changes how an exercise is logged, everywhere, and syncs", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  const store = createSyncStore();
+  await signedIn(page, store);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("plank");
+  await page.getByRole("button", { name: /^Plank/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+
+  const table = page.getByRole("table", { name: "Plank sets" });
+  await expect(table.getByLabel("Time (m:ss)")).toHaveCount(1);
+  await page.getByLabel("Plank options").selectOption("track:weight_reps");
+  await expect(table.getByLabel("Weight in kg")).toHaveCount(1);
+  await expect(table.getByLabel("Reps")).toHaveCount(1);
+  await expect(table.getByLabel("Time (m:ss)")).toHaveCount(0);
+  await expect(page.getByLabel("Plank options").locator("option", { hasText: "Log as weight & reps ✓" })).toHaveCount(1);
+
+  // Picking the library's own type again resets the override.
+  await page.getByLabel("Plank options").selectOption("track:duration");
+  await expect(table.getByLabel("Time (m:ss)")).toHaveCount(1);
+
+  await page.getByLabel("Plank options").selectOption("track:reps_only");
+  await page.getByRole("button", { name: "Discard workout" }).click().catch(() => undefined);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => [...store.rows.values()].filter((r) => r.table === "exercisePrefs").map((r) => (r.row as { trackingType?: string }).trackingType)).toContain("reps_only");
+});

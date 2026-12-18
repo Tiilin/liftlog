@@ -1,10 +1,11 @@
 import type { SetType, TrackingType, WorkoutSet } from "@liftlog/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { startRest } from "../data/rest";
+import { finishSetTimer, startSetTimer, timerDisplay, useSetTimer } from "../data/set-timer";
 import { deleteSet, toggleSetComplete, updateSet, type SetPatch } from "../data/workouts";
-import { unlockAudio } from "./sound";
-import { formatDuration, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
+import { playChime, unlockAudio } from "./sound";
+import { formatClock, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
 
 const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
 const TYPE_COLOR: Record<SetType, string> = {
@@ -34,6 +35,38 @@ export function SetRow(props: {
   const done = set.completedAt !== null;
   const patch = (p: SetPatch) => updateSet(db, set.id, p);
 
+  // Timed sets (plank, cardio): ▶ counts down from the target/previous time, or up without one.
+  const timed = tracking === "duration" || tracking === "distance_duration";
+  const timer = useSetTimer(db);
+  const running = timed && timer?.setId === set.id ? timer : null;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const i = setInterval(() => tick((x) => x + 1), 250);
+    return () => clearInterval(i);
+  }, [running]);
+  const shown = running ? timerDisplay(running) : null;
+
+  async function completeAndRest() {
+    await toggleSetComplete(db, set, previous);
+    if (props.restAfter !== false) await startRest(db, props.workoutId, props.exerciseId);
+  }
+  async function finishTimer(ranOut: boolean) {
+    const seconds = await finishSetTimer(db, set.id);
+    if (seconds == null) return;
+    if (ranOut) {
+      playChime();
+      navigator.vibrate?.([200, 100, 200]);
+    }
+    await updateSet(db, set.id, { durationSeconds: seconds });
+    if (!done) await completeAndRest();
+  }
+  useEffect(() => {
+    if (shown?.done) void finishTimer(true);
+    // finishTimer only acts once per run (see finishSetTimer).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown?.done]);
+
   const fields: { id: string; aria: string; value: string; placeholder: string; mode: "decimal" | "numeric"; commit: (s: string) => SetPatch }[] = [];
   if (tracking === "weight_reps") {
     fields.push({ id: "kg", aria: "Weight in kg", value: formatKg(set.weightKg), placeholder: formatKg(previous?.weightKg ?? null), mode: "decimal", commit: (s) => ({ weightKg: parseDecimal(s) }) });
@@ -45,7 +78,7 @@ export function SetRow(props: {
     fields.push({ id: "reps", aria: "Reps", value: set.reps == null ? "" : String(set.reps), placeholder: previous?.reps == null ? "" : String(previous.reps), mode: "numeric", commit: (s) => ({ reps: parseInteger(s) }) });
   }
   if (tracking === "duration" || tracking === "distance_duration") {
-    fields.push({ id: "time", aria: "Time (m:ss)", value: formatDuration(set.durationSeconds), placeholder: formatDuration(previous?.durationSeconds ?? null), mode: "decimal", commit: (s) => ({ durationSeconds: parseDuration(s) }) });
+    fields.push({ id: "time", aria: "Time (m:ss)", value: formatClock(set.durationSeconds), placeholder: formatClock(previous?.durationSeconds ?? null), mode: "decimal", commit: (s) => ({ durationSeconds: parseDuration(s) }) });
   }
   if (showRpe) {
     fields.push({ id: "rpe", aria: "RPE", value: set.rpe == null ? "" : String(set.rpe), placeholder: "", mode: "decimal", commit: (s) => { const v = parseDecimal(s); return { rpe: v == null ? null : Math.min(10, Math.max(1, Math.round(v * 2) / 2)) }; } });
@@ -72,7 +105,28 @@ export function SetRow(props: {
           <option value="delete">Delete set</option>
         </select>
       </label>
-      <span className="truncate text-sm text-muted">{formatPrevious(previous, tracking)}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        {shown ? (
+          <span role="timer" aria-label={`Set ${props.label} timer`} className="text-lg font-bold tabular-nums text-accent">
+            {Math.floor(shown.seconds / 60)}:{String(shown.seconds % 60).padStart(2, "0")}
+          </span>
+        ) : (
+          <span className="truncate text-sm text-muted">{formatPrevious(previous, tracking)}</span>
+        )}
+        {timed && !done && (
+          <button
+            aria-label={running ? `Stop set ${props.label} timer` : `Start set ${props.label} timer`}
+            onClick={() => {
+              if (running) return void finishTimer(false);
+              unlockAudio(); // inside the tap, for iOS
+              void startSetTimer(db, set.id, set.durationSeconds ?? previous?.durationSeconds ?? null);
+            }}
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs ${running ? "bg-danger text-white" : "bg-accent/20 text-accent"}`}
+          >
+            {running ? "■" : "▶"}
+          </button>
+        )}
+      </span>
       {fields.map((f) => (
         <NumberCell key={f.id} {...f} onCommit={(s) => patch(f.commit(s))} />
       ))}
@@ -81,8 +135,9 @@ export function SetRow(props: {
         aria-pressed={done}
         onClick={async () => {
           if (!done) unlockAudio(); // must run inside the tap for iOS
-          await toggleSetComplete(db, set, previous);
-          if (!done && props.restAfter !== false) await startRest(db, props.workoutId, props.exerciseId);
+          if (running) await finishSetTimer(db, set.id); // ticking it off by hand stops its timer
+          if (done) await toggleSetComplete(db, set, previous);
+          else await completeAndRest();
         }}
         className={`flex h-9 w-9 items-center justify-center justify-self-end rounded-lg text-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
       >

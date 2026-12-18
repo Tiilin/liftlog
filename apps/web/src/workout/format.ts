@@ -38,6 +38,18 @@ export function formatElapsed(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
+/** Always m:ss ("0:45"), for time input fields. */
+export function formatClock(sec: number | null): string {
+  if (sec == null) return "";
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+/** Time with a unit when it'd be ambiguous: "45 s", "1:30", "25:00". */
+export function formatTime(sec: number | null): string {
+  if (sec == null) return "";
+  return sec < 60 ? `${sec} s` : formatDuration(sec);
+}
+
 /** Short text for the "Previous" column. */
 export function formatPrevious(set: WorkoutSet | undefined, tracking: TrackingType): string {
   if (!set) return "–";
@@ -47,9 +59,11 @@ export function formatPrevious(set: WorkoutSet | undefined, tracking: TrackingTy
     case "reps_only":
       return set.reps != null ? `${set.reps} reps` : "–";
     case "duration":
-      return set.durationSeconds != null ? formatDuration(set.durationSeconds) : "–";
-    case "distance_duration":
-      return set.distanceM != null ? `${formatKg(set.distanceM / 1000)} km` : "–";
+      return set.durationSeconds != null ? formatTime(set.durationSeconds) : "–";
+    case "distance_duration": {
+      const parts = [set.distanceM != null ? `${formatKg(Math.round(set.distanceM / 10) / 100)} km` : null, set.durationSeconds != null ? formatTime(set.durationSeconds) : null].filter(Boolean);
+      return parts.length ? parts.join(" · ") : "–";
+    }
   }
 }
 

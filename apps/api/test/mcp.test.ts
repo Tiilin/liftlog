@@ -147,6 +147,24 @@ describe("mcp", () => {
     expect(future.isError).toBe(true);
   });
 
+  it("creates routines with timed targets (plank, cardio)", async () => {
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const created = text(
+      await client.callTool({
+        name: "create_routine",
+        arguments: {
+          name: "Core and cardio",
+          variantsEnabled: true,
+          exercises: [{ exerciseId: SQUAT_ID, heavy: { sets: 1, durationSeconds: 1800, distanceM: 8000 } }],
+        },
+      }),
+    );
+    expect(created.exercises[0]).toMatchObject({
+      heavy: { sets: 1, reps: null, durationSeconds: 1800, distanceM: 8000 },
+      light: { sets: 1, durationSeconds: 1350, distanceM: 6000 },
+    });
+  });
+
   it("creates routines with notes and supersets that sync to the app", async () => {
     const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
     const created = text(

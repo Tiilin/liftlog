@@ -1,17 +1,17 @@
-import { isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, supersetPositions, toggleSupersetLink, type Alternation, type WeekParity } from "@liftlog/shared";
+import { isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, supersetPositions, toggleSupersetLink, type Alternation, type TrackingType, type WeekParity } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
 import { requestSync } from "../data/sync";
+import { defaultTarget, effectiveTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
 import { Button, Card, NoteField } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { ExerciseThumb } from "../library/ExerciseImage";
-import { formatKg, parseDecimal, parseInteger } from "../workout/format";
+import { formatClock, formatKg, parseDecimal, parseDuration, parseInteger } from "../workout/format";
 
-const EMPTY: TargetDraft = { sets: 3, reps: 8, weightKg: null };
 
 export function RoutineEditor({ id, userId }: { id: string | null; userId: string }) {
   const loaded = useLiveQuery(async () => (id ? ((await getRoutineFull(db, id)) ?? null) : null), [id]);
@@ -29,6 +29,8 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
   const [draft, setDraft] = useState<RoutineDraft>(initial);
   const [picking, setPicking] = useState(false);
   const names = useLiveQuery(() => db.exercises.bulkGet(draft.exercises.map((e) => e.exerciseId)), [draft.exercises]);
+  const overrides = useTrackingOverrides(db, userId);
+  const trackingAt = (i: number) => effectiveTracking(names?.[i], overrides);
   const back = () => (history.length > 1 ? history.back() : navigate("/", { replace: true }));
 
   const set = (patch: Partial<RoutineDraft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -175,10 +177,10 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
                 <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => remove(i)} className="rounded-lg bg-surface-2 px-2.5 py-1 text-danger">✕</button>
               </span>
             </div>
-            <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />
+            <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} tracking={trackingAt(i)} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />
             {draft.variantsEnabled && (
               <>
-                <TargetRow label="Light" value={e.light} onChange={(light) => setExercise(i, { light, lightAuto: false })} />
+                <TargetRow label="Light" tracking={trackingAt(i)} value={e.light} onChange={(light) => setExercise(i, { light, lightAuto: false })} />
                 <button onClick={() => setExercise(i, { light: suggestLightTargets(e.heavy), lightAuto: true })} className="mt-1 text-xs font-semibold text-accent">
                   Suggest light from heavy
                 </button>
@@ -211,13 +213,20 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
           onCancel={() => setPicking(false)}
           onAdd={(ids) => {
             setPicking(false);
-            setDraft((d) => ({
-              ...d,
-              exercises: [
-                ...d.exercises,
-                ...ids.map((exerciseId) => ({ exerciseId, notes: "", supersetGroup: null, heavy: { ...EMPTY }, light: suggestLightTargets(EMPTY), lightAuto: true })),
-              ],
-            }));
+            void (async () => {
+              // Start each exercise with targets that fit how it's logged (3 × 8, 3 × 45 s, 20 min…).
+              const [list, own] = await Promise.all([db.exercises.bulkGet(ids), trackingOverrides(db, userId)]);
+              setDraft((d) => ({
+                ...d,
+                exercises: [
+                  ...d.exercises,
+                  ...ids.map((exerciseId, k) => {
+                    const heavy = defaultTarget(effectiveTracking(list[k], own));
+                    return { exerciseId, notes: "", supersetGroup: null, heavy, light: suggestLightTargets(heavy), lightAuto: true };
+                  }),
+                ],
+              }));
+            })();
           }}
         />
       )}
@@ -229,24 +238,71 @@ function withGroups<T extends { supersetGroup: number | null }>(ex: T[], groups:
   return ex.map((e, i) => (e.supersetGroup === groups[i] ? e : { ...e, supersetGroup: groups[i] ?? null }));
 }
 
-function TargetRow({ label, value, onChange }: { label: string; value: TargetDraft; onChange: (v: TargetDraft) => void }) {
-  const cell = "w-full rounded-lg bg-surface-2 px-1 py-2 text-center font-semibold outline-none focus:ring-2 focus:ring-accent";
+function TargetRow({ label, tracking, value, onChange }: { label: string; tracking: TrackingType; value: TargetDraft; onChange: (v: TargetDraft) => void }) {
+  const cell = "w-full rounded-lg bg-surface-2 px-1 py-2 text-center font-semibold outline-none focus:ring-2 focus:ring-accent placeholder:font-normal placeholder:text-muted/70";
+  const sets = (
+    <input aria-label={`${label} sets`} inputMode="numeric" value={value.sets ?? ""} onChange={(e) => onChange({ ...value, sets: parseInteger(e.target.value) })} className={cell} />
+  );
+  const reps = (
+    <input aria-label={`${label} reps`} inputMode="numeric" value={value.reps ?? ""} onChange={(e) => onChange({ ...value, reps: parseInteger(e.target.value) })} className={cell} />
+  );
+  // Commit-on-blur fields keep the user's own typing (e.g. "1:30") until they leave the box.
+  const blurField = (aria: string, placeholder: string, shown: string, parse: (s: string) => Partial<TargetDraft>, mode: "decimal" | "numeric" = "decimal") => (
+    <input
+      aria-label={aria}
+      inputMode={mode}
+      placeholder={placeholder}
+      defaultValue={shown}
+      key={`${aria}-${shown}`}
+      onBlur={(e) => onChange({ ...value, ...parse(e.target.value) })}
+      className={cell}
+    />
+  );
+  const time = blurField(`${label} time`, "m:ss", formatClock(value.durationSeconds ?? null), (s) => ({ durationSeconds: parseDuration(s) }));
+  const x = <span className="text-muted">×</span>;
+
+  let fields: ReactNode;
+  let cols: string;
+  switch (tracking) {
+    case "reps_only":
+      fields = <>{sets}{x}{reps}</>;
+      cols = "grid-cols-[3.5rem_1fr_auto_1fr]";
+      break;
+    case "duration":
+      fields = <>{sets}{x}{time}</>;
+      cols = "grid-cols-[3.5rem_1fr_auto_1.5fr]";
+      break;
+    case "distance_duration":
+      fields = (
+        <>
+          {sets}
+          {x}
+          {time}
+          <span className="text-muted">·</span>
+          {blurField(`${label} distance in km`, "km", value.distanceM == null ? "" : formatKg(value.distanceM / 1000), (s) => {
+            const km = parseDecimal(s);
+            return { distanceM: km == null ? null : Math.round(km * 1000) };
+          })}
+        </>
+      );
+      cols = "grid-cols-[3.5rem_1fr_auto_1.25fr_auto_1.25fr]";
+      break;
+    default:
+      fields = (
+        <>
+          {sets}
+          {x}
+          {reps}
+          <span className="text-muted">@</span>
+          {blurField(`${label} weight in kg`, "kg", formatKg(value.weightKg), (s) => ({ weightKg: parseDecimal(s) }))}
+        </>
+      );
+      cols = "grid-cols-[3.5rem_1fr_auto_1fr_auto_1.25fr]";
+  }
   return (
-    <div className="grid grid-cols-[3.5rem_1fr_auto_1fr_auto_1.25fr] items-center gap-1.5 py-1 text-sm">
+    <div className={`grid ${cols} items-center gap-1.5 py-1 text-sm`}>
       <span className="text-muted">{label}</span>
-      <input aria-label={`${label} sets`} inputMode="numeric" value={value.sets ?? ""} onChange={(e) => onChange({ ...value, sets: parseInteger(e.target.value) })} className={cell} />
-      <span className="text-muted">×</span>
-      <input aria-label={`${label} reps`} inputMode="numeric" value={value.reps ?? ""} onChange={(e) => onChange({ ...value, reps: parseInteger(e.target.value) })} className={cell} />
-      <span className="text-muted">@</span>
-      <input
-        aria-label={`${label} weight in kg`}
-        inputMode="decimal"
-        placeholder="kg"
-        defaultValue={formatKg(value.weightKg)}
-        key={value.weightKg ?? "none"}
-        onBlur={(e) => onChange({ ...value, weightKg: parseDecimal(e.target.value) })}
-        className={cell}
-      />
+      {fields}
     </div>
   );
 }

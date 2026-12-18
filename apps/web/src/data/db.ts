@@ -1,4 +1,4 @@
-import type { Exercise, Routine, RoutineExercise, RoutineExerciseTarget, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import type { Exercise, ExercisePref, Routine, RoutineExercise, RoutineExerciseTarget, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import Dexie, { type EntityTable } from "dexie";
 import { installSyncHooks } from "./sync";
 
@@ -16,6 +16,7 @@ export class LiftlogDB extends Dexie {
   routines!: EntityTable<Routine, "id">;
   routineExercises!: EntityTable<RoutineExercise, "id">;
   routineExerciseTargets!: EntityTable<RoutineExerciseTarget, "id">;
+  exercisePrefs!: EntityTable<ExercisePref, "id">;
 
   constructor(name = "liftlog") {
     super(name);
@@ -40,6 +41,7 @@ export class LiftlogDB extends Dexie {
         await tx.table(name).toCollection().modify({ _dirty: 1 });
       }
     });
+    this.version(5).stores({ exercisePrefs: "id, userId, exerciseId, updatedAt" });
     // Mark local writes for sync (see sync.ts).
     installSyncHooks(this);
   }

@@ -60,3 +60,15 @@ export function inferTrackingType(r: Pick<FreeExerciseDbRecord, "category" | "eq
   if (r.equipment === "body only" && r.category !== "plyometrics") return "reps_only";
   return "weight_reps";
 }
+
+/** The user's own way of logging an exercise (overrides its trackingType). */
+export const exercisePrefSchema = z.object({
+  id: z.uuid(),
+  exerciseId: z.uuid(),
+  trackingType: z.enum(TRACKING_TYPES).nullable(),
+  userId: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  deletedAt: z.iso.datetime().nullable(),
+});
+export type ExercisePref = z.infer<typeof exercisePrefSchema>;

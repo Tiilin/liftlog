@@ -213,6 +213,9 @@ export const routineExerciseTargets = pgTable(
     targetSets: integer("target_sets"),
     targetReps: integer("target_reps"),
     targetWeightKg: real("target_weight_kg"),
+    /** For timed exercises (plank) and cardio. */
+    targetDurationSeconds: integer("target_duration_seconds"),
+    targetDistanceM: real("target_distance_m"),
     ...timestamps,
     ...synced,
   },
@@ -357,4 +360,23 @@ export const highFives = pgTable(
     seenAt: timestamp("seen_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("high_fives_once_idx").on(t.fromUserId, t.toUserId, t.kind, t.ref), index("high_fives_to_idx").on(t.toUserId)],
+);
+
+/** Per-user choices for an exercise, e.g. logging a plank with weight. Synced like workouts. */
+export const exercisePrefs = pgTable(
+  "exercise_prefs",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    /** Null = use the exercise's own tracking type. */
+    trackingType: trackingType("tracking_type"),
+    ...timestamps,
+    ...synced,
+  },
+  (t) => [index("exercise_prefs_user_updated_idx").on(t.userId, t.updatedAt), index("exercise_prefs_user_synced_idx").on(t.userId, t.syncedAt)],
 );

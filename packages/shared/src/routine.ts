@@ -39,6 +39,9 @@ export const routineExerciseTargetSchema = z.object({
   targetSets: z.number().int().positive().nullable(),
   targetReps: z.number().int().positive().nullable(),
   targetWeightKg: z.number().nonnegative().nullable(),
+  /** Timed exercises and cardio. Absent on rows written before these existed. */
+  targetDurationSeconds: z.number().int().positive().nullable().default(null),
+  targetDistanceM: z.number().nonnegative().nullable().default(null),
   ...syncFields,
 });
 export type RoutineExerciseTarget = z.infer<typeof routineExerciseTargetSchema>;
@@ -77,9 +80,20 @@ export function suggestVariant(
   }
 }
 
-/** Suggest light-day targets from heavy ones: ~75 % weight (2.5 kg steps), more reps. */
-export function suggestLightTargets(heavy: { sets: number | null; reps: number | null; weightKg: number | null }) {
+/**
+ * Suggest light-day targets from heavy ones: ~75 % weight (2.5 kg steps) and more reps;
+ * timed work and cardio get ~75 % of the time and distance.
+ */
+export function suggestLightTargets(heavy: {
+  sets: number | null;
+  reps: number | null;
+  weightKg: number | null;
+  durationSeconds?: number | null;
+  distanceM?: number | null;
+}) {
   const reps = heavy.reps == null ? null : Math.max(heavy.reps + 3, Math.round(heavy.reps * 1.6));
   const weightKg = heavy.weightKg == null ? null : Math.round((heavy.weightKg * 0.75) / 2.5) * 2.5;
-  return { sets: heavy.sets, reps, weightKg };
+  const durationSeconds = heavy.durationSeconds == null ? null : Math.max(5, Math.round((heavy.durationSeconds * 0.75) / 5) * 5);
+  const distanceM = heavy.distanceM == null ? null : Math.round((heavy.distanceM * 0.75) / 100) * 100;
+  return { sets: heavy.sets, reps, weightKg, durationSeconds, distanceM };
 }

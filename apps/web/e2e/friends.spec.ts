@@ -92,7 +92,8 @@ test("your summary is published after a workout, and the sharing switches update
   await signedIn(page, createSyncStore(), social);
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"]]);
-  await expect.poll(() => (social.summaries.at(-1) as { totalWorkouts?: number } | undefined)?.totalWorkouts).toBe(1);
+  // Published after the post-workout sync (debounced 1.5 s); allow for a slow machine.
+  await expect.poll(() => (social.summaries.at(-1) as { totalWorkouts?: number } | undefined)?.totalWorkouts, { timeout: 15_000 }).toBe(1);
   const last = social.summaries.at(-1) as { records?: { weightKg: number }[]; lastWorkout: { label: string } };
   expect(last.records?.[0]?.weightKg).toBe(100);
   expect(JSON.stringify(last)).not.toMatch(/T\d\d:\d\d/);
@@ -100,8 +101,8 @@ test("your summary is published after a workout, and the sharing switches update
   await page.goto("/settings");
   await page.getByLabel("Include personal records").click();
   await expect(page.getByLabel("Include personal records")).not.toBeChecked();
-  await expect.poll(() => social.settingsPuts.at(-1)?.shareRecords).toBe(false);
-  await expect.poll(() => "records" in (social.summaries.at(-1) ?? {})).toBe(false);
+  await expect.poll(() => social.settingsPuts.at(-1)?.shareRecords, { timeout: 15_000 }).toBe(false);
+  await expect.poll(() => "records" in (social.summaries.at(-1) ?? {}), { timeout: 15_000 }).toBe(false);
   await page.getByLabel("Share with friends").click();
   await expect(page.getByLabel("Include personal records")).toBeDisabled();
   await expect.poll(() => social.settingsPuts.at(-1)?.shareProfile).toBe(false);

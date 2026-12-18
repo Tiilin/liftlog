@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
 import { db } from "../data/db";
 import { requestSync } from "../data/sync";
+import { syncExercises } from "../data/sync-exercises";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
@@ -34,7 +35,13 @@ export function ImportHevy({ userId }: { userId: string }) {
       const result = parseHevyCsv(await file.text());
       if (!result.workouts.length) throw new Error("No workouts found in this file.");
       // Read straight from the DB so a quick pick right after opening the page still works.
-      const library = await db.exercises.toArray();
+      let library = await db.exercises.toArray();
+      if (!library.length) {
+        // First launch: the exercise library may still be downloading.
+        await syncExercises(db);
+        library = await db.exercises.toArray();
+      }
+      if (!library.length) throw new Error("The exercise library hasn't loaded yet. Check your connection and try again.");
       const remembered = JSON.parse((await db.meta.get(MAP_KEY))?.value ?? "{}") as Record<string, string>;
       const m = matchExercises(result.exerciseNames, library, remembered);
       setMatches(m);

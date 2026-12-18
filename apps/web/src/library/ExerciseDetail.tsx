@@ -1,3 +1,4 @@
+import { effectiveTracking, useTrackingOverrides } from "../data/tracking";
 import { exerciseImageUrl } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
@@ -10,6 +11,7 @@ import { titleCase } from "./filter";
 /** `onBack` turns the page into an overlay (used from the exercise picker so the selection survives). */
 export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: string; onBack?: () => void }) {
   const exercise = useLiveQuery(async () => (await db.exercises.get(id)) ?? null, [id]);
+  const overrides = useTrackingOverrides(db, userId);
   const frames = exercise?.imagePaths ?? [];
   const [frame, setFrame] = useState(0);
   const [imagesFailed, setImagesFailed] = useState(false);
@@ -91,7 +93,7 @@ export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: str
         </section>
       )}
 
-      <ExerciseHistory userId={userId} exerciseId={exercise.id} tracking={exercise.trackingType} />
+      <ExerciseHistory userId={userId} exerciseId={exercise.id} tracking={effectiveTracking(exercise, overrides)} />
     </main>
   );
 }

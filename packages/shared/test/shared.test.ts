@@ -64,8 +64,12 @@ describe("routines", () => {
   });
 
   it("suggests light targets from heavy ones", () => {
-    expect(suggestLightTargets({ sets: 5, reps: 5, weightKg: 100 })).toEqual({ sets: 5, reps: 8, weightKg: 75 });
-    expect(suggestLightTargets({ sets: 3, reps: 8, weightKg: 62.5 })).toEqual({ sets: 3, reps: 13, weightKg: 47.5 });
-    expect(suggestLightTargets({ sets: null, reps: null, weightKg: null })).toEqual({ sets: null, reps: null, weightKg: null });
+    const none = { durationSeconds: null, distanceM: null };
+    expect(suggestLightTargets({ sets: 5, reps: 5, weightKg: 100 })).toEqual({ sets: 5, reps: 8, weightKg: 75, ...none });
+    expect(suggestLightTargets({ sets: 3, reps: 8, weightKg: 62.5 })).toEqual({ sets: 3, reps: 13, weightKg: 47.5, ...none });
+    expect(suggestLightTargets({ sets: null, reps: null, weightKg: null })).toEqual({ sets: null, reps: null, weightKg: null, ...none });
+    // Timed work and cardio: ~75 % of the time (5 s steps) and distance (100 m steps).
+    expect(suggestLightTargets({ sets: 3, reps: null, weightKg: null, durationSeconds: 60 })).toMatchObject({ durationSeconds: 45, reps: null });
+    expect(suggestLightTargets({ sets: 1, reps: null, weightKg: null, durationSeconds: 1800, distanceM: 8000 })).toMatchObject({ durationSeconds: 1350, distanceM: 6000 });
   });
 });

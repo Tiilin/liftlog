@@ -1,6 +1,6 @@
 import type { TrackingType, WorkoutSet } from "@liftlog/shared";
 import type { MetricDef } from "@liftlog/shared";
-import { formatDuration, formatKg } from "../workout/format";
+import { formatDuration, formatKg, formatTime } from "../workout/format";
 
 export function formatSet(s: WorkoutSet, tracking: TrackingType): string {
   const tag = s.setType === "warmup" ? "W " : s.setType === "dropset" ? "D " : s.setType === "failure" ? "F " : "";
@@ -11,9 +11,11 @@ export function formatSet(s: WorkoutSet, tracking: TrackingType): string {
     case "reps_only":
       return `${tag}${s.reps ?? "–"} reps${rpe}`;
     case "duration":
-      return `${tag}${formatDuration(s.durationSeconds) || "–"}${rpe}`;
-    case "distance_duration":
-      return `${tag}${s.distanceM != null ? formatKg(s.distanceM / 1000) : "–"} km · ${formatDuration(s.durationSeconds) || "–"}`;
+      return `${tag}${formatTime(s.durationSeconds) || "–"}${rpe}`;
+    case "distance_duration": {
+      const parts = [s.distanceM != null ? `${formatKg(Math.round(s.distanceM / 10) / 100)} km` : null, s.durationSeconds != null ? formatTime(s.durationSeconds) : null].filter(Boolean);
+      return `${tag}${parts.join(" · ") || "–"}`;
+    }
   }
 }
 

@@ -288,7 +288,12 @@ export async function listRoutines(db: AnyDb, userId: string) {
     : [];
   const target = (reId: string, v: "heavy" | "light") => {
     const t = ts.find((x) => x.routineExerciseId === reId && x.variant === v);
-    return t ? { sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg } : null;
+    if (!t) return null;
+    // Compact: only the fields this target uses.
+    const out: Record<string, number | null> = { sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg };
+    if (t.targetDurationSeconds != null) out.durationSeconds = t.targetDurationSeconds;
+    if (t.targetDistanceM != null) out.distanceM = t.targetDistanceM;
+    return out;
   };
   return rs.map((r) => ({
     routineId: r.id,
@@ -314,8 +319,10 @@ export async function listRoutines(db: AnyDb, userId: string) {
 
 const targetInput = z.object({
   sets: z.number().int().min(1).max(20),
-  reps: z.number().int().min(1).max(100),
+  reps: z.number().int().min(1).max(100).nullable().optional().describe("Leave out for timed exercises and cardio"),
   weightKg: z.number().min(0).max(1000).nullable().optional(),
+  durationSeconds: z.number().int().min(1).max(36_000).nullable().optional().describe("Per set, for timed exercises (plank) and cardio"),
+  distanceM: z.number().min(0).max(1_000_000).nullable().optional().describe("Per set, for cardio"),
 });
 
 export const routineInput = z.object({
@@ -405,10 +412,17 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
         updatedAt: now,
         syncedAt: now,
       });
-      const heavy = { sets: e.heavy.sets, reps: e.heavy.reps, weightKg: e.heavy.weightKg ?? null };
+      const norm = (x: z.infer<typeof targetInput>) => ({
+        sets: x.sets,
+        reps: x.reps ?? null,
+        weightKg: x.weightKg ?? null,
+        durationSeconds: x.durationSeconds ?? null,
+        distanceM: x.distanceM ?? null,
+      });
+      const heavy = norm(e.heavy);
       const rows: { variant: "heavy" | "light"; t: typeof heavy }[] = [{ variant: "heavy", t: heavy }];
       if (input.variantsEnabled) {
-        const light = e.light ? { sets: e.light.sets, reps: e.light.reps, weightKg: e.light.weightKg ?? null } : suggestLightTargets(heavy);
+        const light = e.light ? norm(e.light) : suggestLightTargets(heavy);
         rows.push({ variant: "light" as const, t: light as typeof heavy });
       }
       for (const { variant, t } of rows) {
@@ -420,6 +434,8 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
           targetSets: t.sets,
           targetReps: t.reps,
           targetWeightKg: t.weightKg,
+          targetDurationSeconds: t.durationSeconds,
+          targetDistanceM: t.distanceM,
           createdAt: now,
           updatedAt: now,
           syncedAt: now,
