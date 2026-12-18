@@ -5,6 +5,7 @@ import { db } from "../data/db";
 import { recentExerciseIds } from "../data/workouts";
 import { CheckIcon, InfoIcon, SearchIcon } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
+import { CategoryChips, useSessionCategory } from "../library/CategoryChips";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { EMPTY_FILTER, facets, filterExercises, titleCase, type LibraryFilter } from "../library/filter";
 
@@ -34,16 +35,19 @@ export function ExercisePicker({
   const all = useLiveQuery(() => db.exercises.toArray(), []);
   const recentIds = useLiveQuery(() => recentExerciseIds(db, userId, 8), [userId]);
   const [filter, setFilter] = useState<LibraryFilter>({ ...EMPTY_FILTER, query: initialQuery });
-  const deferred = useDeferredValue(filter);
+  const [storedCategory, setCategory] = useSessionCategory("picker");
   const [selected, setSelected] = useState<string[]>([]);
   const [info, setInfo] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
 
   const options = useMemo(() => facets(all ?? []), [all]);
+  // Ignore a remembered category the library no longer has, so the list can't get stuck empty.
+  const category = storedCategory && options.categories.includes(storedCategory) ? storedCategory : null;
+  const deferred = useDeferredValue(useMemo(() => ({ ...filter, category }), [filter, category]));
   const results = useMemo(() => filterExercises(all ?? [], deferred), [all, deferred]);
   const byId = useMemo(() => new Map((all ?? []).map((e) => [e.id, e])), [all]);
   // From the live filter (not the deferred one) so "Recent" hides as soon as you type.
-  const unfiltered = !filter.query && !filter.muscle && !filter.equipment;
+  const unfiltered = !filter.query && !filter.muscle && !filter.equipment && !category;
   const recent = unfiltered ? (recentIds ?? []).map((id) => byId.get(id)).filter((e): e is Exercise => !!e) : [];
 
   const list = useRef<HTMLUListElement>(null);
@@ -89,6 +93,15 @@ export function ExercisePicker({
             className="w-full bg-transparent py-3 text-base text-fg outline-none placeholder:text-muted"
           />
         </label>
+        <CategoryChips
+          value={category}
+          options={options.categories}
+          onChange={(c) => {
+            setCategory(c);
+            setLimit(PAGE);
+            list.current?.scrollTo({ top: 0 });
+          }}
+        />
         <div className="grid grid-cols-2 gap-2">
           <FilterButton label="Equipment" allLabel="All Equipment" value={filter.equipment} options={options.equipment} onChange={(equipment) => update({ equipment })} />
           <FilterButton label="Muscle" allLabel="All Muscles" value={filter.muscle} options={options.muscles} onChange={(muscle) => update({ muscle })} />

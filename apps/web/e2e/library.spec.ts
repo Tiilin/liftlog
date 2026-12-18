@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { ex, signedIn } from "./helpers";
 
 test("browse, search and filter the exercise library", async ({ page }) => {
   await signedIn(page);
@@ -37,4 +37,62 @@ test("library works offline after the first load", async ({ page, context }) => 
   await page.reload();
   await expect(page.getByText("4 exercises")).toBeVisible();
   void context;
+});
+
+const categorized = [
+  ex(1, "Barbell Squat", "quadriceps", "barbell"),
+  { ...ex(2, "Clean and Jerk", "shoulders", "barbell"), category: "olympic weightlifting" },
+  { ...ex(3, "Hamstring Stretch", "hamstrings", null), category: "stretching", trackingType: "duration" },
+  { ...ex(4, "Quad Stretch", "quadriceps", null), category: "stretching", trackingType: "duration" },
+  { ...ex(5, "Rowing, Stationary", "quadriceps", "machine"), category: "cardio", trackingType: "distance_duration" },
+];
+const withCategories = (page: Page) =>
+  page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: categorized, version: "2026-12-18T00:00:00.000Z" } }));
+
+test("filter the library by category, combined with search, remembered for the session", async ({ page }) => {
+  await signedIn(page);
+  await withCategories(page);
+  await page.goto("/exercises");
+  await expect(page.getByText("5 exercises")).toBeVisible();
+
+  const chips = page.getByRole("group", { name: "Category" });
+  await expect(chips.getByRole("button")).toHaveText(["All", "Strength", "Stretching", "Cardio"]);
+  await chips.getByRole("button", { name: "Stretching" }).click();
+  await expect(chips.getByRole("button", { name: "Stretching" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("2 exercises")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hamstring Stretch/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Barbell Squat/ })).toHaveCount(0);
+
+  await page.getByLabel("Muscle").selectOption("quadriceps");
+  await expect(page.getByText("1 exercise", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Quad Stretch/ })).toBeVisible();
+  await page.getByLabel("Muscle").selectOption("");
+
+  // Olympic weightlifting is grouped under Strength.
+  await chips.getByRole("button", { name: "Strength" }).click();
+  await expect(page.getByText("2 exercises")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Clean and Jerk/ })).toBeVisible();
+
+  await chips.getByRole("button", { name: "Stretching" }).click();
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Stretching" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("2 exercises")).toBeVisible();
+
+  await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "All" }).click();
+  await expect(page.getByText("5 exercises")).toBeVisible();
+});
+
+test("the workout exercise picker has the same category filter", async ({ page }) => {
+  await signedIn(page);
+  await withCategories(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  const picker = page.getByRole("dialog", { name: "Add exercises" });
+  await picker.getByRole("group", { name: "Category" }).getByRole("button", { name: "Stretching" }).click();
+  await expect(picker.getByRole("button", { name: /^Quad Stretch/ })).toBeVisible();
+  await expect(picker.getByRole("button", { name: /Barbell Squat/ })).toHaveCount(0);
+  await picker.getByRole("button", { name: /^Hamstring Stretch/ }).click();
+  await picker.getByRole("button", { name: "Add 1 exercise" }).click();
+  await expect(page.getByRole("table", { name: "Hamstring Stretch sets" })).toBeVisible();
 });

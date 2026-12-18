@@ -36,10 +36,10 @@ Routines can switch between heavy and light variants by week, every other sessio
 
 ### Exercise library and progress
 
-Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions, searchable and filterable by muscle and equipment. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days.
+Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions, searchable, browsable by category (Strength, Stretching, Cardio, Plyometrics) and filterable by muscle and equipment, both in the library and when adding exercises to a workout. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days.
 
 <p align="center">
-  <img src="docs/screenshots/library.png" width="250" alt="Exercise library with search and filters">
+  <img src="docs/screenshots/library.png" width="250" alt="Exercise library with search, category chips and filters">
   <img src="docs/screenshots/exercise.png" width="250" alt="Barbell Squat detail with image and instructions">
   <img src="docs/screenshots/progress.png" width="250" alt="Progress chart for Barbell Squat">
 </p>

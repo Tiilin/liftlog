@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
 import { SearchIcon } from "../icons";
 import { navigate } from "../router";
+import { CategoryChips, useSessionCategory } from "./CategoryChips";
 import { ExerciseThumb } from "./ExerciseImage";
 import { EMPTY_FILTER, facets, filterExercises, titleCase, type LibraryFilter } from "./filter";
 
@@ -12,10 +13,13 @@ const PAGE = 50;
 export function Library({ syncing, syncError }: { syncing: boolean; syncError: string | null }) {
   const all = useLiveQuery(() => db.exercises.toArray(), []);
   const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
-  const deferred = useDeferredValue(filter);
+  const [storedCategory, setCategory] = useSessionCategory("library");
   const [limit, setLimit] = useState(PAGE);
 
   const options = useMemo(() => facets(all ?? []), [all]);
+  // Ignore a remembered category the library no longer has, so the list can't get stuck empty.
+  const category = storedCategory && options.categories.includes(storedCategory) ? storedCategory : null;
+  const deferred = useDeferredValue(useMemo(() => ({ ...filter, category }), [filter, category]));
   const results = useMemo(() => filterExercises(all ?? [], deferred), [all, deferred]);
 
   // Grow the rendered list as the user scrolls (cheap stand-in for virtualization).
@@ -53,6 +57,16 @@ export function Library({ syncing, syncError }: { syncing: boolean; syncError: s
             className="w-full bg-transparent py-3 text-base text-fg outline-none placeholder:text-muted"
           />
         </label>
+        <div className="mt-2">
+          <CategoryChips
+            value={category}
+            options={options.categories}
+            onChange={(c) => {
+              setCategory(c);
+              setLimit(PAGE);
+            }}
+          />
+        </div>
         <div className="mt-2 flex gap-2">
           <FilterSelect
             label="Muscle"
