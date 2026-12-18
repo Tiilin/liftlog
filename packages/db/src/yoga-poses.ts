@@ -2,14 +2,14 @@
 // Source: Yoga API by Alexandre C., https://github.com/alexcumplido/yoga-api (MIT),
 // commit 0c5b47bec4bb54c3e9271759fe8e82e09d91657c. Names, levels and instructions come from
 // its database; Sanskrit typos are fixed, and the muscle mapping is our own.
-// Illustrations are rendered with asanakit (MIT) into assets/exercises/yoga/ and served via jsDelivr.
+// Illustrations (issue #54): only the CC0 ("red") set from the same project, copied into
+// assets/exercises/yoga/ and served via jsDelivr. Poses whose only illustrations are Flaticon-licensed
+// (the green and pink sets) have no image and show initials.
 
 export interface YogaPose {
   /** Pose id in the source database; also names the image file. */
   sourceId: number;
   slug: string;
-  /** Pose in asanakit's library that the illustration is rendered from (scripts/render-yoga-images.mjs). */
-  asanakitId: string;
   name: string;
   level: "beginner" | "intermediate" | "expert";
   primaryMuscles: string[];
@@ -22,7 +22,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 1,
     "slug": "Yoga_Boat_Pose",
-    "asanakitId": "navasana",
     "name": "Boat Pose (Navasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -43,7 +42,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 2,
     "slug": "Yoga_Half_Boat_Pose",
-    "asanakitId": "ardha-navasana",
     "name": "Half Boat Pose (Ardha Navasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -62,7 +60,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 3,
     "slug": "Yoga_Bow_Pose",
-    "asanakitId": "dhanurasana",
     "name": "Bow Pose (Dhanurasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -83,7 +80,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 5,
     "slug": "Yoga_Butterfly_Pose",
-    "asanakitId": "baddha-konasana",
     "name": "Butterfly Pose (Baddha Konasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -101,7 +97,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 6,
     "slug": "Yoga_Camel_Pose",
-    "asanakitId": "ustrasana",
     "name": "Camel Pose (Ustrasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -129,7 +124,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 7,
     "slug": "Yoga_Cat_Pose",
-    "asanakitId": "marjaryasana",
     "name": "Cat Pose (Marjaryasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -150,7 +144,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 8,
     "slug": "Yoga_Cow_Pose",
-    "asanakitId": "bitilasana",
     "name": "Cow Pose (Bitilasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -169,7 +162,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 9,
     "slug": "Yoga_Chair_Pose",
-    "asanakitId": "utkatasana",
     "name": "Chair Pose (Utkatasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -193,7 +185,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 10,
     "slug": "Yoga_Childs_Pose",
-    "asanakitId": "balasana",
     "name": "Child's Pose (Balasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -214,7 +205,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 11,
     "slug": "Yoga_Corpse_Pose",
-    "asanakitId": "savasana",
     "name": "Corpse Pose (Savasana)",
     "level": "beginner",
     "primaryMuscles": [],
@@ -234,7 +224,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 12,
     "slug": "Yoga_Crescent_Lunge",
-    "asanakitId": "high-lunge",
     "name": "Crescent Lunge (Alanasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -253,7 +242,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 13,
     "slug": "Yoga_Crow_Pose",
-    "asanakitId": "bakasana",
     "name": "Crow Pose (Bakasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -276,7 +264,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 14,
     "slug": "Yoga_Dolphin_Pose",
-    "asanakitId": "ardha-pincha-mayurasana",
     "name": "Dolphin Pose (Ardha Pincha Mayurasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -298,7 +285,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 15,
     "slug": "Yoga_Downward_Facing_Dog",
-    "asanakitId": "adho-mukha-svanasana",
     "name": "Downward-Facing Dog (Adho Mukha Svanasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -322,7 +308,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 16,
     "slug": "Yoga_Eagle_Pose",
-    "asanakitId": "garudasana",
     "name": "Eagle Pose (Garudasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -346,7 +331,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 17,
     "slug": "Yoga_Extended_Hand_to_Toe_Pose",
-    "asanakitId": "utthita-hasta-padangusthasana",
     "name": "Extended Hand-to-Toe Pose (Utthita Hasta Padangusthasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -369,7 +353,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 18,
     "slug": "Yoga_Extended_Side_Angle_Pose",
-    "asanakitId": "utthita-parsvakonasana",
     "name": "Extended Side Angle Pose (Utthita Parsvakonasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -390,7 +373,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 19,
     "slug": "Yoga_Forearm_Stand",
-    "asanakitId": "pincha-mayurasana",
     "name": "Forearm Stand (Pincha Mayurasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -414,7 +396,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 20,
     "slug": "Yoga_Forward_Bend_with_Shoulder_Opener",
-    "asanakitId": "prasarita-padottanasana-c",
     "name": "Forward Bend with Shoulder Opener (Uttanasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -443,7 +424,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 21,
     "slug": "Yoga_Half_Moon_Pose",
-    "asanakitId": "ardha-chandrasana",
     "name": "Half Moon Pose (Ardha Chandrasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -470,7 +450,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 22,
     "slug": "Yoga_Handstand",
-    "asanakitId": "adho-mukha-vrksasana",
     "name": "Handstand (Adho Mukha Vrksasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -493,7 +472,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 23,
     "slug": "Yoga_Low_Lunge",
-    "asanakitId": "anjaneyasana",
     "name": "Low Lunge (Anjaneyasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -517,7 +495,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 24,
     "slug": "Yoga_Pigeon_Pose",
-    "asanakitId": "kapotasana",
     "name": "Pigeon Pose (Supta Kapotasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -538,7 +515,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 25,
     "slug": "Yoga_King_Pigeon_Pose",
-    "asanakitId": "eka-pada-rajakapotasana",
     "name": "King Pigeon Pose (Eka Pada Rajakapotasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -562,7 +538,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 26,
     "slug": "Yoga_Plank_Pose",
-    "asanakitId": "phalakasana",
     "name": "Plank Pose (Phalakasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -586,7 +561,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 27,
     "slug": "Yoga_Plow_Pose",
-    "asanakitId": "halasana",
     "name": "Plow Pose (Halasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -611,7 +585,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 28,
     "slug": "Yoga_Pyramid_Pose",
-    "asanakitId": "parsvottanasana",
     "name": "Pyramid Pose (Parsvottanasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -635,7 +608,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 29,
     "slug": "Yoga_Reverse_Warrior",
-    "asanakitId": "viparita-virabhadrasana",
     "name": "Reverse Warrior (Parsva Virabhadrasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -656,7 +628,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 30,
     "slug": "Yoga_Seated_Forward_Bend",
-    "asanakitId": "paschimottanasana",
     "name": "Seated Forward Bend (Paschimottanasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -677,7 +648,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 31,
     "slug": "Yoga_Lotus_Pose",
-    "asanakitId": "padmasana",
     "name": "Lotus Pose (Padmasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -692,7 +662,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 32,
     "slug": "Yoga_Half_Lord_of_the_Fishes_Pose",
-    "asanakitId": "ardha-matsyendrasana",
     "name": "Half Lord of the Fishes Pose (Ardha Matsyendrasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -718,7 +687,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 33,
     "slug": "Yoga_Shoulder_Stand",
-    "asanakitId": "salamba-sarvangasana",
     "name": "Shoulder Stand (Salamba Sarvangasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -741,7 +709,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 34,
     "slug": "Yoga_Side_Plank_Pose",
-    "asanakitId": "vasisthasana",
     "name": "Side Plank Pose (Vasisthasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -764,7 +731,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 35,
     "slug": "Yoga_Sphinx_Pose",
-    "asanakitId": "salamba-bhujangasana",
     "name": "Sphinx Pose (Salamba Bhujangasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -784,7 +750,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 36,
     "slug": "Yoga_Splits",
-    "asanakitId": "hanumanasana",
     "name": "Splits (Hanumanasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -807,7 +772,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 37,
     "slug": "Yoga_Garland_Pose",
-    "asanakitId": "malasana",
     "name": "Garland Pose (Malasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -831,7 +795,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 38,
     "slug": "Yoga_Standing_Forward_Bend",
-    "asanakitId": "uttanasana",
     "name": "Standing Forward Bend (Uttanasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -857,7 +820,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 39,
     "slug": "Yoga_Crescent_Moon_Pose",
-    "asanakitId": "high-lunge",
     "name": "Crescent Moon Pose (Ashta Chandrasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -876,7 +838,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 40,
     "slug": "Yoga_Seated_Wide_Angle_Forward_Bend",
-    "asanakitId": "upavistha-konasana",
     "name": "Seated Wide-Angle Forward Bend (Upavistha Konasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -898,7 +859,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 41,
     "slug": "Yoga_Tree_Pose",
-    "asanakitId": "vrksasana",
     "name": "Tree Pose (Vrksasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -919,7 +879,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 42,
     "slug": "Yoga_Triangle_Pose",
-    "asanakitId": "utthita-trikonasana",
     "name": "Triangle Pose (Trikonasana)",
     "level": "beginner",
     "primaryMuscles": [
@@ -944,7 +903,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 43,
     "slug": "Yoga_Upward_Facing_Dog",
-    "asanakitId": "urdhva-mukha-svanasana",
     "name": "Upward-Facing Dog (Urdhva Mukha Svanasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -971,7 +929,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 44,
     "slug": "Yoga_Warrior_I",
-    "asanakitId": "virabhadrasana-a",
     "name": "Warrior I (Virabhadrasana I)",
     "level": "beginner",
     "primaryMuscles": [
@@ -997,7 +954,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 45,
     "slug": "Yoga_Warrior_II",
-    "asanakitId": "virabhadrasana-b",
     "name": "Warrior II (Virabhadrasana II)",
     "level": "beginner",
     "primaryMuscles": [
@@ -1022,7 +978,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 46,
     "slug": "Yoga_Warrior_III",
-    "asanakitId": "virabhadrasana-c",
     "name": "Warrior III (Virabhadrasana III)",
     "level": "expert",
     "primaryMuscles": [
@@ -1045,7 +1000,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 47,
     "slug": "Yoga_Wheel_Pose",
-    "asanakitId": "urdhva-dhanurasana",
     "name": "Wheel Pose (Urdhva Dhanurasana)",
     "level": "expert",
     "primaryMuscles": [
@@ -1069,7 +1023,6 @@ export const YOGA_POSES: YogaPose[] =
   {
     "sourceId": 48,
     "slug": "Yoga_Wild_Thing",
-    "asanakitId": "camatkarasana",
     "name": "Wild Thing (Camatkarasana)",
     "level": "intermediate",
     "primaryMuscles": [
@@ -1092,3 +1045,36 @@ export const YOGA_POSES: YogaPose[] =
   }
 ]
 ;
+
+/** Poses with a CC0 illustration in assets/exercises/yoga/<slug>.svg */
+export const YOGA_IMAGES: ReadonlySet<string> = new Set([
+  "Yoga_Bow_Pose",
+  "Yoga_Camel_Pose",
+  "Yoga_Cat_Pose",
+  "Yoga_Childs_Pose",
+  "Yoga_Corpse_Pose",
+  "Yoga_Cow_Pose",
+  "Yoga_Crescent_Lunge",
+  "Yoga_Crescent_Moon_Pose",
+  "Yoga_Downward_Facing_Dog",
+  "Yoga_Forward_Bend_with_Shoulder_Opener",
+  "Yoga_Half_Moon_Pose",
+  "Yoga_Handstand",
+  "Yoga_King_Pigeon_Pose",
+  "Yoga_Low_Lunge",
+  "Yoga_Plank_Pose",
+  "Yoga_Plow_Pose",
+  "Yoga_Pyramid_Pose",
+  "Yoga_Seated_Forward_Bend",
+  "Yoga_Seated_Wide_Angle_Forward_Bend",
+  "Yoga_Shoulder_Stand",
+  "Yoga_Side_Plank_Pose",
+  "Yoga_Splits",
+  "Yoga_Triangle_Pose",
+  "Yoga_Upward_Facing_Dog",
+  "Yoga_Warrior_III",
+  "Yoga_Warrior_II",
+  "Yoga_Warrior_I",
+  "Yoga_Wheel_Pose",
+  "Yoga_Wild_Thing",
+]);
