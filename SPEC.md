@@ -88,7 +88,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - Exercise images: load from jsDelivr, cache in service worker **on view** (runtime caching), never precache the full image set
 - Precache only the app shell
 
-## MVP features (build in this order)
+## Core features (built)
 
 0. **Accounts** – Better Auth with passkeys + magic link fallback; invite-only (allowlist of emails) since this is for friends
 1. **Exercise library** – list, search by name, filter by muscle/equipment/category, detail view with images and instructions
@@ -104,14 +104,9 @@ All user-owned tables have `user_id` from day one, including child tables (routi
    - **Supersets:** consecutive exercises with the same `superset_group` (routine or workout) are a superset, shown as A, B, C…; the rest timer only starts after the last exercise in the superset. Linked in the routine editor or from the exercise menu during a workout
 6. **Offline sync** – Dexie ↔ API sync per design above
 
-## Later ideas
+## Backlog
 
-- Different exercises per variant (e.g. squat on heavy, leg press on light) – MVP assumes the same exercises in both variants
-- PR detection and celebration animation
-- Plate calculator
-- CSV export
-- Body weight tracking
-- Home Assistant integration (e.g. workout sensor)
+Planned work lives in GitHub issues, not in this file.
 
 ## Hosting
 

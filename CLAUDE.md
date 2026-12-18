@@ -1,6 +1,13 @@
 # CLAUDE.md
 
-Liftlog – offline-first workout tracker PWA. Read `SPEC.md` before starting any task – it is the source of truth for scope, data model and design decisions.
+Liftlog – offline-first workout tracker PWA. Before starting any task, read the GitHub issue you are working on and `SPEC.md`.
+
+## Sources of truth
+
+- **GitHub issues** (`Tiilin/liftlog`) are the source of truth for *what to build*: features, bugs and chores. There is no backlog in the repo
+- **`SPEC.md`** describes *how the app works and why*: architecture, data model, sync, hard rules and the behaviour of features already built. Update it in the same PR when you change how something works. Never add a to-do or ideas list to it
+- **Capture deferred work as issues.** Whenever something comes up that should be built but isn't done right now (a follow-up, an idea, a bug you notice, a part you cut from scope, a TODO you would otherwise leave in code), create an issue right away with `gh api repos/Tiilin/liftlog/issues`: a clear title, context, acceptance criteria, and labels (`enhancement`/`bug`/`documentation`, `area:*`, `migration` if it needs a schema change, and `ready` or `needs-spec`). Link it from your PR or the related issue. Don't leave `TODO` comments in code; reference the issue instead
+- Before creating an issue, search open issues to avoid duplicates
 
 ## Stack
 
