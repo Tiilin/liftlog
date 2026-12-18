@@ -36,7 +36,7 @@ Routines can switch between heavy and light variants by week, every other sessio
 
 ### Exercise library and progress
 
-Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions, searchable, browsable by category (Strength, Stretching, Cardio, Plyometrics) and filterable by muscle and equipment, both in the library and when adding exercises to a workout. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days.
+Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions, searchable, browsable by category (Strength, Stretching, Cardio, Plyometrics) and filterable by muscle and equipment, both in the library and when adding exercises to a workout. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days. The share button on an exercise opens the iPhone share sheet with a link to it (or copies the link on desktop), so you can send a friend the move you mean; the link opens that exercise in the app, after sign-in if needed.
 
 <p align="center">
   <img src="docs/screenshots/library.png" width="250" alt="Exercise library with search, category chips and filters">

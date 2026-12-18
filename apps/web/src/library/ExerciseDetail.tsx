@@ -3,13 +3,28 @@ import { exerciseImageUrl } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
-import { ChevronLeft } from "../icons";
+import { ChevronLeft, ShareIcon } from "../icons";
 import { ExerciseHistory } from "../history/ExerciseHistory";
 import { navigate } from "../router";
 import { titleCase } from "./filter";
+import { exerciseUrl, shareLink } from "./share";
 
-/** `onBack` turns the page into an overlay (used from the exercise picker so the selection survives). */
-export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: string; onBack?: () => void }) {
+/**
+ * `onBack` turns the page into an overlay (used from the exercise picker so the selection survives).
+ * `syncing`: the library is still loading, so a missing exercise (e.g. a shared link opened on a new
+ * device) shows a loading state rather than "not found".
+ */
+export function ExerciseDetail({
+  id,
+  userId,
+  onBack,
+  syncing = false,
+}: {
+  id: string;
+  userId: string;
+  onBack?: () => void;
+  syncing?: boolean;
+}) {
   const exercise = useLiveQuery(async () => (await db.exercises.get(id)) ?? null, [id]);
   const overrides = useTrackingOverrides(db, userId);
   const frames = exercise?.imagePaths ?? [];
@@ -30,7 +45,7 @@ export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: str
     return (
       <main className="mx-auto max-w-md px-4 pt-4">
         <BackButton onClick={back} label={onBack ? "Back" : "Exercises"} />
-        <p className="mt-8 text-center text-muted">Exercise not found.</p>
+        <p className="mt-8 text-center text-muted">{syncing ? "Loading exercise…" : "Exercise not found."}</p>
       </main>
     );
   }
@@ -43,7 +58,11 @@ export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: str
 
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-      <BackButton onClick={back} label={onBack ? "Back" : "Exercises"} />
+      <div className="flex items-center justify-between">
+        <BackButton onClick={back} label={onBack ? "Back" : "Exercises"} />
+        {/* Custom exercises are private to their owner, so a link would only say "not found". */}
+        {!exercise.isCustom && <ShareButton id={exercise.id} name={exercise.name} />}
+      </div>
       <h1 className="mt-2 text-2xl font-bold">{exercise.name}</h1>
 
       {frames.length > 0 && !imagesFailed && (
@@ -95,6 +114,34 @@ export function ExerciseDetail({ id, userId, onBack }: { id: string; userId: str
 
       <ExerciseHistory userId={userId} exerciseId={exercise.id} tracking={effectiveTracking(exercise, overrides)} />
     </main>
+  );
+}
+
+function ShareButton({ id, name }: { id: string; name: string }) {
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 2500);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  async function share() {
+    const result = await shareLink({ title: name, url: exerciseUrl(id) });
+    if (result === "copied") setMessage("Link copied");
+    else if (result === "failed") setMessage("Couldn't share the link");
+  }
+
+  return (
+    <div className="relative">
+      <button onClick={() => void share()} aria-label="Share exercise" className="-mr-2 p-2 text-accent">
+        <ShareIcon />
+      </button>
+      {message && (
+        <p role="status" className="absolute right-0 top-full z-10 whitespace-nowrap rounded-xl bg-surface-2 px-3 py-2 text-sm shadow">
+          {message}
+        </p>
+      )}
+    </div>
   );
 }
 

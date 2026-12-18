@@ -90,7 +90,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   return (
     <>
       {detail ? (
-        <ExerciseDetail id={detail} userId={userId} />
+        <ExerciseDetail id={detail} userId={userId} syncing={syncing} />
       ) : routineMatch ? (
         <RoutineEditor
           id={routineMatch === "new" ? null : routineMatch}

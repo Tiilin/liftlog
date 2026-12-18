@@ -54,3 +54,6 @@ export const NoteIcon = () => (
 export const LogTypeIcon = () => (
   <svg {...base} width={16} height={16} aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12" /></svg>
 );
+export const ShareIcon = () => (
+  <svg {...base} width={22} height={22} aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
+);
