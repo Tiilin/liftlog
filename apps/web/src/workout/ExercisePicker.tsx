@@ -7,7 +7,8 @@ import { CheckIcon, InfoIcon, SearchIcon } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { CategoryChips, useSessionCategory } from "../library/CategoryChips";
 import { ExerciseThumb } from "../library/ExerciseImage";
-import { EMPTY_FILTER, facets, filterExercises, titleCase, type LibraryFilter } from "../library/filter";
+import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "../library/filter";
+import { PregnancyNote } from "../library/PregnancyNote";
 
 const PAGE = 60;
 
@@ -109,6 +110,11 @@ export function ExercisePicker({
       </div>
 
       <ul ref={list} aria-label="Exercises" className="flex-1 overflow-y-auto pb-32">
+        {category === PREGNANCY_CHIP && (
+          <li className="px-4 pb-1 pt-2">
+            <PregnancyNote />
+          </li>
+        )}
         {recent.length > 0 && (
           <>
             <li className="px-4 pb-1 pt-2 text-sm font-semibold text-muted">Recent Exercises</li>

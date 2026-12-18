@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
-import { categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises } from "./filter";
+import { categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP } from "./filter";
 
 const list = [
   makeExercise({ name: "Barbell Bench Press - Medium Grip", primaryMuscles: ["chest"], equipment: "barbell" }),
@@ -87,5 +87,25 @@ describe("facets", () => {
     const f = facets(list);
     expect(f.muscles).toEqual(["abdominals", "chest", "quadriceps", "triceps"]);
     expect(f.equipment).toEqual(["barbell", "body only", "dumbbell", "other"]);
+  });
+});
+
+describe("pregnancy chip", () => {
+  const list = [
+    makeExercise({ name: "Leg Press", pregnancyFriendly: true }),
+    makeExercise({ name: "Barbell Squat" }),
+    makeExercise({ name: "Warrior II (Virabhadrasana II)", category: "yoga", pregnancyFriendly: true }),
+    makeExercise({ name: "Handstand (Adho Mukha Vrksasana)", category: "yoga", pregnancyFriendly: false }),
+  ];
+
+  it("comes last and only when some exercise is flagged", () => {
+    expect(facets(list).categories).toEqual(["strength", "yoga", PREGNANCY_CHIP]);
+    expect(facets(list.map((e) => ({ ...e, pregnancyFriendly: undefined }))).categories).toEqual(["strength", "yoga"]);
+    expect(categoryLabel(PREGNANCY_CHIP)).toBe("Pregnancy");
+  });
+
+  it("shows flagged exercises across categories and combines with search", () => {
+    expect(names(filterExercises(list, { ...EMPTY_FILTER, category: PREGNANCY_CHIP }))).toEqual(["Leg Press", "Warrior II (Virabhadrasana II)"]);
+    expect(names(filterExercises(list, { ...EMPTY_FILTER, category: PREGNANCY_CHIP, query: "warrior" }))).toEqual(["Warrior II (Virabhadrasana II)"]);
   });
 });

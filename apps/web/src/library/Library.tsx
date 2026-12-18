@@ -6,7 +6,8 @@ import { SearchIcon } from "../icons";
 import { navigate } from "../router";
 import { CategoryChips, useSessionCategory } from "./CategoryChips";
 import { ExerciseThumb } from "./ExerciseImage";
-import { EMPTY_FILTER, facets, filterExercises, titleCase, type LibraryFilter } from "./filter";
+import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "./filter";
+import { PregnancyNote } from "./PregnancyNote";
 
 const PAGE = 50;
 
@@ -97,6 +98,7 @@ export function Library({ syncing, syncError }: { syncing: boolean; syncError: s
 
       {!empty && all && (
         <>
+          {category === PREGNANCY_CHIP && <PregnancyNote className="mb-3" />}
           <p className="mb-2 text-sm text-muted" aria-live="polite">
             {results.length} {results.length === 1 ? "exercise" : "exercises"}
           </p>

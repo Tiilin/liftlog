@@ -22,6 +22,11 @@ const CATEGORY_GROUPS: Record<string, string> = {
 };
 /** Chip order for known groups; unknown groups follow alphabetically. */
 const CATEGORY_ORDER = ["strength", "stretching", "cardio", "plyometrics"];
+/**
+ * Not a category: a chip for exercises curated as pregnancy-friendly (issue #15), across
+ * categories. Shown last, and only when the synced library has flagged exercises.
+ */
+export const PREGNANCY_CHIP = "pregnancy";
 /** Display labels where title case isn't right. */
 const CATEGORY_LABELS: Record<string, string> = {};
 
@@ -47,7 +52,7 @@ export function filterExercises(list: readonly Exercise[], f: LibraryFilter): Ex
   for (const e of list) {
     if (f.muscle && !e.primaryMuscles.includes(f.muscle)) continue;
     if (f.equipment && (e.equipment ?? "other") !== f.equipment) continue;
-    if (f.category && categoryGroup(e.category) !== f.category) continue;
+    if (f.category === PREGNANCY_CHIP ? !e.pregnancyFriendly : f.category && categoryGroup(e.category) !== f.category) continue;
     if (terms.length) {
       const name = normalize(e.name);
       const words = name.split(" ");
@@ -66,7 +71,9 @@ export function facets(list: readonly Exercise[]) {
   const muscles = new Set<string>();
   const equipment = new Set<string>();
   const categories = new Set<string>();
+  let pregnancy = false;
   for (const e of list) {
+    if (e.pregnancyFriendly) pregnancy = true;
     categories.add(categoryGroup(e.category));
     e.primaryMuscles.forEach((m) => muscles.add(m));
     equipment.add(e.equipment ?? "other");
@@ -74,7 +81,7 @@ export function facets(list: readonly Exercise[]) {
   return {
     muscles: [...muscles].sort(),
     equipment: [...equipment].sort(),
-    categories: [...categories].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)),
+    categories: [...[...categories].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)), ...(pregnancy ? [PREGNANCY_CHIP] : [])],
   };
 }
 
