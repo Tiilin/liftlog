@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
-import { EMPTY_FILTER, facets, filterExercises } from "./filter";
+import { categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises } from "./filter";
 
 const list = [
   makeExercise({ name: "Barbell Bench Press - Medium Grip", primaryMuscles: ["chest"], equipment: "barbell" }),
@@ -41,6 +41,44 @@ describe("filterExercises", () => {
       "Barbell Bench Press - Medium Grip",
     ]);
     expect(names(filterExercises(list, { ...EMPTY_FILTER, equipment: "other" }))).toEqual(["Plank"]);
+  });
+});
+
+describe("category filter", () => {
+  const mixed = [
+    makeExercise({ name: "Barbell Squat", category: "strength" }),
+    makeExercise({ name: "Clean and Jerk", category: "olympic weightlifting" }),
+    makeExercise({ name: "Sumo Deadlift", category: "powerlifting" }),
+    makeExercise({ name: "Atlas Stones", category: "strongman" }),
+    makeExercise({ name: "Hamstring Stretch", category: "stretching", equipment: null }),
+    makeExercise({ name: "Calf Stretch", category: "stretching", equipment: "body only" }),
+    makeExercise({ name: "Rowing, Stationary", category: "cardio" }),
+    makeExercise({ name: "Box Jump", category: "plyometrics" }),
+    makeExercise({ name: "Sun Salutation", category: "yoga" }),
+  ];
+
+  it("folds powerlifting, olympic weightlifting and strongman into Strength", () => {
+    expect(names(filterExercises(mixed, { ...EMPTY_FILTER, category: "strength" }))).toEqual([
+      "Atlas Stones",
+      "Barbell Squat",
+      "Clean and Jerk",
+      "Sumo Deadlift",
+    ]);
+  });
+
+  it("combines with search and the other filters", () => {
+    expect(names(filterExercises(mixed, { ...EMPTY_FILTER, category: "stretching" }))).toEqual(["Calf Stretch", "Hamstring Stretch"]);
+    expect(names(filterExercises(mixed, { ...EMPTY_FILTER, category: "stretching", query: "ham" }))).toEqual(["Hamstring Stretch"]);
+    expect(names(filterExercises(mixed, { ...EMPTY_FILTER, category: "stretching", equipment: "other" }))).toEqual(["Hamstring Stretch"]);
+    expect(filterExercises(mixed, { ...EMPTY_FILTER, category: "cardio", query: "jump" })).toEqual([]);
+  });
+
+  it("lists groups in a fixed order with unknown categories after, no code change needed", () => {
+    expect(facets(mixed).categories).toEqual(["strength", "stretching", "cardio", "plyometrics", "yoga"]);
+    expect(names(filterExercises(mixed, { ...EMPTY_FILTER, category: "yoga" }))).toEqual(["Sun Salutation"]);
+    expect(categoryGroup("yoga")).toBe("yoga");
+    expect(categoryLabel("yoga")).toBe("Yoga");
+    expect(categoryLabel("stretching")).toBe("Stretching");
   });
 });
 

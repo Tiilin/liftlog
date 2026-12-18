@@ -4,9 +4,29 @@ export interface LibraryFilter {
   query: string;
   muscle: string | null;
   equipment: string | null;
+  /** A category group (see `categoryGroup`), not a raw category. */
+  category: string | null;
 }
 
-export const EMPTY_FILTER: LibraryFilter = { query: "", muscle: null, equipment: null };
+export const EMPTY_FILTER: LibraryFilter = { query: "", muscle: null, equipment: null, category: null };
+
+/**
+ * Raw categories folded into a broader chip. Powerlifting, olympic weightlifting and
+ * strongman are all barbell/strength work, so they read better under "Strength" than
+ * as three small chips. Any category not listed here (e.g. a future "yoga") is its own group.
+ */
+const CATEGORY_GROUPS: Record<string, string> = {
+  powerlifting: "strength",
+  "olympic weightlifting": "strength",
+  strongman: "strength",
+};
+/** Chip order for known groups; unknown groups follow alphabetically. */
+const CATEGORY_ORDER = ["strength", "stretching", "cardio", "plyometrics"];
+/** Display labels where title case isn't right. */
+const CATEGORY_LABELS: Record<string, string> = {};
+
+export const categoryGroup = (category: string) => CATEGORY_GROUPS[category] ?? category;
+export const categoryLabel = (group: string) => CATEGORY_LABELS[group] ?? titleCase(group);
 
 const normalize = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -27,6 +47,7 @@ export function filterExercises(list: readonly Exercise[], f: LibraryFilter): Ex
   for (const e of list) {
     if (f.muscle && !e.primaryMuscles.includes(f.muscle)) continue;
     if (f.equipment && (e.equipment ?? "other") !== f.equipment) continue;
+    if (f.category && categoryGroup(e.category) !== f.category) continue;
     if (terms.length) {
       const name = normalize(e.name);
       const words = name.split(" ");
@@ -44,14 +65,22 @@ export function filterExercises(list: readonly Exercise[], f: LibraryFilter): Ex
 export function facets(list: readonly Exercise[]) {
   const muscles = new Set<string>();
   const equipment = new Set<string>();
+  const categories = new Set<string>();
   for (const e of list) {
+    categories.add(categoryGroup(e.category));
     e.primaryMuscles.forEach((m) => muscles.add(m));
     equipment.add(e.equipment ?? "other");
   }
   return {
     muscles: [...muscles].sort(),
     equipment: [...equipment].sort(),
+    categories: [...categories].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)),
   };
+}
+
+function rank(group: string) {
+  const i = CATEGORY_ORDER.indexOf(group);
+  return i === -1 ? CATEGORY_ORDER.length : i;
 }
 
 export const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
