@@ -1,6 +1,6 @@
 # Liftlog
 
-An offline-first workout tracker for the gym, built as a PWA for iPhone. Log sets fast without signal, follow routines that alternate heavy and light days, and watch your lifts go up.
+An offline-first workout tracker for the gym, built as a PWA for iPhone, and it works on Android Chrome too. Log sets fast without signal, follow routines that alternate heavy and light days, and watch your lifts go up.
 
 Liftlog is a hobby project for personal use and a few friends. It is not published to an app store or monetized.
 
@@ -85,9 +85,10 @@ Follows the system theme, or pick light or dark in Settings.
 
 ### And more
 
-- **Sign in with Face ID** (passkeys), with a magic link as fallback. Sign-up is invite only
+- **Sign in with Face ID** (passkeys, fingerprint on Android), with a magic link as fallback. Sign-up is invite only
+- **Android:** install from Settings → *Install app* in Chrome; notifications work in Chrome without installing
 - **Import from Hevy:** bring your history over from Hevy's CSV export
-- **Export your data:** all workouts as a CSV file in Hevy's format, saved through the iPhone share sheet
+- **Export your data:** all workouts as a CSV file in Hevy's format, saved through the phone's share sheet
 - **Save a workout as a routine**
 - **Claude integration:** an MCP server at `/api/mcp` lets Claude build routines and analyse your training, with OAuth and read/write scopes
 
@@ -121,7 +122,7 @@ pnpm install
 cp .env.example .env   # then fill in DATABASE_URL and friends
 pnpm dev               # web + api
 pnpm typecheck && pnpm lint && pnpm test
-pnpm test:e2e          # Playwright, all API calls mocked
+pnpm test:e2e          # Playwright, all API calls mocked; iPhone project plus an Android subset (tag @android)
 ```
 
 ### Updating the screenshots

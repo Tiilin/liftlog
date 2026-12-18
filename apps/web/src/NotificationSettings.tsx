@@ -10,6 +10,7 @@ import {
   pushSupport,
   saveNotificationSettings,
 } from "./data/notifications";
+import { blockedNotificationsHelp } from "./device";
 import { Button, Card } from "./ui";
 
 const SWITCH =
@@ -63,7 +64,7 @@ export function NotificationSettings() {
     try {
       const permission = await enablePush(publicKey);
       if (permission !== "granted") {
-        setMessage(permission === "denied" ? "Notifications are blocked. Allow them for Liftlog in your phone's Settings → Notifications." : "Notifications weren't turned on.");
+        setMessage(permission === "denied" ? blockedNotificationsHelp() : "Notifications weren't turned on.");
         return;
       }
       // First time on: turn every type on; the toggles below can turn them off again.

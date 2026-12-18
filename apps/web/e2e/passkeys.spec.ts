@@ -27,3 +27,17 @@ test("profile lists passkeys, removes an old one and can always add Face ID for 
   await expect(page.getByRole("list", { name: "Passkeys" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Set up Face ID on this device" })).toBeVisible();
 });
+
+test("on Android, a new passkey is named after Android and set up as fingerprint", { tag: "@android-only" }, async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [] }));
+  let name: string | undefined;
+  await page.route("**/api/auth/passkey/generate-register-options*", async (r) => {
+    name = new URL(r.request().url()).searchParams.get("name") ?? undefined;
+    await r.fulfill({ status: 400, json: { message: "stop here" } });
+  });
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Fingerprint" })).toBeVisible();
+  await page.getByRole("button", { name: "Set up fingerprint on this device" }).click();
+  await expect.poll(() => name).toMatch(/^Android · /);
+});

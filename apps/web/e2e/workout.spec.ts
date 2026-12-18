@@ -3,7 +3,7 @@ import { dismissCelebration, signedIn } from "./helpers";
 
 const squatSets = (page: Page) => page.getByRole("table", { name: "Barbell Squat sets" });
 
-test("log a workout, then see previous values next time", async ({ page }) => {
+test("log a workout, then see previous values next time", { tag: "@android" }, async ({ page }) => {
   page.on("dialog", (d) => d.accept());
   await signedIn(page);
   await page.goto("/");

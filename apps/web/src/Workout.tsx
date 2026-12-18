@@ -3,6 +3,7 @@ import { useState } from "react";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { getActiveWorkout, recentWorkouts, startWorkout } from "./data/workouts";
+import { capitalized, deviceName, unlockName } from "./device";
 import { Button, Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
 import { FinishSummary } from "./workout/FinishSummary";
@@ -15,14 +16,15 @@ export function Workout({ userId }: { userId: string }) {
   const recent = useLiveQuery(() => recentWorkouts(db, userId, 3), [userId]);
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
+  const unlock = unlockName();
   const needsPasskey = !passkeys.isPending && (passkeys.data?.length ?? 0) === 0;
 
   if (active === undefined) return null;
   if (active) return <ActiveWorkout workout={active} />;
 
   async function addPasskey() {
-    const res = await authClient.passkey.addPasskey({ name: "iPhone" });
-    setMessage(res?.error ? (res.error.message ?? "Could not add Face ID") : "Face ID sign-in is set up.");
+    const res = await authClient.passkey.addPasskey({ name: deviceName() });
+    setMessage(res?.error ? (res.error.message ?? `Could not add ${unlock}`) : `${capitalized(unlock)} sign-in is set up.`);
   }
 
   return (
@@ -31,9 +33,9 @@ export function Workout({ userId }: { userId: string }) {
       <FinishSummary />
       {needsPasskey && (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Use Face ID next time</h2>
+          <h2 className="text-lg font-semibold">Use {unlock} next time</h2>
           <p className="text-sm text-muted">Skip the email link and sign in with a passkey on this device.</p>
-          <Button onClick={addPasskey}>Set up Face ID</Button>
+          <Button onClick={addPasskey}>Set up {unlock}</Button>
         </Card>
       )}
       {message && <p role="status" className="text-sm text-muted">{message}</p>}

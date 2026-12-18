@@ -1,16 +1,17 @@
 import { notificationSettingsSchema, pushConfigSchema, type NotificationSettings } from "@liftlog/shared";
+import { platform } from "../device";
 
 /**
  * Web Push on this device. Preferences live on the account (GET/PUT /api/notifications/settings);
  * each device that enables notifications registers its own push subscription.
- * iOS only allows push for a web app added to the Home Screen (iOS 16.4+), and the permission
- * prompt must come from a tap.
+ * iOS only allows push for a web app added to the Home Screen (iOS 16.4+); Android Chrome allows it
+ * in the browser tab as well. On both, the permission prompt must come from a tap.
  */
 
 export type PushSupport = "supported" | "needs-install" | "unsupported";
 
 export function pushSupport(nav: Navigator = navigator, win: Window = window): PushSupport {
-  const ios = /iPhone|iPad|iPod/.test(nav.userAgent);
+  const ios = platform(nav.userAgent) === "ios";
   const standalone = (nav as Navigator & { standalone?: boolean }).standalone === true || win.matchMedia?.("(display-mode: standalone)").matches;
   if (ios && !standalone) return "needs-install";
   if (!("serviceWorker" in nav) || !("PushManager" in win) || !("Notification" in win)) return "unsupported";

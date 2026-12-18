@@ -32,8 +32,8 @@ A personal, offline-first workout tracker (inspired by Heavy) delivered as a PWA
 | Auth | Better Auth – passkeys (Face ID) primary, magic link via Resend as fallback. **Part of MVP.** |
 | Units | kg only |
 | Design reference | Hevy (layout and UX patterns; no copying of its branding or assets) |
-| Target devices | iPhone, installed to Home Screen (iOS 18.4+) |
-| Tests | Vitest (unit/integration), Playwright (e2e) |
+| Target devices | iPhone, installed to Home Screen (iOS 18.4+), primary. Android Chrome, in the browser or installed, also supported |
+| Tests | Vitest (unit/integration), Playwright (e2e): project `iphone` (iPhone 15) runs every test; project `android` (Pixel 7) runs only tests tagged `@android` or `@android-only`, to keep CI short |
 | Hosting | Render: Static Site (web) + Web Service (api), defined in `render.yaml` |
 
 ## Repo layout
@@ -169,9 +169,17 @@ Small social layer for the few people who use the app (`apps/api/src/social.ts`,
 
 ## Notifications
 
-Web Push to the installed Home Screen app (iOS 16.4+; service worker + VAPID, no fees). Server-initiated delivery, so it doesn't break the no-polling rule (`apps/api/src/push.ts`, `notifications.ts`, `notify-rules.ts`; `apps/web/src/NotificationSettings.tsx`, `data/notifications.ts`, `public/push-sw.js`, imported into the generated service worker).
+Web Push to the installed Home Screen app on iPhone (iOS 16.4+) and to Android Chrome, installed or not (service worker + VAPID, no fees). Server-initiated delivery, so it doesn't break the no-polling rule (`apps/api/src/push.ts`, `notifications.ts`, `notify-rules.ts`; `apps/web/src/NotificationSettings.tsx`, `data/notifications.ts`, `public/push-sw.js`, imported into the generated service worker).
 
-- **Settings → Notifications:** *Enable notifications* asks for permission from the tap (never on load), subscribes this device and registers it with its time zone (`POST /api/notifications/subscriptions`). In Safari on iPhone (not installed) it explains Add to Home Screen instead. The first time, all three types turn on; each has its own switch (`PUT /api/notifications/settings`, stored on `profiles`, so they follow the account). *Turn off on this device* unsubscribes only this device. Everything is off until the user enables it
+- **Settings → Notifications:** *Enable notifications* asks for permission from the tap (never on load), subscribes this device and registers it with its time zone (`POST /api/notifications/subscriptions`). In Safari on iPhone (not installed) it explains Add to Home Screen instead; Android Chrome needs no install. If the user blocks the permission, the hint names where to allow it again (iPhone: Settings → Notifications; Android: Chrome's site permissions, or Android Settings → Apps for the installed app). The first time, all three types turn on; each has its own switch (`PUT /api/notifications/settings`, stored on `profiles`, so they follow the account). *Turn off on this device* unsubscribes only this device. Everything is off until the user enables it
+
+### Android
+
+Platform differences live in `apps/web/src/device.ts` (user-agent check; anything that isn't Android keeps the iPhone wording).
+
+- **Install:** the manifest (`id`, `start_url`, `scope` `/`, standalone, 192/512 and maskable icons) makes the app installable in Chrome. `install.ts` keeps Chrome's `beforeinstallprompt` (and suppresses its mini-infobar, which could pop up mid-workout); Settings then shows an *Install app* card whose button opens Chrome's install dialog. The event can be used once; the card hides after the dialog and on `appinstalled`. Safari never fires the event, so iPhone shows nothing there
+- **Passkeys:** wording says "fingerprint" instead of "Face ID", and new passkeys are named "Android" instead of "iPhone"
+- **Share:** the Web Share API (exercise link, invites, CSV export) works the same in Android Chrome
 - **Friend requests:** a new request pushes "Anna wants to be friends on Liftlog" to the addressee; an accept (or a request that matches one from the other person) pushes to the requester. Sent in the background from the request handlers, so a slow push service never delays the answer. Tapping opens `/friends`
 - **Scheduler:** `.github/workflows/notify.yml` runs hourly and calls `POST /api/jobs/notify` with `NOTIFY_JOB_SECRET` (a GitHub secret and a Render env var). The API works out each user's local time from `profiles.time_zone` and decides what is due. Windows run a few hours (18–21 for nudges, 17–21 for the summary) so a delayed or skipped run still delivers; `last_nudge_day` / `last_summary_week` are claimed with a conditional update before sending, so repeated runs send once. No Render cron job
 - **Data:** nudges and the summary are computed from the published `ProfileSummary` (rolled forward with `summaryAsOf()` when it's from last week), never from workout history. The summary carries an optional `week` (volume, minutes, PRs = sets heavier than the previous best) that the friends list strips, so friends never see weights or times
