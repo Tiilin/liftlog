@@ -244,6 +244,7 @@ Planned work lives in GitHub issues, not in this file.
 
 - First sign-in: magic link to an allowlisted email (`ALLOWED_EMAILS`); non-invited emails get no mail and cannot create an account
 - After the first sign-in the app offers to set up a passkey (Face ID); later sign-ins use the passkey
+- **Staying signed in when the API is unreachable:** the last signed-in user (id, email, name) is kept in `localStorage` (`session.ts`). If the session check fails (offline, the free Render instance asleep or returning 502, any 5xx) the app opens with that user and works from Dexie, with a "Can't reach Liftlog right now" line at the top; only a successful "no session" answer from the API shows the sign-in screen. Sign out clears the cached user and reloads. Sign-in errors caused by a 5xx or network failure say the server can't be reached instead of "Passkey sign-in failed"
 
 ## MCP server (Claude integration)
 

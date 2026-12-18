@@ -2,12 +2,14 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client";
 import { followRedirect } from "./oauth/flow";
 import { unlockName } from "./device";
+import { authErrorMessage } from "./session";
 import { Button, Card } from "./ui";
 
-export function Login({ oauth = false }: { oauth?: boolean }) {
+export function Login({ oauth = false, unreachable = false }: { oauth?: boolean; unreachable?: boolean }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<string | null>(null);
+  // The session check itself failed: say so up front instead of after a sign-in attempt.
+  const [error, setError] = useState<string | null>(unreachable ? authErrorMessage(null, "") : null);
   const sharedExercise = /^\/exercises\/[0-9a-f-]{36}$/.test(window.location.pathname);
 
   async function sendLink(e: FormEvent) {
@@ -19,7 +21,7 @@ export function Login({ oauth = false }: { oauth?: boolean }) {
     const callbackURL = window.location.pathname + window.location.search;
     const { error } = await authClient.signIn.magicLink({ email, callbackURL });
     if (error) {
-      setError(error.message ?? "Could not send link");
+      setError(authErrorMessage(error, "Could not send link"));
       setState("idle");
     } else {
       setState("sent");
@@ -29,7 +31,7 @@ export function Login({ oauth = false }: { oauth?: boolean }) {
   async function passkeySignIn() {
     setError(null);
     const res = await authClient.signIn.passkey();
-    if (res?.error) setError(res.error.message ?? "Passkey sign-in failed");
+    if (res?.error) setError(authErrorMessage(res.error, "Passkey sign-in failed"));
     else if (oauth && !followRedirect(res?.data)) window.location.reload();
   }
 
