@@ -61,8 +61,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+  # Split across two runners: on one 2-vCPU runner more Playwright workers don't help.
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: e2e (${{ matrix.shard }}/2)
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,7 +79,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Uses the Google Chrome that ships on the runner image instead of downloading
       # Playwright's Chromium and its system packages on every run.
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
         env:
           CHROME_PATH: /usr/bin/google-chrome
 
