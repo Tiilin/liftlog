@@ -117,6 +117,11 @@ test("exercise library and progress", async ({ page }) => {
   await settle(page);
   await page.waitForTimeout(800);
   await shot(page, "library");
+  await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pregnancy" }).click();
+  await settle(page);
+  await page.waitForTimeout(800);
+  await shot(page, "library-pregnancy");
+  await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "All" }).click();
   await page.getByPlaceholder("Search exercise").fill("squat");
   await page.getByRole("button", { name: /^Barbell Squat/ }).first().click();
   await settle(page);
