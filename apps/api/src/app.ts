@@ -1,3 +1,4 @@
+import { createFriendRoutes, createProfileRoutes } from "./social";
 import { exerciseListResponseSchema, meResponseSchema, type Exercise } from "@liftlog/shared";
 import { schema } from "@liftlog/db";
 import { and, gt, isNull, or, eq, max, type SQL } from "drizzle-orm";
@@ -135,6 +136,8 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/sync", createSyncRoutes(db));
   app.route("/connected-apps", createConnectedAppsRoutes(db));
   app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));
+  app.route("/profile", createProfileRoutes(db));
+  app.route("/friends", createFriendRoutes(db));
 
   // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.
   const root = new Hono();

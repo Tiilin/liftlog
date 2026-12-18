@@ -1,0 +1,110 @@
+import "fake-indexeddb/auto";
+import type { Exercise } from "@liftlog/shared";
+import { profileSummarySchema } from "@liftlog/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { LiftlogDB } from "./db";
+import { afterSync, buildSummary, publishSummary, readSettings, syncSettings, updateSettings } from "./social";
+import { addExercises, addSet, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
+
+const U = "user-1";
+const SQUAT = "00000000-0000-5000-8000-000000000001";
+let db: LiftlogDB;
+let t = Date.parse("2026-12-14T17:00:00Z"); // Monday
+const clock = () => new Date((t += 1000));
+
+beforeEach(async () => {
+  db = new LiftlogDB(`test-${crypto.randomUUID()}`);
+  await db.open();
+  await db.exercises.put({ id: SQUAT, slug: "Barbell_Squat", name: "Barbell Squat", primaryMuscles: ["quadriceps"], secondaryMuscles: [], equipment: "barbell" } as unknown as Exercise);
+});
+
+async function logSquat(sets: [number, number][]) {
+  const w = await startWorkout(db, U, clock);
+  await addExercises(db, w, [SQUAT], clock);
+  const [we] = await listWorkoutExercises(db, w.id);
+  while ((await listSets(db, we!.id)).length < sets.length) await addSet(db, we!, clock);
+  const rows = await listSets(db, we!.id);
+  for (const [i, [kg, reps]] of sets.entries()) {
+    await updateSet(db, rows[i]!.id, { weightKg: kg, reps }, clock);
+    await toggleSetComplete(db, (await db.workoutSets.get(rows[i]!.id))!, undefined, clock);
+  }
+  await finishWorkout(db, w.id, clock);
+}
+
+/** Records requests; answers GET settings with `server`. */
+function fakeApi(server = { weeklyGoal: 3, shareProfile: true, shareRecords: true }) {
+  const calls: { method: string; url: string; body?: unknown }[] = [];
+  const fetchFn = async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (method === "GET") return new Response(JSON.stringify(server), { status: 200 });
+    return new Response(null, { status: method === "PUT" && url.endsWith("summary") ? 204 : 200 });
+  };
+  return { calls, fetchFn };
+}
+
+describe("sharing", () => {
+  it("summarises what friends may see: streak, goal, badges, last workout, records", async () => {
+    await logSquat([[100, 5], [110, 3]]);
+    await logSquat([[110, 4]]);
+    const s = profileSummarySchema.parse(await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: true }, new Date(t)));
+    expect(s).toMatchObject({ weekStart: "2026-12-14", weeklyGoal: 2, thisWeek: 2, streak: 1, totalWorkouts: 2 });
+    expect(s.lastWorkout).toMatchObject({ day: "2026-12-14", label: "Quadriceps" });
+    expect(s.achievements.recent[0]).toMatchObject({ day: "2026-12-14" });
+    expect(s.achievements.unlocked).toBeGreaterThan(0);
+    expect(s.records).toEqual([{ exerciseId: SQUAT, name: "Barbell Squat", weightKg: 110, reps: 4, day: "2026-12-14" }]);
+    expect(JSON.stringify(s)).not.toMatch(/T\d\d:\d\d/); // no clock times leak
+
+    const noRecords = await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: false }, new Date(t));
+    expect(noRecords.records).toBeUndefined();
+  });
+
+  it("publishes only when something changed", async () => {
+    await logSquat([[100, 5]]);
+    const api = fakeApi();
+    expect(await publishSummary(db, U, api.fetchFn, new Date(t))).toBe(true);
+    expect(await publishSummary(db, U, api.fetchFn, new Date(t))).toBe(false);
+    await logSquat([[100, 5]]);
+    expect(await publishSummary(db, U, api.fetchFn, new Date(t))).toBe(true);
+    expect(api.calls.filter((c) => c.url === "/api/profile/summary")).toHaveLength(2);
+  });
+
+  it("first sync uploads a goal set on this device; later the account wins", async () => {
+    await db.meta.put({ key: "settings.weeklyGoal", value: "4" });
+    const api = fakeApi({ weeklyGoal: 2, shareProfile: true, shareRecords: true });
+    await syncSettings(db, api.fetchFn);
+    expect(api.calls[0]).toMatchObject({ method: "PUT", url: "/api/profile/settings", body: { weeklyGoal: 4 } });
+    await syncSettings(db, api.fetchFn);
+    expect((await readSettings(db)).weeklyGoal).toBe(2);
+  });
+
+  it("a server answer that arrives after a local change doesn't undo it", async () => {
+    await db.meta.put({ key: "social.settingsSynced", value: "1" });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow = async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "GET") {
+        await gate;
+        return new Response(JSON.stringify({ weeklyGoal: 3, shareProfile: true, shareRecords: true }));
+      }
+      return new Response("{}");
+    };
+    const pending = syncSettings(db, slow);
+    await updateSettings(db, { shareRecords: false }, slow);
+    release();
+    await pending;
+    expect((await readSettings(db)).shareRecords).toBe(false);
+  });
+
+  it("a change made offline is kept and sent on the next sync", async () => {
+    const offline = async () => {
+      throw new TypeError("offline");
+    };
+    await updateSettings(db, { shareRecords: false }, offline);
+    expect((await readSettings(db)).shareRecords).toBe(false);
+    const api = fakeApi();
+    await afterSync(db, U, api.fetchFn);
+    expect(api.calls[0]).toMatchObject({ method: "PUT", body: { shareRecords: false } });
+    expect(api.calls.some((c) => c.method === "GET")).toBe(false);
+  });
+});

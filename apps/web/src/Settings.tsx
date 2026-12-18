@@ -4,7 +4,8 @@ import { ConnectedApps } from "./ConnectedApps";
 import { InviteFriends } from "./InviteFriends";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
-import { setShowRpe, setWeeklyGoal, useShowRpe, useWeeklyGoal } from "./data/settings";
+import { setShowRpe, useShowRpe } from "./data/settings";
+import { publishSummary, updateSettings, useSharingSettings } from "./data/social";
 import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -19,7 +20,12 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const showRpe = useShowRpe();
   const [theme, setTheme] = useThemeChoice();
-  const weeklyGoal = useWeeklyGoal();
+  const sharing = useSharingSettings(db);
+  const weeklyGoal = sharing.weeklyGoal;
+  const changeSharing = async (patch: Parameters<typeof updateSettings>[1]) => {
+    await updateSettings(db, patch);
+    await publishSummary(db, userId).catch(() => undefined);
+  };
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
   const sync = useLiveQuery(async () => ({ ...(await getSyncStatus(db)), pending: await pendingCount(db, userId) }), [userId]);
   const [syncing, setSyncing] = useState(false);
@@ -117,13 +123,29 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
         <select
           id="weekly-goal"
           value={weeklyGoal}
-          onChange={(e) => setWeeklyGoal(Number(e.target.value))}
+          onChange={(e) => void changeSharing({ weeklyGoal: Number(e.target.value) })}
           className="rounded-lg bg-surface-2 px-3 py-2 text-base"
         >
           {[1, 2, 3, 4, 5, 6, 7].map((n) => (
             <option key={n} value={n}>{n} / week</option>
           ))}
         </select>
+      </Card>
+      <Card className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-4">
+          <label htmlFor="share-profile" className="flex flex-col">
+            <span className="font-semibold">Share with friends</span>
+            <span className="text-sm text-muted">Streak, weekly goal, workout count, badges and your last workout's day and name. Never sets, notes or times.</span>
+          </label>
+          <input id="share-profile" type="checkbox" role="switch" checked={sharing.shareProfile} onChange={(e) => void changeSharing({ shareProfile: e.target.checked })} className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40" />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <label htmlFor="share-records" className="flex flex-col">
+            <span className="font-semibold">Include personal records</span>
+            <span className="text-sm text-muted">Your heaviest set on the three lifts you train most.</span>
+          </label>
+          <input id="share-records" type="checkbox" role="switch" disabled={!sharing.shareProfile} checked={sharing.shareProfile && sharing.shareRecords} onChange={(e) => void changeSharing({ shareRecords: e.target.checked })} className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40" />
+        </div>
       </Card>
       <Card className="flex flex-col gap-3">
         <span id="appearance" className="font-semibold">Appearance</span>

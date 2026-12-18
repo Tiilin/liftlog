@@ -60,8 +60,34 @@ export function createSyncStore() {
   };
 }
 
-export async function signedIn(page: Page, syncStore = createSyncStore()) {
+/** In-memory stand-in for /api/profile (settings + published summary) with empty friends. */
+export function createSocialApi() {
+  const api = {
+    settings: { weeklyGoal: 3, shareProfile: true, shareRecords: true },
+    summaries: [] as Record<string, unknown>[],
+    settingsPuts: [] as Record<string, unknown>[],
+    async install(page: Page) {
+      await page.route("**/api/profile/settings", async (r) => {
+        if (r.request().method() === "PUT") {
+          api.settings = r.request().postDataJSON() as typeof api.settings;
+          api.settingsPuts.push(api.settings);
+        }
+        await r.fulfill({ json: api.settings });
+      });
+      await page.route("**/api/profile/summary", async (r) => {
+        api.summaries.push(r.request().postDataJSON() as Record<string, unknown>);
+        await r.fulfill({ status: 204 });
+      });
+      await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0 } }));
+      await page.route("**/api/friends", (r) => r.fulfill({ json: { friends: [], incoming: [], outgoing: [], highFives: [] } }));
+    },
+  };
+  return api;
+}
+
+export async function signedIn(page: Page, syncStore = createSyncStore(), social = createSocialApi()) {
   await syncStore.install(page);
+  await social.install(page);
   await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
   await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", email: "tim@example.com", name: "Tim", isAdmin: false } }));
   const user = { id: "u1", email: "tim@example.com", name: "Tim", emailVerified: true, createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };

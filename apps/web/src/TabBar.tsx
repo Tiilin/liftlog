@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
-import { DumbbellIcon, ListIcon, UserIcon } from "./icons";
+import { useFriendsBadge } from "./friends/store";
+import { DumbbellIcon, ListIcon, UserIcon, UsersIcon } from "./icons";
 import { navigate } from "./router";
 
 const tabs: { path: string; label: string; icon: ReactNode }[] = [
   { path: "/", label: "Workout", icon: <DumbbellIcon /> },
   { path: "/exercises", label: "Exercises", icon: <ListIcon /> },
+  { path: "/friends", label: "Friends", icon: <UsersIcon /> },
   { path: "/profile", label: "Profile", icon: <UserIcon /> },
 ];
 
-export function TabBar({ path }: { path: string }) {
+export function TabBar({ path, userId }: { path: string; userId: string }) {
+  const badge = useFriendsBadge(userId);
   // History, workouts and settings are reached from the profile, so they keep that tab lit.
   const profilePaths = ["/profile", "/settings", "/statistics", "/calendar", "/achievements", "/import", "/history", "/workouts"];
   const active = (p: string) =>
@@ -27,7 +30,12 @@ export function TabBar({ path }: { path: string }) {
               aria-current={active(t.path) ? "page" : undefined}
               className={`flex w-full flex-col items-center gap-0.5 py-2 text-xs ${active(t.path) ? "text-accent" : "text-muted"}`}
             >
-              {t.icon}
+              <span className="relative">
+                {t.icon}
+                {t.path === "/friends" && badge > 0 && (
+                  <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-bg" aria-label={`${badge} new`} />
+                )}
+              </span>
               {t.label}
             </button>
           </li>

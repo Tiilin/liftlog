@@ -8,6 +8,7 @@ const fact = (iso: string, durationMin = 60, volumeKg = 1000, reps = 50, muscleS
   reps,
   muscleSets,
   bestKgByExercise: {},
+  bestRepsByExercise: {},
 });
 
 const now = new Date(2026, 11, 18, 12); // Friday 18 Dec 2026

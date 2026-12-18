@@ -1,0 +1,196 @@
+import { schema } from "@liftlog/db";
+import {
+  addFriendRequestSchema,
+  friendsBadgeResponseSchema,
+  friendsResponseSchema,
+  highFiveRequestSchema,
+  profileSettingsSchema,
+  profileSummarySchema,
+  type ProfileSettings,
+  type ProfileSummary,
+} from "@liftlog/shared";
+import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import type { AnyDb } from "./auth";
+
+const { user, profiles, friendships, highFives } = schema;
+type Vars = { Variables: { userId: string; email: string; name: string } };
+
+const DEFAULTS: ProfileSettings = { weeklyGoal: 3, shareProfile: true, shareRecords: true };
+const displayName = (name: string | null, email: string) => name?.trim() || email.split("@")[0]!;
+
+/** Settings and the published summary (the user's own data). */
+export function createProfileRoutes(db: AnyDb) {
+  const app = new Hono<Vars>();
+
+  app.get("/settings", async (c) => {
+    const [row] = await db.select().from(profiles).where(eq(profiles.userId, c.get("userId")));
+    return c.json(profileSettingsSchema.parse(row ? { weeklyGoal: row.weeklyGoal, shareProfile: row.shareProfile, shareRecords: row.shareRecords } : DEFAULTS));
+  });
+
+  app.put("/settings", async (c) => {
+    const body = profileSettingsSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Invalid settings" }, 400);
+    const now = new Date();
+    await db
+      .insert(profiles)
+      .values({ userId: c.get("userId"), ...body.data, updatedAt: now })
+      .onConflictDoUpdate({ target: profiles.userId, set: { ...body.data, updatedAt: now } });
+    return c.json(body.data);
+  });
+
+  app.put("/summary", async (c) => {
+    const body = profileSummarySchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Invalid summary" }, 400);
+    const now = new Date();
+    await db
+      .insert(profiles)
+      .values({ userId: c.get("userId"), weeklyGoal: body.data.weeklyGoal, summary: body.data, summaryUpdatedAt: now, updatedAt: now })
+      .onConflictDoUpdate({ target: profiles.userId, set: { summary: body.data, summaryUpdatedAt: now } });
+    return c.body(null, 204);
+  });
+
+  return app;
+}
+
+/** Friend requests, friends' shared summaries and high-fives. */
+export function createFriendRoutes(db: AnyDb) {
+  const app = new Hono<Vars>();
+
+  const pairWith = (me: string, other: string) =>
+    or(and(eq(friendships.requesterId, me), eq(friendships.addresseeId, other)), and(eq(friendships.requesterId, other), eq(friendships.addresseeId, me)));
+
+  async function friendIds(me: string): Promise<string[]> {
+    const rows = await db
+      .select({ a: friendships.requesterId, b: friendships.addresseeId })
+      .from(friendships)
+      .where(and(isNotNull(friendships.acceptedAt), or(eq(friendships.requesterId, me), eq(friendships.addresseeId, me))));
+    return rows.map((r) => (r.a === me ? r.b : r.a));
+  }
+
+  app.get("/", async (c) => {
+    const me = c.get("userId");
+    const ids = await friendIds(me);
+    const people = ids.length
+      ? await db
+          .select({ id: user.id, name: user.name, email: user.email, summary: profiles.summary, updatedAt: profiles.summaryUpdatedAt, shareProfile: profiles.shareProfile, shareRecords: profiles.shareRecords })
+          .from(user)
+          .leftJoin(profiles, eq(profiles.userId, user.id))
+          .where(inArray(user.id, ids))
+      : [];
+    // High-fives from the last ~2 months are enough to mark the current streak week and last workout as "sent".
+    const given = ids.length
+      ? await db
+          .select({ to: highFives.toUserId, kind: highFives.kind, ref: highFives.ref })
+          .from(highFives)
+          .where(and(eq(highFives.fromUserId, me), inArray(highFives.toUserId, ids), gte(highFives.createdAt, new Date(Date.now() - 60 * 86400000))))
+      : [];
+
+    const pending = await db
+      .select({ id: friendships.id, requesterId: friendships.requesterId, addresseeId: friendships.addresseeId, createdAt: friendships.createdAt })
+      .from(friendships)
+      .where(and(isNull(friendships.acceptedAt), or(eq(friendships.requesterId, me), eq(friendships.addresseeId, me))));
+    const otherIds = pending.map((p) => (p.requesterId === me ? p.addresseeId : p.requesterId));
+    const others = otherIds.length ? await db.select({ id: user.id, name: user.name, email: user.email }).from(user).where(inArray(user.id, otherIds)) : [];
+    const who = new Map(others.map((o) => [o.id, o]));
+    const request = (p: (typeof pending)[number]) => {
+      const o = who.get(p.requesterId === me ? p.addresseeId : p.requesterId)!;
+      return { id: p.id, name: displayName(o.name, o.email), email: o.email, createdAt: p.createdAt.toISOString() };
+    };
+
+    const received = await db
+      .select({ id: highFives.id, kind: highFives.kind, createdAt: highFives.createdAt, name: user.name, email: user.email })
+      .from(highFives)
+      .innerJoin(user, eq(user.id, highFives.fromUserId))
+      .where(and(eq(highFives.toUserId, me), isNull(highFives.seenAt)))
+      .orderBy(sql`${highFives.createdAt} desc`)
+      .limit(20);
+
+    return c.json(
+      friendsResponseSchema.parse({
+        friends: people
+          .map((p) => {
+            const shared = p.shareProfile !== false && p.summary ? (p.summary as ProfileSummary) : null;
+            const summary = shared && p.shareRecords === false ? { ...shared, records: undefined } : shared;
+            return {
+              userId: p.id,
+              name: displayName(p.name, p.email),
+              summary,
+              updatedAt: summary && p.updatedAt ? p.updatedAt.toISOString() : null,
+              givenHighFives: given.filter((g) => g.to === p.id).map((g) => ({ kind: g.kind, ref: g.ref })),
+            };
+          })
+          .sort((a, b) => (b.summary?.streak ?? -1) - (a.summary?.streak ?? -1) || a.name.localeCompare(b.name)),
+        incoming: pending.filter((p) => p.addresseeId === me).map(request),
+        outgoing: pending.filter((p) => p.requesterId === me).map(request),
+        highFives: received.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), kind: r.kind, createdAt: r.createdAt.toISOString() })),
+      }),
+    );
+  });
+
+  /** Cheap check for the tab dot, called on app start/resume (never polled). */
+  app.get("/badge", async (c) => {
+    const me = c.get("userId");
+    const [req] = await db.select({ n: sql<number>`count(*)::int` }).from(friendships).where(and(eq(friendships.addresseeId, me), isNull(friendships.acceptedAt)));
+    const [hf] = await db.select({ n: sql<number>`count(*)::int` }).from(highFives).where(and(eq(highFives.toUserId, me), isNull(highFives.seenAt)));
+    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0 }));
+  });
+
+  /**
+   * Ask someone by email. The answer is the same whether or not they have an account, so the
+   * endpoint can't be used to find out who uses Liftlog. If they already asked you, you're now friends.
+   */
+  app.post("/requests", async (c) => {
+    const body = addFriendRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Enter a valid email address" }, 400);
+    const me = c.get("userId");
+    if (body.data.email === c.get("email").toLowerCase()) return c.json({ error: "That's your own email" }, 400);
+    const [other] = await db.select({ id: user.id }).from(user).where(sql`lower(${user.email}) = ${body.data.email}`);
+    if (other) {
+      const [existing] = await db.select().from(friendships).where(pairWith(me, other.id));
+      if (!existing) await db.insert(friendships).values({ requesterId: me, addresseeId: other.id });
+      else if (!existing.acceptedAt && existing.addresseeId === me) await db.update(friendships).set({ acceptedAt: new Date() }).where(eq(friendships.id, existing.id));
+    }
+    return c.json({ ok: true }, 202);
+  });
+
+  app.post("/requests/:id/accept", async (c) => {
+    const done = await db
+      .update(friendships)
+      .set({ acceptedAt: new Date() })
+      .where(and(eq(friendships.id, c.req.param("id")), eq(friendships.addresseeId, c.get("userId")), isNull(friendships.acceptedAt)))
+      .returning({ id: friendships.id });
+    return done.length ? c.json({ ok: true }) : c.json({ error: "not found" }, 404);
+  });
+
+  /** Decline an incoming request or cancel your own. */
+  app.delete("/requests/:id", async (c) => {
+    const me = c.get("userId");
+    await db
+      .delete(friendships)
+      .where(and(eq(friendships.id, c.req.param("id")), isNull(friendships.acceptedAt), or(eq(friendships.requesterId, me), eq(friendships.addresseeId, me))));
+    return c.json({ ok: true });
+  });
+
+  app.delete("/:userId", async (c) => {
+    await db.delete(friendships).where(and(pairWith(c.get("userId"), c.req.param("userId")), isNotNull(friendships.acceptedAt)));
+    return c.json({ ok: true });
+  });
+
+  app.post("/:userId/high-fives", async (c) => {
+    const me = c.get("userId");
+    const to = c.req.param("userId");
+    const body = highFiveRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Invalid high-five" }, 400);
+    if (!(await friendIds(me)).includes(to)) return c.json({ error: "You can only high-five friends" }, 403);
+    await db.insert(highFives).values({ fromUserId: me, toUserId: to, ...body.data }).onConflictDoNothing();
+    return c.json({ ok: true }, 201);
+  });
+
+  app.post("/high-fives/seen", async (c) => {
+    await db.update(highFives).set({ seenAt: new Date() }).where(and(eq(highFives.toUserId, c.get("userId")), isNull(highFives.seenAt)));
+    return c.json({ ok: true });
+  });
+
+  return app;
+}

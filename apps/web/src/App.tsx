@@ -3,6 +3,7 @@ import { useSystemThemeFollow } from "./theme";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { syncExercises } from "./data/sync-exercises";
+import { afterSync } from "./data/social";
 import { setSyncRequester, syncNow } from "./data/sync";
 import { HistoryTab } from "./history/HistoryTab";
 import { WorkoutDetail } from "./history/WorkoutDetail";
@@ -14,6 +15,8 @@ import { OAuthLogin } from "./oauth/OAuthLogin";
 import { AchievementsPage } from "./achievements/AchievementsPage";
 import { Celebration } from "./achievements/Celebration";
 import { ImportHevy } from "./import/ImportHevy";
+import { FriendProfile } from "./friends/FriendProfile";
+import { FriendsPage } from "./friends/FriendsPage";
 import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
@@ -48,7 +51,9 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
     let lastSync = 0;
     const syncData = () => {
       lastSync = Date.now();
-      void syncNow(db, userId);
+      void syncNow(db, userId)
+        .catch(() => undefined)
+        .then(() => afterSync(db, userId));
     };
     const run = () => {
       setSyncing(true);
@@ -97,6 +102,10 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Settings email={email} userId={userId} />
       ) : path.startsWith("/statistics") ? (
         <Statistics userId={userId} />
+      ) : path.startsWith("/friends/") ? (
+        <FriendProfile userId={userId} friendId={decodeURIComponent(path.slice("/friends/".length))} />
+      ) : path.startsWith("/friends") ? (
+        <FriendsPage userId={userId} />
       ) : path.startsWith("/import") ? (
         <ImportHevy userId={userId} />
       ) : path.startsWith("/achievements") ? (
@@ -110,7 +119,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       )}
       <RestTimerBar />
       <Celebration userId={userId} />
-      <TabBar path={path} />
+      <TabBar path={path} userId={userId} />
     </>
   );
 }

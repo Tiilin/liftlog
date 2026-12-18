@@ -1,0 +1,101 @@
+import { z } from "zod";
+
+/** Local calendar date, e.g. "2026-12-14". */
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * What a user shares with friends. Computed on the owner's phone (same numbers as their
+ * own profile) and published after sync; friends never read the underlying workouts.
+ */
+export const profileSummarySchema = z.object({
+  /** Monday of the week the numbers below are for, in the owner's local time. */
+  weekStart: day,
+  weeklyGoal: z.number().int().min(1).max(7),
+  thisWeek: z.number().int().nonnegative(),
+  /** Weeks in a row that met the goal, as of `weekStart` (this week counts once it's met). */
+  streak: z.number().int().nonnegative(),
+  workoutsThisMonth: z.number().int().nonnegative(),
+  totalWorkouts: z.number().int().nonnegative(),
+  lastWorkout: z
+    .object({
+      id: z.uuid(),
+      day,
+      /** Routine name, or the main muscle groups. Never weights or times. */
+      label: z.string().max(80),
+    })
+    .nullable(),
+  achievements: z.object({
+    unlocked: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+    recent: z.array(z.object({ id: z.string(), icon: z.string().max(8), title: z.string().max(40), day })).max(8),
+  }),
+  /** Heaviest set on the user's most-trained lifts; only present when they share personal records. */
+  records: z
+    .array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive(), day }))
+    .max(5)
+    .optional(),
+});
+export type ProfileSummary = z.infer<typeof profileSummarySchema>;
+
+export const profileSettingsSchema = z.object({
+  weeklyGoal: z.number().int().min(1).max(7),
+  shareProfile: z.boolean(),
+  shareRecords: z.boolean(),
+});
+export type ProfileSettings = z.infer<typeof profileSettingsSchema>;
+
+export const HIGH_FIVE_KINDS = ["streak", "workout"] as const;
+export type HighFiveKind = (typeof HIGH_FIVE_KINDS)[number];
+
+export const friendSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  /** Null when they've turned sharing off or haven't opened the app since this existed. */
+  summary: profileSummarySchema.nullable(),
+  updatedAt: z.iso.datetime().nullable(),
+  /** High-fives you've already given them, so the buttons can show "sent". */
+  givenHighFives: z.array(z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string() })),
+});
+export type Friend = z.infer<typeof friendSchema>;
+
+export const friendRequestSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  createdAt: z.iso.datetime(),
+});
+export type FriendRequest = z.infer<typeof friendRequestSchema>;
+
+export const receivedHighFiveSchema = z.object({
+  id: z.uuid(),
+  fromName: z.string(),
+  kind: z.enum(HIGH_FIVE_KINDS),
+  createdAt: z.iso.datetime(),
+});
+export type ReceivedHighFive = z.infer<typeof receivedHighFiveSchema>;
+
+export const friendsResponseSchema = z.object({
+  friends: z.array(friendSchema),
+  incoming: z.array(friendRequestSchema),
+  outgoing: z.array(friendRequestSchema),
+  /** Not yet seen; marked seen with POST /api/friends/high-fives/seen. */
+  highFives: z.array(receivedHighFiveSchema),
+});
+export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
+
+export const friendsBadgeResponseSchema = z.object({ incoming: z.number().int(), highFives: z.number().int() });
+
+export const addFriendRequestSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
+export const highFiveRequestSchema = z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string().min(1).max(64) });
+
+/**
+ * A summary published some weeks ago shouldn't keep bragging: roll it forward to the viewer's
+ * current week. `currentWeekStart` is the viewer's Monday as "YYYY-MM-DD".
+ */
+export function summaryAsOf(s: ProfileSummary, currentWeekStart: string): { thisWeek: number; streak: number } {
+  if (s.weekStart === currentWeekStart) return { thisWeek: s.thisWeek, streak: s.streak };
+  const weeksBehind = Math.round((Date.parse(currentWeekStart) - Date.parse(s.weekStart)) / (7 * 86400000));
+  // Last published week still counts if its goal was met; anything older has lapsed.
+  if (weeksBehind === 1) return { thisWeek: 0, streak: s.thisWeek >= s.weeklyGoal ? s.streak : 0 };
+  return { thisWeek: 0, streak: 0 };
+}

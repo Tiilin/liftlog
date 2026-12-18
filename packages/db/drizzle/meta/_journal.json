@@ -36,6 +36,13 @@
       "when": 1797551280700,
       "tag": "0004_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797586262468,
+      "tag": "0005_social",
+      "breakpoints": true
     }
   ]
 }

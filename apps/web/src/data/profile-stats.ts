@@ -13,6 +13,8 @@ export interface WorkoutFacts {
   muscleSets: Record<string, number>;
   /** Heaviest completed working set per exercise (kg, at least one rep). */
   bestKgByExercise: Record<string, number>;
+  /** Reps done at that heaviest weight (the most, if several sets tie). */
+  bestRepsByExercise: Record<string, number>;
 }
 
 const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
@@ -28,19 +30,23 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     let reps = 0;
     const muscleSets: Record<string, number> = {};
     const bestKgByExercise: Record<string, number> = {};
+    const bestRepsByExercise: Record<string, number> = {};
     for (const we of await listWorkoutExercises(db, workout.id)) {
       const ex = await db.exercises.get(we.exerciseId);
       for (const s of (await listSets(db, we.id)).filter(working)) {
         if (s.weightKg != null && s.reps != null) volumeKg += s.weightKg * s.reps;
         if (s.weightKg != null && s.weightKg > 0 && (s.reps ?? 0) >= 1) {
-          bestKgByExercise[we.exerciseId] = Math.max(bestKgByExercise[we.exerciseId] ?? 0, s.weightKg);
+          const prev = bestKgByExercise[we.exerciseId] ?? 0;
+          if (s.weightKg > prev) bestRepsByExercise[we.exerciseId] = s.reps!;
+          else if (s.weightKg === prev) bestRepsByExercise[we.exerciseId] = Math.max(bestRepsByExercise[we.exerciseId] ?? 0, s.reps!);
+          bestKgByExercise[we.exerciseId] = Math.max(prev, s.weightKg);
         }
         reps += s.reps ?? 0;
         for (const m of ex?.primaryMuscles ?? []) muscleSets[m] = (muscleSets[m] ?? 0) + 1;
       }
     }
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, bestKgByExercise });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, bestKgByExercise, bestRepsByExercise });
   }
   return out;
 }

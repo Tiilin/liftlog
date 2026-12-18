@@ -24,6 +24,7 @@ function fact(start: Date, opts: Partial<Omit<WorkoutFacts, "workout">> & { minu
     reps: opts.reps ?? 0,
     muscleSets: {},
     bestKgByExercise: opts.bestKgByExercise ?? {},
+    bestRepsByExercise: {},
   };
 }
 const get = (s: ReturnType<typeof computeAchievements>, id: string) => s.find((a) => a.id === id)!;

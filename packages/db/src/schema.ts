@@ -1,7 +1,9 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   real,
@@ -298,4 +300,61 @@ export const invites = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("invites_email_idx").on(t.email)],
+);
+
+// ---------------------------------------------------------------------------
+// Social: per-user profile settings + published summary, friendships, high-fives.
+// ---------------------------------------------------------------------------
+
+export const profiles = pgTable("profiles", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  weeklyGoal: integer("weekly_goal").notNull().default(3),
+  shareProfile: boolean("share_profile").notNull().default(true),
+  shareRecords: boolean("share_records").notNull().default(true),
+  /** ProfileSummary JSON published by the user's app. */
+  summary: jsonb("summary"),
+  summaryUpdatedAt: timestamp("summary_updated_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const friendships = pgTable(
+  "friendships",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requesterId: text("requester_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    addresseeId: text("addressee_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null while pending. */
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // One row per pair, whichever direction it was asked in.
+    uniqueIndex("friendships_pair_idx").on(sql`least(${t.requesterId}, ${t.addresseeId})`, sql`greatest(${t.requesterId}, ${t.addresseeId})`),
+    index("friendships_addressee_idx").on(t.addresseeId),
+  ],
+);
+
+export const highFives = pgTable(
+  "high_fives",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    /** Week start (streak) or workout id. */
+    ref: text("ref").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("high_fives_once_idx").on(t.fromUserId, t.toUserId, t.kind, t.ref), index("high_fives_to_idx").on(t.toUserId)],
 );
