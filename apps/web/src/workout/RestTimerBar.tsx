@@ -1,9 +1,13 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
-import { adjustTimer, clearTimer, getTimer, remainingMs } from "../data/rest";
+import { adjustTimer, clearTimer, getTimer, remainingMs, shouldWarn } from "../data/rest";
+import { useRestWarning } from "../data/settings";
 import { formatElapsed } from "./format";
-import { playChime } from "./sound";
+import { playChime, playWarning } from "./sound";
+
+/** The timer (by `startedAt`) that already played its warning; module-level so a remount doesn't repeat it. */
+let warnedFor: number | null = null;
 
 /** Floating rest countdown above the tab bar. Rendered only during a workout. */
 export function RestTimerBar() {
@@ -11,6 +15,7 @@ export function RestTimerBar() {
   const exercise = useLiveQuery(() => (timer ? db.exercises.get(timer.exerciseId) : undefined), [timer?.exerciseId]);
   const [now, setNow] = useState(() => Date.now());
   const chimedFor = useRef<number | null>(null);
+  const warning = useRestWarning();
 
   useEffect(() => {
     if (!timer) return;
@@ -27,6 +32,12 @@ export function RestTimerBar() {
 
   const left = timer ? remainingMs(timer, now) : 0;
   const done = !!timer && left === 0;
+
+  useEffect(() => {
+    if (!timer || !warning || !shouldWarn(timer, now, warnedFor)) return;
+    warnedFor = timer.startedAt;
+    playWarning();
+  }, [timer, now, warning]);
 
   useEffect(() => {
     if (!timer || !done || chimedFor.current === timer.endsAt) return;

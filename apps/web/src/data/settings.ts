@@ -29,3 +29,14 @@ export function useRewards(): boolean {
 export async function setRewards(on: boolean) {
   await db.meta.put({ key: REWARDS_KEY, value: on ? "1" : "0" });
 }
+
+const REST_WARNING_KEY = "settings.restWarning";
+
+/** Short beep when 10 seconds of rest are left. On by default. */
+export function useRestWarning(): boolean {
+  return useLiveQuery(async () => (await db.meta.get(REST_WARNING_KEY))?.value !== "0", [], true);
+}
+
+export async function setRestWarning(on: boolean) {
+  await db.meta.put({ key: REST_WARNING_KEY, value: on ? "1" : "0" });
+}

@@ -7,7 +7,7 @@ import { NotificationSettings } from "./NotificationSettings";
 import { ExportData } from "./export/ExportData";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
-import { setRewards, setShowRpe, useRewards, useShowRpe } from "./data/settings";
+import { setRestWarning, setRewards, setShowRpe, useRestWarning, useRewards, useShowRpe } from "./data/settings";
 import { PLATE_CHOICES_KG, setBarKg, setPlatesKg, usePlateSettings } from "./data/plates";
 import { publishSummary, updateSettings, useSharingSettings } from "./data/social";
 import { useThemeChoice, type ThemeChoice } from "./theme";
@@ -27,6 +27,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const showRpe = useShowRpe();
   const rewards = useRewards();
+  const restWarning = useRestWarning();
   const [theme, setTheme] = useThemeChoice();
   const sharing = useSharingSettings(db);
   const weeklyGoal = sharing.weeklyGoal;
@@ -217,6 +218,20 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
             <option key={sec} value={sec}>{sec === 0 ? "Off" : formatDuration(sec)}</option>
           ))}
         </select>
+      </Card>
+      <Card className="flex items-center justify-between gap-4">
+        <label htmlFor="rest-warning" className="flex flex-col">
+          <span className="font-semibold">10-second warning</span>
+          <span className="text-sm text-muted">A short beep when 10 seconds of rest are left.</span>
+        </label>
+        <input
+          id="rest-warning"
+          type="checkbox"
+          role="switch"
+          checked={restWarning}
+          onChange={(e) => setRestWarning(e.target.checked)}
+          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
+        />
       </Card>
       {plates && (
         <Card className="flex flex-col gap-3">

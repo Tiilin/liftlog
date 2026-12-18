@@ -120,3 +120,20 @@ export function remainingMs(t: RestTimer, now: number) {
 export function useTimer(db: LiftlogDB) {
   return useLiveQuery(() => getTimer(db), [db], null);
 }
+
+/** The warning beep plays when this much rest is left (issue #10). */
+export const WARNING_MS = 10_000;
+/** Timers this short (in total, after adjustments) get no warning: it would come almost at once. */
+export const WARNING_MIN_TOTAL_MS = 15_000;
+
+/**
+ * Whether the "10 seconds left" beep is due now. Computed from the stored end time, like the
+ * timer itself, so +/- adjustments move it. Fires once per timer: `warnedFor` is the
+ * `startedAt` of the timer that already warned.
+ */
+export function shouldWarn(t: RestTimer, now: number, warnedFor: number | null): boolean {
+  if (warnedFor === t.startedAt) return false;
+  if (t.endsAt - t.startedAt <= WARNING_MIN_TOTAL_MS) return false;
+  const left = remainingMs(t, now);
+  return left > 0 && left <= WARNING_MS;
+}
