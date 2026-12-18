@@ -88,7 +88,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - Exercise images: load from jsDelivr, cache in service worker **on view** (runtime caching), never precache the full image set
 - Precache only the app shell
 
-## MVP features (build in this order)
+## Core features (built)
 
 0. **Accounts** – Better Auth with passkeys + magic link fallback; invite-only (allowlist of emails) since this is for friends
 1. **Exercise library** – list, search by name, filter by muscle/equipment/category, detail view with images and instructions
@@ -104,14 +104,9 @@ All user-owned tables have `user_id` from day one, including child tables (routi
    - **Supersets:** consecutive exercises with the same `superset_group` (routine or workout) are a superset, shown as A, B, C…; the rest timer only starts after the last exercise in the superset. Linked in the routine editor or from the exercise menu during a workout
 6. **Offline sync** – Dexie ↔ API sync per design above
 
-## Later ideas
+## Backlog
 
-- Different exercises per variant (e.g. squat on heavy, leg press on light) – MVP assumes the same exercises in both variants
-- PR detection and celebration animation
-- Plate calculator
-- CSV export
-- Body weight tracking
-- Home Assistant integration (e.g. workout sensor)
+Planned work lives in GitHub issues, not in this file.
 
 ## Hosting
 
@@ -120,7 +115,8 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - API cold start (~1 min after 15 min idle) is acceptable because logging is local-first
 - Set a bandwidth alert in the Render dashboard
 - The static site rewrites `/api/*` to the API service, so the browser only ever talks to one origin. This keeps auth cookies first-party (Safari blocks cross-site cookies) and lets passkeys use the web origin
-- Render's free plan has no pre-deploy step, so the API runs Drizzle migrations and seeds the exercise library (if empty) on boot; both are idempotent
+- Migrations run in CI, not on boot: GitHub Actions applies them to a Neon branch copied from prod on every PR, and to prod (plus the library seed if empty) on push to `main`. Render services use `autoDeployTrigger: checksPass`, so new code deploys only after the database is migrated. Migrations must be backward compatible with the code currently running (expand first, remove columns in a later release)
+- Neon branches: `main` = prod, `dev` = shared local development, `preview/pr-<n>` = created and deleted by CI
 - Library exercise IDs are UUIDv5 of the free-exercise-db id, so they are stable across re-seeds
 
 ## Auth flow

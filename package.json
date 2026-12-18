@@ -14,7 +14,8 @@
     "test:e2e": "pnpm --filter @liftlog/web test:e2e",
     "db:generate": "pnpm --filter @liftlog/db generate",
     "db:migrate": "pnpm --filter @liftlog/db migrate",
-    "db:seed": "pnpm --filter @liftlog/db seed"
+    "db:seed": "pnpm --filter @liftlog/db seed",
+    "db:release": "pnpm --filter @liftlog/db release"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
