@@ -2,6 +2,7 @@ import { useState } from "react";
 import { authClient } from "./auth-client";
 import { ConnectedApps } from "./ConnectedApps";
 import { InviteFriends } from "./InviteFriends";
+import { NotificationSettings } from "./NotificationSettings";
 import { ExportData } from "./export/ExportData";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
@@ -151,6 +152,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           <input id="share-records" type="checkbox" role="switch" disabled={!sharing.shareProfile} checked={sharing.shareProfile && sharing.shareRecords} onChange={(e) => void changeSharing({ shareRecords: e.target.checked })} className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40" />
         </div>
       </Card>
+      <NotificationSettings />
       <Card className="flex flex-col gap-3">
         <span id="appearance" className="font-semibold">Appearance</span>
         <div role="radiogroup" aria-labelledby="appearance" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">

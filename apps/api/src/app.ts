@@ -14,6 +14,8 @@ import { createAdminRoutes } from "./admin";
 import { createConnectedAppsRoutes, hasConsent } from "./connected-apps";
 import type { Mailer } from "./mailer";
 import { createSyncRoutes } from "./sync";
+import { createJobRoutes, createNotificationRoutes } from "./notifications";
+import { noPush, type Push } from "./push";
 
 type Vars = { userId: string; email: string; name: string };
 
@@ -22,15 +24,24 @@ export interface AppOptions {
   mailer?: Mailer;
   /** Public URL of the web app, used in invite emails. */
   appUrl?: string;
+  push?: Push;
+  /** Shared secret for `POST /api/jobs/notify` (the hourly GitHub Actions schedule). Unset = job disabled. */
+  jobSecret?: string;
+  /** Clock for scheduled jobs (tests). */
+  now?: () => Date;
 }
 
 export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   const access = opts.access ?? createAccess(db, {});
   const mailer = opts.mailer ?? { async sendMagicLink() {} };
   const appUrl = opts.appUrl ?? String(auth.options.baseURL);
+  const push = opts.push ?? noPush;
   const app = new Hono<{ Variables: Vars }>().basePath("/api");
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  // Scheduled jobs authenticate with a shared secret, not a session.
+  app.route("/jobs", createJobRoutes(db, push, opts.jobSecret, opts.now));
 
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
 
@@ -137,7 +148,8 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/connected-apps", createConnectedAppsRoutes(db));
   app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));
   app.route("/profile", createProfileRoutes(db));
-  app.route("/friends", createFriendRoutes(db));
+  app.route("/friends", createFriendRoutes(db, push));
+  app.route("/notifications", createNotificationRoutes(db, push));
 
   // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.
   const root = new Hono();

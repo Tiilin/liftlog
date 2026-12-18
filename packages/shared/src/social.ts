@@ -34,6 +34,18 @@ export const profileSummarySchema = z.object({
     .array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive(), day }))
     .max(5)
     .optional(),
+  /**
+   * This week's totals, for the owner's own Friday summary notification. Never shown to friends
+   * (the friends list strips it). Optional: older apps don't publish it.
+   */
+  week: z
+    .object({
+      volumeKg: z.number().nonnegative(),
+      minutes: z.number().int().nonnegative(),
+      /** Sets heavier than the previous best on their exercise. */
+      prs: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 export type ProfileSummary = z.infer<typeof profileSummarySchema>;
 

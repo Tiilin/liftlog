@@ -12,6 +12,7 @@ import {
 import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AnyDb } from "./auth";
+import { noPush, type Push } from "./push";
 
 const { user, profiles, friendships, highFives } = schema;
 type Vars = { Variables: { userId: string; email: string; name: string } };
@@ -53,8 +54,13 @@ export function createProfileRoutes(db: AnyDb) {
   return app;
 }
 
+const accepted = (name: string) => ({ title: `${name} accepted your friend request 🎉`, body: "You can now follow each other's streaks and send high-fives.", url: "/friends", tag: "friend-accepted" });
+
+/** Pushes are sent in the background; a slow or failing push service never delays or fails the request. */
+const notifyLater = (p: Promise<unknown>) => void p.catch((err: unknown) => console.warn("push failed", err));
+
 /** Friend requests, friends' shared summaries and high-fives. */
-export function createFriendRoutes(db: AnyDb) {
+export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
   const app = new Hono<Vars>();
 
   const pairWith = (me: string, other: string) =>
@@ -111,7 +117,8 @@ export function createFriendRoutes(db: AnyDb) {
         friends: people
           .map((p) => {
             const shared = p.shareProfile !== false && p.summary ? (p.summary as ProfileSummary) : null;
-            const summary = shared && p.shareRecords === false ? { ...shared, records: undefined } : shared;
+            // `week` (volume, time) is only for the owner's own Friday summary, never for friends.
+            const summary = shared ? { ...shared, week: undefined, records: p.shareRecords === false ? undefined : shared.records } : null;
             return {
               userId: p.id,
               name: displayName(p.name, p.email),
@@ -147,9 +154,15 @@ export function createFriendRoutes(db: AnyDb) {
     if (body.data.email === c.get("email").toLowerCase()) return c.json({ error: "That's your own email" }, 400);
     const [other] = await db.select({ id: user.id }).from(user).where(sql`lower(${user.email}) = ${body.data.email}`);
     if (other) {
+      const name = displayName(c.get("name"), c.get("email"));
       const [existing] = await db.select().from(friendships).where(pairWith(me, other.id));
-      if (!existing) await db.insert(friendships).values({ requesterId: me, addresseeId: other.id });
-      else if (!existing.acceptedAt && existing.addresseeId === me) await db.update(friendships).set({ acceptedAt: new Date() }).where(eq(friendships.id, existing.id));
+      if (!existing) {
+        await db.insert(friendships).values({ requesterId: me, addresseeId: other.id });
+        notifyLater(push.notify(other.id, "friends", { title: `${name} wants to be friends on Liftlog`, body: "Tap to see the request 🤝", url: "/friends", tag: "friend-request" }));
+      } else if (!existing.acceptedAt && existing.addresseeId === me) {
+        await db.update(friendships).set({ acceptedAt: new Date() }).where(eq(friendships.id, existing.id));
+        notifyLater(push.notify(other.id, "friends", accepted(name)));
+      }
     }
     return c.json({ ok: true }, 202);
   });
@@ -159,8 +172,10 @@ export function createFriendRoutes(db: AnyDb) {
       .update(friendships)
       .set({ acceptedAt: new Date() })
       .where(and(eq(friendships.id, c.req.param("id")), eq(friendships.addresseeId, c.get("userId")), isNull(friendships.acceptedAt)))
-      .returning({ id: friendships.id });
-    return done.length ? c.json({ ok: true }) : c.json({ error: "not found" }, 404);
+      .returning({ requesterId: friendships.requesterId });
+    if (!done.length) return c.json({ error: "not found" }, 404);
+    notifyLater(push.notify(done[0]!.requesterId, "friends", accepted(displayName(c.get("name"), c.get("email")))));
+    return c.json({ ok: true });
   });
 
   /** Decline an incoming request or cancel your own. */

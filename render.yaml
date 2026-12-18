@@ -33,6 +33,14 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # Web Push (issue #26). Generate the pair with `npx web-push generate-vapid-keys`.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      # Shared with the hourly GitHub Actions job (.github/workflows/notify.yml).
+      - key: NOTIFY_JOB_SECRET
+        sync: false
 
   - type: web
     name: liftlog-web

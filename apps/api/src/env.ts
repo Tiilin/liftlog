@@ -13,6 +13,13 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default("Liftlog <onboarding@resend.dev>"),
   PORT: z.coerce.number().default(8787),
+  /** Web Push (VAPID) key pair; generate with `npx web-push generate-vapid-keys`. Unset = push off. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /** Contact for push services, mailto: or https:. Defaults to WEB_ORIGIN. */
+  VAPID_SUBJECT: z.string().optional(),
+  /** Shared secret the hourly GitHub Actions job sends to POST /api/jobs/notify. */
+  NOTIFY_JOB_SECRET: z.string().min(32).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

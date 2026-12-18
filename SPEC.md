@@ -66,7 +66,8 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - `exercise_prefs` – id, user_id, exercise_id, tracking_type (null = the exercise's own). Per-user "Log as" override, synced like workouts; if two devices create a row for the same exercise, the newest wins
 - Server-only tables (not part of sync, reached through their own endpoints):
   - `invites` – id, email (lowercase, unique), invited_by, created_at, revoked_at
-  - `profiles` – user_id (PK), weekly_goal (1–7, default 3), share_profile, share_records, summary (jsonb `ProfileSummary`), summary_updated_at, updated_at
+  - `profiles` – user_id (PK), weekly_goal (1–7, default 3), share_profile, share_records, summary (jsonb `ProfileSummary`), summary_updated_at, updated_at, notify_friends / notify_nudges / notify_summary (default false), time_zone (IANA), last_nudge_day, last_summary_week
+  - `push_subscriptions` – id, user_id, endpoint (unique), p256dh, auth, created_at, updated_at, deleted_at (set when the push service answers 404/410 or the device turns notifications off)
   - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
   - `high_fives` – id, from_user_id, to_user_id, kind (`streak` | `workout`), ref (week start or workout id), created_at, seen_at; unique per (from, to, kind, ref)
 
@@ -113,7 +114,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
    - **Supersets:** consecutive exercises with the same `superset_group` (routine or workout) are a superset, shown as A, B, C…; the rest timer only starts after the last exercise in the superset. Linked in the routine editor or from the exercise menu during a workout
    - **Save as routine:** see [below](#save-workout-as-routine)
 6. **Offline sync** – Dexie ↔ API sync per design above
-7. **Profile, statistics and calendar**, **achievements**, **friends**, **Hevy import**, **CSV export** and **appearance** – see the sections below
+7. **Profile, statistics and calendar**, **achievements**, **friends**, **notifications**, **Hevy import**, **CSV export** and **appearance** – see the sections below
 8. **Rewards while logging** – derived on the device from local sets, nothing stored or fetched
    - **Beat last time:** a completed set that beats its `previous` set (same one used for the placeholder, so light days compare with the last light session) gets a chip like "↑ +2.5 kg". `weight_reps`: more weight at ≥ reps, or more reps at ≥ weight; `reps_only`: more reps; `duration`: longer; `distance_duration`: longer distance, or the same distance faster. Never for warm-ups, without a previous, or when a value only went down
    - **Live PR:** a completed set that beats the all-time best (finished workouts, all variants) on a per-set history metric (est. 1RM, heaviest, best set; most reps; longest) and every set completed before it in this workout gets a "New PR" badge instead. No PR for an exercise without history
@@ -154,6 +155,20 @@ Small social layer for the few people who use the app (`apps/api/src/social.ts`,
 - **High-fives:** one tap on a friend's streak or latest workout (`kind` + `ref`), at most once each (unique index). Received ones are shown once on the Friends page and then marked seen
 - **Friends page** (`/friends`): received high-fives, requests, friends sorted by streak (with this week's progress), sent requests, and an add form. A friend's page (`/friends/<userId>`) shows streak, this month / all time, latest workout, records and achievements
 - **Bandwidth:** `GET /api/friends` is fetched when a friends page opens and when the app starts or returns to the foreground at most every 5 minutes; the tab dot uses the cheap `GET /api/friends/badge` (counts only) on the same triggers. No polling. The last list is cached per user in `localStorage` so the pages work while the free API wakes up
+
+## Notifications
+
+Web Push to the installed Home Screen app (iOS 16.4+; service worker + VAPID, no fees). Server-initiated delivery, so it doesn't break the no-polling rule (`apps/api/src/push.ts`, `notifications.ts`, `notify-rules.ts`; `apps/web/src/NotificationSettings.tsx`, `data/notifications.ts`, `public/push-sw.js`, imported into the generated service worker).
+
+- **Settings → Notifications:** *Enable notifications* asks for permission from the tap (never on load), subscribes this device and registers it with its time zone (`POST /api/notifications/subscriptions`). In Safari on iPhone (not installed) it explains Add to Home Screen instead. The first time, all three types turn on; each has its own switch (`PUT /api/notifications/settings`, stored on `profiles`, so they follow the account). *Turn off on this device* unsubscribes only this device. Everything is off until the user enables it
+- **Friend requests:** a new request pushes "Anna wants to be friends on Liftlog" to the addressee; an accept (or a request that matches one from the other person) pushes to the requester. Sent in the background from the request handlers, so a slow push service never delays the answer. Tapping opens `/friends`
+- **Scheduler:** `.github/workflows/notify.yml` runs hourly and calls `POST /api/jobs/notify` with `NOTIFY_JOB_SECRET` (a GitHub secret and a Render env var). The API works out each user's local time from `profiles.time_zone` and decides what is due. Windows run a few hours (18–21 for nudges, 17–21 for the summary) so a delayed or skipped run still delivers; `last_nudge_day` / `last_summary_week` are claimed with a conditional update before sending, so repeated runs send once. No Render cron job
+- **Data:** nudges and the summary are computed from the published `ProfileSummary` (rolled forward with `summaryAsOf()` when it's from last week), never from workout history. The summary carries an optional `week` (volume, minutes, PRs = sets heavier than the previous best) that the friends list strips, so friends never see weights or times
+- **Nudges** (Wednesday and Saturday from 18:00 local): only when the goal is not yet met and still reachable (workouts left ≤ days left, today included), and either a streak is running or the workouts left are at least the days left. At most one a day, so at most two a week
+- **Friday summary** (from 17:00 local): leads with the week's workouts, then volume, time, PRs, the streak (only once this week's goal is met) and a new badge. **No shaming:** never a missed goal, a broken streak or a comparison with friends; a week without workouts gets a warm weekend message instead. Unit tests check the copy against a list of shaming words
+- **Expired subscriptions** (404/410 from the push service) are soft-deleted; subscribing again revives the row
+- **Config:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT` (defaults to `WEB_ORIGIN`) and `NOTIFY_JOB_SECRET` on Render. Without VAPID keys the API sends nothing and Settings says notifications aren't set up; without the secret the job endpoint answers 401 and the workflow skips
+- The rest timer still uses no push (see Core features)
 
 ## Import from Hevy
 

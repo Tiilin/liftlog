@@ -158,3 +158,26 @@ test("dark theme", async ({ page }) => {
   await settle(page);
   await shot(page, "workout-detail-dark");
 });
+
+test("notifications in Settings", async ({ page }) => {
+  // Service workers are blocked here, so stand in for an installed Home Screen app with push turned on.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+    Object.defineProperty(Notification, "permission", { get: () => "granted", configurable: true });
+    const sub = { endpoint: "https://web.push.apple.com/demo" };
+    Object.defineProperty(ServiceWorkerContainer.prototype, "ready", {
+      get: () => Promise.resolve({ pushManager: { getSubscription: async () => sub } }),
+      configurable: true,
+    });
+  });
+  await page.route("**/api/notifications/config", (r) => r.fulfill({ json: { publicKey: "BDemoKey" } }));
+  await page.route("**/api/notifications/settings", (r) =>
+    r.fulfill({ json: { friends: true, nudges: true, summary: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
+  );
+  await open(page, "/settings");
+  await page.getByRole("switch", { name: "Friday summary" }).waitFor();
+  await page.getByRole("heading", { name: "Notifications" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.evaluate(() => window.scrollBy(0, -16));
+  await settle(page);
+  await shot(page, "notifications");
+});

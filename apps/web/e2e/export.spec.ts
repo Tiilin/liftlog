@@ -1,5 +1,16 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { logSquatWorkout, signedIn } from "./helpers";
+
+/**
+ * Logging a workout unlocks achievements, and on a slow machine the celebration can appear after
+ * logSquatWorkout's short dismiss window, covering the Export button (issue #38). Close it
+ * whenever it blocks an action.
+ */
+const closeCelebrations = (page: Page) =>
+  page.addLocatorHandler(page.getByRole("dialog", { name: "Achievement unlocked" }), async (dialog) => {
+    await dialog.getByRole("button", { name: "Nice!" }).click();
+  });
 
 test("export on iPhone opens the share sheet with a CSV that re-imports cleanly", async ({ page }) => {
   // Stand-in for iOS's share sheet: keeps what was shared.
@@ -15,6 +26,7 @@ test("export on iPhone opens the share sheet with a CSV that re-imports cleanly"
     });
   });
   await page.clock.install({ time: new Date("2026-12-15T17:00:00Z") });
+  await closeCelebrations(page);
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"], ["105", "3"]]);
@@ -49,6 +61,7 @@ test("export downloads the CSV where files can't be shared", async ({ page }) =>
   await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false, configurable: true }));
   page.on("dialog", (d) => d.accept()); // "1 set is not completed…" when finishing
   await page.clock.install({ time: new Date("2026-12-15T17:00:00Z") });
+  await closeCelebrations(page);
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["80", "8"]]);

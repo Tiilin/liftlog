@@ -5,6 +5,7 @@ import { createApp } from "./app";
 import { createAuth } from "./auth";
 import { loadEnv } from "./env";
 import { createMailer } from "./mailer";
+import { createPush, createWebPushSender } from "./push";
 
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
@@ -27,6 +28,12 @@ const auth = createAuth(
   mailer,
 );
 
-serve({ fetch: createApp(db, auth, { access, mailer, appUrl: env.WEB_ORIGIN }).fetch, port: env.PORT }, (info) => {
+const vapid =
+  env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+    ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT ?? env.WEB_ORIGIN }
+    : null;
+const push = createPush(db, vapid && createWebPushSender(vapid), vapid?.publicKey);
+
+serve({ fetch: createApp(db, auth, { access, mailer, appUrl: env.WEB_ORIGIN, push, jobSecret: env.NOTIFY_JOB_SECRET }).fetch, port: env.PORT }, (info) => {
   console.log(`Liftlog API listening on :${info.port}`);
 });
