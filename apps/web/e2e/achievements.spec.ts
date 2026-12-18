@@ -24,7 +24,10 @@ test("finishing a first workout celebrates once; profile and achievements page s
   const party = page.getByRole("dialog", { name: "Achievement unlocked" });
   await expect(party).toContainText("First rep");
   await expect(party).toContainText("Small car"); // 1,000 kg
-  await party.getByRole("button", { name: "See all achievements" }).click();
+  // Tapping outside the card closes it too (and it stays closed).
+  await page.mouse.click(10, 10);
+  await expect(party).toHaveCount(0);
+  await page.goto("/achievements");
   await expect(party).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Achievements" })).toBeVisible();
   await expect(page.getByRole("listitem", { name: "First rep, unlocked" })).toContainText("Unlocked");

@@ -69,6 +69,28 @@ describe("sharing", () => {
     expect(api.calls.filter((c) => c.url === "/api/profile/summary")).toHaveLength(2);
   });
 
+  it("publishes run one at a time, so the last one sent uses the latest settings", async () => {
+    await logSquat([[100, 5]]);
+    const sent: { records?: unknown }[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let first = true;
+    const slow = async (_url: string, init?: RequestInit) => {
+      if (first) {
+        first = false;
+        await gate; // the first publish is slow on the network
+      }
+      sent.push(JSON.parse(String(init!.body)));
+      return new Response(null, { status: 204 });
+    };
+    const a = publishSummary(db, U, slow, new Date(t));
+    await db.meta.put({ key: "settings.shareRecords", value: "false" });
+    const b = publishSummary(db, U, slow, new Date(t));
+    release();
+    await Promise.all([a, b]);
+    expect("records" in sent.at(-1)!).toBe(false);
+  });
+
   it("first sync uploads a goal set on this device; later the account wins", async () => {
     await db.meta.put({ key: "settings.weeklyGoal", value: "4" });
     const api = fakeApi({ weeklyGoal: 2, shareProfile: true, shareRecords: true });

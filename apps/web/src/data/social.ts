@@ -148,8 +148,18 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
   return summary;
 }
 
+// One publish at a time, each reading settings fresh, so an older publish can't land last
+// with stale settings (e.g. records still included right after turning them off).
+let publishing: Promise<unknown> = Promise.resolve();
+
 /** Publish the summary if it changed since last time. Cheap no-op otherwise. */
-export async function publishSummary(db: LiftlogDB, userId: string, fetchFn: Fetch = defaultFetch, now = new Date()): Promise<boolean> {
+export function publishSummary(db: LiftlogDB, userId: string, fetchFn: Fetch = defaultFetch, now = new Date()): Promise<boolean> {
+  const run = publishing.catch(() => undefined).then(() => publishNow(db, userId, fetchFn, now));
+  publishing = run;
+  return run;
+}
+
+async function publishNow(db: LiftlogDB, userId: string, fetchFn: Fetch, now: Date): Promise<boolean> {
   const settings = await readSettings(db);
   const summary = await buildSummary(db, userId, settings, now);
   const body = JSON.stringify(summary);

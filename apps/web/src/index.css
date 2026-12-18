@@ -51,7 +51,10 @@ body {
   100% { transform: scale(1) rotate(0); }
 }
 @keyframes celebrate-in { from { transform: translateY(24px); opacity: 0; } }
-@keyframes celebrate-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes celebrate-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
 @keyframes celebrate-burst {
   0% { transform: rotate(calc(var(--i) * 25.7deg)) translateY(0) scale(1); opacity: 1; }
   100% { transform: rotate(calc(var(--i) * 25.7deg)) translateY(-150px) scale(0.3); opacity: 0; }
@@ -62,6 +65,7 @@ body {
   background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--color-accent) 22%, transparent) 0deg 10deg, transparent 10deg 30deg);
   border-radius: 9999px;
   mask-image: radial-gradient(circle, black 30%, transparent 70%);
+  transform: translate(-50%, -50%);
   animation: celebrate-spin 14s linear infinite;
 }
 .celebrate-spark {
