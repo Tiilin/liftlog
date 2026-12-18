@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import {
   deleteRoutine,
+  exercisesForVariant,
   getRoutineFull,
   lastVariant,
   listRoutines,
@@ -134,6 +135,47 @@ describe("routines", () => {
     await toggleWorkoutSuperset(db, wes[1]!.id, clock);
     expect((await listWorkoutExercises(db, w.id)).map((x) => x.supersetGroup)).toEqual([1, 1, null]);
     expect((await getRoutineFull(db, id))!.exercises.map((e) => e.re.notes)).toEqual(["Total weight, one dumbbell per hand", null, null]);
+  });
+
+  it("builds each session from 'both' exercises plus that variant's own (#6)", async () => {
+    const PRESS = "00000000-0000-5000-8000-000000000004";
+    const LUNGE = "00000000-0000-5000-8000-000000000005";
+    const d = draft();
+    d.exercises[0]!.variant = "heavy"; // squats on heavy days only
+    d.exercises.push(
+      { exerciseId: PRESS, notes: "", supersetGroup: 3, variant: "light", heavy: { sets: 1, reps: 1, weightKg: 1 }, light: { sets: 4, reps: 12, weightKg: 120 } },
+      { exerciseId: LUNGE, notes: "", supersetGroup: 3, variant: "light", heavy: { sets: 1, reps: 1, weightKg: 1 }, light: { sets: 2, reps: 10, weightKg: 20 } },
+    );
+    // Bench (both) is linked with the heavy-only squat: on light days that superset has one exercise left.
+    d.exercises[0]!.supersetGroup = 1;
+    d.exercises[1]!.supersetGroup = 1;
+    const id = await saveRoutine(db, U, d, clock);
+    const full = (await getRoutineFull(db, id))!;
+    expect(full.exercises.map((e) => e.re.variant)).toEqual(["heavy", null, "light", "light"]);
+    expect(toDraft(full).exercises.map((e) => e.variant)).toEqual(["heavy", null, "light", "light"]);
+    expect(exercisesForVariant(full, "heavy").map((e) => e.re.exerciseId)).toEqual([SQUAT, BENCH]);
+
+    const heavy = await startRoutineWorkout(db, U, id, "heavy", clock);
+    const hw = await listWorkoutExercises(db, heavy.id);
+    expect(hw.map((x) => [x.exerciseId, x.position, x.supersetGroup])).toEqual([[SQUAT, 0, 1], [BENCH, 1, 1]]);
+    await completeAll(heavy.id, 100, 5);
+
+    const light = await startRoutineWorkout(db, U, id, "light", clock);
+    const lw = await listWorkoutExercises(db, light.id);
+    expect(lw.map((x) => [x.exerciseId, x.position, x.supersetGroup])).toEqual([[BENCH, 0, null], [PRESS, 1, 1], [LUNGE, 2, 1]]);
+    // Light-only exercises get their light targets: 4 sets of leg press, prefilled from targets.
+    expect(await listSets(db, lw[1]!.id)).toHaveLength(4);
+    expect((await previousForWorkout(db, light, PRESS)).map((x) => [x.weightKg, x.reps])[0]).toEqual([120, 12]);
+  });
+
+  it("turning variants off makes every exercise 'both' and keeps light-only targets", async () => {
+    const d = draft();
+    d.exercises[1]!.variant = "light";
+    const id = await saveRoutine(db, U, { ...d, variantsEnabled: false }, clock);
+    const full = (await getRoutineFull(db, id))!;
+    expect(full.exercises.map((e) => e.re.variant)).toEqual([null, null]);
+    expect(full.exercises[1]!.targets.heavy?.targetReps).toBe(10);
+    expect(exercisesForVariant(full, "light")).toHaveLength(2);
   });
 
   it("treats rows saved before notes/supersets existed as empty", async () => {

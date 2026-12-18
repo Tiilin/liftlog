@@ -68,9 +68,9 @@ describe("sync", () => {
     const RE = "bbbbbbbb-0000-4000-8000-000000000002";
     const ts = { userId: "x", createdAt: "2026-12-17T10:00:00.000Z", updatedAt: "2026-12-17T10:00:00.000Z", deletedAt: null };
     const routine = { id: R, name: "Arms", notes: "Warm up", variantsEnabled: false, alternation: "weekly" as const, heavyWeekParity: "even" as const, ...ts };
-    await push(tim, { ...empty(), routines: [routine], routineExercises: [{ id: RE, routineId: R, exerciseId: SQUAT_ID, position: 0, restSeconds: 30, notes: "Elbows on bench", supersetGroup: 1, ...ts }] });
+    await push(tim, { ...empty(), routines: [routine], routineExercises: [{ id: RE, routineId: R, exerciseId: SQUAT_ID, position: 0, restSeconds: 30, notes: "Elbows on bench", supersetGroup: 1, variant: "light", ...ts }] });
     const got = (await pull(tim)).changes.routineExercises.find((r) => r.id === RE);
-    expect(got).toMatchObject({ notes: "Elbows on bench", supersetGroup: 1 });
+    expect(got).toMatchObject({ notes: "Elbows on bench", supersetGroup: 1, variant: "light" });
 
     // A client from before this feature omits the fields; the push is still valid.
     const old = { id: RE, routineId: R, exerciseId: SQUAT_ID, position: 0, restSeconds: 30, ...ts, updatedAt: "2026-12-17T11:00:00.000Z" };

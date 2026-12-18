@@ -1,6 +1,7 @@
 import { schema } from "@liftlog/db";
 import {
   ALTERNATIONS,
+  VARIANTS,
   metricsFor,
   suggestLightTargets,
   WEEK_PARITIES,
@@ -311,6 +312,7 @@ export async function listRoutines(db: AnyDb, userId: string) {
         ...(x.re.notes ? { notes: x.re.notes } : {}),
         ...(x.re.supersetGroup ? { supersetGroup: x.re.supersetGroup } : {}),
         ...(x.re.restSeconds != null ? { restSeconds: x.re.restSeconds } : {}),
+        ...(r.variantsEnabled && x.re.variant ? { onlyOn: x.re.variant } : {}),
         heavy: target(x.re.id, "heavy"),
         light: r.variantsEnabled ? target(x.re.id, "light") : null,
       })),
@@ -345,6 +347,11 @@ export const routineInput = z.object({
           .optional()
           .describe("Give consecutive exercises the same number to make them a superset (done back to back, rest after the last)"),
         restSeconds: z.number().int().min(0).max(600).nullable().optional().describe("Planned rest between sets"),
+        onlyOn: z
+          .enum(VARIANTS)
+          .nullable()
+          .optional()
+          .describe("With variants on: do this exercise only on heavy or only on light days (e.g. squats heavy, leg press light). Leave out for both"),
         heavy: targetInput.describe("Targets for heavy days (or the only targets when variants are off)"),
         light: targetInput.optional().describe("Light-day targets; suggested from heavy (≈75 % weight, more reps) if omitted"),
       }),
@@ -408,6 +415,7 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
         restSeconds: e.restSeconds ?? null,
         notes: e.notes?.trim() || null,
         supersetGroup: groups[position] ?? null,
+        variant: input.variantsEnabled ? (e.onlyOn ?? null) : null,
         createdAt: now,
         updatedAt: now,
         syncedAt: now,

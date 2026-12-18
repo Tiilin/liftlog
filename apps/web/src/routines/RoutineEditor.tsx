@@ -1,4 +1,4 @@
-import { isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, supersetPositions, toggleSupersetLink, type Alternation, type TrackingType, type WeekParity } from "@liftlog/shared";
+import { isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, supersetPositions, toggleSupersetLink, type Alternation, type TrackingType, type Variant, type WeekParity } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
@@ -31,6 +31,9 @@ export function RoutineEditor({ id, userId, fromWorkoutId = null }: { id: string
 function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) {
   const [draft, setDraft] = useState<RoutineDraft>(initial);
   const [picking, setPicking] = useState(false);
+  /** Preview one day's exercises; reordering and supersets are edited in "all". */
+  const [view, setView] = useState<"all" | Variant>("all");
+  const shown = draft.variantsEnabled ? view : "all";
   const names = useLiveQuery(() => db.exercises.bulkGet(draft.exercises.map((e) => e.exerciseId)), [draft.exercises]);
   const overrides = useTrackingOverrides(db, userId);
   const trackingAt = (i: number) => effectiveTracking(names?.[i], overrides);
@@ -160,8 +163,29 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
         )}
       </Card>
 
+      {draft.variantsEnabled && draft.exercises.length > 0 && (
+        <div role="radiogroup" aria-label="Show exercises for" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1 text-sm">
+          {(["all", "heavy", "light"] as const).map((v) => (
+            <button
+              key={v}
+              role="radio"
+              aria-checked={shown === v}
+              onClick={() => setView(v)}
+              className={`rounded-lg py-1.5 font-semibold ${shown === v ? (v === "heavy" ? "bg-orange-500 text-white" : v === "light" ? "bg-sky-500 text-white" : "bg-surface text-fg") : "text-muted"}`}
+            >
+              {v === "all" ? "All" : v === "heavy" ? "Heavy day" : "Light day"}
+            </button>
+          ))}
+        </div>
+      )}
+
       <ul className="flex flex-col" aria-label="Routine exercises">
         {draft.exercises.map((e, i) => {
+          const scope = draft.variantsEnabled ? (e.variant ?? null) : null;
+          if (shown !== "all" && scope !== null && scope !== shown) return null;
+          const showHeavy = scope !== "light" && shown !== "light";
+          const showLight = draft.variantsEnabled && scope !== "heavy" && shown !== "heavy";
+          const editLayout = shown === "all";
           const sp = positions[i]!;
           const linked = isLinkedToNext(draft.exercises.map((x) => x.supersetGroup), i);
           const name = names?.[i]?.name ?? "exercise";
@@ -174,24 +198,41 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
                 <ExerciseThumb path={names?.[i]?.imagePaths[0]} name={names?.[i]?.name} className="h-10 w-10" />
                 <span className="min-w-0 truncate font-semibold">{names?.[i]?.name ?? "…"}</span>
               </span>
-              <span className="flex shrink-0 gap-1">
+              {editLayout && <span className="flex shrink-0 gap-1">
                 <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↑</button>
                 <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === draft.exercises.length - 1} className="rounded-lg bg-surface-2 px-2.5 py-1 disabled:opacity-30">↓</button>
                 <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => remove(i)} className="rounded-lg bg-surface-2 px-2.5 py-1 text-danger">✕</button>
-              </span>
+              </span>}
             </div>
-            <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} tracking={trackingAt(i)} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />
             {draft.variantsEnabled && (
+              <label className="mb-1 flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted">Use on</span>
+                <select
+                  aria-label={`Use ${name} on`}
+                  value={scope ?? "both"}
+                  onChange={(ev) => setExercise(i, { variant: ev.target.value === "both" ? null : (ev.target.value as Variant) })}
+                  className={`rounded-lg bg-surface-2 px-2 py-1 ${scope === "heavy" ? "text-orange-400" : scope === "light" ? "text-sky-400" : ""}`}
+                >
+                  <option value="both">Heavy and light days</option>
+                  <option value="heavy">Heavy days only</option>
+                  <option value="light">Light days only</option>
+                </select>
+              </label>
+            )}
+            {showHeavy && <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} tracking={trackingAt(i)} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />}
+            {showLight && (
               <>
                 <TargetRow label="Light" tracking={trackingAt(i)} value={e.light} onChange={(light) => setExercise(i, { light, lightAuto: false })} />
-                <button onClick={() => setExercise(i, { light: suggestLightTargets(e.heavy), lightAuto: true })} className="mt-1 text-xs font-semibold text-accent">
-                  Suggest light from heavy
-                </button>
+                {scope === null && (
+                  <button onClick={() => setExercise(i, { light: suggestLightTargets(e.heavy), lightAuto: true })} className="mt-1 text-xs font-semibold text-accent">
+                    Suggest light from heavy
+                  </button>
+                )}
               </>
             )}
             <NoteField label={`${name} notes`} value={e.notes} onChange={(notes) => setExercise(i, { notes })} className="mt-2" />
             </div>
-            {i < draft.exercises.length - 1 && (
+            {editLayout && i < draft.exercises.length - 1 && (
               <button
                 onClick={() => toggleLink(i)}
                 aria-pressed={linked}
@@ -201,7 +242,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
                 {linked ? "⛓ Superset" : "+ Superset with next"}
               </button>
             )}
-            {i === draft.exercises.length - 1 && <div className="h-3" />}
+            {(!editLayout || i === draft.exercises.length - 1) && <div className="h-3" />}
           </li>
           );
         })}
