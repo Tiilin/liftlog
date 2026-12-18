@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { logSquatWorkout, signedIn } from "./helpers";
+import { logSquatWorkout, seenAchievementIds, signedIn } from "./helpers";
 
 test("finishing a first workout celebrates once; profile and achievements page show progress", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
@@ -27,6 +27,8 @@ test("finishing a first workout celebrates once; profile and achievements page s
   // Tapping outside the card closes it too (and it stays closed).
   await page.mouse.click(10, 10);
   await expect(party).toHaveCount(0);
+  // Dismissing saves "seen" in the background; a full page load could cut that write off (#21).
+  await expect.poll(() => seenAchievementIds(page)).toContain("workouts-1");
   await page.goto("/achievements");
   await expect(party).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Achievements" })).toBeVisible();
