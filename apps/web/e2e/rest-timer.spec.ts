@@ -15,7 +15,7 @@ test("rest timer starts on a completed set, adjusts, ends and is configurable", 
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  await expect(page.getByText("Rest 30", { exact: true })).toBeVisible();
+  await expect(page.getByText("Rest: 0:30", { exact: true })).toBeVisible();
 
   const sets = page.getByRole("table", { name: "Barbell Squat sets" });
   await sets.getByLabel("Weight in kg").first().fill("100");
@@ -33,9 +33,10 @@ test("rest timer starts on a completed set, adjusts, ends and is configurable", 
   await page.clock.fastForward(5_000);
   await expect(timer).toHaveCount(0);
 
-  // Turn rest off for this exercise; completing a set starts no timer.
-  await page.getByLabel("Barbell Squat options").selectOption("rest:0");
-  await expect(page.getByText("Rest timer off", { exact: true })).toBeVisible();
+  // Turn rest off from the chip on the exercise; completing a set starts no timer.
+  await expect(page.getByLabel("Barbell Squat options").locator("option", { hasText: /Rest/ })).toHaveCount(0);
+  await page.getByLabel("Barbell Squat rest timer").selectOption("0");
+  await expect(page.getByText("Rest: Off", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "+ Add set" }).click();
   await sets.getByLabel("Reps").nth(1).fill("5");
   await page.getByRole("button", { name: "Complete set 2" }).click();
@@ -64,4 +65,43 @@ test("rest timer survives a reload and shows across tabs", async ({ page }) => {
   await expect(timer).toBeVisible();
   await timer.getByRole("button", { name: "Skip" }).click();
   await expect(timer).toHaveCount(0);
+});
+
+test("a routine sets rest and log type per exercise, and the workout uses them", async ({ page }) => {
+  await page.clock.install();
+  await signedIn(page);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "+ New routine" }).click();
+  await page.getByPlaceholder("e.g. Legs").fill("Core");
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+
+  await expect(page.getByText("Rest: Default", { exact: true })).toBeVisible();
+  await page.getByLabel("Barbell Squat rest timer").selectOption("45");
+  await expect(page.getByText("Rest: 0:45", { exact: true })).toBeVisible();
+  // Log as reps: the target row changes to sets × reps (no weight).
+  await page.getByLabel("Barbell Squat log as").selectOption("reps_only");
+  await expect(page.getByLabel("Target weight in kg")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save" }).click();
+
+  // The editor keeps both after saving.
+  await page.getByRole("button", { name: "Core" }).click();
+  const start = page.getByRole("dialog", { name: "Start Core" });
+  await start.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByText("Rest: 0:45", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Barbell Squat log as")).toHaveValue("reps_only");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: "Core" }).click();
+  await start.getByRole("button", { name: "Start workout" }).click();
+  const squat = page.getByRole("region", { name: "Barbell Squat" });
+  await expect(squat.getByText("Rest: 0:45", { exact: true })).toBeVisible();
+  const sets = page.getByRole("table", { name: "Barbell Squat sets" });
+  await expect(sets.getByLabel("Weight in kg")).toHaveCount(0);
+  await sets.getByLabel("Reps").first().fill("10");
+  await squat.getByRole("button", { name: "Complete set 1" }).click();
+  await expect(page.getByRole("timer", { name: "Rest timer" })).toContainText("0:45");
 });

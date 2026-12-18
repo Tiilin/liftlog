@@ -18,6 +18,10 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await page.getByRole("button", { name: "Add 2 exercises" }).click();
   await page.getByLabel("Target sets").first().fill("2");
   await page.getByLabel("Target sets").last().fill("2");
+  // The note field opens from the Note chip.
+  await expect(page.getByLabel("Dumbbell Bench Press notes")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add Dumbbell Bench Press note" }).click();
+  await expect(page.getByLabel("Dumbbell Bench Press notes")).toBeFocused();
   await page.getByLabel("Dumbbell Bench Press notes").fill("Total weight, one per hand");
   await page.getByRole("button", { name: "Superset Dumbbell Bench Press with next" }).click();
   await expect(page.getByText("Superset A")).toBeVisible();
@@ -50,7 +54,9 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await expect(page.getByRole("timer")).toBeVisible();
   await page.getByRole("timer").getByRole("button", { name: "Skip" }).click();
 
-  // Notes can be edited during the workout.
+  // Notes can be added during the workout.
+  await expect(bench.getByRole("button", { name: "Add Dumbbell Bench Press note" })).toHaveCount(0);
+  await squat.getByRole("button", { name: "Add Barbell Squat note" }).click();
   await squat.getByLabel("Barbell Squat notes").fill("Belt on");
   await squat.getByLabel("Barbell Squat notes").blur();
   await expect(squat.getByLabel("Barbell Squat notes")).toHaveValue("Belt on");

@@ -1,15 +1,14 @@
 import { TRACKING_TYPES, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
-import { getRestSeconds, REST_CHOICES, setRestSeconds } from "../data/rest";
+import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
 import { useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
 import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
-import { NoteField } from "../ui";
 import { ExerciseThumb } from "../library/ExerciseImage";
-import { formatDuration } from "./format";
+import { ExerciseControls, RestChip } from "./ExerciseControls";
 import { navigate } from "../router";
 import { gridCols, SetRow } from "./SetRow";
 
@@ -32,7 +31,7 @@ export function ExerciseBlock({
     const w = await db.workouts.get(we.workoutId);
     return w ? previousForWorkout(db, w, we.exerciseId) : [];
   }, [we.id]);
-  const rest = useLiveQuery(() => getRestSeconds(db, we.exerciseId), [we.exerciseId]);
+  const rest = useLiveQuery(() => getWorkoutRest(db, we), [we.id, we.workoutId, we.exerciseId]);
   const overrides = useTrackingOverrides(db, we.userId);
   const tracking = effectiveTracking(exercise, overrides);
   const rewardsOn = useRewards();
@@ -77,7 +76,6 @@ export function ExerciseBlock({
               const v = e.target.value;
               if (v === "remove") void removeExercise(db, we.id);
               else if (v === "superset") void toggleWorkoutSuperset(db, we.id);
-              else if (v.startsWith("rest:")) void setRestSeconds(db, we.exerciseId, Number(v.slice(5)));
               else if (v.startsWith("track:")) {
                 const t = v.slice(6) as TrackingType;
                 void setTracking(db, we.userId, we.exerciseId, t === exercise?.trackingType ? null : t);
@@ -86,13 +84,6 @@ export function ExerciseBlock({
             className="absolute inset-0 opacity-0"
           >
             <option value="" disabled>Options</option>
-            <optgroup label="Rest timer">
-              {REST_CHOICES.map((sec) => (
-                <option key={sec} value={`rest:${sec}`}>
-                  {sec === 0 ? "Rest timer off" : `Rest ${formatDuration(sec)}`}{sec === rest ? " ✓" : ""}
-                </option>
-              ))}
-            </optgroup>
             <optgroup label="Log as">
               {TRACKING_TYPES.map((t) => (
                 <option key={t} value={`track:${t}`}>
@@ -106,10 +97,10 @@ export function ExerciseBlock({
           </select>
         </label>
       </header>
-      <NoteField label={`${exercise?.name ?? "Exercise"} notes`} value={we.notes ?? ""} onCommit={(v) => void updateExerciseNotes(db, we.id, v)} className="-mt-1 mb-1" />
-      <p className="mb-2 text-xs text-muted">
-        {superset?.group && !superset.last ? "Rest after the last exercise in the superset" : rest === 0 ? "Rest timer off" : rest ? `Rest ${formatDuration(rest)}` : ""}
-      </p>
+      <ExerciseControls name={exercise?.name ?? "Exercise"} notes={we.notes ?? ""} onNotesCommit={(v) => void updateExerciseNotes(db, we.id, v)} className="mb-2">
+        <RestChip name={exercise?.name ?? "Exercise"} seconds={rest} onChange={(sec) => void setWorkoutRest(db, we, sec ?? 0)} />
+      </ExerciseControls>
+      {superset?.group && !superset.last && <p className="mb-2 text-xs text-muted">Rest after the last exercise in the superset</p>}
 
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">
         <div role="row" className="grid gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>

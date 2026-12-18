@@ -4,10 +4,11 @@ import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { deleteRoutine, draftFromWorkout, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
 import { requestSync } from "../data/sync";
-import { defaultTarget, effectiveTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
+import { defaultTarget, effectiveTracking, setTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
 import { Button, Card, NoteField } from "../ui";
+import { ExerciseControls, LogAsChip, RestChip } from "../workout/ExerciseControls";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { formatClock, formatKg, parseDecimal, parseDuration, parseInteger } from "../workout/format";
@@ -36,7 +37,20 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
   const shown = draft.variantsEnabled ? view : "all";
   const names = useLiveQuery(() => db.exercises.bulkGet(draft.exercises.map((e) => e.exerciseId)), [draft.exercises]);
   const overrides = useTrackingOverrides(db, userId);
-  const trackingAt = (i: number) => effectiveTracking(names?.[i], overrides);
+  /** "Log as" changes made here; saved (per exercise, for every routine and workout) with the routine. */
+  const [logAs, setLogAs] = useState<Map<string, TrackingType>>(new Map());
+  const trackingAt = (i: number) => logAs.get(draft.exercises[i]!.exerciseId) ?? effectiveTracking(names?.[i], overrides);
+  const changeLogAs = (i: number, t: TrackingType) => {
+    if (t === trackingAt(i)) return;
+    const exerciseId = draft.exercises[i]!.exerciseId;
+    setLogAs((m) => new Map(m).set(exerciseId, t));
+    // Targets for the old type don't fit the new one: start from that type's defaults.
+    const heavy = defaultTarget(t);
+    setDraft((d) => ({
+      ...d,
+      exercises: d.exercises.map((e) => (e.exerciseId === exerciseId ? { ...e, heavy, light: suggestLightTargets(heavy), lightAuto: true } : e)),
+    }));
+  };
   const back = () => (history.length > 1 ? history.back() : navigate("/", { replace: true }));
 
   const set = (patch: Partial<RoutineDraft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -80,6 +94,12 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
 
   async function save() {
     await saveRoutine(db, userId, { ...draft, name: draft.name.trim() || "My routine" });
+    const own = await trackingOverrides(db, userId);
+    for (const [exerciseId, t] of logAs) {
+      const exercise = await db.exercises.get(exerciseId);
+      if (!exercise || t === effectiveTracking(exercise, own)) continue;
+      await setTracking(db, userId, exerciseId, t === exercise.trackingType ? null : t);
+    }
     requestSync();
     back();
   }
@@ -204,6 +224,10 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
                 <button aria-label={`Remove ${names?.[i]?.name ?? "exercise"}`} onClick={() => remove(i)} className="rounded-lg bg-surface-2 px-2.5 py-1 text-danger">✕</button>
               </span>}
             </div>
+            <ExerciseControls name={name} notes={e.notes} onNotesChange={(notes) => setExercise(i, { notes })} className="mb-2">
+              <RestChip name={name} seconds={e.restSeconds ?? null} defaultLabel="Default" onChange={(restSeconds) => setExercise(i, { restSeconds })} />
+              <LogAsChip name={name} value={trackingAt(i)} onChange={(t) => changeLogAs(i, t)} />
+            </ExerciseControls>
             {draft.variantsEnabled && (
               <label className="mb-1 flex items-center justify-between gap-3 text-sm">
                 <span className="text-muted">Use on</span>
@@ -230,7 +254,6 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
                 )}
               </>
             )}
-            <NoteField label={`${name} notes`} value={e.notes} onChange={(notes) => setExercise(i, { notes })} className="mt-2" />
             </div>
             {editLayout && i < draft.exercises.length - 1 && (
               <button

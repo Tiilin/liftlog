@@ -68,7 +68,7 @@ export function SetRow(props: {
   async function completeAndRest() {
     justCompleted.current = true;
     await toggleSetComplete(db, set, previous);
-    if (props.restAfter !== false) await startRest(db, props.workoutId, props.exerciseId);
+    if (props.restAfter !== false) await startRest(db, { id: set.workoutExerciseId, workoutId: props.workoutId, exerciseId: props.exerciseId });
   }
   async function finishTimer(ranOut: boolean) {
     const seconds = await finishSetTimer(db, set.id);

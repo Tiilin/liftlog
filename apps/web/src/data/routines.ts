@@ -43,6 +43,8 @@ export interface RoutineDraft {
     supersetGroup: number | null;
     /** Variant scope: null/undefined = both heavy and light days, otherwise only that variant. */
     variant?: Variant | null;
+    /** Rest between sets; null = the exercise's own rest (or the default). Undefined keeps the saved value. */
+    restSeconds?: number | null;
     heavy: TargetDraft;
     light: TargetDraft;
     lightAuto?: boolean;
@@ -108,6 +110,7 @@ export function toDraft(full: RoutineFull): RoutineDraft {
       notes: e.re.notes ?? "",
       supersetGroup: e.re.supersetGroup ?? null,
       variant: e.re.variant ?? null,
+      restSeconds: e.re.restSeconds ?? null,
       heavy: t(e.targets.heavy),
       light: t(e.targets.light),
     })),
@@ -150,7 +153,7 @@ export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineD
         routineId,
         exerciseId: e.exerciseId,
         position,
-        restSeconds: prev?.restSeconds ?? null,
+        restSeconds: e.restSeconds !== undefined ? e.restSeconds : (prev?.restSeconds ?? null),
         notes: text(e.notes),
         supersetGroup: groups[position] ?? null,
         variant: scope,
