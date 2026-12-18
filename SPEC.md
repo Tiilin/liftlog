@@ -112,6 +112,11 @@ All user-owned tables have `user_id` from day one, including child tables (routi
    - **Save as routine:** see [below](#save-workout-as-routine)
 6. **Offline sync** – Dexie ↔ API sync per design above
 7. **Profile, statistics and calendar**, **achievements**, **friends**, **Hevy import** and **appearance** – see the sections below
+8. **Rewards while logging** – derived on the device from local sets, nothing stored or fetched
+   - **Beat last time:** a completed set that beats its `previous` set (same one used for the placeholder, so light days compare with the last light session) gets a chip like "↑ +2.5 kg". `weight_reps`: more weight at ≥ reps, or more reps at ≥ weight; `reps_only`: more reps; `duration`: longer; `distance_duration`: longer distance, or the same distance faster. Never for warm-ups, without a previous, or when a value only went down
+   - **Live PR:** a completed set that beats the all-time best (finished workouts, all variants) on a per-set history metric (est. 1RM, heaviest, best set; most reps; longest) and every set completed before it in this workout gets a "New PR" badge instead. No PR for an exercise without history
+   - A short Web Audio sound plays when the user completes the set; the finished-workout summary ("4 sets beat last time · 1 new PR") stays on the Workout tab until dismissed (kept in local `meta`, not synced)
+   - A single *Rewards* switch in Settings (on by default) turns chips, badges, sounds and the summary off
 
 The tab bar has four tabs: Workout (`/`), Exercises, Friends, Profile. Statistics, Calendar, Achievements, History, Import and Settings are pages under Profile (`apps/web/src/TabBar.tsx`, routing in `apps/web/src/App.tsx`).
 

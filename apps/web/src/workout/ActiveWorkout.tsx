@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
 import { requestSync } from "../data/sync";
-import { useShowRpe } from "../data/settings";
+import { saveFinishSummary, workoutRewards } from "../data/rewards";
+import { useRewards, useShowRpe } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
@@ -16,6 +17,7 @@ import { useWakeLock } from "./useWakeLock";
 export function ActiveWorkout({ workout }: { workout: Workout }) {
   useWakeLock();
   const showRpe = useShowRpe();
+  const rewardsOn = useRewards();
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
   const [picking, setPicking] = useState(false);
@@ -31,7 +33,10 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
     const incomplete = await countIncompleteSets(db, workout.id);
     if (incomplete > 0 && !confirm(`${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed. Finish anyway?`)) return;
     await clearTimer(db);
+    // Rewards are judged against history, so compute them before this workout joins it.
+    const rewards = rewardsOn ? await workoutRewards(db, workout) : null;
     const saved = await finishWorkout(db, workout.id);
+    if (saved && rewards) await saveFinishSummary(db, workout.id, rewards);
     requestSync();
     if (!saved) alert("Nothing was logged, so the workout was discarded.");
   }

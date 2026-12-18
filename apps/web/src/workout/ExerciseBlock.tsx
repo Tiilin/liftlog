@@ -2,7 +2,9 @@ import { TRACKING_TYPES, type SupersetPosition, type TrackingType, type WorkoutE
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { getRestSeconds, REST_CHOICES, setRestSeconds } from "../data/rest";
+import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
+import { useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
 import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
 import { NoteField } from "../ui";
@@ -32,9 +34,15 @@ export function ExerciseBlock({
   }, [we.id]);
   const rest = useLiveQuery(() => getRestSeconds(db, we.exerciseId), [we.exerciseId]);
   const overrides = useTrackingOverrides(db, we.userId);
-  if (!sets) return null;
-
   const tracking = effectiveTracking(exercise, overrides);
+  const rewardsOn = useRewards();
+  // All-time bests from finished workouts only (local Dexie, no network); the active workout isn't finished.
+  const bests = useLiveQuery(
+    () => (rewardsOn && exercise ? exerciseBests(db, we.userId, we.exerciseId, tracking) : undefined),
+    [rewardsOn, !!exercise, we.userId, we.exerciseId, tracking],
+  );
+  if (!sets) return null;
+  const rewards = rewardsOn && bests && previous ? rewardsFor(sets, previous, tracking, bests) : undefined;
   const heads = [
     tracking === "weight_reps" && "kg",
     tracking === "distance_duration" && "km",
@@ -111,7 +119,7 @@ export function ExerciseBlock({
           <span className="text-right">✓</span>
         </div>
         {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={exercise?.equipment === "barbell"} />
+          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} />
         ))}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">

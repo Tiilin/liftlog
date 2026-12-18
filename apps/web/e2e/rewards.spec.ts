@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+import { dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+
+test("beat last time chip, live PR badge and the finish summary", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"], ["90", "5"]]);
+
+  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  const table = page.getByRole("table", { name: "Barbell Squat sets" });
+
+  // Repeating last time earns nothing.
+  await page.getByRole("button", { name: "Complete set 1" }).click();
+  await expect(page.getByRole("button", { name: "Undo set 1" })).toBeVisible();
+  await expect(table.getByRole("status")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo set 1" }).click();
+
+  // Set 2: more weight than last time, below the all-time best → "beat last time".
+  await table.getByLabel("Weight in kg").nth(1).fill("92,5");
+  await table.getByLabel("Reps").nth(1).fill("5");
+  await page.getByRole("button", { name: "Complete set 2" }).click();
+  await expect(table.getByRole("status", { name: "Set 2 beat last time: +2.5 kg" })).toBeVisible();
+
+  // Un-completing removes the chip.
+  await page.getByRole("button", { name: "Undo set 2" }).click();
+  await expect(table.getByRole("status")).toHaveCount(0);
+  await page.getByRole("button", { name: "Complete set 2" }).click();
+
+  // Set 1: heavier than ever → PR badge instead of the smaller chip.
+  await table.getByLabel("Weight in kg").first().fill("105");
+  await table.getByLabel("Reps").first().fill("5");
+  await page.getByRole("button", { name: "Complete set 1" }).click();
+  await expect(table.getByRole("status", { name: /Set 1 new personal record: .*Heaviest/ })).toBeVisible();
+  await expect(table.getByRole("status", { name: /Set 1 beat last time/ })).toHaveCount(0);
+
+  const timer = page.getByRole("timer", { name: "Rest timer" });
+  if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
+  await page.getByRole("button", { name: "Finish" }).click();
+  await dismissCelebration(page);
+  const summary = page.getByRole("status", { name: "Workout rewards" });
+  await expect(summary).toHaveText("1 set beat last time · 1 new PR");
+  await expect(page.getByText("· +2.5 kg")).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss rewards summary" }).click();
+  await expect(summary).toHaveCount(0);
+});
+
+test("the Rewards setting turns chips and badges off", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await signedIn(page);
+  await page.goto("/settings");
+  const toggle = page.getByRole("switch", { name: /Rewards/ });
+  await expect(toggle).toBeChecked(); // on by default
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"]]);
+
+  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  const table = page.getByRole("table", { name: "Barbell Squat sets" });
+  await table.getByLabel("Weight in kg").first().fill("110");
+  await page.getByRole("button", { name: "Complete set 1" }).click();
+  await expect(page.getByRole("button", { name: "Undo set 1" })).toBeVisible();
+  await expect(table.getByRole("status")).toHaveCount(0);
+});
