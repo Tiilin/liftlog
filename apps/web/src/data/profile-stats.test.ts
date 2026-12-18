@@ -7,6 +7,7 @@ const fact = (iso: string, durationMin = 60, volumeKg = 1000, reps = 50, muscleS
   volumeKg,
   reps,
   muscleSets,
+  bestKgByExercise: {},
 });
 
 const now = new Date(2026, 11, 18, 12); // Friday 18 Dec 2026
@@ -29,6 +30,15 @@ describe("profile stats", () => {
     expect(weekStreak(weeks, now)).toBe(3);
     expect(weekStreak([...weeks, fact(new Date(2026, 11, 16).toISOString())], now)).toBe(4);
     expect(weekStreak([fact(new Date(2026, 10, 1).toISOString())], now)).toBe(0);
+  });
+
+  it("counts only weeks that met the weekly goal", () => {
+    const d = (m: number, day: number) => fact(new Date(2026, m, day, 18).toISOString());
+    // Two in the week of 30 Nov, two in the week of 7 Dec, one so far this week.
+    const facts = [d(11, 1), d(11, 3), d(11, 8), d(11, 10), d(11, 15)];
+    expect(weekStreak(facts, now, 2)).toBe(2); // this week not met yet, but doesn't break it
+    expect(weekStreak([...facts, d(11, 17)], now, 2)).toBe(3);
+    expect(weekStreak(facts, now, 3)).toBe(0);
   });
 
   it("sums muscles in a period and groups by day", () => {

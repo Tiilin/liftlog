@@ -91,4 +91,14 @@ export async function logSquatWorkout(page: Page, sets: [string, string][]) {
   if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
   await page.getByRole("button", { name: "Finish" }).click();
   await page.getByRole("button", { name: "Start empty workout" }).waitFor();
+  await dismissCelebration(page);
+}
+
+/** Finishing a workout may unlock achievements; close the overlay so the test can carry on. */
+export async function dismissCelebration(page: Page) {
+  await page
+    .getByRole("dialog", { name: "Achievement unlocked" })
+    .getByRole("button", { name: "Nice!" })
+    .click({ timeout: 2500 })
+    .catch(() => {});
 }

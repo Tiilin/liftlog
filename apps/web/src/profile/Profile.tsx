@@ -2,7 +2,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { authClient } from "../auth-client";
 import { db } from "../data/db";
+import { AchievementsStrip } from "../achievements/AchievementsStrip";
+import { computeAchievements } from "../data/achievements";
 import { weekStreak, weeklyBuckets, workoutFacts } from "../data/profile-stats";
+import { useWeeklyGoal } from "../data/settings";
 import { recentWorkouts } from "../data/workouts";
 import { WorkoutCard } from "../history/WorkoutCard";
 import { CalendarIcon, ChartIcon, ClockIcon, GearIcon, ListIcon, PencilIcon } from "../icons";
@@ -28,8 +31,10 @@ export function Profile({ userId, email, name }: { userId: string; email: string
 
   const now = new Date();
   const buckets = weeklyBuckets(facts ?? [], now, 12);
+  const goal = useWeeklyGoal();
   const thisWeek = buckets[buckets.length - 1]?.workouts ?? 0;
-  const streak = weekStreak(facts ?? [], now);
+  const streak = weekStreak(facts ?? [], now, goal);
+  const achievements = facts && computeAchievements(facts, goal);
 
   async function editName() {
     const next = prompt("Your name", name ?? "");
@@ -61,7 +66,7 @@ export function Profile({ userId, email, name }: { userId: string; email: string
         <dl className="grid flex-1 grid-cols-3 gap-2">
           {[
             ["Workouts", facts?.length ?? 0],
-            ["This week", thisWeek],
+            ["This week", `${thisWeek}/${goal}`],
             ["Week streak", streak],
           ].map(([label, value]) => (
             <div key={label}>
@@ -71,6 +76,8 @@ export function Profile({ userId, email, name }: { userId: string; email: string
           ))}
         </dl>
       </section>
+
+      {facts && <WeeklyGoal done={thisWeek} goal={goal} streak={streak} />}
 
       <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">
         {facts && <WeeklyChart key={metric} buckets={buckets} metric={metric} />}
@@ -106,6 +113,8 @@ export function Profile({ userId, email, name }: { userId: string; email: string
         </div>
       </section>
 
+      {achievements && <AchievementsStrip all={achievements} />}
+
       <section aria-label="Workouts" className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold">Workouts</h2>
@@ -122,5 +131,26 @@ export function Profile({ userId, email, name }: { userId: string; email: string
         {recent?.map((s) => <WorkoutCard key={s.workout.id} summary={s} />)}
       </section>
     </main>
+  );
+}
+
+/** This week's goal as dots, with a nudge that names what's at stake. */
+function WeeklyGoal({ done, goal, streak }: { done: number; goal: number; streak: number }) {
+  const left = Math.max(0, goal - done);
+  const message =
+    left === 0
+      ? `Weekly goal reached${streak > 1 ? ` – ${streak} weeks in a row` : ""}! 🎉`
+      : streak > 0
+        ? `${left} more ${left === 1 ? "workout" : "workouts"} this week to make it ${streak + 1} weeks in a row 🔥`
+        : `${left} more ${left === 1 ? "workout" : "workouts"} this week to start a streak`;
+  return (
+    <section aria-label="Weekly goal" className="flex items-center gap-4 rounded-2xl bg-surface p-4">
+      <div className="flex shrink-0 gap-1.5" aria-hidden="true">
+        {Array.from({ length: goal }, (_, i) => (
+          <span key={i} className={`h-3.5 w-3.5 rounded-full ${i < done ? "bg-accent" : "bg-surface-2 ring-1 ring-border"}`} />
+        ))}
+      </div>
+      <p className="text-sm">{message}</p>
+    </section>
   );
 }

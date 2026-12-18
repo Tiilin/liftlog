@@ -16,7 +16,7 @@ export function WorkoutCard({ summary: { workout, exerciseCount, setCount, volum
       {routine && <span className="block text-sm">{routine.name}</span>}
       <span className="mt-1 block text-sm text-muted">
         {formatWorkoutDuration(Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt))} · {exerciseCount}{" "}
-        {exerciseCount === 1 ? "exercise" : "exercises"} · {setCount} sets
+        {exerciseCount === 1 ? "exercise" : "exercises"} · {setCount} {setCount === 1 ? "set" : "sets"}
         {volumeKg > 0 && ` · ${Math.round(volumeKg).toLocaleString()} kg`}
       </span>
     </button>

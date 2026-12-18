@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { dismissCelebration, signedIn } from "./helpers";
 
 async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   await page.getByRole("button", { name: "+ New routine" }).click();
@@ -38,6 +38,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   for (let i = 1; i <= 5; i++) await page.getByRole("button", { name: `Complete set ${i}` }).click();
   await page.getByRole("timer").getByRole("button", { name: "Skip" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
+  await dismissCelebration(page);
 
   // Next: light suggested; previous shows light targets, not the heavy session.
   await page.getByRole("button", { name: "Legs, suggested light" }).click();
@@ -49,6 +50,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await page.getByRole("button", { name: "Complete set 1" }).click();
   await page.getByRole("timer").getByRole("button", { name: "Skip" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
+  await dismissCelebration(page);
 
   // Heavy again: previous is the last heavy session. One tap switches to light.
   await page.getByRole("button", { name: "Legs, suggested heavy" }).click();

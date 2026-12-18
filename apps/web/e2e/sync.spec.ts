@@ -21,6 +21,8 @@ test("a workout logged on one device appears on another after sync", async ({ br
   await signedIn(laptop, server);
   await laptop.goto("/history");
   await expect(laptop.getByRole("main")).toContainText("1 exercise · 2 sets · 815 kg");
+  // Old history arriving by sync is not celebrated on the new device.
+  await expect(laptop.getByRole("dialog", { name: "Achievement unlocked" })).toHaveCount(0);
   await laptop.getByRole("main").getByRole("button", { name: /1 exercise/ }).click();
   await expect(laptop.getByText("105 kg × 3")).toBeVisible();
 });

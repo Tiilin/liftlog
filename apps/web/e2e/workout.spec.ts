@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { dismissCelebration, signedIn } from "./helpers";
 
 const squatSets = (page: Page) => page.getByRole("table", { name: "Barbell Squat sets" });
 
@@ -29,6 +29,7 @@ test("log a workout, then see previous values next time", async ({ page }) => {
   // An extra, unfinished set is dropped on finish.
   await page.getByRole("button", { name: "+ Add set" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
+  await dismissCelebration(page);
 
   await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
   await expect(page.getByLabel("Recent workouts")).toContainText("1 exercise · 2 sets · 808 kg");

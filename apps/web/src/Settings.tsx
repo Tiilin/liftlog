@@ -4,7 +4,7 @@ import { ConnectedApps } from "./ConnectedApps";
 import { InviteFriends } from "./InviteFriends";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
-import { setShowRpe, useShowRpe } from "./data/settings";
+import { setShowRpe, setWeeklyGoal, useShowRpe, useWeeklyGoal } from "./data/settings";
 import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -19,6 +19,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const showRpe = useShowRpe();
   const [theme, setTheme] = useThemeChoice();
+  const weeklyGoal = useWeeklyGoal();
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
   const sync = useLiveQuery(async () => ({ ...(await getSyncStatus(db)), pending: await pendingCount(db, userId) }), [userId]);
   const [syncing, setSyncing] = useState(false);
@@ -107,6 +108,22 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
         >
           {syncing ? "Syncing…" : "Sync now"}
         </button>
+      </Card>
+      <Card className="flex items-center justify-between gap-4">
+        <label htmlFor="weekly-goal" className="flex flex-col">
+          <span className="font-semibold">Weekly goal</span>
+          <span className="text-sm text-muted">Workouts per week that keep your week streak going.</span>
+        </label>
+        <select
+          id="weekly-goal"
+          value={weeklyGoal}
+          onChange={(e) => setWeeklyGoal(Number(e.target.value))}
+          className="rounded-lg bg-surface-2 px-3 py-2 text-base"
+        >
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+            <option key={n} value={n}>{n} / week</option>
+          ))}
+        </select>
       </Card>
       <Card className="flex flex-col gap-3">
         <span id="appearance" className="font-semibold">Appearance</span>

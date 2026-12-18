@@ -11,6 +11,8 @@ import { Library } from "./library/Library";
 import { Login } from "./Login";
 import { OAuthConsent } from "./oauth/OAuthConsent";
 import { OAuthLogin } from "./oauth/OAuthLogin";
+import { AchievementsPage } from "./achievements/AchievementsPage";
+import { Celebration } from "./achievements/Celebration";
 import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
@@ -94,6 +96,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Settings email={email} userId={userId} />
       ) : path.startsWith("/statistics") ? (
         <Statistics userId={userId} />
+      ) : path.startsWith("/achievements") ? (
+        <AchievementsPage userId={userId} />
       ) : path.startsWith("/calendar") ? (
         <CalendarPage userId={userId} />
       ) : path.startsWith("/profile") ? (
@@ -102,6 +106,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Workout userId={userId} />
       )}
       <RestTimerBar />
+      <Celebration userId={userId} />
       <TabBar path={path} />
     </>
   );

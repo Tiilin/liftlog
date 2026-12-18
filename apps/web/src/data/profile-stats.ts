@@ -11,6 +11,8 @@ export interface WorkoutFacts {
   reps: number;
   /** Working (non warm-up) sets per primary muscle. */
   muscleSets: Record<string, number>;
+  /** Heaviest completed working set per exercise (kg, at least one rep). */
+  bestKgByExercise: Record<string, number>;
 }
 
 const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
@@ -25,16 +27,20 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     let volumeKg = 0;
     let reps = 0;
     const muscleSets: Record<string, number> = {};
+    const bestKgByExercise: Record<string, number> = {};
     for (const we of await listWorkoutExercises(db, workout.id)) {
       const ex = await db.exercises.get(we.exerciseId);
       for (const s of (await listSets(db, we.id)).filter(working)) {
         if (s.weightKg != null && s.reps != null) volumeKg += s.weightKg * s.reps;
+        if (s.weightKg != null && s.weightKg > 0 && (s.reps ?? 0) >= 1) {
+          bestKgByExercise[we.exerciseId] = Math.max(bestKgByExercise[we.exerciseId] ?? 0, s.weightKg);
+        }
         reps += s.reps ?? 0;
         for (const m of ex?.primaryMuscles ?? []) muscleSets[m] = (muscleSets[m] ?? 0) + 1;
       }
     }
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, bestKgByExercise });
   }
   return out;
 }
@@ -74,13 +80,27 @@ export function weeklyBuckets(facts: WorkoutFacts[], now: Date, weeks = 12): Wee
   return buckets;
 }
 
-/** Consecutive weeks with at least one workout, counting back from this week (or last week if none yet this week). */
-export function weekStreak(facts: WorkoutFacts[], now: Date): number {
-  const weeks = new Set(facts.map((f) => weekStart(new Date(f.workout.startedAt)).getTime()));
+/** Workouts per week, keyed by the week's Monday (local, ms). */
+export function workoutsPerWeek(facts: WorkoutFacts[]): Map<number, number> {
+  const m = new Map<number, number>();
+  for (const f of facts) {
+    const k = weekStart(new Date(f.workout.startedAt)).getTime();
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
+/**
+ * Consecutive weeks that met the weekly goal, counting back from this week.
+ * This week only counts once its goal is met, and never breaks the streak while it's still running.
+ */
+export function weekStreak(facts: WorkoutFacts[], now: Date, goal = 1): number {
+  const perWeek = workoutsPerWeek(facts);
+  const met = (d: Date) => (perWeek.get(d.getTime()) ?? 0) >= goal;
   const cursor = weekStart(now);
-  if (!weeks.has(cursor.getTime())) cursor.setDate(cursor.getDate() - 7);
+  if (!met(cursor)) cursor.setDate(cursor.getDate() - 7);
   let streak = 0;
-  while (weeks.has(cursor.getTime())) {
+  while (met(cursor)) {
     streak += 1;
     cursor.setDate(cursor.getDate() - 7);
   }
