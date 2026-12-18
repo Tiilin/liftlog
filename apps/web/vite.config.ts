@@ -4,6 +4,9 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // Unique per build. A new build forces a library check (sync-exercises.ts), so rows a
+  // data migration changed reach clients right after the deploy, not up to a day later.
+  define: { __APP_BUILD__: JSON.stringify(process.env.RENDER_GIT_COMMIT ?? new Date().toISOString()) },
   plugins: [
     react(),
     tailwindcss(),
