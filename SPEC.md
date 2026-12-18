@@ -12,7 +12,7 @@ A personal, offline-first workout tracker (inspired by Heavy) delivered as a PWA
 ## Non-goals (for now)
 
 - Native apps, app store distribution
-- Social features, feeds, sharing workouts publicly
+- Public feeds or sharing workouts publicly (friends only see a published summary, see [Friends](#friends))
 - Real-time features (no WebSockets)
 - Payments
 
@@ -58,11 +58,17 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - `exercises` – id, slug, name, primary_muscles[], secondary_muscles[], equipment, category, level, force, mechanic, instructions[], image_paths[], is_custom, owner_id (null for library exercises)
 - `routines` – id, user_id, name, notes, variants_enabled (bool), alternation (`weekly` – by ISO week parity | `per_session` – alternate each time the routine is run | `manual`), heavy_week_parity (`even` | `odd`, for `weekly`)
 - `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds, notes, superset_group
-- `routine_exercise_targets` – id, routine_exercise_id, variant (`heavy` | `light`; routines without variants use `heavy` only), target_sets, target_reps, target_weight_kg
+- `routine_exercise_targets` – id, routine_exercise_id, variant (`heavy` | `light`; routines without variants use `heavy` only), target_sets, target_reps, target_weight_kg, target_duration_seconds, target_distance_m (timed and cardio exercises)
 - `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes
 - `workout_exercises` – id, workout_id, exercise_id, position, notes, superset_group
 - `workout_sets` – id, workout_exercise_id, position, set_type (`normal` | `warmup` | `dropset` | `failure`), weight_kg, reps, duration_seconds, distance_m, rpe (optional, 1–10, half steps), completed_at
 - Each exercise has a `tracking_type` that decides which set fields are shown: `weight_reps` (default), `reps_only`, `duration` (e.g. plank), `distance_duration` (e.g. rowing)
+- `exercise_prefs` – id, user_id, exercise_id, tracking_type (null = the exercise's own). Per-user "Log as" override, synced like workouts; if two devices create a row for the same exercise, the newest wins
+- Server-only tables (not part of sync, reached through their own endpoints):
+  - `invites` – id, email (lowercase, unique), invited_by, created_at, revoked_at
+  - `profiles` – user_id (PK), weekly_goal (1–7, default 3), share_profile, share_records, summary (jsonb `ProfileSummary`), summary_updated_at, updated_at
+  - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
+  - `high_fives` – id, from_user_id, to_user_id, kind (`streak` | `workout`), ref (week start or workout id), created_at, seen_at; unique per (from, to, kind, ref)
 
 ## Exercise library
 
@@ -95,7 +101,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 2. **Log a workout** – start empty workout, add exercises, log sets per the exercise's tracking type, set type selector, optional RPE, previous session's values prefilled, mark set complete, finish workout
    - **Plate calculator:** on barbell exercises (`equipment = barbell`) logged by weight, a plate button on each set with a weight (or previous weight) opens a sheet with the plates per side. Fewest plates, any number of each size; if the weight can't be made exactly it shows the closest lower loadable weight. Bar weight (default 20 kg) and available plates (default 25, 20, 15, 10, 5, 2.5, 1.25 kg) are device-local settings in Dexie `meta`, not synced
 3. **Rest timer** – auto-starts on set completion, configurable per exercise. iOS constraints: hold a Screen Wake Lock during an active workout; timer is computed from a stored end timestamp (never interval counting) so it is correct after the screen sleeps or the app is backgrounded; play a sound at the end (no vibration in Safari); no push notifications
-4. **History** – list of past workouts, per-exercise history and charts with a metric toggle: estimated 1RM (Epley: `w × (1 + reps/30)`, default), heaviest weight, best set volume, session volume, total reps. All derived from sets, nothing stored
+4. **History** – reached from the Profile (there is no History tab); list of past workouts, per-exercise history and charts with a metric toggle: estimated 1RM (Epley: `w × (1 + reps/30)`, default), heaviest weight, best set volume, session volume, total reps. All derived from sets, nothing stored
 5. **Routines** – create templates, start workout from routine
    - **Heavy/light variants:** optional per routine. Each exercise has targets per variant; light targets are suggested from heavy (≈75 % weight, more reps) and editable
    - **Alternation:** weekly (ISO week parity), per session, or manual. Start screen shows the suggested variant (e.g. "Week 51 · Light") with a one-tap switch
@@ -103,7 +109,63 @@ All user-owned tables have `user_id` from day one, including child tables (routi
    - History charts can filter by variant
    - **Notes:** routine notes and per-exercise notes; exercise notes are copied into the workout and can be edited there without changing the routine
    - **Supersets:** consecutive exercises with the same `superset_group` (routine or workout) are a superset, shown as A, B, C…; the rest timer only starts after the last exercise in the superset. Linked in the routine editor or from the exercise menu during a workout
+   - **Save as routine:** see [below](#save-workout-as-routine)
 6. **Offline sync** – Dexie ↔ API sync per design above
+7. **Profile, statistics and calendar**, **achievements**, **friends**, **Hevy import** and **appearance** – see the sections below
+
+The tab bar has four tabs: Workout (`/`), Exercises, Friends, Profile. Statistics, Calendar, Achievements, History, Import and Settings are pages under Profile (`apps/web/src/TabBar.tsx`, routing in `apps/web/src/App.tsx`).
+
+## Profile, statistics and calendar
+
+Hevy-style profile page. Everything is derived on the phone from finished local workouts (`workoutFacts()` in `apps/web/src/data/profile-stats.ts`); nothing is stored or fetched from the API.
+
+- **Profile** (`apps/web/src/profile/Profile.tsx`): name (editable), overview (workouts, this week vs goal, week streak), weekly goal card, a 12-week bar chart with a Duration / Volume / Reps toggle (`WeeklyChart.tsx`), achievements strip, Dashboard links (Statistics, Exercises, Calendar, History) and the latest workouts. The gear opens Settings
+- **Weeks** start on Monday, local time (`weekStart()`). **Week streak** = consecutive weeks that met the weekly goal, counting back from this week; the current week only counts once its goal is met and never breaks the streak while it is still running (`weekStreak()`)
+- **Statistics** (`/statistics`, `Statistics.tsx`): period 7 days / 30 days / 3 months; totals (workouts, time, volume, reps) and working sets per primary muscle (warm-ups excluded; each set counts once for every primary muscle of its exercise)
+- **Calendar** (`/calendar`, `CalendarPage.tsx`): month grid starting Monday, training days highlighted, number of training days in the month; tapping a day lists its workouts with duration and volume and links to them
+- **Weekly goal** (1–7 workouts, default 3) is set in Settings. It lives on the account (`profiles.weekly_goal`) so it follows the user between devices, with a local copy in Dexie `meta` for offline use; see [Friends](#friends) for how it syncs
+
+## Achievements
+
+Badges for milestones (`apps/web/src/data/achievements.ts`, UI in `apps/web/src/achievements/`).
+
+- **Derived, never stored:** `computeAchievements()` replays finished workouts in start order and returns, for every achievement, when it unlocked and the progress toward its target. Changing the weekly goal re-evaluates streak badges against the new goal
+- **Groups:** workouts (1 → 500), week streaks (2 → 52 weeks meeting the weekly goal), total lifted (1 t → 1,000 t, named after real objects), personal records (a set heavier than the previous best on an exercise; 1, 10, 50), hours trained (10, 50, 100), different exercises trained (10, 25, 50), and one-offs (start before 07:00, start after 21:00, both Saturday and Sunday of one weekend, both heavy and light variant of one routine)
+- **Where shown:** a strip on the Profile (recent unlocks) and `/achievements` (all, grouped, with progress bars)
+- **Celebration** (`Celebration.tsx`): a popup with rays when an achievement unlocks; closes on tap anywhere. Which ones have been celebrated is kept per device in Dexie `meta` (`achievements.seen`) together with the time the device started watching, so history pulled in by sync or an import never triggers a burst of old celebrations
+- Friends see the unlocked count and up to 8 recent unlocks through the published summary
+
+## Friends
+
+Small social layer for the few people who use the app (`apps/api/src/social.ts`, `apps/web/src/data/social.ts`, `apps/web/src/friends/`, schemas in `packages/shared/src/social.ts`).
+
+- **Requests by email:** `POST /api/friends/requests`. The answer is the same whether or not the email has an account, so it can't be used to find out who uses Liftlog. If the other person already asked you, you become friends at once. Incoming requests can be accepted or declined; your own pending ones can be cancelled; friends can be removed
+- **Friends see a summary, never workouts.** The owner's app computes a `ProfileSummary` from the same numbers as its own profile (`buildSummary()`): week start, weekly goal, workouts this week, streak, workouts this month and in total, last workout (date and a label: routine name or main muscle groups, never weights or times), achievement count and recent unlocks, and, if `share_records` is on, the heaviest set on up to 5 most-trained lifts. It is published with `PUT /api/profile/summary` after a sync, only when it changed, one publish at a time so an older publish can't land last with stale settings
+- **Privacy settings** (Settings, stored in `profiles`): `share_profile` (off = friends see no summary) and `share_records`. The API applies them when serving the list, so turning one off hides data immediately even before a new summary is published. Settings changes apply locally first and are saved to the account (`PUT /api/profile/settings`), retried on the next sync if offline; local unsaved changes win, and a device's first sync uploads its existing local goal instead of overwriting it with the default
+- **Stale summaries** are rolled forward to the viewer's current week (`summaryAsOf()`): a summary from last week keeps its streak only if that week's goal was met; older ones show a streak of 0
+- **High-fives:** one tap on a friend's streak or latest workout (`kind` + `ref`), at most once each (unique index). Received ones are shown once on the Friends page and then marked seen
+- **Friends page** (`/friends`): received high-fives, requests, friends sorted by streak (with this week's progress), sent requests, and an add form. A friend's page (`/friends/<userId>`) shows streak, this month / all time, latest workout, records and achievements
+- **Bandwidth:** `GET /api/friends` is fetched when a friends page opens and when the app starts or returns to the foreground at most every 5 minutes; the tab dot uses the cheap `GET /api/friends/badge` (counts only) on the same triggers. No polling. The last list is cached per user in `localStorage` so the pages work while the free API wakes up
+
+## Import from Hevy
+
+Import workout history from Hevy's *Export Workouts* CSV (`apps/web/src/import/`, page `/import`, linked from Settings). Runs entirely on the phone.
+
+- **Parsing** (`hevy.ts`): RFC 4180 CSV reader; one row per set, grouped into workouts by start time + title and into exercise blocks whenever the exercise changes. Converts lbs and miles to kg and metres; reads set type, reps, duration, distance, RPE, supersets, exercise notes; workout title + description become the workout notes. A missing or invalid end time becomes start + 1 h. Unreadable rows are reported by line number
+- **Exercise matching:** a curated alias table of common Hevy titles → library slugs (`hevy-aliases.ts`), then fuzzy token matching that weighs equipment and never adds a movement Hevy didn't name. Only confident matches import without asking; the rest are listed under *Check these* with suggestions, a search, or *leave out*. Choices are remembered per device in Dexie `meta` and reused on the next import
+- **Writing:** all rows are written to Dexie in one transaction as finished workouts without a routine or variant, then synced normally (push is sent in batches of 500 rows). A workout that starts in the same minute as an existing one is skipped, so importing the same file twice is harmless
+
+## Save workout as routine
+
+*Save as routine* on a logged workout's detail page opens the routine editor (`/routines/new?from=<workoutId>`) prefilled by `draftFromWorkout()` in `apps/web/src/data/routines.ts`: same exercises, order, supersets and exercise notes. Heavy targets come from what was done, warm-ups excluded and only completed sets if any were completed: number of sets, the most common reps (ties go to the higher number), the heaviest weight, the longest time and distance. Light targets are suggested from heavy. The name is the source routine's name + " (copy)", or the first line of the workout notes if it is short. Nothing is saved until the user saves the routine.
+
+## Appearance (themes)
+
+Settings → Appearance: System / Light / Dark (`apps/web/src/theme.ts`).
+
+- A **per-device** preference in `localStorage` (`liftlog.theme`; no key = System), not synced
+- An inline script in `apps/web/index.html` applies it before first paint to avoid a flash; it also sets the `theme-color` and iOS status bar style. While on System the app follows OS changes live
+- Colours are theme tokens (CSS variables) toggled by a `light` class on `<html>`; dark is the default. Use the tokens (`bg`, `surface`, `fg`, `muted`, `accent`, …) rather than fixed colours in new UI
 
 ## Backlog
 
@@ -134,9 +196,9 @@ Remote MCP server at `/api/mcp` (Streamable HTTP, stateless), so Claude can help
 
 - **Auth:** OAuth 2.1 via Better Auth (`@better-auth/mcp` + `jwt`): dynamic client registration and Client ID Metadata Documents, PKCE, JWT access tokens bound to the MCP resource. Discovery at `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server/api/auth` (proxied from the static site like `/api`)
 - **Pages:** `/oauth/login` (Face ID or magic link, then resumes authorization) and `/oauth/consent` (plain-language scopes, Allow/Deny)
-- **Scopes:** `liftlog:read` (required), `liftlog:write` (routine tools only appear when granted)
+- **Scopes:** `liftlog:read` (required), `liftlog:write` (write tools only appear when granted)
 - **Read tools:** `search_exercises`, `get_exercise`, `list_workouts`, `get_workout`, `get_exercise_progress` (same metrics as the app), `training_summary` (sets per muscle, frequency, volume, heavy vs light), `list_routines`
-- **Write tools:** `create_routine`, `update_routine` (heavy/light targets; light suggested from heavy when omitted). No delete tools
+- **Write tools:** `create_routine`, `update_routine` (heavy/light targets; light suggested from heavy when omitted), `log_workout` (add a finished workout the user forgot to log). No delete tools
 - Reads use the synced server copy; writes stamp `synced_at`, so the phone picks them up on its next sync
 - **Bandwidth:** tool results are compact JSON sent once (no duplicate structured content), capped at ~48 kB; `list_workouts` returns at most 30 workouts (default 10)
 - **Disconnect:** Profile → Connected apps lists OAuth consents; Disconnect deletes the consent and revokes the app's tokens. Every MCP request checks the consent, so access stops immediately even for unexpired JWTs
