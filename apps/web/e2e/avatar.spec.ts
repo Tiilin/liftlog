@@ -2,6 +2,11 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createSocialApi, createSyncStore, signedIn } from "./helpers";
 
+// Once the service worker controls the page (after the reload), it fetches /api/avatars/ itself
+// (runtime cache), and page.route() doesn't see service-worker requests. Block it here so the
+// mocked responses are always used.
+test.use({ serviceWorkers: "block" });
+
 const PHOTO = readFileSync(new URL("./fixtures/photo.jpg", import.meta.url));
 
 test("set a profile picture from the photo library, then remove it", async ({ page }) => {
