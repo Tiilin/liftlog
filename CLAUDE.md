@@ -16,13 +16,15 @@ pnpm lint
 pnpm test             # vitest
 pnpm test:e2e         # playwright
 pnpm db:generate      # drizzle-kit generate
-pnpm db:migrate
+pnpm db:migrate       # apply migrations to $DATABASE_URL
 pnpm db:seed          # import free-exercise-db
+pnpm db:release       # migrate + seed if empty (what CI runs)
+node scripts/check-migrations.mjs   # migration history sanity check
 ```
 
 ## Definition of done
 
-A task is only done when `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass. New features need tests; user-facing flows need a Playwright test.
+A task is only done when `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass and the PR's CI is green. New features need tests; user-facing flows need a Playwright test.
 
 ## Conventions
 
@@ -43,8 +45,26 @@ A task is only done when `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass.
 - Service worker precaches the app shell only; images use runtime caching
 - Never commit secrets; use `.env` (gitignored) and Render env vars
 
-## Workflow
+## Workflow (several agents work in parallel)
 
-- Work on one MVP feature at a time, in the order listed in `SPEC.md`
-- Keep commits small with clear messages
-- If the spec is ambiguous, ask instead of guessing
+- Never commit to, push to or build against `main`. Every task gets its own worktree and branch:
+  ```
+  git fetch origin main
+  git worktree add ../liftlog-<task> -b <type>/<task> origin/main   # type: feat, fix, chore
+  cd ../liftlog-<task> && pnpm install && cp ../liftlog/.env .env   # .env is not shared between worktrees
+  ```
+- Keep the change scoped to the task. No drive-by refactors or reformatting of unrelated files, since other agents are editing the same repo
+- `pnpm dev` ports: set `PORT` (API) and pass `--port` to Vite if another worktree is already running
+- Keep commits small with clear messages. If the spec is ambiguous, ask instead of guessing
+- When done: rebase on `origin/main`, run the checks, push the branch and open a PR to `main`. Merge only when the user asks you to ship it, and only with green CI
+- Pushing to `main` deploys: CI runs, migrates prod, and Render deploys only after all checks pass
+- After merge: `git worktree remove ../liftlog-<task>` and delete the branch
+
+## Database and migrations
+
+- Neon branches: `main` = **prod**, `dev` = shared local development, `preview/pr-<n>` = created and deleted by CI. Never put the prod connection string in `.env`
+- Only CI touches prod. Never run `db:migrate`, `db:seed`, `db:release` or SQL against prod, and do not apply your branch's migrations to the shared `dev` branch. Tests use in-memory PGlite and need no database
+- If you need a real database for your branch, create your own Neon branch from `dev` named after your git branch and delete it when done
+- Schema change = edit `schema.ts`, run `pnpm db:generate`, rename the file to a descriptive tag (e.g. `0007_body_weight`) and update the tag in `meta/_journal.json`
+- Only one open PR at a time should add a migration. If `main` gained a migration since you branched: rebase, delete your generated migration (SQL, snapshot, journal entry), and run `pnpm db:generate` again so the number and timestamp come after main's. Drizzle silently skips a migration with an older timestamp than the last applied one; `scripts/check-migrations.mjs` (run in CI) fails in that case
+- Migrations must work with the code currently in prod, because CI migrates before Render deploys: add columns as nullable or with defaults, and remove or rename in a later PR once nothing uses the old shape

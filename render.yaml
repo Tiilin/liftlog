@@ -2,12 +2,15 @@
 # Render adds the Blueprint suffix "-wag3" to service names, so hostnames include it.
 # Public domain: liftlog.lindb.se (custom domain on liftlog-web). Passkeys are bound to RP_ID.
 # The web app proxies /api/* to the API so auth cookies and passkeys are same-origin.
+# autoDeployTrigger: checksPass = deploy only after GitHub Actions (.github/workflows/ci.yml)
+# has passed, including the release job that migrates the database.
 services:
   - type: web
     name: liftlog-api
     runtime: node
     plan: free
     region: frankfurt
+    autoDeployTrigger: checksPass
     buildCommand: corepack enable && pnpm install --frozen-lockfile
     startCommand: pnpm --filter @liftlog/api start
     healthCheckPath: /api/health
@@ -34,6 +37,7 @@ services:
   - type: web
     name: liftlog-web
     runtime: static
+    autoDeployTrigger: checksPass
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @liftlog/web build
     staticPublishPath: apps/web/dist
     envVars:

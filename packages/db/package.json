@@ -11,7 +11,8 @@
     "typecheck": "tsc -p .",
     "generate": "drizzle-kit generate",
     "migrate": "tsx src/migrate.ts",
-    "seed": "tsx src/seed.ts"
+    "seed": "tsx src/seed.ts",
+    "release": "tsx src/release.ts"
   },
   "dependencies": {
     "@liftlog/shared": "workspace:*",
