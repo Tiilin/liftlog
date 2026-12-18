@@ -20,6 +20,43 @@ describe("inferTrackingType", () => {
     expect(inferTrackingType({ name: "Pushups", category: "strength", equipment: "body only" })).toBe("reps_only");
     expect(inferTrackingType({ name: "Rowing, Stationary", category: "cardio", equipment: "machine" })).toBe("distance_duration");
   });
+
+  const t = (name: string, category: string, equipment: string | null) => inferTrackingType({ name, category, equipment });
+
+  it("does not read hang cleans and snatches as holds", () => {
+    expect(t("Hang Clean", "olympic weightlifting", "barbell")).toBe("weight_reps");
+    expect(t("Kettlebell Hang Clean", "strength", "kettlebells")).toBe("weight_reps");
+    expect(t("Smith Machine Hang Power Clean", "strength", "machine")).toBe("weight_reps");
+  });
+
+  it("logs static holds as time", () => {
+    expect(t("Side Bridge", "strength", "body only")).toBe("duration");
+    expect(t("Isometric Neck Exercise - Sides", "strength", "body only")).toBe("duration");
+    expect(t("Battling Ropes", "strength", "other")).toBe("duration");
+    expect(t("Push Up to Side Plank", "strength", "body only")).toBe("reps_only");
+  });
+
+  it("logs unweighted plyometrics as reps", () => {
+    expect(t("Knee Tuck Jump", "plyometrics", "body only")).toBe("reps_only");
+    expect(t("Front Box Jump", "plyometrics", "other")).toBe("reps_only");
+    expect(t("Overhead Slam", "plyometrics", "medicine ball")).toBe("weight_reps");
+  });
+
+  it("logs bodyweight moves on bars, rings and balls as reps, but keeps weighted variants", () => {
+    expect(t("Muscle Up", "strength", "other")).toBe("reps_only");
+    expect(t("Ring Dips", "strength", "other")).toBe("reps_only");
+    expect(t("Inverted Row", "strength", "other")).toBe("reps_only");
+    expect(t("Exercise Ball Crunch", "strength", "exercise ball")).toBe("reps_only");
+    expect(t("Weighted Pull Ups", "strength", "other")).toBe("weight_reps");
+    expect(t("Weighted Ball Hyperextension", "strength", "exercise ball")).toBe("weight_reps");
+    expect(t("Trap Bar Deadlift", "strength", "other")).toBe("weight_reps");
+  });
+
+  it("logs cardio without a distance as time or reps", () => {
+    expect(t("Stairmaster", "cardio", "machine")).toBe("duration");
+    expect(t("Burpees", "cardio", "body only")).toBe("reps_only");
+    expect(t("Running, Treadmill", "cardio", "machine")).toBe("distance_duration");
+  });
 });
 
 describe("exerciseImageUrl", () => {
