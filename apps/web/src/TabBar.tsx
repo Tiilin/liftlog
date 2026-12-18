@@ -10,7 +10,7 @@ const tabs: { path: string; label: string; icon: ReactNode }[] = [
 
 export function TabBar({ path }: { path: string }) {
   // History, workouts and settings are reached from the profile, so they keep that tab lit.
-  const profilePaths = ["/profile", "/settings", "/statistics", "/calendar", "/achievements", "/history", "/workouts"];
+  const profilePaths = ["/profile", "/settings", "/statistics", "/calendar", "/achievements", "/import", "/history", "/workouts"];
   const active = (p: string) =>
     p === "/" ? path === "/" : p === "/profile" ? profilePaths.some((x) => path.startsWith(x)) : path.startsWith(p);
   return (

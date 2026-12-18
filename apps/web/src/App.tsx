@@ -13,6 +13,7 @@ import { OAuthConsent } from "./oauth/OAuthConsent";
 import { OAuthLogin } from "./oauth/OAuthLogin";
 import { AchievementsPage } from "./achievements/AchievementsPage";
 import { Celebration } from "./achievements/Celebration";
+import { ImportHevy } from "./import/ImportHevy";
 import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
@@ -96,6 +97,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Settings email={email} userId={userId} />
       ) : path.startsWith("/statistics") ? (
         <Statistics userId={userId} />
+      ) : path.startsWith("/import") ? (
+        <ImportHevy userId={userId} />
       ) : path.startsWith("/achievements") ? (
         <AchievementsPage userId={userId} />
       ) : path.startsWith("/calendar") ? (

@@ -126,6 +126,27 @@ describe("mcp", () => {
     expect(bad.isError).toBe(true);
   });
 
+  it("logs a forgotten workout that syncs to the app, and refuses a duplicate or a future one", async () => {
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const args = {
+      startedAt: "2026-12-17T18:30:00+01:00",
+      durationMinutes: 50,
+      notes: "Legs, logged afterwards",
+      exercises: [{ exerciseId: SQUAT_ID, sets: [{ type: "warmup", weightKg: 60, reps: 8 }, { weightKg: 100, reps: 5, rpe: 8 }, { weightKg: 100, reps: 5 }] }],
+    };
+    const logged = text(await client.callTool({ name: "log_workout", arguments: args }));
+    expect(logged).toMatchObject({ startedAt: "2026-12-17T17:30:00.000Z", finishedAt: "2026-12-17T18:20:00.000Z", exercises: 1, sets: 3, volumeKg: 1000 });
+
+    const pull = syncPullResponseSchema.parse(await (await ctx.app.request("/api/sync/pull", { headers: { cookie } })).json());
+    expect(pull.changes.workouts.find((w) => w.id === logged.workoutId)).toMatchObject({ notes: "Legs, logged afterwards", finishedAt: "2026-12-17T18:20:00.000Z" });
+    expect(pull.changes.workoutSets.filter((st) => st.completedAt === "2026-12-17T18:20:00.000Z").map((st) => st.setType)).toEqual(["warmup", "normal", "normal"]);
+
+    const again = await client.callTool({ name: "log_workout", arguments: { ...args, startedAt: "2026-12-17T18:30:40+01:00" } });
+    expect(again.isError).toBe(true);
+    const future = await client.callTool({ name: "log_workout", arguments: { ...args, startedAt: "2099-01-01T10:00:00Z" } });
+    expect(future.isError).toBe(true);
+  });
+
   it("creates routines with notes and supersets that sync to the app", async () => {
     const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
     const created = text(
@@ -190,6 +211,7 @@ describe("mcp", () => {
     const tools = (await client.listTools()).tools.map((t) => t.name);
     expect(tools).toContain("list_routines");
     expect(tools).not.toContain("create_routine");
+    expect(tools).not.toContain("log_workout");
   });
 
   it("read-only consent gets no write tools", async () => {

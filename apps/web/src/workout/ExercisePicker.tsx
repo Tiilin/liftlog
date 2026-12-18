@@ -15,10 +15,25 @@ const PAGE = 60;
  * with a check badge, a highlighted row per pick, ⓘ for details, and one add button.
  * Picks are added in the order they were tapped.
  */
-export function ExercisePicker({ userId, onCancel, onAdd }: { userId: string; onCancel: () => void; onAdd: (ids: string[]) => void }) {
+export function ExercisePicker({
+  userId,
+  onCancel,
+  onAdd,
+  single = false,
+  title = "Add Exercise",
+  initialQuery = "",
+}: {
+  userId: string;
+  onCancel: () => void;
+  onAdd: (ids: string[]) => void;
+  /** Pick exactly one: a tap chooses and closes. */
+  single?: boolean;
+  title?: string;
+  initialQuery?: string;
+}) {
   const all = useLiveQuery(() => db.exercises.toArray(), []);
   const recentIds = useLiveQuery(() => recentExerciseIds(db, userId, 8), [userId]);
-  const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
+  const [filter, setFilter] = useState<LibraryFilter>({ ...EMPTY_FILTER, query: initialQuery });
   const deferred = useDeferredValue(filter);
   const [selected, setSelected] = useState<string[]>([]);
   const [info, setInfo] = useState<string | null>(null);
@@ -48,16 +63,16 @@ export function ExercisePicker({ userId, onCancel, onAdd }: { userId: string; on
     setLimit(PAGE);
     list.current?.scrollTo({ top: 0 });
   };
-  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggle = (id: string) => (single ? onAdd([id]) : setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])));
   const row = (e: Exercise) => <PickerRow key={e.id} exercise={e} picked={selected.includes(e.id)} onToggle={toggle} onInfo={setInfo} />;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Add exercises" className="fixed inset-0 z-30 flex flex-col bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <div role="dialog" aria-modal="true" aria-label={single ? title : "Add exercises"} className="fixed inset-0 z-30 flex flex-col bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <header className="grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3">
         <button onClick={onCancel} className="justify-self-start rounded-full bg-surface px-4 py-2 text-accent active:bg-surface-2">
           Cancel
         </button>
-        <h2 className="text-lg font-semibold">Add Exercise</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         <span />
       </header>
 

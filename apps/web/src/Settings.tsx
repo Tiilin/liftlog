@@ -171,6 +171,15 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           ))}
         </select>
       </Card>
+      <Card className="flex items-center justify-between gap-4">
+        <div className="flex flex-col">
+          <span className="font-semibold">Import from Hevy</span>
+          <span className="text-sm text-muted">Bring your workout history over from a Hevy export.</span>
+        </div>
+        <button onClick={() => navigate("/import")} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 font-semibold text-accent active:bg-border">
+          Import
+        </button>
+      </Card>
       <InviteFriends userId={userId} />
       <ConnectedApps />
       <Button variant="secondary" onClick={() => authClient.signOut()}>Sign out</Button>

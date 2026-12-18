@@ -10,6 +10,8 @@ import {
   listRoutines,
   listWorkouts,
   listWorkoutsInput,
+  logWorkout,
+  logWorkoutInput,
   routineInput,
   saveRoutine,
   searchExercises,
@@ -21,7 +23,8 @@ const INSTRUCTIONS = `Liftlog is the user's personal workout tracker. Weights ar
 Find exercise IDs with search_exercises before creating routines.
 Routines can have heavy and light variants that alternate (weekly by ISO week, or every other session);
 workouts started from such a routine are tagged heavy or light.
-New or changed routines appear in the user's app the next time it syncs (on app start or when coming online).`;
+To add a workout the user forgot to log, use log_workout (finished workouts only, one per start time).
+New or changed routines and logged workouts appear in the user's app the next time it syncs (on app start or when coming online).`;
 
 /** Keeps each tool response small (Render bills outbound bandwidth). */
 export const MAX_RESULT_BYTES = 48_000;
@@ -142,6 +145,26 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
       async (input) => {
         try {
           return ok(await saveRoutine(db, userId, input));
+        } catch (e) {
+          return fail(e instanceof Error ? e.message : String(e));
+        }
+      },
+    );
+
+    server.registerTool(
+      "log_workout",
+      {
+        title: "Log a past workout",
+        description:
+          "Add a finished workout to the user's history, e.g. one they forgot to log. Use exercise IDs from search_exercises. " +
+          "Give startedAt in the user's local time with its UTC offset. Warm-up sets don't count toward volume. " +
+          "Confirm the exercises, sets and date with the user before calling; there's no undo here (they can delete it in the app).",
+        inputSchema: logWorkoutInput,
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      },
+      async (input) => {
+        try {
+          return ok(await logWorkout(db, userId, input));
         } catch (e) {
           return fail(e instanceof Error ? e.message : String(e));
         }

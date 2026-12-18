@@ -429,3 +429,114 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
   });
   return (await listRoutines(db, userId)).find((r) => r.routineId === id)!;
 }
+
+// ---------------------------------------------------------------- log a past workout
+
+const loggedSetInput = z.object({
+  type: z.enum(["normal", "warmup", "dropset", "failure"]).default("normal"),
+  weightKg: z.number().nonnegative().max(1000).optional(),
+  reps: z.number().int().nonnegative().max(1000).optional(),
+  durationSeconds: z.number().int().nonnegative().max(86_400).optional(),
+  distanceM: z.number().nonnegative().max(1_000_000).optional(),
+  rpe: z.number().min(1).max(10).optional(),
+});
+
+export const logWorkoutInput = z.object({
+  startedAt: z.iso
+    .datetime({ offset: true })
+    .describe("When the workout started, ISO 8601 with the user's UTC offset, e.g. 2026-12-17T18:30:00+01:00"),
+  durationMinutes: z.number().int().min(1).max(600).default(60).describe("How long it lasted; ask or estimate ~60 if unknown"),
+  notes: z.string().max(2000).optional(),
+  exercises: z
+    .array(
+      z.object({
+        exerciseId: z.uuid(),
+        notes: z.string().max(1000).optional(),
+        supersetGroup: z.number().int().positive().optional(),
+        sets: z.array(loggedSetInput).min(1).max(50),
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+
+/** Adds a finished workout (e.g. one the user forgot to log). Refuses a second workout starting in the same minute. */
+export async function logWorkout(db: AnyDb, userId: string, input: z.infer<typeof logWorkoutInput>) {
+  const started = new Date(input.startedAt);
+  const now = new Date();
+  if (started.getTime() > now.getTime() + 5 * 60_000) throw new Error("startedAt is in the future. Only finished workouts can be logged.");
+  if (started.getFullYear() < 2000) throw new Error("startedAt looks wrong (before 2000).");
+  const finished = new Date(Math.min(started.getTime() + input.durationMinutes * 60_000, now.getTime()));
+
+  const ids = [...new Set(input.exercises.map((e) => e.exerciseId))];
+  const known = await db
+    .select({ id: exercises.id })
+    .from(exercises)
+    .where(and(inArray(exercises.id, ids), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
+  const missing = ids.filter((id) => !known.some((k) => k.id === id));
+  if (missing.length) throw new Error(`Unknown exerciseId: ${missing.join(", ")}. Use search_exercises to find IDs.`);
+
+  const minute = new Date(Math.floor(started.getTime() / 60_000) * 60_000);
+  const [clash] = await db
+    .select({ id: workouts.id })
+    .from(workouts)
+    .where(and(eq(workouts.userId, userId), isNull(workouts.deletedAt), gte(workouts.startedAt, minute), lte(workouts.startedAt, new Date(minute.getTime() + 59_999))));
+  if (clash) throw new Error(`A workout already starts at that time (workoutId ${clash.id}). Use get_workout to look at it.`);
+
+  const workoutId = crypto.randomUUID();
+  const groups = normalizeSupersets(input.exercises.map((e) => e.supersetGroup ?? null));
+  let setCount = 0;
+  let volumeKg = 0;
+  await db.transaction(async (tx) => {
+    await tx.insert(workouts).values({
+      id: workoutId,
+      userId,
+      routineId: null,
+      variant: null,
+      startedAt: started,
+      finishedAt: finished,
+      notes: input.notes?.trim() || null,
+      createdAt: now,
+      updatedAt: now,
+      syncedAt: now,
+    });
+    for (const [position, e] of input.exercises.entries()) {
+      const weId = crypto.randomUUID();
+      await tx.insert(workoutExercises).values({
+        id: weId,
+        userId,
+        workoutId,
+        exerciseId: e.exerciseId,
+        position,
+        notes: e.notes?.trim() || null,
+        supersetGroup: groups[position] ?? null,
+        createdAt: now,
+        updatedAt: now,
+        syncedAt: now,
+      });
+      await tx.insert(workoutSets).values(
+        e.sets.map((st, i) => {
+          setCount++;
+          if (st.type !== "warmup" && st.weightKg != null && st.reps != null) volumeKg += st.weightKg * st.reps;
+          return {
+            id: crypto.randomUUID(),
+            userId,
+            workoutExerciseId: weId,
+            position: i,
+            setType: st.type,
+            weightKg: st.weightKg ?? null,
+            reps: st.reps ?? null,
+            durationSeconds: st.durationSeconds ?? null,
+            distanceM: st.distanceM ?? null,
+            rpe: st.rpe ?? null,
+            completedAt: finished,
+            createdAt: now,
+            updatedAt: now,
+            syncedAt: now,
+          };
+        }),
+      );
+    }
+  });
+  return { workoutId, startedAt: started.toISOString(), finishedAt: finished.toISOString(), exercises: input.exercises.length, sets: setCount, volumeKg: Math.round(volumeKg) };
+}
