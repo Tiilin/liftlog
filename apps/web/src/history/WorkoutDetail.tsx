@@ -10,6 +10,8 @@ import { navigate } from "../router";
 import { Button } from "../ui";
 import { formatWorkoutDuration } from "../workout/format";
 import { formatSet } from "./format-set";
+import { WorkoutVolumeBadge } from "./WorkoutVolumeBadge";
+import { workoutVolume } from "../data/workout-badges";
 import { ExerciseThumb } from "../library/ExerciseImage";
 
 export function WorkoutDetail({ id }: { id: string }) {
@@ -29,7 +31,7 @@ export function WorkoutDetail({ id }: { id: string }) {
     );
   }
   const { workout, exercises } = detail;
-  const volume = exercises.flatMap((e) => e.sets).reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
+  const volume = workoutVolume(exercises.flatMap((e) => e.sets));
   const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
   const positions = supersetPositions(exercises.map((e) => e.we.supersetGroup));
 
@@ -58,6 +60,7 @@ export function WorkoutDetail({ id }: { id: string }) {
           </div>
         ))}
       </dl>
+      <WorkoutVolumeBadge volumeKg={volume} />
       <ul className="mt-4 flex flex-col gap-3">
         {exercises.map(({ we, exercise, sets }, i) => (
           <li key={we.id} className={`rounded-2xl bg-surface p-4 ${positions[i]?.group ? "border-l-4 border-violet-500" : ""}`}>

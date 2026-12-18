@@ -2,6 +2,7 @@ import { metricsFor, type MetricDef, type MetricId, type TrackingType, type Work
 import type { LiftlogDB } from "./db";
 import { exerciseHistory } from "./history";
 import { previousForWorkout } from "./routines";
+import { workoutVolumeTier } from "./workout-badges";
 import { effectiveTracking, trackingOverrides } from "./tracking";
 import { listSets, listWorkoutExercises } from "./workouts";
 
@@ -150,12 +151,14 @@ const SUMMARY_KEY = "rewards.lastSummary";
 
 export interface FinishSummary extends RewardSummary {
   workoutId: string;
+  /** The workout's volume, for its "total lifted" badge (`workout-badges.ts`). */
+  volumeKg?: number;
 }
 
 /** Kept locally (never synced) until dismissed, so the Workout tab can show it after finishing. */
-export async function saveFinishSummary(db: LiftlogDB, workoutId: string, summary: RewardSummary) {
-  if (!summaryLine(summary)) return db.meta.delete(SUMMARY_KEY);
-  await db.meta.put({ key: SUMMARY_KEY, value: JSON.stringify({ workoutId, ...summary }) });
+export async function saveFinishSummary(db: LiftlogDB, workoutId: string, summary: RewardSummary, volumeKg = 0) {
+  if (!summaryLine(summary) && !workoutVolumeTier(volumeKg)) return db.meta.delete(SUMMARY_KEY);
+  await db.meta.put({ key: SUMMARY_KEY, value: JSON.stringify({ workoutId, ...summary, volumeKg }) });
 }
 
 export async function getFinishSummary(db: LiftlogDB): Promise<FinishSummary | null> {

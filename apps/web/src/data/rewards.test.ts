@@ -159,6 +159,11 @@ describe("with Dexie", () => {
     expect((await getFinishSummary(db))?.workoutId).toBe(w.id);
     await saveFinishSummary(db, w.id, { beat: [], prs: [] });
     expect(await getFinishSummary(db)).toBeNull();
+    // A workout heavy enough for a "total lifted" badge keeps the summary even without PRs.
+    await saveFinishSummary(db, w.id, { beat: [], prs: [] }, 1_200);
+    expect((await getFinishSummary(db))?.volumeKg).toBe(1_200);
+    await saveFinishSummary(db, w.id, { beat: [], prs: [] }, 400);
+    expect(await getFinishSummary(db)).toBeNull();
   });
 
   it("a light session is compared with the last light session, not the heavy one", async () => {
