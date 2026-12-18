@@ -104,6 +104,8 @@ jobs:
     concurrency:
       group: neon-preview-${{ github.event.number }}
       cancel-in-progress: true
+    env:
+      HAS_ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -131,10 +133,19 @@ jobs:
           database: ${{ env.NEON_DATABASE }}
           role: ${{ env.NEON_ROLE }}
           expires_at: ${{ steps.expiry.outputs.at }}
+      - name: Licensed images from the private assets repo (skipped without ASSETS_TOKEN)
+        if: env.HAS_ASSETS_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Tiilin/liftlog-assets
+          token: ${{ secrets.ASSETS_TOKEN }}
+          path: private-assets
+          persist-credentials: false
       - name: Apply migrations to the preview branch
         run: pnpm db:release
         env:
           DATABASE_URL: ${{ steps.branch.outputs.db_url }}
+          PRIVATE_ASSETS_DIR: ${{ github.workspace }}/private-assets
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -143,6 +154,8 @@ jobs:
     concurrency:
       group: release-prod
       cancel-in-progress: false
+    env:
+      HAS_ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -161,5 +174,15 @@ jobs:
             | jq -r .uri)
           echo "::add-mask::$uri"
           echo "DATABASE_URL=$uri" >> "$GITHUB_ENV"
-      - name: Migrate prod and seed the library if empty
+      - name: Licensed images from the private assets repo (skipped without ASSETS_TOKEN)
+        if: env.HAS_ASSETS_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Tiilin/liftlog-assets
+          token: ${{ secrets.ASSETS_TOKEN }}
+          path: private-assets
+          persist-credentials: false
+      - name: Migrate prod, seed the library if empty, apply private images
         run: pnpm db:release
+        env:
+          PRIVATE_ASSETS_DIR: ${{ github.workspace }}/private-assets

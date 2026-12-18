@@ -138,3 +138,21 @@ test("browse yoga poses and pregnancy-friendly picks, with the advice note", asy
   await page.getByRole("button", { name: /Warrior II/ }).click();
   await expect(page.getByRole("heading", { name: "Warrior II (Virabhadrasana II)" })).toBeVisible();
 });
+
+test("a licensed yoga illustration synced inline shows its Flaticon credit", async ({ page }) => {
+  await signedIn(page);
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>').toString("base64");
+  const tree = {
+    ...ex(1, "Tree Pose (Vrksasana)", "glutes", "body only"),
+    slug: "Yoga_Tree_Pose",
+    category: "yoga",
+    trackingType: "duration",
+    imagePaths: [`data:image/svg+xml;base64,${svg}`],
+  };
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: [tree], version: "2026-12-18T00:00:00.000Z" } }));
+  await page.goto("/exercises");
+  await page.getByRole("button", { name: /Tree Pose/ }).click();
+  await expect(page.getByRole("img", { name: "Tree Pose (Vrksasana) demonstration" })).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
+  await expect(page.getByText("Illustration by dDara from")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Flaticon" })).toHaveAttribute("href", "https://www.flaticon.com/free-icons/yoga");
+});

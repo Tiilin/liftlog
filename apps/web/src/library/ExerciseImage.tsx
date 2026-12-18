@@ -1,4 +1,4 @@
-import { exerciseImageUrl } from "@liftlog/shared";
+import { exerciseImageUrl, isIllustration } from "@liftlog/shared";
 import { useState } from "react";
 
 /** Up to two initials for exercises without an image (custom exercises), Hevy-style. */
@@ -34,7 +34,7 @@ export function ExerciseThumb({ path, name, className = "" }: { path: string | u
       decoding="async"
       onError={() => setFailed(true)}
       data-testid="exercise-thumb"
-      className={`shrink-0 rounded-xl bg-white object-cover ${className}`}
+      className={`shrink-0 rounded-xl bg-white ${isIllustration(path) ? "object-contain" : "object-cover"} ${className}`}
     />
   );
 }

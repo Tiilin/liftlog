@@ -38,9 +38,31 @@ export const exerciseListResponseSchema = z.object({
 export type ExerciseListResponse = z.infer<typeof exerciseListResponseSchema>;
 
 export function exerciseImageUrl(path: string): string {
+  // Licensed illustrations that may not be public are synced inline (see SPEC: private images).
+  if (path.startsWith("data:")) return path;
   const base = path.startsWith(OWN_IMAGE_PREFIX) ? OWN_IMAGE_BASE : EXERCISE_IMAGE_BASE;
   return base + path.split("/").map(encodeURIComponent).join("/");
 }
+
+/** True for vector illustrations (yoga poses), which are shown whole rather than cropped. */
+export const isIllustration = (path: string) => path.startsWith("data:image/svg") || path.endsWith(".svg");
+
+/**
+ * Yoga poses whose illustration is a Flaticon icon (free licence, attribution required, no
+ * redistribution). The files come from a private repo at release time (issue #60).
+ */
+export const FLATICON_CREDITS: Record<string, { author: string; url: string }> = {
+  Yoga_Crow_Pose: { author: "monkik", url: "https://www.flaticon.com/free-icons/easy" },
+  Yoga_Dolphin_Pose: { author: "monkik", url: "https://www.flaticon.com/free-icons/easy" },
+  ...Object.fromEntries(
+    [
+      "Yoga_Boat_Pose", "Yoga_Half_Boat_Pose", "Yoga_Butterfly_Pose", "Yoga_Chair_Pose", "Yoga_Eagle_Pose",
+      "Yoga_Extended_Hand_to_Toe_Pose", "Yoga_Extended_Side_Angle_Pose", "Yoga_Forearm_Stand", "Yoga_Garland_Pose",
+      "Yoga_Half_Lord_of_the_Fishes_Pose", "Yoga_Lotus_Pose", "Yoga_Pigeon_Pose", "Yoga_Reverse_Warrior",
+      "Yoga_Sphinx_Pose", "Yoga_Standing_Forward_Bend", "Yoga_Tree_Pose",
+    ].map((slug) => [slug, { author: "dDara", url: "https://www.flaticon.com/free-icons/yoga" }]),
+  ),
+};
 
 /** Raw record shape in free-exercise-db's dist/exercises.json */
 export const freeExerciseDbRecordSchema = z.object({
