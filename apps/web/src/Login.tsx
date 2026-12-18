@@ -7,13 +7,15 @@ export function Login({ oauth = false }: { oauth?: boolean }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
+  const sharedExercise = /^\/exercises\/[0-9a-f-]{36}$/.test(window.location.pathname);
 
   async function sendLink(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setState("sending");
-    // In an OAuth flow, come back to this page (with its query) after the link is opened.
-    const callbackURL = oauth ? window.location.pathname + window.location.search : "/";
+    // Come back to this page after the link is opened: the OAuth flow (with its query), or a shared
+    // link such as /exercises/<id> that was opened while signed out.
+    const callbackURL = window.location.pathname + window.location.search;
     const { error } = await authClient.signIn.magicLink({ email, callbackURL });
     if (error) {
       setError(error.message ?? "Could not send link");
@@ -35,7 +37,13 @@ export function Login({ oauth = false }: { oauth?: boolean }) {
       <header className="text-center">
         <img src="/favicon.svg" alt="" className="mx-auto mb-4 h-16 w-16" />
         <h1 className="text-3xl font-bold">Liftlog</h1>
-        <p className="mt-1 text-muted">{oauth ? "Sign in to connect your training data." : "Track every set."}</p>
+        <p className="mt-1 text-muted">
+          {oauth
+            ? "Sign in to connect your training data."
+            : sharedExercise
+              ? "Sign in to see this exercise."
+              : "Track every set."}
+        </p>
       </header>
 
       <Card className="flex flex-col gap-3">
