@@ -101,7 +101,7 @@ export function weeklySummary(summary: ProfileSummary, clock: LocalClock): PushP
     return {
       title: "Weekend's here 🌿",
       body: "Rest, move, or squeeze in a session – whatever feels good. You've got this 💪",
-      url: "/profile",
+      url: "/week",
       tag: "summary",
     };
   }
@@ -116,7 +116,7 @@ export function weeklySummary(summary: ProfileSummary, clock: LocalClock): PushP
   return {
     title: `Your week: ${done} workout${done === 1 ? "" : "s"} 💪`,
     body: parts.length ? parts.join(" · ") : "Nice work this week. Enjoy the weekend!",
-    url: "/profile",
+    url: "/week",
     tag: "summary",
   };
 }

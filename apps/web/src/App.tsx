@@ -20,6 +20,7 @@ import { FriendsPage } from "./friends/FriendsPage";
 import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
+import { WeekPage } from "./profile/WeekPage";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
 import { usePath } from "./router";
@@ -104,6 +105,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Library syncing={syncing} syncError={syncError} />
       ) : path.startsWith("/settings") ? (
         <Settings email={email} userId={userId} />
+      ) : path.startsWith("/week") ? (
+        <WeekPage userId={userId} />
       ) : path.startsWith("/statistics") ? (
         <Statistics userId={userId} />
       ) : path.startsWith("/friends/") ? (

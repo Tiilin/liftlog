@@ -8,7 +8,7 @@ import { weekStreak, weeklyBuckets, workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
 import { recentWorkouts } from "../data/workouts";
 import { WorkoutCard } from "../history/WorkoutCard";
-import { CalendarIcon, ChartIcon, ClockIcon, GearIcon, ListIcon, PencilIcon } from "../icons";
+import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, PencilIcon } from "../icons";
 import { navigate } from "../router";
 import { WeeklyChart, type WeeklyMetric } from "./WeeklyChart";
 
@@ -150,7 +150,11 @@ function WeeklyGoal({ done, goal, streak }: { done: number; goal: number; streak
           <span key={i} className={`h-3.5 w-3.5 rounded-full ${i < done ? "bg-accent" : "bg-surface-2 ring-1 ring-border"}`} />
         ))}
       </div>
-      <p className="text-sm">{message}</p>
+      <p className="min-w-0 flex-1 text-sm">{message}</p>
+      <button onClick={() => navigate("/week")} className="flex shrink-0 items-center text-sm font-semibold text-accent">
+        Your week
+        <ChevronRight />
+      </button>
     </section>
   );
 }

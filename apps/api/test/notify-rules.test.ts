@@ -90,7 +90,7 @@ describe("Friday summary", () => {
     expect(sum).toEqual({
       title: "Your week: 3 workouts 💪",
       body: "12.4 t lifted · 3 h 05 min trained · 2 new PRs 📈 · 6-week streak 🔥 · Unlocked 🦍 Gorilla",
-      url: "/profile",
+      url: "/week",
       tag: "summary",
     });
   });

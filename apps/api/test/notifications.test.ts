@@ -124,7 +124,7 @@ describe("notifications", () => {
     sent.length = 0;
     now = new Date("2026-12-18T16:10:00Z"); // Friday 17:10
     expect(await (await runJob()).json()).toMatchObject({ summaries: 1 });
-    expect(sent[0]!.payload).toMatchObject({ title: "Your week: 3 workouts 💪", url: "/profile" });
+    expect(sent[0]!.payload).toMatchObject({ title: "Your week: 3 workouts 💪", url: "/week" });
     expect(await (await runJob()).json()).toMatchObject({ summaries: 0 });
 
     await ctx.app.request("/api/notifications/settings", req(tim, "PUT", { summary: false }));

@@ -133,6 +133,14 @@ Hevy-style profile page. Everything is derived on the phone from finished local 
 - **Calendar** (`/calendar`, `CalendarPage.tsx`): month grid starting Monday, training days highlighted, number of training days in the month; tapping a day lists its workouts with duration and volume and links to them
 - **Weekly goal** (1–7 workouts, default 3) is set in Settings. It lives on the account (`profiles.weekly_goal`) so it follows the user between devices, with a local copy in Dexie `meta` for offline use; see [Friends](#friends) for how it syncs
 
+## Your week
+
+`/week` (`apps/web/src/profile/WeekPage.tsx`, `data/week-summary.ts`): a recap of one Monday–Sunday week, opened by the Friday summary push and from *Your week* on the Profile's weekly goal card. Derived on the phone from finished local workouts; no API.
+
+- Headline with the number of workouts, then a subline: goal reached (with the streak when ≥ 2 weeks), else the number of new PRs, else "Every session counts". An empty week is "A fresh week ahead" with *Start a workout* (current week) or "A rest week" (earlier weeks). Same no-shame rules as the notifications: an unmet goal or a streak at risk is never mentioned
+- Totals (time, volume, reps), new personal records (heaviest set on an exercise beating every earlier workout, the week's best per exercise, with the gain), badges unlocked that week, top muscles by working sets, and the week's workouts (cards link to the detail page)
+- Arrows browse earlier weeks (kept in component state, not the URL)
+
 ## Achievements
 
 Badges for milestones (`apps/web/src/data/achievements.ts`, UI in `apps/web/src/achievements/`).
@@ -165,7 +173,7 @@ Web Push to the installed Home Screen app (iOS 16.4+; service worker + VAPID, no
 - **Scheduler:** `.github/workflows/notify.yml` runs hourly and calls `POST /api/jobs/notify` with `NOTIFY_JOB_SECRET` (a GitHub secret and a Render env var). The API works out each user's local time from `profiles.time_zone` and decides what is due. Windows run a few hours (18–21 for nudges, 17–21 for the summary) so a delayed or skipped run still delivers; `last_nudge_day` / `last_summary_week` are claimed with a conditional update before sending, so repeated runs send once. No Render cron job
 - **Data:** nudges and the summary are computed from the published `ProfileSummary` (rolled forward with `summaryAsOf()` when it's from last week), never from workout history. The summary carries an optional `week` (volume, minutes, PRs = sets heavier than the previous best) that the friends list strips, so friends never see weights or times
 - **Nudges** (Wednesday and Saturday from 18:00 local): only when the goal is not yet met and still reachable (workouts left ≤ days left, today included), and either a streak is running or the workouts left are at least the days left. At most one a day, so at most two a week
-- **Friday summary** (from 17:00 local): leads with the week's workouts, then volume, time, PRs, the streak (only once this week's goal is met) and a new badge. **No shaming:** never a missed goal, a broken streak or a comparison with friends; a week without workouts gets a warm weekend message instead. Unit tests check the copy against a list of shaming words
+- **Friday summary** (from 17:00 local), tapping opens [Your week](#your-week): leads with the week's workouts, then volume, time, PRs, the streak (only once this week's goal is met) and a new badge. **No shaming:** never a missed goal, a broken streak or a comparison with friends; a week without workouts gets a warm weekend message instead. Unit tests check the copy against a list of shaming words
 - **Expired subscriptions** (404/410 from the push service) are soft-deleted; subscribing again revives the row
 - **Config:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT` (defaults to `WEB_ORIGIN`) and `NOTIFY_JOB_SECRET` on Render. Without VAPID keys the API sends nothing and Settings says notifications aren't set up; without the secret the job endpoint answers 401 and the workflow skips
 - The rest timer still uses no push (see Core features)
