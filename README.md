@@ -17,7 +17,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time or distance. Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge. The finished workout tells you what you lifted in it (about a hippo, say)
-- **Rest timer** starts when you complete a set, configurable per exercise, and stays correct when the screen sleeps
+- **Rest timer** starts when you complete a set and stays correct when the screen sleeps. Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
 - **Plate calculator** on barbell lifts shows which plates go on each side
 
 <p align="center">
@@ -27,7 +27,7 @@ Start an empty workout or a routine and log sets per exercise: weight × reps, r
 
 ### Routines with heavy and light days
 
-Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Routines also support notes and supersets.
+Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Each exercise in a routine can have its own rest time and log type (weight & reps, reps, time or distance & time), set from chips on the exercise. Routines also support notes and supersets.
 
 <p align="center">
   <img src="docs/screenshots/start-routine.png" width="250" alt="Starting the Upper routine with Heavy suggested for week 51">

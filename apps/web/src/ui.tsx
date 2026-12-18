@@ -34,6 +34,8 @@ export function NoteField({
   onCommit,
   placeholder = "Add notes here…",
   className = "",
+  autoFocus = false,
+  onBlur,
 }: {
   label: string;
   value: string;
@@ -41,6 +43,9 @@ export function NoteField({
   onCommit?: (v: string) => void;
   placeholder?: string;
   className?: string;
+  autoFocus?: boolean;
+  /** Called with the final text when the field loses focus. */
+  onBlur?: (v: string) => void;
 }) {
   const [text, setText] = useState(value);
   const [focused, setFocused] = useState(false);
@@ -65,9 +70,11 @@ export function NoteField({
         setText(e.target.value);
         onChange?.(e.target.value);
       }}
+      autoFocus={autoFocus}
       onBlur={() => {
         setFocused(false);
         if (text !== value) onCommit?.(text);
+        onBlur?.(text);
       }}
       className={`w-full resize-none overflow-hidden rounded-lg bg-transparent px-1 py-1 text-sm text-note outline-none placeholder:text-muted/70 focus:bg-surface-2 focus:ring-2 focus:ring-accent ${className}`}
     />

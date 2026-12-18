@@ -14,6 +14,10 @@ export const REST_CHOICES = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300] as cons
 const TIMER_KEY = "rest.timer";
 const DEFAULT_KEY = "settings.defaultRest";
 const exerciseKey = (exerciseId: string) => `rest.exercise.${exerciseId}`;
+const workoutExerciseKey = (workoutExerciseId: string) => `rest.we.${workoutExerciseId}`;
+
+/** The exercise in a workout that a rest belongs to. */
+export type RestTarget = { id: string; workoutId: string; exerciseId: string };
 
 export const restTimerSchema = z.object({
   workoutId: z.string(),
@@ -44,6 +48,36 @@ export async function setRestSeconds(db: LiftlogDB, exerciseId: string, seconds:
   await db.meta.put({ key: exerciseKey(exerciseId), value: String(seconds) });
 }
 
+/** The rest the routine sets for this exercise, when the workout was started from one. */
+async function routineRest(db: LiftlogDB, t: RestTarget): Promise<number | null> {
+  const workout = await db.workouts.get(t.workoutId);
+  if (!workout?.routineId) return null;
+  const re = await db.routineExercises
+    .where("routineId")
+    .equals(workout.routineId)
+    .filter((r) => r.deletedAt === null && r.exerciseId === t.exerciseId && r.restSeconds != null)
+    .first();
+  return re?.restSeconds ?? null;
+}
+
+/**
+ * Rest for an exercise in a workout: a rest chosen during this workout, else the routine's,
+ * else the exercise's own (last chosen on this device), else the default. 0 = off.
+ */
+export async function getWorkoutRest(db: LiftlogDB, t: RestTarget): Promise<number> {
+  const chosen = (await db.meta.get(workoutExerciseKey(t.id)))?.value;
+  if (chosen !== undefined) return Number(chosen);
+  return (await routineRest(db, t)) ?? getRestSeconds(db, t.exerciseId);
+}
+
+/** Chosen during a workout: applies to this workout and is remembered for the exercise. */
+export async function setWorkoutRest(db: LiftlogDB, t: RestTarget, seconds: number) {
+  await db.meta.bulkPut([
+    { key: workoutExerciseKey(t.id), value: String(seconds) },
+    { key: exerciseKey(t.exerciseId), value: String(seconds) },
+  ]);
+}
+
 export async function getTimer(db: LiftlogDB): Promise<RestTimer | null> {
   const raw = (await db.meta.get(TIMER_KEY))?.value;
   if (!raw) return null;
@@ -56,8 +90,9 @@ async function saveTimer(db: LiftlogDB, t: RestTimer) {
 }
 
 /** Start (or restart) the rest timer after a completed set. Returns null when rest is off. */
-export async function startRest(db: LiftlogDB, workoutId: string, exerciseId: string, now: Now = Date.now) {
-  const seconds = await getRestSeconds(db, exerciseId);
+export async function startRest(db: LiftlogDB, target: RestTarget, now: Now = Date.now) {
+  const { workoutId, exerciseId } = target;
+  const seconds = await getWorkoutRest(db, target);
   if (seconds <= 0) {
     await clearTimer(db);
     return null;

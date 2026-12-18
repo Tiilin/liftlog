@@ -7,9 +7,11 @@ import {
   DEFAULT_REST_SECONDS,
   getRestSeconds,
   getTimer,
+  getWorkoutRest,
   remainingMs,
   setDefaultRest,
   setRestSeconds,
+  setWorkoutRest,
   startRest,
 } from "./rest";
 
@@ -18,6 +20,8 @@ beforeEach(async () => {
   db = new LiftlogDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
+
+const squat = { id: "we-squat", workoutId: "w1", exerciseId: "squat" };
 
 describe("rest timer", () => {
   it("uses the default, then a per-exercise override", async () => {
@@ -29,9 +33,31 @@ describe("rest timer", () => {
     expect(await getRestSeconds(db, "bench")).toBe(90);
   });
 
+  it("in a workout: chosen now > routine > the exercise's own > default", async () => {
+    const now = new Date().toISOString();
+    const sync = { userId: "u1", createdAt: now, updatedAt: now, deletedAt: null };
+    await db.workouts.put({ id: "w1", routineId: "r1", variant: null, startedAt: now, finishedAt: null, notes: null, ...sync });
+    await db.routineExercises.put({ id: "re1", routineId: "r1", exerciseId: "squat", position: 0, restSeconds: 150, notes: null, supersetGroup: null, variant: null, ...sync });
+    await setDefaultRest(db, 90);
+    await setRestSeconds(db, "squat", 60);
+    expect(await getWorkoutRest(db, squat)).toBe(150);
+    // Not in the routine: the exercise's own rest.
+    await setRestSeconds(db, "bench", 45);
+    expect(await getWorkoutRest(db, { id: "we-bench", workoutId: "w1", exerciseId: "bench" })).toBe(45);
+    // Chosen during the workout wins, and is remembered for the exercise.
+    await setWorkoutRest(db, squat, 0);
+    expect(await getWorkoutRest(db, squat)).toBe(0);
+    expect(await getRestSeconds(db, "squat")).toBe(0);
+    expect(await startRest(db, squat)).toBeNull();
+    // A workout without a routine uses the exercise's own.
+    await db.workouts.put({ id: "w2", routineId: null, variant: null, startedAt: now, finishedAt: null, notes: null, ...sync });
+    await setRestSeconds(db, "squat", 120);
+    expect(await getWorkoutRest(db, { id: "we2", workoutId: "w2", exerciseId: "squat" })).toBe(120);
+  });
+
   it("counts down from a stored end time and survives a new DB handle", async () => {
     await setRestSeconds(db, "squat", 90);
-    await startRest(db, "w1", "squat", () => 1_000);
+    await startRest(db, squat, () => 1_000);
     const reopened = new LiftlogDB(db.name);
     const t = await getTimer(reopened);
     expect(t?.endsAt).toBe(91_000);
@@ -41,7 +67,7 @@ describe("rest timer", () => {
 
   it("adjusts by ±seconds but never into the past", async () => {
     await setRestSeconds(db, "squat", 60);
-    await startRest(db, "w1", "squat", () => 0);
+    await startRest(db, squat, () => 0);
     await adjustTimer(db, 15, () => 10_000);
     expect((await getTimer(db))?.endsAt).toBe(75_000);
     await adjustTimer(db, -120, () => 10_000);
@@ -50,9 +76,9 @@ describe("rest timer", () => {
 
   it("does nothing when rest is off, and clears", async () => {
     await setRestSeconds(db, "plank", 0);
-    expect(await startRest(db, "w1", "plank")).toBeNull();
+    expect(await startRest(db, { id: "we-plank", workoutId: "w1", exerciseId: "plank" })).toBeNull();
     expect(await getTimer(db)).toBeNull();
-    await startRest(db, "w1", "squat");
+    await startRest(db, squat);
     await clearTimer(db);
     expect(await getTimer(db)).toBeNull();
   });

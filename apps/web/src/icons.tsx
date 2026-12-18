@@ -45,3 +45,12 @@ export const UsersIcon = () => (
 export const ChevronRight = () => (
   <svg {...base} width={16} height={16} aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
 );
+export const TimerIcon = () => (
+  <svg {...base} width={16} height={16} aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" /><path d="M12 13.5V10M10 2.5h4M18.5 6.5 17 8" /></svg>
+);
+export const NoteIcon = () => (
+  <svg {...base} width={16} height={16} aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M14 3l5 5M14 3v5h5M19 8v4M17 18h6M20 15v6" /></svg>
+);
+export const LogTypeIcon = () => (
+  <svg {...base} width={16} height={16} aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12" /></svg>
+);
