@@ -2,7 +2,7 @@ import { isoWeek, type Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
-import { lastVariant, startRoutineWorkout, type RoutineFull } from "../data/routines";
+import { exercisesForVariant, lastVariant, startRoutineWorkout, type RoutineFull } from "../data/routines";
 import { effectiveTracking, formatTarget, useTrackingOverrides } from "../data/tracking";
 import { ChevronRight } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
@@ -23,12 +23,14 @@ export function StartRoutineSheet({
   onClose: () => void;
   onEdit: () => void;
 }) {
-  const { routine, exercises } = full;
+  const { routine } = full;
   const [variant, setVariant] = useState<Variant>(suggested);
+  // Preview what this session will contain: "both" exercises plus the chosen variant's own.
+  const exercises = exercisesForVariant(full, variant);
   /** Exercise shown on top of the sheet; Back returns to the routine. */
   const [info, setInfo] = useState<string | null>(null);
   const last = useLiveQuery(() => lastVariant(db, routine.id), [routine.id]);
-  const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [routine.id]);
+  const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [routine.id, variant, full]);
   const overrides = useTrackingOverrides(db, userId);
 
   const reason =

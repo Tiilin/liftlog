@@ -57,7 +57,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - `users` – id, email, display_name
 - `exercises` – id, slug, name, primary_muscles[], secondary_muscles[], equipment, category, level, force, mechanic, instructions[], image_paths[], is_custom, owner_id (null for library exercises)
 - `routines` – id, user_id, name, notes, variants_enabled (bool), alternation (`weekly` – by ISO week parity | `per_session` – alternate each time the routine is run | `manual`), heavy_week_parity (`even` | `odd`, for `weekly`)
-- `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds, notes, superset_group
+- `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds, notes, superset_group, variant (`heavy` | `light` | null – null = used on both days; only applies while the routine has variants)
 - `routine_exercise_targets` – id, routine_exercise_id, variant (`heavy` | `light`; routines without variants use `heavy` only), target_sets, target_reps, target_weight_kg, target_duration_seconds, target_distance_m (timed and cardio exercises)
 - `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes
 - `workout_exercises` – id, workout_id, exercise_id, position, notes, superset_group
@@ -104,6 +104,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 4. **History** – reached from the Profile (there is no History tab); list of past workouts, per-exercise history and charts with a metric toggle: estimated 1RM (Epley: `w × (1 + reps/30)`, default), heaviest weight, best set volume, session volume, total reps. All derived from sets, nothing stored
 5. **Routines** – create templates, start workout from routine
    - **Heavy/light variants:** optional per routine. Each exercise has targets per variant; light targets are suggested from heavy (≈75 % weight, more reps) and editable
+   - **Variant scope per exercise:** each exercise is used on both days (default), heavy days only or light days only (editor: *Use on*; *All / Heavy day / Light day* previews a day). A session is built from the "both" exercises plus that variant's own, in routine order; a superset is kept only when at least two of its exercises are in the session. Turning variants off makes every exercise "both" (a light-only exercise keeps its light targets)
    - **Alternation:** weekly (ISO week parity), per session, or manual. Start screen shows the suggested variant (e.g. "Week 51 · Light") with a one-tap switch
    - **Prefill per variant:** when starting a light session, prefill from the last *light* session of that routine (fall back to targets), never from a heavy one
    - History charts can filter by variant
@@ -203,7 +204,7 @@ Remote MCP server at `/api/mcp` (Streamable HTTP, stateless), so Claude can help
 - **Pages:** `/oauth/login` (Face ID or magic link, then resumes authorization) and `/oauth/consent` (plain-language scopes, Allow/Deny)
 - **Scopes:** `liftlog:read` (required), `liftlog:write` (write tools only appear when granted)
 - **Read tools:** `search_exercises`, `get_exercise`, `list_workouts`, `get_workout`, `get_exercise_progress` (same metrics as the app), `training_summary` (sets per muscle, frequency, volume, heavy vs light), `list_routines`
-- **Write tools:** `create_routine`, `update_routine` (heavy/light targets; light suggested from heavy when omitted), `log_workout` (add a finished workout the user forgot to log). No delete tools
+- **Write tools:** `create_routine`, `update_routine` (heavy/light targets; light suggested from heavy when omitted; `onlyOn` limits an exercise to heavy or light days, returned by `list_routines`), `log_workout` (add a finished workout the user forgot to log). No delete tools
 - Reads use the synced server copy; writes stamp `synced_at`, so the phone picks them up on its next sync
 - **Bandwidth:** tool results are compact JSON sent once (no duplicate structured content), capped at ~48 kB; `list_workouts` returns at most 30 workouts (default 10)
 - **Disconnect:** Profile → Connected apps lists OAuth consents; Disconnect deletes the consent and revokes the app's tokens. Every MCP request checks the consent, so access stops immediately even for unexpired JWTs

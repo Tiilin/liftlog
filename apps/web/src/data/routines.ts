@@ -41,6 +41,8 @@ export interface RoutineDraft {
     notes: string;
     /** Consecutive exercises with the same number form a superset. */
     supersetGroup: number | null;
+    /** Variant scope: null/undefined = both heavy and light days, otherwise only that variant. */
+    variant?: Variant | null;
     heavy: TargetDraft;
     light: TargetDraft;
     lightAuto?: boolean;
@@ -74,6 +76,17 @@ export async function getRoutineFull(db: LiftlogDB, routineId: string): Promise<
   return { routine, exercises };
 }
 
+/**
+ * The routine's exercises for one session: "both" exercises plus those scoped to `variant`,
+ * in routine order. Routines without variants use every exercise. A superset is only kept
+ * when at least two of its exercises are in the session (groups are renumbered).
+ */
+export function exercisesForVariant(full: RoutineFull, variant: Variant): RoutineFull["exercises"] {
+  const picked = full.routine.variantsEnabled ? full.exercises.filter((e) => (e.re.variant ?? null) === null || e.re.variant === variant) : full.exercises;
+  const groups = normalizeSupersets(picked.map((e) => e.re.supersetGroup));
+  return picked.map((e, i) => ((e.re.supersetGroup ?? null) === groups[i] ? e : { ...e, re: { ...e.re, supersetGroup: groups[i] ?? null } }));
+}
+
 export function toDraft(full: RoutineFull): RoutineDraft {
   const t = (x: RoutineExerciseTarget | undefined): TargetDraft => ({
     sets: x?.targetSets ?? null,
@@ -94,6 +107,7 @@ export function toDraft(full: RoutineFull): RoutineDraft {
       exerciseId: e.re.exerciseId,
       notes: e.re.notes ?? "",
       supersetGroup: e.re.supersetGroup ?? null,
+      variant: e.re.variant ?? null,
       heavy: t(e.targets.heavy),
       light: t(e.targets.light),
     })),
@@ -126,6 +140,10 @@ export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineD
       const reId = e.id ?? uuid();
       keep.add(reId);
       const prev = await db.routineExercises.get(reId);
+      // Scope only applies while the routine has heavy and light days.
+      const scope = draft.variantsEnabled ? (e.variant ?? null) : null;
+      // A light-only exercise that becomes "both" (variants turned off) keeps its light targets.
+      const heavyDraft = !draft.variantsEnabled && e.variant === "light" ? e.light : e.heavy;
       await db.routineExercises.put({
         id: reId,
         userId,
@@ -135,6 +153,7 @@ export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineD
         restSeconds: prev?.restSeconds ?? null,
         notes: text(e.notes),
         supersetGroup: groups[position] ?? null,
+        variant: scope,
         createdAt: prev?.createdAt ?? now,
         updatedAt: now,
         deletedAt: null,
@@ -147,7 +166,7 @@ export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineD
           if (existingTarget) await db.routineExerciseTargets.update(existingTarget.id, { deletedAt: now, updatedAt: now });
           continue;
         }
-        const d = e[variant];
+        const d = variant === "heavy" ? heavyDraft : e.light;
         await db.routineExerciseTargets.put({
           id: existingTarget?.id ?? uuid(),
           userId,
@@ -236,11 +255,13 @@ export async function previousForWorkout(db: LiftlogDB, workout: Workout, exerci
     const sets = (await listSets(db, we.id)).filter((s) => s.completedAt);
     if (sets.length) return sets;
   }
-  const re = await db.routineExercises
+  // Prefer the row that applies to this variant when the same exercise is in the routine twice.
+  const res = await db.routineExercises
     .where("routineId")
     .equals(workout.routineId)
     .filter((r) => alive(r) && r.exerciseId === exerciseId)
-    .first();
+    .toArray();
+  const re = res.find((r) => r.variant === variant) ?? res.find((r) => (r.variant ?? null) === null) ?? res[0];
   if (!re) return [];
   const t = await db.routineExerciseTargets
     .where("routineExerciseId")
@@ -277,7 +298,7 @@ export async function startRoutineWorkout(
   };
   await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.routineExercises, db.routineExerciseTargets], async () => {
     await db.workouts.add(workout);
-    for (const [position, { re, targets }] of full.exercises.entries()) {
+    for (const [position, { re, targets }] of exercisesForVariant(full, workout.variant ?? "heavy").entries()) {
       const we: WorkoutExercise = {
         id: uuid(),
         userId,

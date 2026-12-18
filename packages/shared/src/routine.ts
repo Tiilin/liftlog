@@ -28,6 +28,8 @@ export const routineExerciseSchema = z.object({
   // Defaults keep older clients (that don't send these fields) valid.
   notes: z.string().max(2000).nullable().default(null),
   supersetGroup: z.number().int().positive().nullable().default(null),
+  /** Variant scope: null = both heavy and light days, otherwise only that variant. */
+  variant: z.enum(VARIANTS).nullable().default(null),
   ...syncFields,
 });
 export type RoutineExercise = z.infer<typeof routineExerciseSchema>;

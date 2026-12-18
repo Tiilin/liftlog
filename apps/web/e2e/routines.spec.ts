@@ -111,3 +111,39 @@ test("save a logged workout as a routine", async ({ page }) => {
   await page.getByRole("button", { name: /^Squat day/ }).click();
   await expect(page.getByRole("dialog", { name: "Start Squat day" })).toContainText("3 × 5 · 105 kg");
 });
+
+test("an exercise can be used on heavy or light days only", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "+ New routine" }).click();
+  await page.getByPlaceholder("e.g. Legs").fill("Legs");
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByLabel("Search exercises").fill("dumbbell bench");
+  await page.getByRole("button", { name: /Dumbbell Bench Press/ }).click();
+  await page.getByRole("button", { name: "Add 2 exercises" }).click();
+  await page.getByRole("switch", { name: /Heavy and light days/ }).click();
+  await page.getByLabel("Use Barbell Squat on").selectOption("heavy");
+  await page.getByLabel("Use Dumbbell Bench Press on").selectOption("light");
+  // Previewing a day shows only that day's exercises.
+  await page.getByRole("radio", { name: "Light day" }).click();
+  const list = page.getByRole("list", { name: "Routine exercises" });
+  await expect(list).not.toContainText("Barbell Squat");
+  await expect(list).toContainText("Dumbbell Bench Press");
+  await page.getByRole("radio", { name: "All" }).click();
+  await expect(list).toContainText("Barbell Squat");
+  await page.getByLabel("Alternate").selectOption("per_session");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await page.getByRole("button", { name: "Legs, suggested heavy" }).click();
+  const sheet = page.getByRole("dialog", { name: "Start Legs" });
+  await expect(sheet).toContainText("Barbell Squat");
+  await expect(sheet).not.toContainText("Dumbbell Bench Press");
+  await sheet.getByRole("radio", { name: /Light/ }).click();
+  await expect(sheet).not.toContainText("Barbell Squat");
+  await sheet.getByRole("button", { name: "Start light workout" }).click();
+  await expect(page.getByRole("heading", { name: /Legs.*Light/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Dumbbell Bench Press sets" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Barbell Squat sets" })).toHaveCount(0);
+});

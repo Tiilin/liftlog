@@ -194,6 +194,28 @@ describe("mcp", () => {
     expect(rows.map((r) => [r.notes, r.supersetGroup])).toEqual([["Pause at the bottom", 1], [null, 1], [null, null]]);
   });
 
+  it("creates routines with heavy-only and light-only exercises", async () => {
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const created = text(
+      await client.callTool({
+        name: "create_routine",
+        arguments: {
+          name: "Legs",
+          variantsEnabled: true,
+          exercises: [
+            { exerciseId: SQUAT_ID, onlyOn: "heavy", heavy: { sets: 5, reps: 5, weightKg: 100 } },
+            { exerciseId: SQUAT_ID, heavy: { sets: 3, reps: 8, weightKg: 60 } },
+            { exerciseId: SQUAT_ID, onlyOn: "light", heavy: { sets: 3, reps: 12, weightKg: 40 } },
+          ],
+        },
+      }),
+    );
+    expect(created.exercises.map((e: { onlyOn?: string }) => e.onlyOn ?? null)).toEqual(["heavy", null, "light"]);
+    const pull = syncPullResponseSchema.parse(await (await ctx.app.request("/api/sync/pull", { headers: { cookie } })).json());
+    const rows = pull.changes.routineExercises.filter((r) => r.routineId === created.routineId).sort((a, b) => a.position - b.position);
+    expect(rows.map((r) => r.variant)).toEqual(["heavy", null, "light"]);
+  });
+
   it("lists the connected app and disconnecting revokes access immediately", async () => {
     const token = await authorize("openid liftlog:read");
     const client = await connect(token);

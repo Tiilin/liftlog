@@ -22,7 +22,7 @@ import {
 const INSTRUCTIONS = `Liftlog is the user's personal workout tracker. Weights are in kg.
 Find exercise IDs with search_exercises before creating routines.
 Routines can have heavy and light variants that alternate (weekly by ISO week, or every other session);
-workouts started from such a routine are tagged heavy or light.
+workouts started from such a routine are tagged heavy or light. An exercise can be limited to heavy or light days (onlyOn).
 To add a workout the user forgot to log, use log_workout (finished workouts only, one per start time).
 New or changed routines and logged workouts appear in the user's app the next time it syncs (on app start or when coming online).`;
 
@@ -138,7 +138,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
       {
         title: "Create routine",
         description:
-          "Create a workout routine in the user's app. Use exercise IDs from search_exercises. With variantsEnabled, give heavy and (optionally) light targets; light defaults to ~75 % weight with more reps.",
+          "Create a workout routine in the user's app. Use exercise IDs from search_exercises. With variantsEnabled, give heavy and (optionally) light targets; light defaults to ~75 % weight with more reps. Set onlyOn to use an exercise on heavy or light days only.",
         inputSchema: routineInput,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       },

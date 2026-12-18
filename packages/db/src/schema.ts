@@ -193,6 +193,8 @@ export const routineExercises = pgTable(
     notes: text("notes"),
     /** Consecutive exercises with the same group number form a superset. */
     supersetGroup: integer("superset_group"),
+    /** Variant scope: null = used on both heavy and light days, otherwise only on that variant. */
+    variant: variant("variant"),
     ...timestamps,
     ...synced,
   },
