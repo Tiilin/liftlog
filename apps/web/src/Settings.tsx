@@ -171,7 +171,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
           ))}
         </select>
       </Card>
-      <InviteFriends />
+      <InviteFriends userId={userId} />
       <ConnectedApps />
       <Button variant="secondary" onClick={() => authClient.signOut()}>Sign out</Button>
     </main>
