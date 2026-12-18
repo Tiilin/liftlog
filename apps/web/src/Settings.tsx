@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { authClient } from "./auth-client";
+import { signOut } from "./session";
 import { ConnectedApps } from "./ConnectedApps";
 import { InviteFriends } from "./InviteFriends";
 import { NotificationSettings } from "./NotificationSettings";
@@ -270,7 +271,7 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
       <ExportData userId={userId} />
       <InviteFriends userId={userId} />
       <ConnectedApps />
-      <Button variant="secondary" onClick={() => authClient.signOut()}>Sign out</Button>
+      <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
     </main>
   );
 }

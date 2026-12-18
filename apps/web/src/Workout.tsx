@@ -17,7 +17,7 @@ export function Workout({ userId }: { userId: string }) {
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
   const unlock = unlockName();
-  const needsPasskey = !passkeys.isPending && (passkeys.data?.length ?? 0) === 0;
+  const needsPasskey = !passkeys.isPending && !passkeys.error && (passkeys.data?.length ?? 0) === 0;
 
   if (active === undefined) return null;
   if (active) return <ActiveWorkout workout={active} />;
