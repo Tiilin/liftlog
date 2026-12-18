@@ -3,8 +3,17 @@ import type { LiftlogDB } from "./db";
 
 const VERSION_KEY = "exercises.version";
 const CHECKED_KEY = "exercises.checkedAt";
+/** The app build that made the last check. A new build checks again at once. */
+const CHECKED_BUILD_KEY = "exercises.checkedBuild";
 /** The library rarely changes; check at most once a day (SPEC: bandwidth rules). */
 export const EXERCISE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+declare const __APP_BUILD__: string | undefined;
+/**
+ * Set by Vite at build time. CI migrates the database before Render deploys new code,
+ * so a new build is the moment a data migration (e.g. new library rows or flags) is live.
+ */
+export const APP_BUILD = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "dev";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -20,14 +29,17 @@ export async function syncExercises(
   fetchFn: FetchLike = (i, init) => fetch(i, init),
   now: () => number = Date.now,
   force = false,
+  build: string = APP_BUILD,
 ): Promise<SyncResult> {
-  const [version, checkedAt, count] = await Promise.all([
+  const [version, checkedAt, checkedBuild, count] = await Promise.all([
     db.meta.get(VERSION_KEY),
     db.meta.get(CHECKED_KEY),
+    db.meta.get(CHECKED_BUILD_KEY),
     db.exercises.count(),
   ]);
 
-  const fresh = checkedAt && now() - Number(checkedAt.value) < EXERCISE_CHECK_INTERVAL_MS;
+  const fresh =
+    checkedAt && checkedBuild?.value === build && now() - Number(checkedAt.value) < EXERCISE_CHECK_INTERVAL_MS;
   if (!force && count > 0 && fresh) return { skipped: true, updated: 0, removed: 0 };
 
   const since = count > 0 && version ? `?since=${encodeURIComponent(version.value)}` : "";
@@ -43,6 +55,7 @@ export async function syncExercises(
     if (deleted.length) await db.exercises.bulkDelete(deleted);
     await db.meta.put({ key: VERSION_KEY, value: body.version });
     await db.meta.put({ key: CHECKED_KEY, value: String(now()) });
+    await db.meta.put({ key: CHECKED_BUILD_KEY, value: build });
   });
 
   return { skipped: false, updated: live.length, removed: deleted.length };

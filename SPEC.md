@@ -88,7 +88,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - **Push:** `POST /sync/push` with changed records since last successful push; server upserts, last-write-wins on `updated_at`
 - **Pull:** `GET /sync/pull?since=<timestamp>` returns only records with `updated_at > since` (including soft-deleted)
 - Sync triggers: app start, coming back online, finishing a workout. **No polling.**
-- Exercise library is pulled once and refreshed rarely (version/etag check)
+- Exercise library is pulled once and refreshed rarely: an incremental `GET /api/exercises?since=<version>` at most once a day, and also on the first start of a new app build (`__APP_BUILD__`, the Render git commit). CI migrates before Render deploys, so library rows a data migration changed reach clients with the deploy instead of up to a day later (`data/sync-exercises.ts`)
 
 ## Bandwidth rules (Render bills outbound traffic above 5 GB/month on Hobby)
 

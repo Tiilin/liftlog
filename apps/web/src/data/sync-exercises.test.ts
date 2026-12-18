@@ -44,6 +44,27 @@ describe("syncExercises", () => {
     expect((await db.exercises.toArray()).map((e) => e.name)).toEqual(["Squat"]);
   });
 
+  it("checks again at once after an app update, even within the check interval", async () => {
+    const squat = makeExercise({ name: "Squat" });
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ exercises: [squat], version: "2026-12-17T20:56:00.000Z" }))
+      .mockResolvedValueOnce(
+        respond({ exercises: [{ ...squat, pregnancyFriendly: true, updatedAt: "2026-12-18T19:00:00.000Z" }], version: "2026-12-18T19:00:00.000Z" }),
+      );
+    const now = () => 1_000;
+
+    await syncExercises(db, fetchFn, now, false, "build-1");
+    // Same build, same day: skipped.
+    expect((await syncExercises(db, fetchFn, now, false, "build-1")).skipped).toBe(true);
+    // New build (deployed after a data migration): incremental pull right away.
+    expect(await syncExercises(db, fetchFn, now, false, "build-2")).toEqual({ skipped: false, updated: 1, removed: 0 });
+    expect(fetchFn).toHaveBeenLastCalledWith(`/api/exercises?since=${encodeURIComponent("2026-12-17T20:56:00.000Z")}`, expect.anything());
+    expect((await db.exercises.get(squat.id))?.pregnancyFriendly).toBe(true);
+    expect((await syncExercises(db, fetchFn, now, false, "build-2")).skipped).toBe(true);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
   it("throws on HTTP errors and keeps local data", async () => {
     const fetchFn = vi.fn().mockResolvedValue(new Response("nope", { status: 502 }));
     await expect(syncExercises(db, fetchFn)).rejects.toThrow("502");
