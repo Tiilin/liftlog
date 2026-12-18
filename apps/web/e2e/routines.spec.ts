@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissCelebration, signedIn } from "./helpers";
+import { dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
 
 async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   await page.getByRole("button", { name: "+ New routine" }).click();
@@ -88,4 +88,26 @@ test("weekly alternation follows ISO week parity", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Legs, suggested light" })).toBeVisible();
   await page.getByRole("button", { name: "Legs, suggested light" }).click();
   await expect(page.getByText("Week 51 · heavy in even weeks")).toBeVisible();
+});
+
+test("save a logged workout as a routine", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"], ["105", "5"], ["105", "5"]]);
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("region", { name: "Workouts" }).getByRole("button", { name: /1 exercise/ }).click();
+  await page.getByRole("button", { name: "Save as routine" }).click();
+
+  // Prefilled from what was done; name it and save.
+  await expect(page.getByLabel("Target sets")).toHaveValue("3");
+  await expect(page.getByLabel("Target reps")).toHaveValue("5");
+  await expect(page.getByLabel("Target weight in kg")).toHaveValue("105");
+  await page.getByPlaceholder("e.g. Legs").fill("Squat day");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
+  await page.getByRole("button", { name: /^Squat day/ }).click();
+  await expect(page.getByRole("dialog", { name: "Start Squat day" })).toContainText("3 × 5 · 105 kg");
 });

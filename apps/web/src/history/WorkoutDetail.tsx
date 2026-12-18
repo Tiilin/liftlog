@@ -78,7 +78,10 @@ export function WorkoutDetail({ id }: { id: string }) {
           </li>
         ))}
       </ul>
-      <Button variant="ghost" onClick={remove} className="mt-4 text-danger">Delete workout</Button>
+      <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
+        Save as routine
+      </Button>
+      <Button variant="ghost" onClick={remove} className="text-danger">Delete workout</Button>
     </main>
   );
 }

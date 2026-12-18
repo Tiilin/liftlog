@@ -2,7 +2,7 @@ import { isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, super
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
-import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
+import { deleteRoutine, draftFromWorkout, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
 import { requestSync } from "../data/sync";
 import { defaultTarget, effectiveTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
 import { ChevronLeft } from "../icons";
@@ -13,16 +13,19 @@ import { ExerciseThumb } from "../library/ExerciseImage";
 import { formatClock, formatKg, parseDecimal, parseDuration, parseInteger } from "../workout/format";
 
 
-export function RoutineEditor({ id, userId }: { id: string | null; userId: string }) {
+/** `fromWorkoutId`: start a new routine from a logged workout ("Save as routine"). */
+export function RoutineEditor({ id, userId, fromWorkoutId = null }: { id: string | null; userId: string; fromWorkoutId?: string | null }) {
   const loaded = useLiveQuery(async () => (id ? ((await getRoutineFull(db, id)) ?? null) : null), [id]);
+  const fromWorkout = useLiveQuery(async () => (fromWorkoutId ? await draftFromWorkout(db, fromWorkoutId) : null), [fromWorkoutId]);
   if (id && loaded === undefined) return null;
   if (id && loaded === null) {
     return <main className="mx-auto max-w-md px-4 pt-6 text-center text-muted">Routine not found.</main>;
   }
+  if (fromWorkoutId && fromWorkout === undefined) return null;
   const initial: RoutineDraft = loaded
     ? toDraft(loaded)
-    : { name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] };
-  return <Editor key={id ?? "new"} initial={initial} userId={userId} />;
+    : (fromWorkout ?? { name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] });
+  return <Editor key={id ?? `new-${fromWorkoutId ?? ""}`} initial={initial} userId={userId} />;
 }
 
 function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) {

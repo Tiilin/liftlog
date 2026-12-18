@@ -91,7 +91,11 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       {detail ? (
         <ExerciseDetail id={detail} userId={userId} />
       ) : routineMatch ? (
-        <RoutineEditor id={routineMatch === "new" ? null : routineMatch} userId={userId} />
+        <RoutineEditor
+          id={routineMatch === "new" ? null : routineMatch}
+          userId={userId}
+          fromWorkoutId={routineMatch === "new" ? new URLSearchParams(location.search).get("from") : null}
+        />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} />
       ) : path.startsWith("/history") ? (

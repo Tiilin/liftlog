@@ -1,5 +1,6 @@
 import {
   normalizeSupersets,
+  suggestLightTargets,
   suggestVariant,
   type Alternation,
   type Routine,
@@ -12,7 +13,7 @@ import {
   type WorkoutSet,
 } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
-import { getActiveWorkout, getPreviousSets, listSets } from "./workouts";
+import { getActiveWorkout, getPreviousSets, listSets, listWorkoutExercises } from "./workouts";
 
 type Clock = () => Date;
 const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
@@ -315,4 +316,36 @@ export async function startRoutineWorkout(
     }
   });
   return workout;
+}
+
+/**
+ * A routine draft from a logged workout ("Save as routine"): same exercises, order, supersets and
+ * notes; targets from what was actually done – number of working sets, the most common reps,
+ * the heaviest weight, the longest time and distance. Warm-ups don't count.
+ */
+export async function draftFromWorkout(db: LiftlogDB, workoutId: string): Promise<RoutineDraft | null> {
+  const workout = await db.workouts.get(workoutId);
+  if (!workout || workout.deletedAt) return null;
+  const routine = workout.routineId ? await db.routines.get(workout.routineId) : undefined;
+  const firstLine = workout.notes?.split("\n")[0]?.trim() ?? "";
+  const name = routine && !routine.deletedAt ? `${routine.name} (copy)` : firstLine && firstLine.length <= 40 ? firstLine : "";
+
+  const exercises: RoutineDraft["exercises"] = [];
+  for (const we of await listWorkoutExercises(db, workoutId)) {
+    const all = await listSets(db, we.id);
+    const done = all.filter((x) => x.completedAt);
+    const pool = (done.length ? done : all).filter((x) => x.setType !== "warmup");
+    const sets = pool.length || null;
+    const max = (k: "weightKg" | "durationSeconds" | "distanceM") => {
+      const v = pool.map((x) => x[k]).filter((n): n is number => n != null && n > 0);
+      return v.length ? Math.max(...v) : null;
+    };
+    const repsCount = new Map<number, number>();
+    for (const x of pool) if (x.reps != null && x.reps > 0) repsCount.set(x.reps, (repsCount.get(x.reps) ?? 0) + 1);
+    // Most common reps; ties go to the higher number.
+    const reps = [...repsCount.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null;
+    const heavy: TargetDraft = { sets, reps, weightKg: max("weightKg"), durationSeconds: max("durationSeconds"), distanceM: max("distanceM") };
+    exercises.push({ exerciseId: we.exerciseId, notes: we.notes ?? "", supersetGroup: we.supersetGroup ?? null, heavy, light: suggestLightTargets(heavy), lightAuto: true });
+  }
+  return { name, notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises };
 }

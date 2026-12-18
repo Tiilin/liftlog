@@ -56,3 +56,36 @@ describe("tracking", () => {
     expect(await db.workoutSets.count()).toBe(3);
   });
 });
+
+describe("save a workout as a routine", () => {
+  it("takes the exercises and what was actually done, skipping warm-ups", async () => {
+    const { addExercises, addSet, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } = await import("./workouts");
+    const { draftFromWorkout } = await import("./routines");
+    const SQUAT = "00000000-0000-5000-8000-000000000001";
+    let t = Date.parse("2026-12-18T10:00:00Z");
+    const clock = () => new Date((t += 1000));
+    const w = await startWorkout(db, U, clock);
+    await addExercises(db, w, [SQUAT, PLANK], clock);
+    const [squat, plank] = await listWorkoutExercises(db, w.id);
+    for (let i = 0; i < 3; i++) await addSet(db, squat!, clock);
+    await addSet(db, plank!, clock);
+    const s = await listSets(db, squat!.id);
+    const rows: [string, number, number][] = [["warmup", 60, 10], ["normal", 100, 5], ["normal", 105, 5], ["normal", 105, 4]];
+    for (const [i, [type, kg, reps]] of rows.entries()) {
+      await updateSet(db, s[i]!.id, { setType: type as "normal", weightKg: kg, reps }, clock);
+      await toggleSetComplete(db, (await db.workoutSets.get(s[i]!.id))!, undefined, clock);
+    }
+    for (const [i, x] of (await listSets(db, plank!.id)).entries()) {
+      await updateSet(db, x.id, { durationSeconds: i === 0 ? 40 : 55 }, clock);
+      await toggleSetComplete(db, (await db.workoutSets.get(x.id))!, undefined, clock);
+    }
+    await db.workouts.update(w.id, { notes: "Push day\n\nFelt good" });
+    await finishWorkout(db, w.id, clock);
+
+    const draft = (await draftFromWorkout(db, w.id))!;
+    expect(draft.name).toBe("Push day");
+    expect(draft.exercises.map((e) => e.exerciseId)).toEqual([SQUAT, PLANK]);
+    expect(draft.exercises[0]!.heavy).toMatchObject({ sets: 3, reps: 5, weightKg: 105 });
+    expect(draft.exercises[1]!.heavy).toMatchObject({ sets: 2, durationSeconds: 55 });
+  });
+});
