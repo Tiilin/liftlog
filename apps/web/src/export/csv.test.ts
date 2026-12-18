@@ -1,0 +1,267 @@
+import "fake-indexeddb/auto";
+import type { Exercise, Routine, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LiftlogDB } from "../data/db";
+import { setTracking } from "../data/tracking";
+import { buildImportRows, matchExercises, parseCsv, parseHevyCsv } from "../import/hevy";
+import { buildExportFile, buildWorkoutsCsv, csvField, deliverFile, EXPORT_COLUMNS, exportFileName, formatHevyDate } from "./csv";
+
+const U = "u1";
+const stamp = "2026-12-01T00:00:00.000Z";
+const sync = { userId: U, createdAt: stamp, updatedAt: stamp, deletedAt: null };
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const exercise = (n: number, name: string, trackingType: Exercise["trackingType"], isCustom = false) =>
+  ({
+    id: id(100 + n),
+    slug: name.replace(/\W+/g, "_"),
+    name,
+    primaryMuscles: ["chest"],
+    secondaryMuscles: [],
+    equipment: null,
+    category: "strength",
+    level: "beginner",
+    force: null,
+    mechanic: null,
+    instructions: [],
+    imagePaths: [],
+    trackingType,
+    isCustom,
+    ownerId: isCustom ? U : null,
+    updatedAt: stamp,
+    deletedAt: null,
+  }) as unknown as Exercise;
+
+const BENCH = exercise(1, "Barbell Bench Press - Medium Grip", "weight_reps");
+const INCLINE = exercise(2, "Incline Dumbbell Bench Press", "weight_reps");
+const PULLUP = exercise(3, "Pullups", "reps_only");
+const PLANK = exercise(4, "Plank", "duration");
+const ROW = exercise(5, "Rowing, Stationary", "distance_duration");
+const DUMBBELL_BENCH = exercise(6, "Dumbbell Bench Press", "weight_reps");
+const LIBRARY = [BENCH, INCLINE, PULLUP, PLANK, ROW, DUMBBELL_BENCH];
+
+const ROUTINE = { id: id(200), name: "Upper, A", notes: null, variantsEnabled: true, alternation: "weekly", heavyWeekParity: "even", ...sync } as unknown as Routine;
+
+const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+
+const workout = (n: number, start: string, end: string | null, extra: Partial<Workout> = {}): Workout => ({
+  id: id(n),
+  routineId: null,
+  variant: null,
+  startedAt: start,
+  finishedAt: end,
+  notes: null,
+  ...sync,
+  ...extra,
+});
+const block = (n: number, workoutId: number, exerciseId: string, position: number, extra: Partial<WorkoutExercise> = {}): WorkoutExercise => ({
+  id: id(n),
+  workoutId: id(workoutId),
+  exerciseId,
+  position,
+  notes: null,
+  supersetGroup: null,
+  ...sync,
+  ...extra,
+});
+const set = (n: number, weId: number, position: number, extra: Partial<WorkoutSet>): WorkoutSet => ({
+  id: id(n),
+  workoutExerciseId: id(weId),
+  position,
+  setType: "normal",
+  weightKg: null,
+  reps: null,
+  durationSeconds: null,
+  distanceM: null,
+  rpe: null,
+  completedAt: stamp,
+  ...sync,
+  ...extra,
+});
+
+/** Two finished workouts (one from a heavy routine day, one free), plus things that must stay out. */
+const WORKOUTS = [
+  workout(1, at(10, 18), at(10, 19, 5), { routineId: ROUTINE.id, variant: "heavy", notes: 'Felt "strong", slept well\nSecond line' }),
+  workout(2, at(12, 7, 30), at(12, 8, 15)),
+  workout(3, at(14, 18), null), // still in progress
+  workout(4, at(9, 18), at(9, 19), { deletedAt: stamp }), // deleted
+];
+const BLOCKS = [
+  block(11, 1, BENCH.id, 0, { notes: "Pause, 1 s" }),
+  block(12, 1, PULLUP.id, 1, { supersetGroup: 7 }),
+  block(13, 1, INCLINE.id, 2, { supersetGroup: 7 }),
+  block(14, 1, PLANK.id, 3),
+  block(21, 2, ROW.id, 0),
+  block(22, 2, BENCH.id, 1, { deletedAt: stamp }), // removed from the workout
+  block(31, 3, BENCH.id, 0),
+];
+const SETS = [
+  set(1, 11, 0, { setType: "warmup", weightKg: 60, reps: 10 }),
+  set(2, 11, 1, { weightKg: 102.5, reps: 5, rpe: 8.5 }),
+  set(3, 11, 2, { setType: "failure", weightKg: 102.5, reps: 3 }),
+  set(4, 11, 3, { weightKg: 50, reps: 5, completedAt: null }), // never completed
+  set(5, 12, 0, { reps: 12, weightKg: 0 }), // stale weight on a reps-only exercise
+  set(6, 13, 0, { setType: "dropset", weightKg: 24, reps: 10 }),
+  set(7, 14, 0, { durationSeconds: 75 }),
+  set(8, 21, 0, { distanceM: 2000, durationSeconds: 470 }),
+  set(9, 22, 0, { weightKg: 80, reps: 5 }),
+  set(10, 31, 0, { weightKg: 90, reps: 5 }),
+];
+
+async function seed() {
+  const db = new LiftlogDB(`export-${crypto.randomUUID()}`);
+  await db.exercises.bulkAdd(LIBRARY);
+  await db.routines.add(ROUTINE);
+  await db.workouts.bulkAdd(WORKOUTS);
+  await db.workoutExercises.bulkAdd(BLOCKS);
+  await db.workoutSets.bulkAdd(SETS);
+  // Other users' rows never leak into the file.
+  await db.workouts.add(workout(90, at(11, 9), at(11, 10), { userId: "someone-else" }));
+  return db;
+}
+
+describe("buildWorkoutsCsv", () => {
+  it("writes Hevy's columns plus Liftlog's at the end, one row per completed set", async () => {
+    const db = await seed();
+    const { file, workouts } = await buildExportFile(db, U, new Date(2026, 11, 18));
+    expect(file.name).toBe("liftlog-workouts-2026-12-18.csv");
+    expect(file.type).toBe("text/csv");
+    expect(workouts).toBe(2);
+
+    const rows = parseCsv(await file.text());
+    expect(rows[0]).toEqual([...EXPORT_COLUMNS]);
+    expect(rows[0]!.slice(-3)).toEqual(["routine_name", "variant", "tracking_type"]);
+    const body = rows.slice(1).map((r) => Object.fromEntries(EXPORT_COLUMNS.map((c, i) => [c, r[i]])));
+    expect(body).toHaveLength(7);
+    expect(body[0]).toEqual({
+      title: "Upper, A",
+      start_time: "10 Dec 2026, 18:00",
+      end_time: "10 Dec 2026, 19:05",
+      description: 'Felt "strong", slept well\nSecond line',
+      exercise_title: "Barbell Bench Press - Medium Grip",
+      superset_id: "",
+      exercise_notes: "Pause, 1 s",
+      set_index: "0",
+      set_type: "warmup",
+      weight_kg: "60",
+      reps: "10",
+      distance_km: "",
+      duration_seconds: "",
+      rpe: "",
+      routine_name: "Upper, A",
+      variant: "heavy",
+      tracking_type: "weight_reps",
+    });
+    expect(body[1]).toMatchObject({ set_index: "1", weight_kg: "102.5", reps: "5", rpe: "8.5" });
+    // Supersets are numbered from 0 per workout, like Hevy's.
+    expect(body.slice(3, 5).map((r) => [r.exercise_title, r.superset_id])).toEqual([["Pullups", "0"], ["Incline Dumbbell Bench Press", "0"]]);
+    // Only the fields of the tracking type: the reps-only row drops its stale weight.
+    expect(body[3]).toMatchObject({ weight_kg: "", reps: "12", tracking_type: "reps_only" });
+    expect(body[5]).toMatchObject({ exercise_title: "Plank", weight_kg: "", reps: "", duration_seconds: "75", tracking_type: "duration" });
+    expect(body[6]).toMatchObject({ title: "Workout", description: "", distance_km: "2", duration_seconds: "470", routine_name: "", variant: "" });
+  });
+
+  it("uses the per-user tracking override", async () => {
+    const db = await seed();
+    await setTracking(db, U, PLANK.id, "reps_only");
+    const rows = parseCsv(await (await buildExportFile(db, U)).file.text());
+    const plank = rows.find((r) => r[4] === "Plank")!;
+    expect(plank.slice(-1)).toEqual(["reps_only"]);
+    expect(plank[12]).toBe("");
+  });
+
+  it("starts with a BOM, uses CRLF and quotes only where needed", () => {
+    const csv = buildWorkoutsCsv({ workouts: [], workoutExercises: [], workoutSets: [], exercises: new Map(), routines: new Map() });
+    expect(csv).toBe("\uFEFF" + EXPORT_COLUMNS.join(",") + "\r\n");
+    expect(csvField('a "b", c')).toBe('"a ""b"", c"');
+    expect(csvField("line\nbreak")).toBe('"line\nbreak"');
+    expect(csvField(null)).toBe("");
+    expect(csvField(8.5)).toBe("8.5");
+  });
+
+  it("formats dates the way Hevy does, in local time", () => {
+    expect(formatHevyDate(new Date(2024, 0, 5, 7, 3).toISOString())).toBe("5 Jan 2024, 07:03");
+    expect(exportFileName(new Date(2027, 0, 2))).toBe("liftlog-workouts-2027-01-02.csv");
+  });
+});
+
+describe("round trip through the Hevy importer", () => {
+  it("re-imports the same workouts, exercises and sets", async () => {
+    const db = await seed();
+    const text = await (await buildExportFile(db, U)).file.text();
+
+    const parsed = parseHevyCsv(text);
+    expect(parsed.skippedRows).toEqual([]);
+    // Library names match exactly, even where fuzzy matching alone would hesitate (two bench presses).
+    const matches = matchExercises(parsed.exerciseNames, LIBRARY);
+    for (const name of parsed.exerciseNames) expect(matches.get(name)).toMatchObject({ sure: true, exerciseId: LIBRARY.find((e) => e.name === name)!.id });
+    const mapping = Object.fromEntries([...matches].map(([name, m]) => [name, m.exerciseId]));
+
+    let n = 0;
+    const rows = buildImportRows(parsed.workouts, mapping, "u2", [], new Date(), () => id(1000 + ++n));
+    expect(rows.duplicates).toBe(0);
+
+    const original = [WORKOUTS[0]!, WORKOUTS[1]!];
+    expect(rows.workouts.map((w) => [w.startedAt, w.finishedAt, w.notes])).toEqual(original.map((w) => [w.startedAt, w.finishedAt, w.notes]));
+
+    const blocks = rows.workouts.map((w) =>
+      rows.workoutExercises
+        .filter((we) => we.workoutId === w.id)
+        .map((we) => ({
+          exerciseId: we.exerciseId,
+          notes: we.notes,
+          superset: we.supersetGroup,
+          sets: rows.workoutSets
+            .filter((s) => s.workoutExerciseId === we.id)
+            .map((s) => [s.setType, s.weightKg, s.reps, s.durationSeconds, s.distanceM, s.rpe]),
+        })),
+    );
+    expect(blocks).toEqual([
+      [
+        { exerciseId: BENCH.id, notes: "Pause, 1 s", superset: null, sets: [["warmup", 60, 10, null, null, null], ["normal", 102.5, 5, null, null, 8.5], ["failure", 102.5, 3, null, null, null]] },
+        { exerciseId: PULLUP.id, notes: null, superset: 1, sets: [["normal", null, 12, null, null, null]] },
+        { exerciseId: INCLINE.id, notes: null, superset: 1, sets: [["dropset", 24, 10, null, null, null]] },
+        { exerciseId: PLANK.id, notes: null, superset: null, sets: [["normal", null, null, 75, null, null]] },
+      ],
+      [{ exerciseId: ROW.id, notes: null, superset: null, sets: [["normal", null, null, 470, 2000, null]] }],
+    ]);
+
+    // Importing the export into the same account skips everything.
+    expect(buildImportRows(parsed.workouts, mapping, U, original.map((w) => w.startedAt)).duplicates).toBe(2);
+  });
+
+  it("prefers a library exercise over a custom one with the same name", () => {
+    const custom = exercise(9, "Plank", "duration", true);
+    expect(matchExercises(["Plank"], [custom, PLANK]).get("Plank")).toMatchObject({ exerciseId: PLANK.id, sure: true });
+  });
+});
+
+describe("deliverFile", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const file = new File(["a,b\r\n"], "x.csv", { type: "text/csv" });
+
+  it("opens the share sheet on a phone that can share files", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    expect(await deliverFile(file, { share, canShare: () => true }, true)).toBe("shared");
+    expect(share).toHaveBeenCalledWith({ files: [file] });
+  });
+
+  it("treats a dismissed share sheet as cancelled and passes other errors on", async () => {
+    const abort = Object.assign(new Error("cancel"), { name: "AbortError" });
+    expect(await deliverFile(file, { share: vi.fn().mockRejectedValue(abort), canShare: () => true }, true)).toBe("cancelled");
+    const notAllowed = Object.assign(new Error("activation"), { name: "NotAllowedError" });
+    await expect(deliverFile(file, { share: vi.fn().mockRejectedValue(notAllowed), canShare: () => true }, true)).rejects.toThrow("activation");
+  });
+
+  it("downloads on desktops and where files can't be shared", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const share = vi.fn();
+    expect(await deliverFile(file, { share, canShare: () => true }, false)).toBe("downloaded");
+    expect(await deliverFile(file, { share, canShare: () => false }, true)).toBe("downloaded");
+    expect(await deliverFile(file, {}, true)).toBe("downloaded");
+    expect(share).not.toHaveBeenCalled();
+    expect(click).toHaveBeenCalledTimes(3);
+  });
+});
