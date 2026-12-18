@@ -1,11 +1,9 @@
-import { PGlite } from "@electric-sql/pglite";
-import { MIGRATIONS_FOLDER, schema, upsertLibraryExercises } from "@liftlog/db";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { upsertLibraryExercises } from "@liftlog/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth";
 import type { Mailer } from "../src/mailer";
+import { migratedDb } from "./db";
 import { exerciseListResponseSchema } from "@liftlog/shared";
 import { z } from "zod";
 
@@ -16,8 +14,7 @@ const mailer: Mailer = { async sendMagicLink(to, url) { sent.push({ to, url }); 
 let app: ReturnType<typeof createApp>;
 
 beforeAll(async () => {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  const db = await migratedDb();
   await upsertLibraryExercises(db, [
     {
       id: "11111111-1111-5111-8111-111111111111",

@@ -1,11 +1,9 @@
-import { PGlite } from "@electric-sql/pglite";
-import { MIGRATIONS_FOLDER, schema, upsertLibraryExercises } from "@liftlog/db";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { upsertLibraryExercises } from "@liftlog/db";
 import { createAccess } from "../src/access";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth";
 import type { Mailer } from "../src/mailer";
+import { migratedDb } from "./db";
 
 export const ORIGIN = "http://localhost:5173";
 export const SQUAT_ID = "11111111-1111-5111-8111-111111111111";
@@ -17,8 +15,7 @@ export async function setup(allowedEmails = "tim@example.com, Friend@Example.com
     async sendMagicLink(to, url) { sent.push({ to, url }); },
     async sendInvite(to) { invitesSent.push(to); return true; },
   };
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  const db = await migratedDb();
   await upsertLibraryExercises(db, [
     { id: SQUAT_ID, slug: "Barbell_Squat", name: "Barbell Squat", category: "strength", equipment: "barbell", primaryMuscles: ["quadriceps"], imagePaths: ["Barbell_Squat/0.jpg"] },
   ]);
