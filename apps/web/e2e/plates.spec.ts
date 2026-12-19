@@ -40,7 +40,7 @@ test("plate calculator opens from a barbell set and follows the settings", async
   await expect(db.getByRole("button", { name: /Plates for set/ })).toHaveCount(0);
 
   // Settings: 15 kg bar, no 15 kg plates.
-  await page.goto("/settings");
+  await page.goto("/settings/workouts");
   await page.getByLabel("Bar weight in kg").fill("15");
   await page.getByLabel("Bar weight in kg").press("Enter");
   await page.getByRole("button", { name: "15 kg plate" }).click();

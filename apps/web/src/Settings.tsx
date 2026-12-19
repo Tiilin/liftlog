@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { authClient } from "./auth-client";
 import { signOut } from "./session";
 import { ConnectedApps } from "./ConnectedApps";
@@ -14,31 +14,314 @@ import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDuration, formatKg, parseDecimal } from "./workout/format";
-import { ChevronLeft } from "./icons";
-import { navigate } from "./router";
+import { BellIcon, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, UserIcon, UsersIcon } from "./icons";
+import { navigate, usePath } from "./router";
 import { InstallApp } from "./InstallApp";
 import { capitalized, deviceName, unlockName } from "./device";
 import { Button, Card } from "./ui";
 
-/** Account and app settings (the gear on the profile page). */
-export function Settings({ email, userId }: { email: string; userId: string }) {
-  const passkeys = authClient.useListPasskeys();
-  const unlock = unlockName();
-  const [message, setMessage] = useState<string | null>(null);
+type Props = { email: string; userId: string };
+
+/** The groups on the Settings menu, each its own page at /settings/<slug>. */
+const SECTIONS = [
+  { slug: "workouts", title: "Workouts", hint: "Goal, rest timer, RPE, plates", icon: <DumbbellIcon /> },
+  { slug: "friends", title: "Friends & privacy", hint: "What friends see, invites", icon: <UsersIcon /> },
+  { slug: "notifications", title: "Notifications", hint: "Requests, reminders, summary", icon: <BellIcon /> },
+  { slug: "appearance", title: "Appearance", hint: "Light or dark", icon: <MoonIcon /> },
+  { slug: "data", title: "Data", hint: "Sync, import from Hevy, export", icon: <DatabaseIcon /> },
+  { slug: "account", title: "Account", hint: "Sign-in, connected apps, sign out", icon: <UserIcon /> },
+] as const;
+
+type Slug = (typeof SECTIONS)[number]["slug"];
+
+/** Account and app settings (the gear on the profile page): a menu of groups, each on its own page. */
+export function Settings(props: Props) {
+  const path = usePath();
+  const section = SECTIONS.find((s) => path === `/settings/${s.slug}`);
+  if (!section) return <SettingsMenu />;
+  return (
+    <Page title={section.title} back="/settings" backLabel="Back to settings">
+      <SectionBody slug={section.slug} {...props} />
+    </Page>
+  );
+}
+
+function SettingsMenu() {
+  return (
+    <Page title="Settings" back="/profile" backLabel="Back to profile">
+      <InstallApp />
+      <nav aria-label="Settings" className="overflow-hidden rounded-2xl bg-surface">
+        <ul className="divide-y divide-border">
+          {SECTIONS.map((s) => (
+            <li key={s.slug}>
+              <button onClick={() => navigate(`/settings/${s.slug}`)} className="flex w-full items-center gap-4 px-5 py-4 text-left active:bg-surface-2">
+                <span className="shrink-0 text-accent">{s.icon}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-semibold">{s.title}</span>
+                  <span className="truncate text-sm text-muted">{s.hint}</span>
+                </span>
+                <span className="shrink-0 text-muted"><ChevronRight /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </Page>
+  );
+}
+
+function Page({ title, back, backLabel, children }: { title: string; back: string; backLabel: string; children: ReactNode }) {
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
+      <header className="flex items-center gap-1">
+        <button onClick={() => (history.length > 1 ? history.back() : navigate(back))} className="-ml-2 flex items-center text-accent" aria-label={backLabel}>
+          <ChevronLeft />
+        </button>
+        <h1 className="text-2xl font-bold">{title}</h1>
+      </header>
+      {children}
+    </main>
+  );
+}
+
+function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
+  switch (slug) {
+    case "workouts":
+      return <WorkoutSettings userId={userId} />;
+    case "friends":
+      return (
+        <>
+          <SharingSettings userId={userId} />
+          <InviteFriends userId={userId} />
+        </>
+      );
+    case "notifications":
+      return <NotificationSettings />;
+    case "appearance":
+      return <AppearanceSettings />;
+    case "data":
+      return (
+        <>
+          <SyncCard userId={userId} />
+          <Card className="flex items-center justify-between gap-4">
+            <div className="flex flex-col">
+              <span className="font-semibold">Import from Hevy</span>
+              <span className="text-sm text-muted">Bring your workout history over from a Hevy export.</span>
+            </div>
+            <button onClick={() => navigate("/import")} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 font-semibold text-accent active:bg-border">
+              Import
+            </button>
+          </Card>
+          <ExportData userId={userId} />
+        </>
+      );
+    case "account":
+      return (
+        <>
+          <Card>
+            <p className="text-sm text-muted">Signed in as</p>
+            <p className="font-medium">{email}</p>
+          </Card>
+          <Passkeys />
+          <ConnectedApps />
+          <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
+        </>
+      );
+  }
+}
+
+/** Account settings change what friends see, so republish the summary after each change. */
+async function changeSettings(userId: string, patch: Parameters<typeof updateSettings>[1]) {
+  await updateSettings(db, patch);
+  await publishSummary(db, userId).catch(() => undefined);
+}
+
+const SWITCH =
+  "h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40";
+
+/** A labelled row with a control on the right (switch, select, input). */
+function Row({ id, title, text, children }: { id: string; title: string; text: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <label htmlFor={id} className="flex flex-col">
+        <span className="font-semibold">{title}</span>
+        <span className="text-sm text-muted">{text}</span>
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function WorkoutSettings({ userId }: { userId: string }) {
   const showRpe = useShowRpe();
   const rewards = useRewards();
   const restWarning = useRestWarning();
-  const [theme, setTheme] = useThemeChoice();
   const sharing = useSharingSettings(db);
-  const weeklyGoal = sharing.weeklyGoal;
-  const changeSharing = async (patch: Parameters<typeof updateSettings>[1]) => {
-    await updateSettings(db, patch);
-    await publishSummary(db, userId).catch(() => undefined);
-  };
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
   const plates = usePlateSettings(db);
+  return (
+    <>
+      <Card>
+        <Row id="weekly-goal" title="Weekly goal" text="Workouts per week that keep your week streak going.">
+          <select
+            id="weekly-goal"
+            value={sharing.weeklyGoal}
+            onChange={(e) => void changeSettings(userId, { weeklyGoal: Number(e.target.value) })}
+            className="rounded-lg bg-surface-2 px-3 py-2 text-base"
+          >
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <option key={n} value={n}>{n} / week</option>
+            ))}
+          </select>
+        </Row>
+      </Card>
+      <Card className="flex flex-col gap-4">
+        <Row id="default-rest" title="Default rest timer" text="Starts when you complete a set. Change it per exercise with the Rest chip.">
+          <select
+            id="default-rest"
+            value={defaultRest ?? ""}
+            onChange={(e) => setDefaultRest(db, Number(e.target.value))}
+            className="rounded-lg bg-surface-2 px-3 py-2 text-base"
+          >
+            {REST_CHOICES.map((sec) => (
+              <option key={sec} value={sec}>{sec === 0 ? "Off" : formatDuration(sec)}</option>
+            ))}
+          </select>
+        </Row>
+        <Row id="rest-warning" title="10-second warning" text="A short beep when 10 seconds of rest are left.">
+          <input id="rest-warning" type="checkbox" role="switch" checked={restWarning} onChange={(e) => setRestWarning(e.target.checked)} className={SWITCH} />
+        </Row>
+      </Card>
+      <Card className="flex flex-col gap-4">
+        <Row id="rpe" title="Track RPE" text="Rate how hard each set felt (1–10). Optional.">
+          <input id="rpe" type="checkbox" role="switch" checked={showRpe} onChange={(e) => setShowRpe(e.target.checked)} className={SWITCH} />
+        </Row>
+        <Row id="rewards" title="Rewards" text="Celebrate sets that beat last time and new personal records, with a sound.">
+          <input id="rewards" type="checkbox" role="switch" checked={rewards} onChange={(e) => setRewards(e.target.checked)} className={SWITCH} />
+        </Row>
+      </Card>
+      {plates && (
+        <Card className="flex flex-col gap-3">
+          <Row id="bar-weight" title="Plate calculator" text="Bar weight in kg. Tap the plate icon on a barbell set to see what to load.">
+            <input
+              id="bar-weight"
+              aria-label="Bar weight in kg"
+              inputMode="decimal"
+              key={plates.barKg}
+              defaultValue={formatKg(plates.barKg)}
+              onBlur={(e) => {
+                const kg = parseDecimal(e.target.value);
+                if (kg != null && kg !== plates.barKg) void setBarKg(db, kg);
+                else e.target.value = formatKg(plates.barKg);
+              }}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="w-20 shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-center text-base font-semibold"
+            />
+          </Row>
+          <span id="available-plates" className="text-sm text-muted">Available plates (kg)</span>
+          <div role="group" aria-labelledby="available-plates" className="flex flex-wrap gap-2">
+            {PLATE_CHOICES_KG.map((p) => {
+              const on = plates.platesKg.includes(p);
+              return (
+                <button
+                  key={p}
+                  aria-pressed={on}
+                  aria-label={`${formatKg(p)} kg plate`}
+                  onClick={() => void setPlatesKg(db, on ? plates.platesKg.filter((x) => x !== p) : [...plates.platesKg, p])}
+                  className={`min-w-12 rounded-lg px-3 py-2 text-sm font-semibold tabular-nums ${on ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
+                >
+                  {formatKg(p)}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function SharingSettings({ userId }: { userId: string }) {
+  const sharing = useSharingSettings(db);
+  const change = (patch: Parameters<typeof updateSettings>[1]) => changeSettings(userId, patch);
+  return (
+    <Card className="flex flex-col gap-4">
+      <Row id="share-profile" title="Share with friends" text="Streak, weekly goal, workout count, badges and your last workout's day and name. Never sets, notes or times.">
+        <input id="share-profile" type="checkbox" role="switch" checked={sharing.shareProfile} onChange={(e) => void change({ shareProfile: e.target.checked })} className={SWITCH} />
+      </Row>
+      <Row id="share-records" title="Include personal records" text="Your heaviest set on the three lifts you train most.">
+        <input
+          id="share-records"
+          type="checkbox"
+          role="switch"
+          disabled={!sharing.shareProfile}
+          checked={sharing.shareProfile && sharing.shareRecords}
+          onChange={(e) => void change({ shareRecords: e.target.checked })}
+          className={SWITCH}
+        />
+      </Row>
+    </Card>
+  );
+}
+
+function AppearanceSettings() {
+  const [theme, setTheme] = useThemeChoice();
+  return (
+    <Card className="flex flex-col gap-3">
+      <span id="appearance" className="font-semibold">Theme</span>
+      <div role="radiogroup" aria-labelledby="appearance" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+        {(["system", "light", "dark"] as ThemeChoice[]).map((c) => (
+          <button
+            key={c}
+            role="radio"
+            aria-checked={theme === c}
+            onClick={() => setTheme(c)}
+            className={`rounded-lg py-2 text-sm font-semibold ${theme === c ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
+          >
+            {{ system: "System", light: "Light", dark: "Dark" }[c]}
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function SyncCard({ userId }: { userId: string }) {
   const sync = useLiveQuery(async () => ({ ...(await getSyncStatus(db)), pending: await pendingCount(db, userId) }), [userId]);
   const [syncing, setSyncing] = useState(false);
+  return (
+    <Card className="flex items-center justify-between gap-4">
+      <div className="flex min-w-0 flex-col" role="status" aria-label="Sync status">
+        <span className="font-semibold">Sync</span>
+        <span className="text-sm text-muted">
+          {sync?.lastError
+            ? `Not synced: ${sync.lastError}`
+            : sync?.pending
+              ? `${sync.pending} ${sync.pending === 1 ? "change" : "changes"} waiting to sync`
+              : sync?.lastSyncedAt
+                ? `Up to date · ${new Date(sync.lastSyncedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`
+                : "Not synced yet"}
+        </span>
+      </div>
+      <button
+        disabled={syncing}
+        onClick={async () => {
+          setSyncing(true);
+          await syncNow(db, userId);
+          setSyncing(false);
+        }}
+        className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold disabled:opacity-50"
+      >
+        {syncing ? "Syncing…" : "Sync now"}
+      </button>
+    </Card>
+  );
+}
+
+function Passkeys() {
+  const passkeys = authClient.useListPasskeys();
+  const unlock = unlockName();
+  const [message, setMessage] = useState<string | null>(null);
 
   async function addPasskey() {
     // Passkeys are bound to the domain, so name them after it to tell old ones apart.
@@ -60,233 +343,33 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
     }
   }
 
+  if (passkeys.isPending) return null;
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
-      <header className="flex items-center gap-1">
-        <button onClick={() => (history.length > 1 ? history.back() : navigate("/profile"))} className="-ml-2 flex items-center text-accent" aria-label="Back to profile">
-          <ChevronLeft />
-        </button>
-        <h1 className="text-2xl font-bold">Settings</h1>
-      </header>
-      <Card>
-        <p className="text-sm text-muted">Signed in as</p>
-        <p className="font-medium">{email}</p>
-      </Card>
-      <InstallApp />
-      {!passkeys.isPending && (
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{capitalized(unlock)}</h2>
-          {passkeys.data?.length ? (
-            <ul aria-label="Passkeys" className="flex flex-col gap-2">
-              {passkeys.data.map((p) => {
-                const name = p.name || "Passkey";
-                return (
-                  <li key={p.id} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{name}</span>
-                      {p.createdAt && <span className="text-xs text-muted">Added {new Date(p.createdAt).toLocaleDateString()}</span>}
-                    </span>
-                    <button onClick={() => removePasskey(p.id, name)} aria-label={`Remove ${name}`} className="shrink-0 text-sm font-semibold text-danger">
-                      Remove
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">Skip the email link and sign in with a passkey.</p>
-          )}
-          <p className="text-xs text-muted">{capitalized(unlock)} doesn't work here? Passkeys belong to one web address – set one up again for this one.</p>
-          <Button variant={passkeys.data?.length ? "secondary" : "primary"} onClick={addPasskey}>Set up {unlock} on this device</Button>
-          {message && <p role="status" className="text-sm text-muted">{message}</p>}
-        </Card>
-      )}
-      <Card className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 flex-col" role="status" aria-label="Sync status">
-          <span className="font-semibold">Sync</span>
-          <span className="text-sm text-muted">
-            {sync?.lastError
-              ? `Not synced: ${sync.lastError}`
-              : sync?.pending
-                ? `${sync.pending} ${sync.pending === 1 ? "change" : "changes"} waiting to sync`
-                : sync?.lastSyncedAt
-                  ? `Up to date · ${new Date(sync.lastSyncedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`
-                  : "Not synced yet"}
-          </span>
-        </div>
-        <button
-          disabled={syncing}
-          onClick={async () => {
-            setSyncing(true);
-            await syncNow(db, userId);
-            setSyncing(false);
-          }}
-          className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold disabled:opacity-50"
-        >
-          {syncing ? "Syncing…" : "Sync now"}
-        </button>
-      </Card>
-      <Card className="flex items-center justify-between gap-4">
-        <label htmlFor="weekly-goal" className="flex flex-col">
-          <span className="font-semibold">Weekly goal</span>
-          <span className="text-sm text-muted">Workouts per week that keep your week streak going.</span>
-        </label>
-        <select
-          id="weekly-goal"
-          value={weeklyGoal}
-          onChange={(e) => void changeSharing({ weeklyGoal: Number(e.target.value) })}
-          className="rounded-lg bg-surface-2 px-3 py-2 text-base"
-        >
-          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <option key={n} value={n}>{n} / week</option>
-          ))}
-        </select>
-      </Card>
-      <Card className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
-          <label htmlFor="share-profile" className="flex flex-col">
-            <span className="font-semibold">Share with friends</span>
-            <span className="text-sm text-muted">Streak, weekly goal, workout count, badges and your last workout's day and name. Never sets, notes or times.</span>
-          </label>
-          <input id="share-profile" type="checkbox" role="switch" checked={sharing.shareProfile} onChange={(e) => void changeSharing({ shareProfile: e.target.checked })} className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40" />
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <label htmlFor="share-records" className="flex flex-col">
-            <span className="font-semibold">Include personal records</span>
-            <span className="text-sm text-muted">Your heaviest set on the three lifts you train most.</span>
-          </label>
-          <input id="share-records" type="checkbox" role="switch" disabled={!sharing.shareProfile} checked={sharing.shareProfile && sharing.shareRecords} onChange={(e) => void changeSharing({ shareRecords: e.target.checked })} className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40" />
-        </div>
-      </Card>
-      <NotificationSettings />
-      <Card className="flex flex-col gap-3">
-        <span id="appearance" className="font-semibold">Appearance</span>
-        <div role="radiogroup" aria-labelledby="appearance" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
-          {(["system", "light", "dark"] as ThemeChoice[]).map((c) => (
-            <button
-              key={c}
-              role="radio"
-              aria-checked={theme === c}
-              onClick={() => setTheme(c)}
-              className={`rounded-lg py-2 text-sm font-semibold ${theme === c ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
-            >
-              {{ system: "System", light: "Light", dark: "Dark" }[c]}
-            </button>
-          ))}
-        </div>
-      </Card>
-      <Card className="flex items-center justify-between gap-4">
-        <label htmlFor="rpe" className="flex flex-col">
-          <span className="font-semibold">Track RPE</span>
-          <span className="text-sm text-muted">Rate how hard each set felt (1–10). Optional.</span>
-        </label>
-        <input
-          id="rpe"
-          type="checkbox"
-          role="switch"
-          checked={showRpe}
-          onChange={(e) => setShowRpe(e.target.checked)}
-          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
-        />
-      </Card>
-      <Card className="flex items-center justify-between gap-4">
-        <label htmlFor="rewards" className="flex flex-col">
-          <span className="font-semibold">Rewards</span>
-          <span className="text-sm text-muted">Celebrate sets that beat last time and new personal records, with a sound.</span>
-        </label>
-        <input
-          id="rewards"
-          type="checkbox"
-          role="switch"
-          checked={rewards}
-          onChange={(e) => setRewards(e.target.checked)}
-          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
-        />
-      </Card>
-      <Card className="flex items-center justify-between gap-4">
-        <label htmlFor="default-rest" className="flex flex-col">
-          <span className="font-semibold">Default rest timer</span>
-          <span className="text-sm text-muted">Starts when you complete a set. Change per exercise under ⋯.</span>
-        </label>
-        <select
-          id="default-rest"
-          value={defaultRest ?? ""}
-          onChange={(e) => setDefaultRest(db, Number(e.target.value))}
-          className="rounded-lg bg-surface-2 px-3 py-2 text-base"
-        >
-          {REST_CHOICES.map((sec) => (
-            <option key={sec} value={sec}>{sec === 0 ? "Off" : formatDuration(sec)}</option>
-          ))}
-        </select>
-      </Card>
-      <Card className="flex items-center justify-between gap-4">
-        <label htmlFor="rest-warning" className="flex flex-col">
-          <span className="font-semibold">10-second warning</span>
-          <span className="text-sm text-muted">A short beep when 10 seconds of rest are left.</span>
-        </label>
-        <input
-          id="rest-warning"
-          type="checkbox"
-          role="switch"
-          checked={restWarning}
-          onChange={(e) => setRestWarning(e.target.checked)}
-          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem]"
-        />
-      </Card>
-      {plates && (
-        <Card className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <label htmlFor="bar-weight" className="flex flex-col">
-              <span className="font-semibold">Plate calculator</span>
-              <span className="text-sm text-muted">Bar weight in kg. Tap the plate icon on a barbell set to see what to load.</span>
-            </label>
-            <input
-              id="bar-weight"
-              aria-label="Bar weight in kg"
-              inputMode="decimal"
-              key={plates.barKg}
-              defaultValue={formatKg(plates.barKg)}
-              onBlur={(e) => {
-                const kg = parseDecimal(e.target.value);
-                if (kg != null && kg !== plates.barKg) void setBarKg(db, kg);
-                else e.target.value = formatKg(plates.barKg);
-              }}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-              className="w-20 shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-center text-base font-semibold"
-            />
-          </div>
-          <span id="available-plates" className="text-sm text-muted">Available plates (kg)</span>
-          <div role="group" aria-labelledby="available-plates" className="flex flex-wrap gap-2">
-            {PLATE_CHOICES_KG.map((p) => {
-              const on = plates.platesKg.includes(p);
-              return (
-                <button
-                  key={p}
-                  aria-pressed={on}
-                  aria-label={`${formatKg(p)} kg plate`}
-                  onClick={() => void setPlatesKg(db, on ? plates.platesKg.filter((x) => x !== p) : [...plates.platesKg, p])}
-                  className={`min-w-12 rounded-lg px-3 py-2 text-sm font-semibold tabular-nums ${on ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
-                >
-                  {formatKg(p)}
+    <Card className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{capitalized(unlock)}</h2>
+      {passkeys.data?.length ? (
+        <ul aria-label="Passkeys" className="flex flex-col gap-2">
+          {passkeys.data.map((p) => {
+            const name = p.name || "Passkey";
+            return (
+              <li key={p.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{name}</span>
+                  {p.createdAt && <span className="text-xs text-muted">Added {new Date(p.createdAt).toLocaleDateString()}</span>}
+                </span>
+                <button onClick={() => removePasskey(p.id, name)} aria-label={`Remove ${name}`} className="shrink-0 text-sm font-semibold text-danger">
+                  Remove
                 </button>
-              );
-            })}
-          </div>
-        </Card>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">Skip the email link and sign in with a passkey.</p>
       )}
-      <Card className="flex items-center justify-between gap-4">
-        <div className="flex flex-col">
-          <span className="font-semibold">Import from Hevy</span>
-          <span className="text-sm text-muted">Bring your workout history over from a Hevy export.</span>
-        </div>
-        <button onClick={() => navigate("/import")} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 font-semibold text-accent active:bg-border">
-          Import
-        </button>
-      </Card>
-      <ExportData userId={userId} />
-      <InviteFriends userId={userId} />
-      <ConnectedApps />
-      <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
-    </main>
+      <p className="text-xs text-muted">{capitalized(unlock)} doesn't work here? Passkeys belong to one web address – set one up again for this one.</p>
+      <Button variant={passkeys.data?.length ? "secondary" : "primary"} onClick={addPasskey}>Set up {unlock} on this device</Button>
+      {message && <p role="status" className="text-sm text-muted">{message}</p>}
+    </Card>
   );
 }

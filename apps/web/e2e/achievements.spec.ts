@@ -45,7 +45,7 @@ test("finishing a first workout celebrates once; profile and achievements page s
   await expect(party).toHaveCount(0);
 
   // A weekly goal of 1 turns this week into a streak.
-  await page.goto("/settings");
+  await page.goto("/settings/workouts");
   await page.getByRole("combobox", { name: /^Weekly goal/ }).selectOption("1");
   await expect(page.getByRole("combobox", { name: /^Weekly goal/ })).toHaveValue("1");
   await page.goto("/profile");

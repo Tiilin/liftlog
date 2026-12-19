@@ -49,7 +49,7 @@ test("notifications: enable from Settings, then choose which types to get", { ta
   await fakePush(page, { installed: true });
   await signedIn(page);
   const api = await notificationsApi(page);
-  await page.goto("/settings");
+  await page.goto("/settings/notifications");
 
   await page.getByRole("button", { name: "Enable notifications" }).click();
 
@@ -77,7 +77,7 @@ test("notifications: a blocked permission explains where to allow it", { tag: "@
   await fakePush(page, { answer: "denied", installed: true });
   await signedIn(page);
   const api = await notificationsApi(page);
-  await page.goto("/settings");
+  await page.goto("/settings/notifications");
   await page.getByRole("button", { name: "Enable notifications" }).click();
   await expect(page.getByText(/Notifications are blocked/)).toBeVisible();
   // Android has no Settings → Notifications per web app; point to Chrome's site settings instead.
@@ -89,7 +89,7 @@ test("notifications: a blocked permission explains where to allow it", { tag: "@
 test("notifications: in Safari (not on the Home Screen) it explains Add to Home Screen", async ({ page }) => {
   await signedIn(page);
   await notificationsApi(page);
-  await page.goto("/settings");
+  await page.goto("/settings/notifications");
   await expect(page.getByText(/add Liftlog to your Home Screen first/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Enable notifications" })).toHaveCount(0);
 });
@@ -98,7 +98,7 @@ test("notifications: on Android Chrome they work in the browser, without install
   await fakePush(page);
   await signedIn(page);
   const api = await notificationsApi(page);
-  await page.goto("/settings");
+  await page.goto("/settings/notifications");
   await expect(page.getByText(/Home Screen/)).toHaveCount(0);
   await page.getByRole("button", { name: "Enable notifications" }).click();
   await expect(page.getByRole("switch", { name: "Friend requests" })).toBeChecked();

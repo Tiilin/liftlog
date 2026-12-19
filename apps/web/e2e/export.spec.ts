@@ -31,7 +31,7 @@ test("export on a phone opens the share sheet with a CSV that re-imports cleanly
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"], ["105", "3"]]);
 
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await expect(page.getByText("All workouts as a CSV file (1 workout)")).toBeVisible();
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await expect(page.getByRole("status", { name: "Export status" })).toHaveText("Exported 1 workout.");
@@ -65,7 +65,7 @@ test("export downloads the CSV where files can't be shared", async ({ page }) =>
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["80", "8"]]);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/^liftlog-workouts-\d{4}-\d{2}-\d{2}\.csv$/);
@@ -74,7 +74,7 @@ test("export downloads the CSV where files can't be shared", async ({ page }) =>
 
 test("export with no workouts says so", async ({ page }) => {
   await signedIn(page);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await expect(page.getByRole("status", { name: "Export status" })).toHaveText("No finished workouts to export yet.");
 });

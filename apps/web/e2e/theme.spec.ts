@@ -6,7 +6,7 @@ const bg = (page: import("@playwright/test").Page) => page.evaluate(() => getCom
 test("appearance: follows the system, can be forced light or dark, and sticks after reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await signedIn(page);
-  await page.goto("/settings");
+  await page.goto("/settings/appearance");
   await expect(page.getByRole("radio", { name: "System" })).toHaveAttribute("aria-checked", "true");
   expect(await bg(page)).toBe("rgb(15, 17, 21)");
 

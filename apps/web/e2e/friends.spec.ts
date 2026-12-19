@@ -101,7 +101,7 @@ test("your summary is published after a workout, and the sharing switches update
   expect(last.records?.[0]?.weightKg).toBe(100);
   expect(JSON.stringify(last)).not.toMatch(/T\d\d:\d\d/);
 
-  await page.goto("/settings");
+  await page.goto("/settings/friends");
   await page.getByLabel("Include personal records").click();
   await expect(page.getByLabel("Include personal records")).not.toBeChecked();
   await expect.poll(() => social.settingsPuts.at(-1)?.shareRecords, { timeout: 15_000 }).toBe(false);

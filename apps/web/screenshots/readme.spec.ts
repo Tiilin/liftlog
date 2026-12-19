@@ -203,12 +203,21 @@ test("notifications in Settings", async ({ page }) => {
   await page.route("**/api/notifications/settings", (r) =>
     r.fulfill({ json: { friends: true, nudges: true, summary: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
   );
-  await open(page, "/settings");
+  await open(page, "/settings/notifications");
   await page.getByRole("switch", { name: "Friday summary" }).waitFor();
-  await page.getByRole("heading", { name: "Notifications" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
-  await page.evaluate(() => window.scrollBy(0, -16));
   await settle(page);
   await shot(page, "notifications");
+});
+
+test("settings menu and workout settings", async ({ page }) => {
+  await open(page, "/settings");
+  await page.getByRole("navigation", { name: "Settings" }).waitFor();
+  await settle(page);
+  await shot(page, "settings");
+  await page.getByRole("button", { name: /^Workouts/ }).click();
+  await page.getByLabel("Default rest timer").waitFor();
+  await settle(page);
+  await shot(page, "settings-workouts");
 });
 
 test("your week", async ({ page }) => {
