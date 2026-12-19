@@ -1,11 +1,12 @@
-import { isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, supersetPositions, toggleSupersetLink, type Alternation, type TrackingType, type Variant, type WeekParity } from "@liftlog/shared";
+import { ALTERNATIONS, WEEK_PARITIES, isLinkedToNext, isoWeek, normalizeSupersets, suggestLightTargets, supersetPositions, toggleSupersetLink, type Alternation, type TrackingType, type Variant, type WeekParity } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { deleteRoutine, draftFromWorkout, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
 import { requestSync } from "../data/sync";
 import { defaultTarget, effectiveTracking, setTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
-import { ChevronLeft, LinkIcon } from "../icons";
+import { ChevronDown, ChevronLeft, LinkIcon } from "../icons";
+import { choices, FIELD, SheetSelect } from "../sheet";
 import { navigate } from "../router";
 import { Button, Card, NoteField } from "../ui";
 import { ExerciseControls, LogAsChip, RestChip } from "../workout/ExerciseControls";
@@ -15,6 +16,11 @@ import { formatClock, formatKg, parseDecimal, parseDuration, parseInteger } from
 
 
 /** `fromWorkoutId`: start a new routine from a logged workout ("Save as routine"). */
+const ALTERNATION_LABEL: Record<Alternation, string> = { weekly: "Every other week", per_session: "Every other session", manual: "I'll choose each time" };
+const PARITY_LABEL: Record<WeekParity, string> = { even: "Even weeks", odd: "Odd weeks" };
+const SCOPES = ["both", "heavy", "light"] as const satisfies readonly ("both" | Variant)[];
+const SCOPE_LABEL: Record<(typeof SCOPES)[number], string> = { both: "Heavy and light days", heavy: "Heavy days only", light: "Light days only" };
+
 export function RoutineEditor({ id, userId, fromWorkoutId = null }: { id: string | null; userId: string; fromWorkoutId?: string | null }) {
   const loaded = useLiveQuery(async () => (id ? ((await getRoutineFull(db, id)) ?? null) : null), [id]);
   const fromWorkout = useLiveQuery(async () => (fromWorkoutId ? await draftFromWorkout(db, fromWorkoutId) : null), [fromWorkoutId]);
@@ -151,33 +157,34 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
         </label>
         {draft.variantsEnabled && (
           <>
-            <label className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <span className="text-sm">Alternate</span>
-              <select
-                value={draft.alternation}
-                onChange={(e) => set({ alternation: e.target.value as Alternation })}
-                className="rounded-lg bg-surface-2 px-3 py-2"
+              <SheetSelect
+                label="Alternate"
+                sections={[{ items: choices(ALTERNATIONS, draft.alternation, (a) => ALTERNATION_LABEL[a]) }]}
+                onSelect={(alternation) => set({ alternation })}
+                className={FIELD}
               >
-                <option value="weekly">Every other week</option>
-                <option value="per_session">Every other session</option>
-                <option value="manual">I'll choose each time</option>
-              </select>
-            </label>
+                <span>{ALTERNATION_LABEL[draft.alternation]}</span>
+                <ChevronDown />
+              </SheetSelect>
+            </div>
             {draft.alternation === "weekly" && (
-              <label className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-sm">
                   Heavy weeks
                   <span className="block text-xs text-muted">This is week {week} → {thisWeek}</span>
                 </span>
-                <select
-                  value={draft.heavyWeekParity}
-                  onChange={(e) => set({ heavyWeekParity: e.target.value as WeekParity })}
-                  className="rounded-lg bg-surface-2 px-3 py-2"
+                <SheetSelect
+                  label="Heavy weeks"
+                  sections={[{ items: choices(WEEK_PARITIES, draft.heavyWeekParity, (p) => PARITY_LABEL[p]) }]}
+                  onSelect={(heavyWeekParity) => set({ heavyWeekParity })}
+                  className={FIELD}
                 >
-                  <option value="even">Even weeks</option>
-                  <option value="odd">Odd weeks</option>
-                </select>
-              </label>
+                  <span>{PARITY_LABEL[draft.heavyWeekParity]}</span>
+                  <ChevronDown />
+                </SheetSelect>
+              </div>
             )}
           </>
         )}
@@ -229,19 +236,19 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
               <LogAsChip name={name} value={trackingAt(i)} onChange={(t) => changeLogAs(i, t)} />
             </ExerciseControls>
             {draft.variantsEnabled && (
-              <label className="mb-1 flex items-center justify-between gap-3 text-sm">
+              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
                 <span className="text-muted">Use on</span>
-                <select
-                  aria-label={`Use ${name} on`}
-                  value={scope ?? "both"}
-                  onChange={(ev) => setExercise(i, { variant: ev.target.value === "both" ? null : (ev.target.value as Variant) })}
-                  className={`rounded-lg bg-surface-2 px-2 py-1 ${scope === "heavy" ? "text-orange-400" : scope === "light" ? "text-sky-400" : ""}`}
+                <SheetSelect
+                  label={`Use ${name} on`}
+                  title={`Use ${name} on`}
+                  sections={[{ items: choices(SCOPES, scope ?? "both", (v) => SCOPE_LABEL[v]) }]}
+                  onSelect={(v) => setExercise(i, { variant: v === "both" ? null : v })}
+                  className={`inline-flex items-center gap-1 rounded-lg bg-surface-2 px-2 py-1 active:bg-border ${scope === "heavy" ? "text-orange-400" : scope === "light" ? "text-sky-400" : ""}`}
                 >
-                  <option value="both">Heavy and light days</option>
-                  <option value="heavy">Heavy days only</option>
-                  <option value="light">Light days only</option>
-                </select>
-              </label>
+                  <span>{SCOPE_LABEL[scope ?? "both"]}</span>
+                  <ChevronDown size={14} />
+                </SheetSelect>
+              </div>
             )}
             {showHeavy && <TargetRow label={draft.variantsEnabled ? "Heavy" : "Target"} tracking={trackingAt(i)} value={e.heavy} onChange={(heavy) => setExercise(i, { heavy })} />}
             {showLight && (

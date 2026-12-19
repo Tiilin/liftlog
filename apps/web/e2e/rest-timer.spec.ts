@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { choose, signedIn } from "./helpers";
 
 test("rest timer starts on a completed set, adjusts, ends and is configurable", async ({ page }) => {
   await page.clock.install();
@@ -7,7 +7,7 @@ test("rest timer starts on a completed set, adjusts, ends and is configurable", 
   await signedIn(page);
 
   await page.goto("/settings/workouts");
-  await page.getByLabel("Default rest timer").selectOption("30");
+  await choose(page, "Default rest timer", "30");
   // The 10-second warning beep is on by default and can be turned off.
   const warning = page.getByRole("switch", { name: /10-second warning/ });
   await expect(warning).toBeChecked();
@@ -43,8 +43,7 @@ test("rest timer starts on a completed set, adjusts, ends and is configurable", 
   await expect(timer).toHaveCount(0);
 
   // Turn rest off from the chip on the exercise; completing a set starts no timer.
-  await expect(page.getByLabel("Barbell Squat options").locator("option", { hasText: /Rest/ })).toHaveCount(0);
-  await page.getByLabel("Barbell Squat rest timer").selectOption("0");
+    await choose(page, "Barbell Squat rest timer", "Off");
   await expect(page.getByText("Rest: Off", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "+ Add set" }).click();
   await sets.getByLabel("Reps").nth(1).fill("5");
@@ -89,10 +88,10 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
 
   await expect(page.getByText("Rest: Default", { exact: true })).toBeVisible();
-  await page.getByLabel("Barbell Squat rest timer").selectOption("45");
+  await choose(page, "Barbell Squat rest timer", "0:45");
   await expect(page.getByText("Rest: 0:45", { exact: true })).toBeVisible();
   // Log as reps: the target row changes to sets × reps (no weight).
-  await page.getByLabel("Barbell Squat log as").selectOption("reps_only");
+  await choose(page, "Barbell Squat log as", "Reps");
   await expect(page.getByLabel("Target weight in kg")).toHaveCount(0);
   await page.getByRole("button", { name: "Save" }).click();
 
@@ -101,7 +100,7 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   const start = page.getByRole("dialog", { name: "Start Core" });
   await start.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByText("Rest: 0:45", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Barbell Squat log as")).toHaveValue("reps_only");
+  await expect(page.getByLabel("Barbell Squat log as")).toHaveText("Reps");
   await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Core" }).click();

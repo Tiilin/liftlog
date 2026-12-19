@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 export const ex = (n: number, name: string, muscle: string, equipment: string | null) => ({
   id: `00000000-0000-5000-8000-${String(n).padStart(12, "0")}`,
@@ -150,4 +150,13 @@ export function seenAchievementIds(page: Page): Promise<string[]> {
         };
       }),
   );
+}
+
+/** Opens the app's bottom sheet behind the button labelled `label` (in `scope`) and taps `option`. */
+export async function choose(scope: Page | Locator, label: string, option: string) {
+  await scope.getByLabel(label, { exact: true }).click();
+  const page = "page" in scope ? scope.page() : scope;
+  const sheet = page.getByRole("dialog", { name: label, exact: true });
+  await sheet.getByRole("menuitemradio", { name: option, exact: true }).or(sheet.getByRole("menuitem", { name: option, exact: true })).click();
+  await sheet.waitFor({ state: "detached" });
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { choose, signedIn } from "./helpers";
 
 test("routine notes, exercise notes and supersets carry into the workout", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
@@ -62,7 +62,7 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await expect(squat.getByLabel("Barbell Squat notes")).toHaveValue("Belt on");
 
   // Unlink from the exercise menu: rest timer applies to both again.
-  await bench.getByLabel("Dumbbell Bench Press options").selectOption("superset");
+  await choose(bench, "Dumbbell Bench Press options", "Unlink superset with next");
   await expect(bench).not.toContainText("Superset A");
   await bench.getByRole("button", { name: "Complete set 2" }).click();
   await expect(page.getByRole("timer")).toBeVisible();

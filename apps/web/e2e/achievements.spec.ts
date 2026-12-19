@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { logSquatWorkout, seenAchievementIds, signedIn } from "./helpers";
+import { choose, logSquatWorkout, seenAchievementIds, signedIn } from "./helpers";
 
 test("finishing a first workout celebrates once; profile and achievements page show progress", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
@@ -46,8 +46,8 @@ test("finishing a first workout celebrates once; profile and achievements page s
 
   // A weekly goal of 1 turns this week into a streak.
   await page.goto("/settings/workouts");
-  await page.getByRole("combobox", { name: /^Weekly goal/ }).selectOption("1");
-  await expect(page.getByRole("combobox", { name: /^Weekly goal/ })).toHaveValue("1");
+  await choose(page, "Weekly goal", "1 / week");
+  await expect(page.getByLabel("Weekly goal", { exact: true })).toHaveText("1 / week");
   await page.goto("/profile");
   await expect(page.getByRole("region", { name: "Overview" })).toContainText("Week streak1");
   await expect(page.getByRole("region", { name: "Weekly goal" })).toContainText("Weekly goal reached");
