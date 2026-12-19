@@ -34,10 +34,16 @@ export function ProgressChart({
   points,
   format,
   label,
+  noun = ["session", "sessions"],
+  axisFormat = format,
 }: {
   points: ChartPoint[];
   format: (v: number) => string;
   label: string;
+  /** What one point is, singular and plural ("session", "day", "week"). */
+  noun?: readonly [string, string];
+  /** Y-axis tick labels, when `format` is too wide for the axis (e.g. "82.4 kg"). */
+  axisFormat?: (v: number) => string;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(320);
@@ -101,12 +107,12 @@ export function ProgressChart({
         onBlur={() => setActive(null)}
         className="block outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
       >
-        <title id={titleId}>{`${label} over ${points.length} ${points.length === 1 ? "session" : "sessions"}`}</title>
+        <title id={titleId}>{`${label} over ${points.length} ${points.length === 1 ? noun[0] : noun[1]}`}</title>
         {geo.ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(t)} y2={geo.sy(t)} stroke="var(--color-border)" strokeWidth={1} />
             <text x={PAD.left - 8} y={geo.sy(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--color-muted)">
-              {format(t)}
+              {axisFormat(t)}
             </text>
           </g>
         ))}
@@ -141,7 +147,7 @@ export function ProgressChart({
           onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
         />
       </svg>
-      {!sel && <p className="pointer-events-none absolute left-2 top-3 text-xs text-muted">Tap the chart to see a session</p>}
+      {!sel && <p className="pointer-events-none absolute left-2 top-3 text-xs text-muted">Tap the chart to see a {noun[0]}</p>}
       {sel && (
         <div
           role="status"

@@ -1,4 +1,5 @@
 import {
+  LEGACY_SYNC_TABLES,
   SYNC_TABLES,
   syncPullResponseSchema,
   syncPushResponseSchema,
@@ -83,10 +84,13 @@ export async function push(db: LiftlogDB, userId: string, fetchFn: FetchLike): P
       body: JSON.stringify({ changes }),
     });
     if (!res.ok) throw new Error(`Push failed: ${res.status}`);
-    syncPushResponseSchema.parse(await res.json());
+    const ack = syncPushResponseSchema.parse(await res.json());
+    // An API older than this app drops tables it doesn't know; keep those rows dirty.
+    const known = new Set<string>(ack.tables ?? LEGACY_SYNC_TABLES);
 
     await remoteTx(db, async () => {
       for (const { name, row } of batch) {
+        if (!known.has(name)) continue;
         const current = await t[name].get(row.id);
         // Only clear if not edited again while the request was in flight.
         if (current && current.updatedAt === row.updatedAt) await t[name].update(row.id, { [DIRTY]: 0 });

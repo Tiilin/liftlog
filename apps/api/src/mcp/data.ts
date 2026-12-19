@@ -18,7 +18,7 @@ import type { AnyDb } from "../auth";
  * the synced server copy; writes stamp synced_at so the phone pulls them.
  */
 
-const { exercises, routines, routineExercises, routineExerciseTargets, workouts, workoutExercises, workoutSets } = schema;
+const { bodyWeights, exercises, routines, routineExercises, routineExerciseTargets, workouts, workoutExercises, workoutSets } = schema;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const round = (n: number | null, step = 0.1) => (n == null ? null : Math.round(n / step) * step);
 
@@ -241,6 +241,49 @@ export async function exerciseProgress(db: AnyDb, userId: string, input: z.infer
   };
 }
 
+// ---------------------------------------------------------------- body weight
+
+export const listBodyWeightsInput = dateRangeInput.extend({
+  limit: z.number().int().min(1).max(400).default(60).describe("Max weigh-ins to return (newest first)"),
+});
+
+/** Body weights to 0.1 kg (avoids float noise like 0.30000000000000004). */
+const kg1 = (n: number) => Math.round(n * 10) / 10;
+
+async function loadBodyWeights(db: AnyDb, userId: string, opts: { from?: string; to?: string; limit: number }) {
+  const conds = [eq(bodyWeights.userId, userId), isNull(bodyWeights.deletedAt)];
+  if (opts.from) conds.push(gte(bodyWeights.measuredAt, new Date(`${opts.from}T00:00:00Z`)));
+  if (opts.to) conds.push(lte(bodyWeights.measuredAt, new Date(`${opts.to}T23:59:59.999Z`)));
+  return db
+    .select({ measuredAt: bodyWeights.measuredAt, weightKg: bodyWeights.weightKg, notes: bodyWeights.notes })
+    .from(bodyWeights)
+    .where(and(...conds))
+    .orderBy(desc(bodyWeights.measuredAt))
+    .limit(opts.limit);
+}
+
+/** Weigh-ins, newest first. */
+export async function listBodyWeights(db: AnyDb, userId: string, input: z.infer<typeof listBodyWeightsInput>) {
+  const rows = await loadBodyWeights(db, userId, input);
+  return rows.map((r) => ({ date: r.measuredAt.toISOString(), weightKg: kg1(r.weightKg), ...(r.notes ? { notes: r.notes } : {}) }));
+}
+
+/** First and last weigh-in in the period (or the latest overall when no period is given). */
+async function bodyWeightTrend(db: AnyDb, userId: string, input: z.infer<typeof dateRangeInput>) {
+  const rows = await loadBodyWeights(db, userId, { ...input, limit: 400 });
+  const last = rows[0];
+  const first = rows.at(-1);
+  if (!last || !first) return null;
+  return {
+    weighIns: rows.length,
+    firstKg: kg1(first.weightKg),
+    firstDate: first.measuredAt.toISOString().slice(0, 10),
+    lastKg: kg1(last.weightKg),
+    lastDate: last.measuredAt.toISOString().slice(0, 10),
+    changeKg: kg1(last.weightKg - first.weightKg),
+  };
+}
+
 export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<typeof dateRangeInput>) {
   const ws = await loadWorkouts(db, userId, input);
   const setsByMuscle: Record<string, number> = {};
@@ -277,6 +320,7 @@ export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<
       .map(([name, v]) => ({ name, ...v, volumeKg: Math.round(v.volumeKg) })),
     heavyDays: ws.filter((w) => w.workout.variant === "heavy").length,
     lightDays: ws.filter((w) => w.workout.variant === "light").length,
+    bodyWeight: await bodyWeightTrend(db, userId, input),
   };
 }
 

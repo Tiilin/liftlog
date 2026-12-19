@@ -1,15 +1,16 @@
 import "fake-indexeddb/auto";
-import { SYNC_TABLES, type SyncChanges } from "@liftlog/shared";
+import { LEGACY_SYNC_TABLES, SYNC_TABLES, type SyncChanges } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import { pendingCount, pull, push, syncNow, type FetchLike } from "./sync";
+import { addBodyWeight } from "./body-weight";
 import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
 const U = "u1";
 const SQUAT = "00000000-0000-5000-8000-000000000001";
 
 /** In-memory server with the same semantics as the API: LWW on updatedAt, cursor by server time. */
-function fakeServer() {
+function fakeServer({ legacy = false } = {}) {
   const rows = new Map<string, { table: string; row: { id: string; updatedAt: string }; syncedAt: number }>();
   let clock = 1_000;
   const fetchFn: FetchLike = async (input, init) => {
@@ -17,15 +18,15 @@ function fakeServer() {
     if (url.pathname === "/api/sync/push") {
       const { changes } = JSON.parse(String(init!.body)) as { changes: SyncChanges };
       let applied = 0;
-      for (const table of SYNC_TABLES) {
-        for (const row of changes[table] as { id: string; updatedAt: string }[]) {
+      for (const table of legacy ? LEGACY_SYNC_TABLES : SYNC_TABLES) {
+        for (const row of (changes[table] ?? []) as { id: string; updatedAt: string }[]) {
           const cur = rows.get(row.id);
           if (cur && cur.row.updatedAt >= row.updatedAt) continue;
           rows.set(row.id, { table, row: { ...row, userId: U } as never, syncedAt: ++clock });
           applied++;
         }
       }
-      return Response.json({ applied, skipped: 0 });
+      return Response.json(legacy ? { applied, skipped: 0 } : { applied, skipped: 0, tables: SYNC_TABLES });
     }
     const since = url.searchParams.get("since");
     const sinceN = since ? Date.parse(since) : 0;
@@ -101,6 +102,23 @@ describe("sync", () => {
     expect(await push(phone, U, server.fetchFn)).toBe(0);
     expect(await pendingCount(phone, "someone-else")).toBe(1);
     void w;
+  });
+
+  it("syncs body weights, and keeps them dirty for an API that doesn't know the table yet", async () => {
+    await addBodyWeight(phone, U, { weightKg: 82.4, measuredAt: "2026-12-17T07:00:00.000Z", notes: null }, clock());
+    await logOnPhone(100);
+
+    // An older API (no `tables` in its answer) silently drops body weights: only the workout is cleared.
+    const old = fakeServer({ legacy: true });
+    await push(phone, U, old.fetchFn);
+    expect(old.rows.size).toBe(3);
+    expect(await pendingCount(phone, U)).toBe(1);
+
+    const server = fakeServer();
+    await push(phone, U, server.fetchFn);
+    expect(await pendingCount(phone, U)).toBe(0);
+    await pull(laptop, server.fetchFn);
+    expect((await laptop.bodyWeights.toArray()).map((r) => r.weightKg)).toEqual([82.4]);
   });
 
   it("records errors instead of throwing", async () => {

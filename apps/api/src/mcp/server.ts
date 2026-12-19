@@ -7,6 +7,8 @@ import {
   exerciseProgressInput,
   getExercise,
   getWorkout,
+  listBodyWeights,
+  listBodyWeightsInput,
   listRoutines,
   listWorkouts,
   listWorkoutsInput,
@@ -23,6 +25,7 @@ const INSTRUCTIONS = `Liftlog is the user's personal workout tracker. Weights ar
 Find exercise IDs with search_exercises before creating routines.
 Routines can have heavy and light variants that alternate (weekly by ISO week, or every other session);
 workouts started from such a routine are tagged heavy or light. An exercise can be limited to heavy or light days (onlyOn).
+Body weight log: list_body_weights (training_summary also has the change for its period).
 To add a workout the user forgot to log, use log_workout (finished workouts only, one per start time).
 New or changed routines and logged workouts appear in the user's app the next time it syncs (on app start or when coming online).`;
 
@@ -114,11 +117,22 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
     {
       title: "Training summary",
       description:
-        "Aggregate stats for a period: workouts per week, working sets per primary muscle, volume, most-trained exercises, heavy vs light days.",
+        "Aggregate stats for a period: workouts per week, working sets per primary muscle, volume, most-trained exercises, heavy vs light days, and body weight change (first and last weigh-in).",
       inputSchema: dateRangeInput,
       annotations: read,
     },
     async (input) => ok(await trainingSummary(db, userId, input)),
+  );
+
+  server.registerTool(
+    "list_body_weights",
+    {
+      title: "List body weights",
+      description: "The user's logged body weight (kg), newest first. Filter by date range.",
+      inputSchema: listBodyWeightsInput,
+      annotations: read,
+    },
+    async (input) => ok(await listBodyWeights(db, userId, input)),
   );
 
   server.registerTool(

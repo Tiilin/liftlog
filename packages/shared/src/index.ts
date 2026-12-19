@@ -11,3 +11,4 @@ export * from "./admin";
 export * from "./social";
 export * from "./notifications";
 export * from "./avatar";
+export * from "./body-weight";

@@ -30,6 +30,10 @@ export const ChartIcon = () => (
 export const CalendarIcon = () => (
   <svg {...base} aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" /></svg>
 );
+/** Bathroom scale (body weight). */
+export const ScaleIcon = () => (
+  <svg {...base} aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M7.5 10a5 5 0 0 1 9 0" /><path d="m12 11 1.5-3.5" /></svg>
+);
 export const BarsIcon = () => (
   <svg {...base} width={48} height={48} strokeWidth={1.5} aria-hidden="true"><rect x="4" y="13" width="4" height="7" rx="1" /><rect x="10" y="9" width="4" height="11" rx="1" /><rect x="16" y="4" width="4" height="16" rx="1" /></svg>
 );

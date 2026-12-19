@@ -30,9 +30,10 @@ const TABLES = {
   workoutExercises: schema.workoutExercises,
   workoutSets: schema.workoutSets,
   exercisePrefs: schema.exercisePrefs,
+  bodyWeights: schema.bodyWeights,
 } satisfies Record<SyncTable, PgTable>;
 
-const DATE_FIELDS = new Set(["createdAt", "updatedAt", "deletedAt", "startedAt", "finishedAt", "completedAt"]);
+const DATE_FIELDS = new Set(["createdAt", "updatedAt", "deletedAt", "startedAt", "finishedAt", "completedAt", "measuredAt"]);
 /** Re-send the last few seconds on each pull so concurrent writes are never missed. */
 const CURSOR_OVERLAP_MS = 10_000;
 
@@ -91,7 +92,7 @@ export function createSyncRoutes(db: AnyDb) {
         skipped += rows.length - written.length;
       }
     });
-    return c.json(syncPushResponseSchema.parse({ applied, skipped }));
+    return c.json(syncPushResponseSchema.parse({ applied, skipped, tables: [...SYNC_TABLES] }));
   });
 
   app.get("/pull", compress(), async (c) => {
