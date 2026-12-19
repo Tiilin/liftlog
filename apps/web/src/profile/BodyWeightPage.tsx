@@ -21,6 +21,7 @@ import { ChartIcon } from "../icons";
 import { Button } from "../ui";
 import { PageHeader } from "./PageHeader";
 import { confirmDialog } from "../dialog";
+import { Sheet } from "../sheet";
 
 const RANGES: { id: BodyWeightRange; label: string; empty: string }[] = [
   { id: "week", label: "Week", empty: "the last 7 days" },
@@ -171,13 +172,8 @@ function WeighInSheet({ userId, entry, lastKg, onClose }: { userId: string; entr
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={entry ? "Edit weigh-in" : "Log weight"} className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
-      <form
-        onSubmit={save}
-        className="mx-auto flex w-full max-w-md flex-col gap-3 rounded-t-3xl bg-surface p-5"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Sheet label={entry ? "Edit weigh-in" : "Log weight"} onClose={onClose}>
+      <form onSubmit={save} className="flex flex-col gap-3 px-1 pb-1">
         <h2 className="text-xl font-bold">{entry ? "Edit weigh-in" : "Log weight"}</h2>
         <label className="flex flex-col gap-1 text-sm text-muted">
           Weight (kg)
@@ -219,6 +215,6 @@ function WeighInSheet({ userId, entry, lastKg, onClose }: { userId: string; entr
         )}
         <button type="button" onClick={onClose} className="w-full py-2 font-semibold text-accent">Cancel</button>
       </form>
-    </div>
+    </Sheet>
   );
 }

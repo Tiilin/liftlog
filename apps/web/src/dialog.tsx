@@ -79,6 +79,7 @@ function DialogSheet({ o }: { o: Open }) {
         {o.message && <p className="px-1 text-sm text-muted">{o.message}</p>}
         {o.kind === "prompt" && (
           <input
+            data-autofocus
             aria-label={o.title}
             value={value}
             placeholder={o.placeholder}

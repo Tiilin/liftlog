@@ -8,6 +8,8 @@ import { ChevronRight } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { Button } from "../ui";
+import { createPortal } from "react-dom";
+import { Sheet } from "../sheet";
 
 /** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
 export function StartRoutineSheet({
@@ -43,12 +45,8 @@ export function StartRoutineSheet({
         : "You choose each time";
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Start ${routine.name}`} className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
-      <div
-        className="mx-auto w-full max-w-md rounded-t-3xl bg-surface p-5"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Sheet label={`Start ${routine.name}`} onClose={onClose}>
+      <div className="px-1 pb-1">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-xl font-bold">{routine.name}</h2>
           <button onClick={onEdit} className="text-sm font-semibold text-accent">Edit</button>
@@ -113,11 +111,13 @@ export function StartRoutineSheet({
           Start {routine.variantsEnabled ? (variant === "heavy" ? "heavy" : "light") : ""} workout
         </Button>
       </div>
-      {info && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }} onClick={(e) => e.stopPropagation()}>
-          <ExerciseDetail id={info} userId={userId} onBack={() => setInfo(null)} />
-        </div>
-      )}
-    </div>
+      {info &&
+        createPortal(
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }} onClick={(e) => e.stopPropagation()}>
+            <ExerciseDetail id={info} userId={userId} onBack={() => setInfo(null)} />
+          </div>,
+          document.body,
+        )}
+    </Sheet>
   );
 }

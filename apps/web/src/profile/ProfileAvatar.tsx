@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 import { Avatar } from "../Avatar";
 import { removeAvatar, resizeAvatar, uploadAvatar, useOwnAvatarHash } from "../data/avatar";
+import { Sheet } from "../sheet";
 
 /**
  * Your own picture on the Profile. Tapping it opens a sheet: *Choose photo* is a file input, which
@@ -46,12 +47,8 @@ export function ProfileAvatar({ userId, name }: { userId: string; name: string }
         <Avatar name={name} userId={userId} hash={hash} size="lg" />
       </button>
       {open && (
-        <div role="dialog" aria-modal="true" aria-label="Profile picture" className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={() => !busy && setOpen(false)}>
-          <div
-            className="mx-auto flex w-full max-w-md flex-col gap-2 rounded-t-3xl bg-surface p-5"
-            style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Sheet label="Profile picture" onClose={() => !busy && setOpen(false)}>
+          <div className="flex flex-col gap-2 px-1 pb-1">
             <h2 className="text-xl font-bold">Profile picture</h2>
             <p className="text-sm text-muted">Friends see it on their Friends page.</p>
             <label className={`mt-2 block w-full cursor-pointer rounded-xl bg-accent py-3 text-center font-semibold text-white ${busy ? "opacity-60" : ""}`}>
@@ -66,7 +63,7 @@ export function ProfileAvatar({ userId, name }: { userId: string; name: string }
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             <button onClick={() => setOpen(false)} disabled={busy} className="w-full py-2 font-semibold text-accent">Cancel</button>
           </div>
-        </div>
+        </Sheet>
       )}
     </>
   );

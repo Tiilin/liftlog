@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "./icons";
 
@@ -18,7 +18,14 @@ export type SheetItem<T> = {
 };
 export type SheetSection<T> = { title?: string; items: SheetItem<T>[] };
 
-/** Backdrop + panel with a grab handle. Closes on backdrop tap and Escape. */
+/** How far (px) or how fast (px/ms) a downward drag must go to close the sheet. */
+const CLOSE_DISTANCE = 96;
+const CLOSE_VELOCITY = 0.5;
+
+/**
+ * Backdrop + panel with a grab handle. Closes on backdrop tap, Escape, or a swipe down
+ * (from the handle, or from the content when it is scrolled to the top).
+ */
 export function Sheet({
   label,
   title,
@@ -34,17 +41,23 @@ export function Sheet({
   role?: "dialog" | "alertdialog";
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
+
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const first =
-      panel.current?.querySelector<HTMLElement>("input") ??
+      panel.current?.querySelector<HTMLElement>("[data-autofocus]") ??
       panel.current?.querySelector<HTMLElement>('[aria-checked="true"]') ??
       panel.current?.querySelector<HTMLElement>("button");
     first?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        close.current();
       }
     };
     document.addEventListener("keydown", onKey);
@@ -52,29 +65,97 @@ export function Sheet({
       document.removeEventListener("keydown", onKey);
       opener?.focus?.({ preventScroll: true });
     };
-    // Focus once on open; onClose may change identity on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Swipe down to close. Native listeners: touchmove must be non-passive to stop the page
+  // from scrolling or bouncing while the sheet follows the finger.
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    let start: { x: number; y: number; t: number } | null = null;
+    let dragging = false;
+    let dy = 0;
+    const setOffset = (y: number, animate: boolean) => {
+      el.style.transition = animate ? "transform 0.2s ease-out" : "none";
+      el.style.transform = y ? `translateY(${y}px)` : "";
+      if (backdrop.current) backdrop.current.style.opacity = String(Math.max(0, 1 - y / (el.offsetHeight || 1)));
+    };
+    const onStart = (e: TouchEvent) => {
+      const target = e.target as HTMLElement;
+      // Leave text fields and anything that scrolls sideways (e.g. plate chips) alone.
+      if (e.touches.length !== 1 || target.closest("input, textarea, [data-no-swipe]")) return;
+      // Inside a list that is scrolled down, a downward drag scrolls it back up instead.
+      for (let n: HTMLElement | null = target; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return;
+      start = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY, t: e.timeStamp };
+      dragging = false;
+      dy = 0;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start) return;
+      const t = e.touches[0]!;
+      const mx = t.clientX - start.x;
+      const my = t.clientY - start.y;
+      if (!dragging) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        // Up, or mostly sideways: a normal scroll, not a dismiss.
+        if (my <= 0 || Math.abs(mx) > Math.abs(my)) {
+          start = null;
+          return;
+        }
+        dragging = true;
+      }
+      e.preventDefault();
+      dy = Math.max(0, my);
+      setOffset(dy, false);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!start) return;
+      const velocity = dy / Math.max(1, e.timeStamp - start.t);
+      const wasDragging = dragging;
+      start = null;
+      dragging = false;
+      if (!wasDragging) return;
+      if (dy > CLOSE_DISTANCE || velocity > CLOSE_VELOCITY) {
+        setOffset(el.offsetHeight, true);
+        window.setTimeout(() => close.current(), 180);
+      } else {
+        setOffset(0, true);
+      }
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
+
   // Portal so a sheet opened inside another sheet or a transformed card isn't clipped.
   return createPortal(
-    <div
-      role={role}
-      aria-modal="true"
-      aria-label={label}
-      className="sheet-backdrop fixed inset-0 z-40 flex items-end bg-black/60"
-      onClick={(e) => {
-        // A portal still bubbles React events to its owner, e.g. a sheet opened from the exercise picker.
-        e.stopPropagation();
-        onClose();
-      }}
-    >
+    <div role={role} aria-modal="true" aria-label={label} className="fixed inset-0 z-40 flex items-end">
+      <div
+        ref={backdrop}
+        aria-hidden="true"
+        className="sheet-backdrop absolute inset-0 bg-black/60"
+        onClick={(e) => {
+          // A portal still bubbles React events to its owner, e.g. a sheet opened from the exercise picker.
+          e.stopPropagation();
+          close.current();
+        }}
+      />
       <div
         ref={panel}
-        className="sheet-panel mx-auto flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-3xl bg-surface px-4 pt-2"
+        className="sheet-panel relative mx-auto flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-3xl bg-surface px-4 pt-2"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 shrink-0 rounded-full bg-border" />
+        <div aria-hidden="true" className="-mx-4 -mt-2 mb-1 flex shrink-0 justify-center pb-2 pt-2">
+          <div className="h-1.5 w-10 rounded-full bg-border" />
+        </div>
         {title && <h2 className="mb-3 px-1 text-lg font-bold">{title}</h2>}
         <div className="-mx-4 overflow-y-auto overscroll-contain px-4">{children}</div>
       </div>
