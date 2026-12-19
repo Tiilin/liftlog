@@ -2,6 +2,7 @@ import { schema } from "@liftlog/db";
 import {
   ALTERNATIONS,
   VARIANTS,
+  effectiveTracking,
   metricsFor,
   suggestLightTargets,
   WEEK_PARITIES,
@@ -18,11 +19,24 @@ import type { AnyDb } from "../auth";
  * the synced server copy; writes stamp synced_at so the phone pulls them.
  */
 
-const { bodyWeights, exercises, routines, routineExercises, routineExerciseTargets, workouts, workoutExercises, workoutSets } = schema;
+const { bodyWeights, exercisePrefs, exercises, routines, routineExercises, routineExerciseTargets, workouts, workoutExercises, workoutSets } = schema;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const round = (n: number | null, step = 0.1) => (n == null ? null : Math.round(n / step) * step);
 
 type SetRow = typeof workoutSets.$inferSelect;
+
+/**
+ * The user's own "Log as" choices (exercise_prefs), like `trackingOverrides()` in the app:
+ * if two devices created a row for the same exercise, the newest wins.
+ */
+async function trackingOverrides(db: AnyDb, userId: string): Promise<Map<string, TrackingType | null>> {
+  const rows = await db
+    .select({ exerciseId: exercisePrefs.exerciseId, trackingType: exercisePrefs.trackingType })
+    .from(exercisePrefs)
+    .where(and(eq(exercisePrefs.userId, userId), isNull(exercisePrefs.deletedAt)))
+    .orderBy(asc(exercisePrefs.updatedAt));
+  return new Map(rows.map((r) => [r.exerciseId, r.trackingType]));
+}
 const toShared = (s: SetRow): WorkoutSet => ({
   ...s,
   completedAt: iso(s.completedAt),
@@ -69,7 +83,10 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
   if (input.equipment) conds.push(eq(exercises.equipment, input.equipment.toLowerCase()));
   if (input.category) conds.push(eq(exercises.category, input.category.toLowerCase()));
   if (input.pregnancyFriendly) conds.push(eq(exercises.pregnancyFriendly, true));
-  const rows = await db.select().from(exercises).where(and(...conds)).orderBy(asc(exercises.name)).limit(input.limit);
+  const [rows, overrides] = await Promise.all([
+    db.select().from(exercises).where(and(...conds)).orderBy(asc(exercises.name)).limit(input.limit),
+    trackingOverrides(db, userId),
+  ]);
   return rows.map((e) => ({
     exerciseId: e.id,
     name: e.name,
@@ -78,7 +95,7 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
     equipment: e.equipment,
     category: e.category,
     level: e.level,
-    trackingType: e.trackingType,
+    trackingType: effectiveTracking(e, overrides),
     pregnancyFriendly: e.pregnancyFriendly,
   }));
 }
@@ -89,6 +106,7 @@ export async function getExercise(db: AnyDb, userId: string, exerciseId: string)
     .from(exercises)
     .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
   if (!e) return null;
+  const overrides = await trackingOverrides(db, userId);
   return {
     exerciseId: e.id,
     name: e.name,
@@ -99,7 +117,7 @@ export async function getExercise(db: AnyDb, userId: string, exerciseId: string)
     level: e.level,
     mechanic: e.mechanic,
     force: e.force,
-    trackingType: e.trackingType,
+    trackingType: effectiveTracking(e, overrides),
     pregnancyFriendly: e.pregnancyFriendly,
     instructions: e.instructions,
   };
@@ -137,12 +155,17 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
     .limit(opts.limit ?? 1000);
   if (!ws.length) return [];
 
-  const wes = await db
-    .select({ we: workoutExercises, name: exercises.name, tracking: exercises.trackingType, muscles: exercises.primaryMuscles })
+  const overrides = await trackingOverrides(db, userId);
+  const rawWes = await db
+    .select({ we: workoutExercises, name: exercises.name, libraryTracking: exercises.trackingType, muscles: exercises.primaryMuscles })
     .from(workoutExercises)
     .innerJoin(exercises, eq(exercises.id, workoutExercises.exerciseId))
     .where(and(inArray(workoutExercises.workoutId, ws.map((x) => x.w.id)), isNull(workoutExercises.deletedAt)))
     .orderBy(asc(workoutExercises.position));
+  const wes = rawWes.map(({ libraryTracking, ...x }) => ({
+    ...x,
+    tracking: effectiveTracking({ id: x.we.exerciseId, trackingType: libraryTracking }, overrides),
+  }));
   const sets = wes.length
     ? await db
         .select()

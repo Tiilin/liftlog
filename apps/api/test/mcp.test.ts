@@ -181,6 +181,41 @@ describe("mcp", () => {
     expect(future.isError).toBe(true);
   });
 
+  it("reads exercises the way the user logs them (their own Log as choice)", async () => {
+    const PULL_UP = "33333333-3333-5333-8333-333333333333";
+    await upsertLibraryExercises(ctx.db, [{ id: PULL_UP, slug: "Weighted_Pull_Up", name: "Weighted Pull Up", category: "strength", trackingType: "weight_reps" }]);
+    const ts = { userId: "x", createdAt: "2026-12-01T07:00:00.000Z", deletedAt: null };
+    const pushed = await ctx.app.request("/api/sync/push", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        changes: {
+          exercisePrefs: [
+            // Two devices each made a row; the newest one wins.
+            { id: "eeeeeeee-0000-4000-8000-000000000001", exerciseId: PULL_UP, trackingType: "duration", ...ts, updatedAt: "2026-12-01T07:00:00.000Z" },
+            { id: "eeeeeeee-0000-4000-8000-000000000002", exerciseId: PULL_UP, trackingType: "reps_only", ...ts, updatedAt: "2026-12-02T07:00:00.000Z" },
+          ],
+        },
+      }),
+    });
+    expect(pushed.status).toBe(200);
+
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const logged = text(
+      await client.callTool({ name: "log_workout", arguments: { startedAt: "2026-12-10T18:00:00Z", durationMinutes: 30, exercises: [{ exerciseId: PULL_UP, sets: [{ reps: 8 }, { reps: 10 }] }] } }),
+    );
+
+    expect(text(await client.callTool({ name: "get_exercise", arguments: { exerciseId: PULL_UP } }))).toMatchObject({ trackingType: "reps_only" });
+    expect(text(await client.callTool({ name: "search_exercises", arguments: { query: "weighted pull" } }))[0]).toMatchObject({ trackingType: "reps_only" });
+
+    const progress = text(await client.callTool({ name: "get_exercise_progress", arguments: { exerciseId: PULL_UP } }));
+    expect(progress).toMatchObject({ trackingType: "reps_only", best: { bestReps: 10, totalReps: 18 } });
+    expect(progress.sessions[0].sets).toEqual(["8 reps", "10 reps"]);
+
+    const workouts = text(await client.callTool({ name: "list_workouts", arguments: { from: "2026-12-10", to: "2026-12-10" } }));
+    expect(workouts.find((w: { workoutId: string }) => w.workoutId === logged.workoutId).exercises[0].sets).toEqual(["8 reps", "10 reps"]);
+  });
+
   it("creates routines with timed targets (plank, cardio)", async () => {
     const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
     const created = text(

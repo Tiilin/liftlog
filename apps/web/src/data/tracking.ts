@@ -1,4 +1,4 @@
-import type { Exercise, ExercisePref, TrackingType } from "@liftlog/shared";
+import { effectiveTracking, type ExercisePref, type TrackingType } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { LiftlogDB } from "./db";
 import type { TargetDraft } from "./routines";
@@ -24,10 +24,7 @@ export async function trackingOverrides(db: LiftlogDB, userId: string): Promise<
   return new Map(rows.map((r) => [r.exerciseId, r.trackingType]));
 }
 
-export function effectiveTracking(exercise: Pick<Exercise, "id" | "trackingType"> | undefined, overrides: Map<string, TrackingType | null> | undefined): TrackingType {
-  if (!exercise) return "weight_reps";
-  return overrides?.get(exercise.id) ?? exercise.trackingType;
-}
+export { effectiveTracking };
 
 export function useTrackingOverrides(db: LiftlogDB, userId: string) {
   return useLiveQuery(() => trackingOverrides(db, userId), [userId]);
