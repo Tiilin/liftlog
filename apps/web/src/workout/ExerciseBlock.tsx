@@ -10,6 +10,8 @@ import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExercise
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { ExerciseControls, RestChip } from "./ExerciseControls";
 import { navigate } from "../router";
+import { SheetSelect } from "../sheet";
+import { LinkIcon, TrashIcon, UnlinkIcon } from "../icons";
 import { gridCols, SetRow } from "./SetRow";
 
 export function ExerciseBlock({
@@ -69,35 +71,30 @@ export function ExerciseBlock({
           <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-11 w-11" />
           <span className="min-w-0 truncate text-lg font-semibold text-accent">{exercise?.name ?? "…"}</span>
         </button>
-        <label className="relative shrink-0 px-2 text-xl text-muted">
+        <SheetSelect
+          label={`${exercise?.name ?? "Exercise"} options`}
+          title={exercise?.name}
+          sections={[
+            { title: "Log as", items: TRACKING_TYPES.map((t) => ({ value: `track:${t}`, label: TRACKING_LABEL[t], checked: t === tracking })) },
+            {
+              items: [
+                ...(hasNext ? [{ value: "superset", label: linkedToNext ? "Unlink superset with next" : "Superset with next", icon: linkedToNext ? <UnlinkIcon /> : <LinkIcon size={20} strokeWidth={2} /> }] : []),
+                { value: "remove", label: "Remove exercise", icon: <TrashIcon />, destructive: true },
+              ],
+            },
+          ]}
+          onSelect={(v) => {
+            if (v === "remove") void removeExercise(db, we.id);
+            else if (v === "superset") void toggleWorkoutSuperset(db, we.id);
+            else if (v.startsWith("track:")) {
+              const t = v.slice(6) as TrackingType;
+              void setTracking(db, we.userId, we.exerciseId, t === exercise?.trackingType ? null : t);
+            }
+          }}
+          className="shrink-0 rounded-lg px-2 text-xl text-muted active:bg-surface-2"
+        >
           <span aria-hidden="true">⋯</span>
-          <select
-            aria-label={`${exercise?.name ?? "Exercise"} options`}
-            value=""
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v === "remove") void removeExercise(db, we.id);
-              else if (v === "superset") void toggleWorkoutSuperset(db, we.id);
-              else if (v.startsWith("track:")) {
-                const t = v.slice(6) as TrackingType;
-                void setTracking(db, we.userId, we.exerciseId, t === exercise?.trackingType ? null : t);
-              }
-            }}
-            className="absolute inset-0 opacity-0"
-          >
-            <option value="" disabled>Options</option>
-            <optgroup label="Log as">
-              {TRACKING_TYPES.map((t) => (
-                <option key={t} value={`track:${t}`}>
-                  Log as {TRACKING_LABEL[t].toLowerCase()}
-                  {t === tracking ? " ✓" : ""}
-                </option>
-              ))}
-            </optgroup>
-            {hasNext && <option value="superset">{linkedToNext ? "Unlink superset with next" : "Superset with next"}</option>}
-            <option value="remove">Remove exercise</option>
-          </select>
-        </label>
+        </SheetSelect>
       </header>
       <ExerciseControls name={exercise?.name ?? "Exercise"} notes={we.notes ?? ""} onNotesCommit={(v) => void updateExerciseNotes(db, we.id, v)} className="mb-2">
         <RestChip name={exercise?.name ?? "Exercise"} seconds={rest} onChange={(sec) => void setWorkoutRest(db, we, sec ?? 0)} />

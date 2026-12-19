@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+import { choose, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
 
 async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   await page.getByRole("button", { name: "+ New routine" }).click();
@@ -16,7 +16,7 @@ async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   // Light targets suggested from heavy: same sets, more reps, ~75 % weight.
   await expect(page.getByLabel("Light reps")).toHaveValue("8");
   await expect(page.getByLabel("Light weight in kg")).toHaveValue("75");
-  await page.getByLabel("Alternate").selectOption(alternation);
+  await choose(page, "Alternate", alternation === "weekly" ? "Every other week" : "Every other session");
   await page.getByRole("button", { name: "Save" }).click();
 }
 
@@ -124,8 +124,8 @@ test("an exercise can be used on heavy or light days only", async ({ page }) => 
   await page.getByRole("button", { name: /Dumbbell Bench Press/ }).click();
   await page.getByRole("button", { name: "Add 2 exercises" }).click();
   await page.getByRole("switch", { name: /Heavy and light days/ }).click();
-  await page.getByLabel("Use Barbell Squat on").selectOption("heavy");
-  await page.getByLabel("Use Dumbbell Bench Press on").selectOption("light");
+  await choose(page, "Use Barbell Squat on", "Heavy days only");
+  await choose(page, "Use Dumbbell Bench Press on", "Light days only");
   // Previewing a day shows only that day's exercises.
   await page.getByRole("radio", { name: "Light day" }).click();
   const list = page.getByRole("list", { name: "Routine exercises" });
@@ -133,7 +133,7 @@ test("an exercise can be used on heavy or light days only", async ({ page }) => 
   await expect(list).toContainText("Dumbbell Bench Press");
   await page.getByRole("radio", { name: "All" }).click();
   await expect(list).toContainText("Barbell Squat");
-  await page.getByLabel("Alternate").selectOption("per_session");
+  await choose(page, "Alternate", "Every other session");
   await page.getByRole("button", { name: "Save" }).click();
 
   await page.getByRole("button", { name: "Legs, suggested heavy" }).click();

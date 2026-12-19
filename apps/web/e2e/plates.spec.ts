@@ -86,15 +86,16 @@ test("turning the plate calculator off hides the plate button and its options", 
   await sets.getByLabel("Reps").first().click();
   await expect(sets.getByRole("button", { name: /Plates for set/ })).toHaveCount(0);
 
-  // Back on: the button returns. Navigate in the app: a reload here could drop the set's weight
-  // before its write lands, and then there is no weight to show plates for.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  // Back on: the button returns. Navigate in-app: a reload here could drop the weight
+  // before its write to Dexie lands, leaving no weight and so no plate button.
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("button", { name: "Profile" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: /^Workouts/ }).click();
   // Wait for the stored "off" to load before toggling (the switch renders on by default first).
   await expect(toggle).not.toBeChecked();
   await toggle.click();
   await expect(toggle).toBeChecked();
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
+  await nav.getByRole("button", { name: "Workout" }).click();
   await expect(page.getByRole("table", { name: "Barbell Squat sets" }).getByRole("button", { name: "Plates for set 1" })).toBeVisible();
 });

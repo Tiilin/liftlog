@@ -112,6 +112,11 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
   await page.getByRole("dialog", { name: "Plates" }).waitFor();
   await settle(page);
   await shot(page, "plates");
+  await page.getByRole("dialog", { name: "Plates" }).getByRole("button", { name: "Done" }).click();
+  await page.getByLabel("Barbell Bench Press - Medium Grip options").click();
+  await page.getByRole("dialog", { name: "Barbell Bench Press - Medium Grip options" }).waitFor();
+  await settle(page);
+  await shot(page, "exercise-menu");
 });
 
 test("routine editor with heavy and light days", async ({ page }) => {

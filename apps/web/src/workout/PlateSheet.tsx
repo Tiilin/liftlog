@@ -1,6 +1,6 @@
-import { useEffect } from "react";
 import { db } from "../data/db";
 import { BAR_CHOICES, calculatePlates, PLATE_CHOICES_KG, plateLook, setBarKg, setPlatesKg, usePlateSettings } from "../data/plates";
+import { Sheet } from "../sheet";
 import { formatKg } from "./format";
 
 /**
@@ -9,106 +9,94 @@ import { formatKg } from "./format";
  */
 export function PlateSheet({ weightKg, onClose }: { weightKg: number; onClose: () => void }) {
   const settings = usePlateSettings(db);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
   if (!settings) return null;
   const load = calculatePlates(weightKg, settings.barKg, settings.platesKg);
   const perSideKg = load ? (load.totalKg - settings.barKg) / 2 : 0;
   const bars = BAR_CHOICES.some((b) => b.kg === settings.barKg) ? BAR_CHOICES : [...BAR_CHOICES, { kg: settings.barKg, label: "Custom" }];
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Plates" className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
-      <div
-        className="mx-auto flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl bg-surface px-5 pt-2"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 shrink-0 rounded-full bg-border" />
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Plate calculator</h2>
-            <p className="mt-0.5 text-3xl font-bold tabular-nums">{formatKg(weightKg)} kg</p>
-          </div>
-          <button onClick={onClose} className="mt-1 text-sm font-semibold text-accent">Done</button>
+    <Sheet label="Plates" onClose={onClose}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Plate calculator</h2>
+          <p className="mt-0.5 text-3xl font-bold tabular-nums">{formatKg(weightKg)} kg</p>
         </div>
-
-        {!load ? (
-          <p className="mt-3 text-sm text-muted">Lighter than the {formatKg(settings.barKg)} kg bar.</p>
-        ) : (
-          <>
-            <p className="mt-1 text-sm text-muted tabular-nums">
-              {formatKg(settings.barKg)} kg bar{load.perSide.length > 0 && <> + {formatKg(perSideKg)} kg each side</>}
-            </p>
-            {!load.exact && (
-              <p role="status" className="mt-3 rounded-lg bg-warn/15 px-3 py-2 text-sm text-warn">
-                Can't make {formatKg(weightKg)} kg exactly. Closest below: <strong>{formatKg(load.totalKg)} kg</strong>
-              </p>
-            )}
-          </>
-        )}
-
-        <BarDrawing perSide={load?.perSide ?? []} barKg={settings.barKg} />
-
-        {load && (
-          load.perSide.length ? (
-            <ul aria-label="Plates per side" className="mt-3 flex flex-wrap justify-center gap-2">
-              {groupPlates(load.perSide).map(({ kg, count }) => (
-                <li key={kg} className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pl-1.5 pr-3 text-sm font-semibold tabular-nums">
-                  <PlateDot kg={kg} />
-                  <span>{count} × {formatKg(kg)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-center text-sm text-muted">Empty bar</p>
-          )
-        )}
-
-        <section aria-labelledby="plate-equipment" className="mt-6 border-t border-border pt-4">
-          <h3 id="plate-equipment" className="font-semibold">Your equipment</h3>
-          <p id="plate-sizes" className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Plates (kg)</p>
-          <div role="group" aria-labelledby="plate-sizes" className="-mx-5 mt-1 flex gap-2 overflow-x-auto px-5 py-1">
-            {PLATE_CHOICES_KG.map((p) => {
-              const on = settings.platesKg.includes(p);
-              return (
-                <button
-                  key={p}
-                  aria-pressed={on}
-                  aria-label={`${formatKg(p)} kg plate`}
-                  onClick={() => void setPlatesKg(db, on ? settings.platesKg.filter((x) => x !== p) : [...settings.platesKg, p])}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full py-1.5 pl-1.5 pr-3 text-sm font-semibold tabular-nums ${on ? "bg-surface-2 text-fg ring-2 ring-accent" : "bg-surface-2 text-muted opacity-60"}`}
-                >
-                  <PlateDot kg={p} />
-                  {formatKg(p)}
-                </button>
-              );
-            })}
-          </div>
-          <p id="bar-choice" className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Bar</p>
-          <div role="group" aria-labelledby="bar-choice" className="mt-2 grid auto-cols-fr grid-flow-col gap-2">
-            {bars.map((b) => {
-              const on = b.kg === settings.barKg;
-              return (
-                <button
-                  key={b.kg}
-                  aria-pressed={on}
-                  onClick={() => void setBarKg(db, b.kg)}
-                  aria-label={`${b.label} ${formatKg(b.kg)} kg`}
-                  className={`flex flex-col items-center rounded-2xl px-2 py-2 ${on ? "bg-accent text-white" : "bg-surface-2 text-fg"}`}
-                >
-                  <span className="text-base font-bold tabular-nums">{formatKg(b.kg)} kg</span>
-                  <span className={`text-xs ${on ? "text-white/80" : "text-muted"}`}>{b.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-xs text-muted">Saved on this device. A custom bar weight can be set in Settings → Workouts.</p>
-        </section>
+        <button onClick={onClose} className="mt-1 text-sm font-semibold text-accent">Done</button>
       </div>
-    </div>
+
+      {!load ? (
+        <p className="mt-3 text-sm text-muted">Lighter than the {formatKg(settings.barKg)} kg bar.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted tabular-nums">
+            {formatKg(settings.barKg)} kg bar{load.perSide.length > 0 && <> + {formatKg(perSideKg)} kg each side</>}
+          </p>
+          {!load.exact && (
+            <p role="status" className="mt-3 rounded-lg bg-warn/15 px-3 py-2 text-sm text-warn">
+              Can't make {formatKg(weightKg)} kg exactly. Closest below: <strong>{formatKg(load.totalKg)} kg</strong>
+            </p>
+          )}
+        </>
+      )}
+
+      <BarDrawing perSide={load?.perSide ?? []} barKg={settings.barKg} />
+
+      {load && (
+        load.perSide.length ? (
+          <ul aria-label="Plates per side" className="mt-3 flex flex-wrap justify-center gap-2">
+            {groupPlates(load.perSide).map(({ kg, count }) => (
+              <li key={kg} className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pl-1.5 pr-3 text-sm font-semibold tabular-nums">
+                <PlateDot kg={kg} />
+                <span>{count} × {formatKg(kg)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-center text-sm text-muted">Empty bar</p>
+        )
+      )}
+
+      <section aria-labelledby="plate-equipment" className="mt-6 border-t border-border pb-1 pt-4">
+        <h3 id="plate-equipment" className="font-semibold">Your equipment</h3>
+        <p id="plate-sizes" className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Plates (kg)</p>
+        <div role="group" aria-labelledby="plate-sizes" className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1">
+          {PLATE_CHOICES_KG.map((p) => {
+            const on = settings.platesKg.includes(p);
+            return (
+              <button
+                key={p}
+                aria-pressed={on}
+                aria-label={`${formatKg(p)} kg plate`}
+                onClick={() => void setPlatesKg(db, on ? settings.platesKg.filter((x) => x !== p) : [...settings.platesKg, p])}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full py-1.5 pl-1.5 pr-3 text-sm font-semibold tabular-nums ${on ? "bg-surface-2 text-fg ring-2 ring-accent" : "bg-surface-2 text-muted opacity-60"}`}
+              >
+                <PlateDot kg={p} />
+                {formatKg(p)}
+              </button>
+            );
+          })}
+        </div>
+        <p id="bar-choice" className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Bar</p>
+        <div role="group" aria-labelledby="bar-choice" className="mt-2 grid auto-cols-fr grid-flow-col gap-2">
+          {bars.map((b) => {
+            const on = b.kg === settings.barKg;
+            return (
+              <button
+                key={b.kg}
+                aria-pressed={on}
+                onClick={() => void setBarKg(db, b.kg)}
+                aria-label={`${b.label} ${formatKg(b.kg)} kg`}
+                className={`flex flex-col items-center rounded-2xl px-2 py-2 ${on ? "bg-accent text-white" : "bg-surface-2 text-fg"}`}
+              >
+                <span className="text-base font-bold tabular-nums">{formatKg(b.kg)} kg</span>
+                <span className={`text-xs ${on ? "text-white/80" : "text-muted"}`}>{b.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-xs text-muted">Saved on this device. A custom bar weight can be set in Settings → Workouts.</p>
+      </section>
+    </Sheet>
   );
 }
 

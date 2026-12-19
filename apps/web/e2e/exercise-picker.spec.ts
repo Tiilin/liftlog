@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { logSquatWorkout, signedIn } from "./helpers";
+import { choose, logSquatWorkout, signedIn } from "./helpers";
 
 test("picker: filters, multi-select with check badges, details keep the selection, recent exercises", async ({ page }) => {
   await signedIn(page);
@@ -10,8 +10,8 @@ test("picker: filters, multi-select with check badges, details keep the selectio
   await expect(picker.getByRole("heading", { name: "Add Exercise" })).toBeVisible();
   await expect(picker.getByText("Recent Exercises")).toHaveCount(0);
 
-  await picker.getByLabel("Equipment").selectOption("barbell");
-  await picker.getByLabel("Muscle").selectOption("chest");
+  await choose(picker, "Equipment", "Barbell");
+  await choose(picker, "Muscle", "Chest");
   await picker.getByLabel("Search exercises").fill("bench");
   await picker.getByRole("button", { name: /^Barbell Bench Press/ }).first().click();
   await expect(picker.getByRole("button", { name: /^Barbell Bench Press/ }).first()).toHaveAttribute("aria-pressed", "true");
@@ -22,8 +22,8 @@ test("picker: filters, multi-select with check badges, details keep the selectio
   await page.getByRole("button", { name: "Back" }).click();
   await expect(picker.getByRole("button", { name: /^Barbell Bench Press/ }).first()).toHaveAttribute("aria-pressed", "true");
 
-  await picker.getByLabel("Equipment").selectOption("");
-  await picker.getByLabel("Muscle").selectOption("");
+  await choose(picker, "Equipment", "All Equipment");
+  await choose(picker, "Muscle", "All Muscles");
   await picker.getByLabel("Search exercises").fill("squat");
   await picker.getByRole("button", { name: /^Barbell Squat/ }).click();
   await picker.getByRole("button", { name: "Add 2 exercises" }).click();

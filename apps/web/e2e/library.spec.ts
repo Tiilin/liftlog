@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ex, signedIn } from "./helpers";
+import { choose, ex, signedIn } from "./helpers";
 
 test("browse, search and filter the exercise library", async ({ page }) => {
   await signedIn(page);
@@ -12,8 +12,8 @@ test("browse, search and filter the exercise library", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Dumbbell Bench Press/ })).toBeVisible();
 
   await page.getByPlaceholder("Search exercise").fill("");
-  await page.getByLabel("Muscle").selectOption("chest");
-  await page.getByLabel("Equipment").selectOption("barbell");
+  await choose(page, "Muscle", "Chest");
+  await choose(page, "Equipment", "Barbell");
   await expect(page.getByText("1 exercise", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Barbell Bench Press/ })).toBeVisible();
 });
@@ -63,10 +63,10 @@ test("filter the library by category, combined with search, remembered for the s
   await expect(page.getByRole("button", { name: /Hamstring Stretch/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Barbell Squat/ })).toHaveCount(0);
 
-  await page.getByLabel("Muscle").selectOption("quadriceps");
+  await choose(page, "Muscle", "Quadriceps");
   await expect(page.getByText("1 exercise", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Quad Stretch/ })).toBeVisible();
-  await page.getByLabel("Muscle").selectOption("");
+  await choose(page, "Muscle", "All muscles");
 
   // Olympic weightlifting is grouped under Strength.
   await chips.getByRole("button", { name: "Strength" }).click();

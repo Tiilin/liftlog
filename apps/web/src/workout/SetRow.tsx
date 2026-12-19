@@ -1,4 +1,4 @@
-import type { SetType, TrackingType, WorkoutSet } from "@liftlog/shared";
+import { SET_TYPES, type SetType, type TrackingType, type WorkoutSet } from "@liftlog/shared";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
 import { startRest } from "../data/rest";
@@ -8,8 +8,10 @@ import type { Reward } from "../data/rewards";
 import { playChime, playReward, unlockAudio } from "./sound";
 import { formatClock, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
 import { PlateSheet } from "./PlateSheet";
-import { TrophyIcon } from "../icons";
+import { TrashIcon, TrophyIcon } from "../icons";
+import { choices as sheetChoices, SheetSelect } from "../sheet";
 
+const TYPE_LABEL: Record<SetType, string> = { normal: "Normal set", warmup: "Warm-up", dropset: "Drop set", failure: "Failure" };
 const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
 const TYPE_COLOR: Record<SetType, string> = {
   normal: "text-fg",
@@ -113,21 +115,18 @@ export function SetRow(props: {
       className={`grid items-center gap-2 rounded-lg px-1 py-1 ${done ? "bg-emerald-500/15" : ""}`}
       style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}
     >
-      <label className={`relative text-center font-semibold ${TYPE_COLOR[set.setType]}`}>
+      <SheetSelect
+        label={`Set ${props.label} type`}
+        title={`Set ${props.label}`}
+        sections={[
+          { title: "Set type", items: sheetChoices(SET_TYPES, set.setType, (t) => TYPE_LABEL[t]) },
+          { items: [{ value: "delete" as const, label: "Delete set", icon: <TrashIcon />, destructive: true }] },
+        ]}
+        onSelect={(v) => (v === "delete" ? void deleteSet(db, set.id) : patch({ setType: v }))}
+        className={`rounded-md py-1 text-center font-semibold active:bg-surface-2 ${TYPE_COLOR[set.setType]}`}
+      >
         <span aria-hidden="true">{TYPE_BADGE[set.setType] || props.label}</span>
-        <select
-          aria-label={`Set ${props.label} type`}
-          value={set.setType}
-          onChange={(e) => (e.target.value === "delete" ? deleteSet(db, set.id) : patch({ setType: e.target.value as SetType }))}
-          className="absolute inset-0 opacity-0"
-        >
-          <option value="normal">Normal set</option>
-          <option value="warmup">Warm-up</option>
-          <option value="dropset">Drop set</option>
-          <option value="failure">Failure</option>
-          <option value="delete">Delete set</option>
-        </select>
-      </label>
+      </SheetSelect>
       <span className="flex min-w-0 items-center gap-1.5">
         {shown ? (
           <span role="timer" aria-label={`Set ${props.label} timer`} className="text-lg font-bold tabular-nums text-accent">

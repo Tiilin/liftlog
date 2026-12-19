@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
 import { recentExerciseIds } from "../data/workouts";
 import { CheckIcon, InfoIcon, SearchIcon } from "../icons";
+import { SheetSelect } from "../sheet";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { CategoryChips, useSessionCategory } from "../library/CategoryChips";
 import { ExerciseThumb } from "../library/ExerciseImage";
@@ -179,20 +180,14 @@ function PickerRow({ exercise: e, picked, onToggle, onInfo }: { exercise: Exerci
 function FilterButton(props: { label: string; allLabel: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
   const active = props.value !== null;
   return (
-    <label className={`relative rounded-xl px-3 py-3 text-center font-semibold ${active ? "bg-accent text-white" : "bg-surface text-fg"}`}>
-      <span aria-hidden="true" className="block truncate">{active ? titleCase(props.value!) : props.allLabel}</span>
-      {/* Native select: iOS shows its own wheel picker. */}
-      <select
-        aria-label={props.label}
-        value={props.value ?? ""}
-        onChange={(e) => props.onChange(e.target.value || null)}
-        className="absolute inset-0 w-full opacity-0"
-      >
-        <option value="">{props.allLabel}</option>
-        {props.options.map((o) => (
-          <option key={o} value={o}>{titleCase(o)}</option>
-        ))}
-      </select>
-    </label>
+    <SheetSelect
+      label={props.label}
+      title={props.label}
+      sections={[{ items: [{ value: null as string | null, label: props.allLabel, checked: !active }, ...props.options.map((o) => ({ value: o as string | null, label: titleCase(o), checked: o === props.value }))] }]}
+      onSelect={props.onChange}
+      className={`min-w-0 rounded-xl px-3 py-3 text-center font-semibold ${active ? "bg-accent text-white" : "bg-surface text-fg"}`}
+    >
+      <span className="block truncate">{active ? titleCase(props.value!) : props.allLabel}</span>
+    </SheetSelect>
   );
 }

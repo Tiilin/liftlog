@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createSyncStore, dismissCelebration, signedIn } from "./helpers";
+import { choose, createSyncStore, dismissCelebration, signedIn } from "./helpers";
 
 test("timed exercise: routine target in seconds, timer counts down and fills in the set", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
@@ -74,17 +74,19 @@ test("'Log as' changes how an exercise is logged, everywhere, and syncs", async 
 
   const table = page.getByRole("table", { name: "Plank sets" });
   await expect(table.getByLabel("Time (m:ss)")).toHaveCount(1);
-  await page.getByLabel("Plank options").selectOption("track:weight_reps");
+  await choose(page, "Plank options", "Weight & reps");
   await expect(table.getByLabel("Weight in kg")).toHaveCount(1);
   await expect(table.getByLabel("Reps")).toHaveCount(1);
   await expect(table.getByLabel("Time (m:ss)")).toHaveCount(0);
-  await expect(page.getByLabel("Plank options").locator("option", { hasText: "Log as weight & reps ✓" })).toHaveCount(1);
+  await page.getByLabel("Plank options").click();
+  await expect(page.getByRole("menuitemradio", { name: "Weight & reps" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
 
   // Picking the library's own type again resets the override.
-  await page.getByLabel("Plank options").selectOption("track:duration");
+  await choose(page, "Plank options", "Time");
   await expect(table.getByLabel("Time (m:ss)")).toHaveCount(1);
 
-  await page.getByLabel("Plank options").selectOption("track:reps_only");
+  await choose(page, "Plank options", "Reps");
   await page.getByRole("button", { name: "Discard workout" }).click().catch(() => undefined);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(() => [...store.rows.values()].filter((r) => r.table === "exercisePrefs").map((r) => (r.row as { trackingType?: string }).trackingType)).toContain("reps_only");
@@ -101,7 +103,7 @@ test("weight & distance: carry targets in metres, logged as kg × m, with a dist
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  await page.getByLabel("Barbell Squat options").selectOption("track:weight_distance");
+  await choose(page, "Barbell Squat options", "Weight & distance");
 
   const table = page.getByRole("table", { name: "Barbell Squat sets" });
   await expect(table.getByText("m", { exact: true })).toBeVisible();
