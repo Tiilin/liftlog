@@ -25,7 +25,7 @@ export function ImportHevy({ userId }: { userId: string }) {
   const [matches, setMatches] = useState<Map<string, MatchResult>>(new Map());
   const [picking, setPicking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ imported: number; duplicates: number; sets: number } | null>(null);
+  const [done, setDone] = useState<{ imported: number; duplicates: number; sets: number; linked: number; notFound: number } | null>(null);
 
   const byId = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
 
@@ -59,7 +59,8 @@ export function ImportHevy({ userId }: { userId: string }) {
     setBusy(true);
     try {
       const existing = (await db.workouts.where("userId").equals(userId).toArray()).filter((w) => !w.deletedAt).map((w) => w.startedAt);
-      const rows = buildImportRows(parsed.workouts, choices, userId, existing);
+      const routines = await db.routines.where("userId").equals(userId).toArray();
+      const rows = buildImportRows(parsed.workouts, choices, userId, existing, routines);
       await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.meta], async () => {
         await db.workouts.bulkAdd(rows.workouts);
         await db.workoutExercises.bulkAdd(rows.workoutExercises);
@@ -70,7 +71,13 @@ export function ImportHevy({ userId }: { userId: string }) {
         await db.meta.put({ key: MAP_KEY, value: JSON.stringify(remembered) });
       });
       requestSync();
-      setDone({ imported: rows.workouts.length, duplicates: rows.duplicates, sets: rows.workoutSets.length });
+      setDone({
+        imported: rows.workouts.length,
+        duplicates: rows.duplicates,
+        sets: rows.workoutSets.length,
+        linked: rows.linkedToRoutine,
+        notFound: rows.routineNotFound,
+      });
     } catch {
       setError("Something went wrong while saving. Nothing was imported – try again.");
     } finally {
@@ -90,6 +97,12 @@ export function ImportHevy({ userId }: { userId: string }) {
             {done.sets.toLocaleString()} sets
             {done.duplicates > 0 && ` · ${done.duplicates} already in Liftlog, skipped`}
           </p>
+          {done.linked + done.notFound > 0 && (
+            <p className="text-sm text-muted">
+              {done.linked} linked to a routine
+              {done.notFound > 0 && ` · ${done.notFound} without a matching routine`}
+            </p>
+          )}
           <p className="text-sm text-muted">They'll sync to your other devices in the background.</p>
         </Card>
         <Button onClick={() => navigate("/history")}>See history</Button>

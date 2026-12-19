@@ -1,4 +1,4 @@
-import type { Exercise, SetType, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import { VARIANTS, type Exercise, type Routine, type SetType, type Variant, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { HEVY_ALIASES } from "./hevy-aliases";
 
 /**
@@ -6,6 +6,7 @@ import { HEVY_ALIASES } from "./hevy-aliases";
  * One CSV row per set: title, start_time, end_time, description, exercise_title, superset_id,
  * exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles,
  * duration_seconds, rpe. Times are local wall-clock times.
+ * Liftlog's own export (export/csv.ts) adds routine_name, variant and tracking_type at the end.
  */
 
 export interface ParsedSet {
@@ -29,6 +30,9 @@ export interface ParsedWorkout {
   startedAt: string;
   finishedAt: string;
   notes: string | null;
+  /** From a Liftlog export only: the routine's name and the heavy/light tag. */
+  routineName: string | null;
+  variant: Variant | null;
   exercises: ParsedExercise[];
 }
 
@@ -114,6 +118,11 @@ function setType(v: string | undefined): SetType {
   return "normal";
 }
 
+function variantOf(v: string | undefined): Variant | null {
+  const t = (v ?? "").trim().toLowerCase();
+  return (VARIANTS as readonly string[]).includes(t) ? (t as Variant) : null;
+}
+
 export function parseHevyCsv(text: string): ParseResult {
   const rows = parseCsv(text);
   const header = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
@@ -153,6 +162,8 @@ export function parseHevyCsv(text: string): ParseResult {
         startedAt: start.toISOString(),
         finishedAt: (end && end > start ? end : new Date(start.getTime() + 3600_000)).toISOString(),
         notes: (liftlogExport ? description : [title, description].filter(Boolean).join("\n\n")) || null,
+        routineName: (liftlogExport && get(r, "routine_name")?.trim()) || null,
+        variant: liftlogExport ? variantOf(get(r, "variant")) : null,
         exercises: [],
       };
       byKey.set(key, w);
@@ -319,26 +330,37 @@ export interface ImportRows {
   workoutSets: WorkoutSet[];
   /** Workouts left out because one already starts in the same minute. */
   duplicates: number;
+  /** Imported workouts linked to one of the user's routines by name. */
+  linkedToRoutine: number;
+  /** Imported workouts whose routine name matched none of the user's routines (imported without a routine). */
+  routineNotFound: number;
 }
+
+export type RoutineRef = Pick<Routine, "id" | "name" | "updatedAt" | "deletedAt">;
 
 const minuteKey = (iso: string) => iso.slice(0, 16);
 
 /**
  * `mapping`: Hevy name → exercise id, or null to leave that exercise out.
  * Workouts already present (same start minute) are skipped, so importing the same file twice is harmless.
+ * `routines`: the user's routines; a Liftlog export's routine name links a workout to the routine with
+ * exactly that name (the most recently edited one if several share it). No routines are created.
  */
 export function buildImportRows(
   parsed: ParsedWorkout[],
   mapping: Record<string, string | null>,
   userId: string,
   existingStarts: Iterable<string>,
+  routines: RoutineRef[] = [],
   now = new Date(),
   uuid: () => string = () => crypto.randomUUID(),
 ): ImportRows {
   const taken = new Set([...existingStarts].map(minuteKey));
   const stamp = now.toISOString();
   const sync = { userId, createdAt: stamp, updatedAt: stamp, deletedAt: null };
-  const rows: ImportRows = { workouts: [], workoutExercises: [], workoutSets: [], duplicates: 0 };
+  const rows: ImportRows = { workouts: [], workoutExercises: [], workoutSets: [], duplicates: 0, linkedToRoutine: 0, routineNotFound: 0 };
+  const routineByName = new Map<string, string>();
+  for (const r of routines.filter((r) => !r.deletedAt).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))) routineByName.set(r.name.trim(), r.id);
 
   for (const w of parsed) {
     if (taken.has(minuteKey(w.startedAt))) {
@@ -349,7 +371,10 @@ export function buildImportRows(
     if (!kept.length) continue;
     taken.add(minuteKey(w.startedAt));
     const workoutId = uuid();
-    rows.workouts.push({ id: workoutId, routineId: null, variant: null, startedAt: w.startedAt, finishedAt: w.finishedAt, notes: w.notes, ...sync });
+    const routineId = (w.routineName && routineByName.get(w.routineName)) || null;
+    if (routineId) rows.linkedToRoutine++;
+    else if (w.routineName) rows.routineNotFound++;
+    rows.workouts.push({ id: workoutId, routineId, variant: w.variant, startedAt: w.startedAt, finishedAt: w.finishedAt, notes: w.notes, ...sync });
     kept.forEach((e, position) => {
       const weId = uuid();
       rows.workoutExercises.push({ id: weId, workoutId, exerciseId: mapping[e.name]!, position, notes: e.notes, supersetGroup: e.supersetGroup, ...sync });

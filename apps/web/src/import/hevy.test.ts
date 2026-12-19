@@ -104,6 +104,7 @@ describe("buildImportRows", () => {
       { "Bench Press (Barbell)": "b", "Triceps Rope Pushdown": "t", "Lateral Raise (Dumbbell)": null, Treadmill: "r" },
       "u1",
       [new Date(2024, 0, 16, 7, 30, 20).toISOString()],
+      [],
       new Date("2026-12-18T09:00:00Z"),
       uuid,
     );
@@ -112,5 +113,24 @@ describe("buildImportRows", () => {
     expect(rows.workoutExercises.map((e) => [e.exerciseId, e.position])).toEqual([["b", 0], ["t", 1]]);
     expect(rows.workoutSets).toHaveLength(3);
     expect(rows.workoutSets.every((s) => s.completedAt === parsed[0]!.finishedAt && s.userId === "u1")).toBe(true);
+    // A Hevy file has no routines or variants.
+    expect(rows.workouts[0]).toMatchObject({ routineId: null, variant: null });
+    expect(rows).toMatchObject({ linkedToRoutine: 0, routineNotFound: 0 });
+  });
+
+  it("links a Liftlog export's routine by exact name and keeps its variant", () => {
+    const csv = [
+      `${HEADER},routine_name,variant,tracking_type`,
+      `Push,"1 Dec 2026, 18:00","1 Dec 2026, 19:00",,Squat,,,0,normal,100,5,,,,Push,heavy,weight_reps`,
+      `push,"3 Dec 2026, 18:00","3 Dec 2026, 19:00",,Squat,,,0,normal,80,5,,,,push,light,weight_reps`,
+      `Legs,"5 Dec 2026, 18:00","5 Dec 2026, 19:00",,Squat,,,0,normal,90,5,,,,,odd,weight_reps`,
+    ].join("\n");
+    const parsed = parseHevyCsv(csv).workouts;
+    expect(parsed.map((w) => [w.routineName, w.variant])).toEqual([["Push", "heavy"], ["push", "light"], [null, null]]);
+    const routine = (id: string, name: string, updatedAt: string) => ({ id, name, updatedAt, deletedAt: null });
+    const rows = buildImportRows(parsed, { Squat: "s" }, "u1", [], [routine("old", "Push", "2026-01-01T00:00:00Z"), routine("new", "Push", "2026-06-01T00:00:00Z")]);
+    // Exact (case-sensitive) name; the most recently edited routine wins when two share a name.
+    expect(rows.workouts.map((w) => [w.routineId, w.variant])).toEqual([["new", "heavy"], [null, "light"], [null, null]]);
+    expect(rows).toMatchObject({ linkedToRoutine: 1, routineNotFound: 1 });
   });
 });
