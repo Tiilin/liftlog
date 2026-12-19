@@ -1,4 +1,7 @@
-import { summaryAsOf, type Friend } from "@liftlog/shared";
+import { summaryAsOf, type Friend, type RoutineShare } from "@liftlog/shared";
+import { db } from "../data/db";
+import { acceptShare, declineShare } from "../data/routine-shares";
+import { requestSync } from "../data/sync";
 import { useEffect, useState, type FormEvent } from "react";
 import { navigate } from "../router";
 import { Avatar } from "../Avatar";
@@ -57,6 +60,8 @@ export function FriendsPage({ userId }: { userId: string }) {
         </section>
       )}
 
+      {data && (data.routineInvites?.length ?? 0) > 0 && <RoutineInvites userId={userId} invites={data.routineInvites!} />}
+
       {data && (
         <section aria-label="Your friends" className="flex flex-col gap-2">
           {data.friends.length === 0 ? (
@@ -87,6 +92,46 @@ export function FriendsPage({ userId }: { userId: string }) {
 
       <AddFriend userId={userId} />
     </main>
+  );
+}
+
+/** Routines friends want to share (issue #81). Accepting adds it to your routines on the next sync. */
+function RoutineInvites({ userId, invites }: { userId: string; invites: RoutineShare[] }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function answer(id: string, accept: boolean) {
+    setBusy(id);
+    setError(null);
+    try {
+      await (accept ? acceptShare : declineShare)(db, userId, id);
+      if (accept) requestSync();
+      await loadFriends(userId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <section aria-label="Shared routines" className="flex flex-col gap-2">
+      <h2 className="text-lg font-bold">Shared routines</h2>
+      {invites.map((r) => (
+        <div key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
+          <Avatar name={r.ownerName} userId={r.ownerId} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{r.routineName}</p>
+            <p className="truncate text-sm text-muted">From {r.ownerName}</p>
+          </div>
+          <button disabled={busy !== null} onClick={() => void answer(r.id, true)} aria-label={`Accept ${r.routineName}`} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            Accept
+          </button>
+          <button disabled={busy !== null} onClick={() => void answer(r.id, false)} aria-label={`Decline ${r.routineName}`} className="px-1 text-sm font-semibold text-muted disabled:opacity-50">
+            Decline
+          </button>
+        </div>
+      ))}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </section>
   );
 }
 

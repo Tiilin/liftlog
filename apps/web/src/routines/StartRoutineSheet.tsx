@@ -18,12 +18,15 @@ export function StartRoutineSheet({
   userId,
   onClose,
   onEdit,
+  sharedBy,
 }: {
   full: RoutineFull;
   suggested: Variant;
   userId: string;
   onClose: () => void;
   onEdit: () => void;
+  /** A friend's routine (read-only): "Edit" becomes "Details". */
+  sharedBy?: string;
 }) {
   const { routine } = full;
   const [variant, setVariant] = useState<Variant>(suggested);
@@ -48,8 +51,11 @@ export function StartRoutineSheet({
     <Sheet label={`Start ${routine.name}`} onClose={onClose}>
       <div className="px-1 pb-1">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-xl font-bold">{routine.name}</h2>
-          <button onClick={onEdit} className="text-sm font-semibold text-accent">Edit</button>
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold">{routine.name}</h2>
+            {sharedBy && <p className="text-sm text-muted">Shared by {sharedBy}</p>}
+          </div>
+          <button onClick={onEdit} className="text-sm font-semibold text-accent">{sharedBy ? "Details" : "Edit"}</button>
         </div>
 
         {routine.variantsEnabled && (

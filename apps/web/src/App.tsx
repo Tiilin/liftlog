@@ -109,6 +109,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
           id={routineMatch === "new" ? null : routineMatch}
           userId={userId}
           fromWorkoutId={routineMatch === "new" ? new URLSearchParams(location.search).get("from") : null}
+          copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
         />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} />
@@ -117,7 +118,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : path.startsWith("/my-exercises") ? (
         <MyExercises userId={userId} />
       ) : path.startsWith("/exercises") ? (
-        <Library syncing={syncing} syncError={syncError} />
+        <Library syncing={syncing} syncError={syncError} userId={userId} />
       ) : path.startsWith("/settings") ? (
         <Settings email={email} userId={userId} />
       ) : path.startsWith("/week") ? (

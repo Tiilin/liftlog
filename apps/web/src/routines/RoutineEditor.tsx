@@ -5,7 +5,7 @@ import { db } from "../data/db";
 import { deleteRoutine, draftFromWorkout, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
 import { requestSync } from "../data/sync";
 import { defaultTarget, effectiveTracking, setTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
-import { ChevronDown, ChevronLeft, LinkIcon } from "../icons";
+import { ChevronDown, ChevronLeft, LinkIcon, ShareIcon } from "../icons";
 import { choices, FIELD, SheetSelect } from "../sheet";
 import { navigate } from "../router";
 import { Button, Card, NoteField } from "../ui";
@@ -14,6 +14,9 @@ import { ExercisePicker } from "../workout/ExercisePicker";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { formatClock, formatKg, parseDecimal, parseDuration, parseInteger } from "../workout/format";
 import { confirmDialog } from "../dialog";
+import { copyDraft, incomingShare } from "../data/routine-shares";
+import { SharedRoutine } from "./SharedRoutine";
+import { ShareRoutineSheet } from "./ShareRoutineSheet";
 
 
 /** `fromWorkoutId`: start a new routine from a logged workout ("Save as routine"). */
@@ -22,23 +25,34 @@ const PARITY_LABEL: Record<WeekParity, string> = { even: "Even weeks", odd: "Odd
 const SCOPES = ["both", "heavy", "light"] as const satisfies readonly ("both" | Variant)[];
 const SCOPE_LABEL: Record<(typeof SCOPES)[number], string> = { both: "Heavy and light days", heavy: "Heavy days only", light: "Light days only" };
 
-export function RoutineEditor({ id, userId, fromWorkoutId = null }: { id: string | null; userId: string; fromWorkoutId?: string | null }) {
+/** `copyFromId`: start a new routine as a copy of another, e.g. a friend's shared one ("Save as my own copy"). */
+export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = null }: { id: string | null; userId: string; fromWorkoutId?: string | null; copyFromId?: string | null }) {
   const loaded = useLiveQuery(async () => (id ? ((await getRoutineFull(db, id)) ?? null) : null), [id]);
+  const share = useLiveQuery(async () => (id ? await incomingShare(db, userId, id) : null), [id, userId]);
   const fromWorkout = useLiveQuery(async () => (fromWorkoutId ? await draftFromWorkout(db, fromWorkoutId) : null), [fromWorkoutId]);
-  if (id && loaded === undefined) return null;
+  const copyOf = useLiveQuery(async () => (copyFromId ? ((await getRoutineFull(db, copyFromId)) ?? null) : null), [copyFromId]);
+  if (id && (loaded === undefined || share === undefined)) return null;
   if (id && loaded === null) {
     return <main className="mx-auto max-w-md px-4 pt-6 text-center text-muted">Routine not found.</main>;
   }
+  // A friend's routine is read-only.
+  if (loaded && loaded.routine.userId !== userId) {
+    return share ? <SharedRoutine full={loaded} share={share} userId={userId} /> : <main className="mx-auto max-w-md px-4 pt-6 text-center text-muted">Routine not found.</main>;
+  }
   if (fromWorkoutId && fromWorkout === undefined) return null;
+  if (copyFromId && copyOf === undefined) return null;
   const initial: RoutineDraft = loaded
     ? toDraft(loaded)
-    : (fromWorkout ?? { name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] });
-  return <Editor key={id ?? `new-${fromWorkoutId ?? ""}`} initial={initial} userId={userId} />;
+    : copyOf
+      ? copyDraft(copyOf)
+      : (fromWorkout ?? { name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] });
+  return <Editor key={id ?? `new-${fromWorkoutId ?? ""}-${copyFromId ?? ""}`} initial={initial} userId={userId} />;
 }
 
 function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) {
   const [draft, setDraft] = useState<RoutineDraft>(initial);
   const [picking, setPicking] = useState(false);
+  const [sharing, setSharing] = useState(false);
   /** Preview one day's exercises; reordering and supersets are edited in "all". */
   const [view, setView] = useState<"all" | Variant>("all");
   const shown = draft.variantsEnabled ? view : "all";
@@ -280,7 +294,14 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
       </ul>
 
       <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>
+      {draft.id && (
+        <Button variant="secondary" onClick={() => setSharing(true)} className="flex items-center justify-center gap-2">
+          <ShareIcon />
+          Share with friends
+        </Button>
+      )}
       {draft.id && <Button variant="ghost" onClick={removeRoutine} className="text-danger">Delete routine</Button>}
+      {sharing && draft.id && <ShareRoutineSheet routineId={draft.id} routineName={initial.name} userId={userId} onClose={() => setSharing(false)} />}
 
       {picking && (
         <ExercisePicker

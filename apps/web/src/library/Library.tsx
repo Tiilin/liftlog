@@ -12,8 +12,9 @@ import { PregnancyNote } from "./PregnancyNote";
 
 const PAGE = 50;
 
-export function Library({ syncing, syncError }: { syncing: boolean; syncError: string | null }) {
-  const all = useLiveQuery(() => db.exercises.toArray(), []);
+export function Library({ syncing, syncError, userId }: { syncing: boolean; syncError: string | null; userId: string }) {
+  // Friends' custom exercises (used in routines they share) are not part of your library.
+  const all = useLiveQuery(() => db.exercises.filter((e) => !e.ownerId || e.ownerId === userId).toArray(), [userId]);
   const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
   const [storedCategory, setCategory] = useSessionCategory("library");
   const [limit, setLimit] = useState(PAGE);

@@ -8,6 +8,7 @@ import {
 } from "@liftlog/shared";
 import type { Table, Transaction } from "dexie";
 import type { LiftlogDB } from "./db";
+import { applyShares } from "./routine-shares";
 
 /**
  * Offline-first sync (SPEC: sync design).
@@ -50,7 +51,7 @@ export function installSyncHooks(db: LiftlogDB) {
 }
 
 async function remoteTx<T>(db: LiftlogDB, fn: () => Promise<T>): Promise<T> {
-  return db.transaction("rw", [...SYNC_TABLES.map((t) => db.table(t)), db.meta], async (tx) => {
+  return db.transaction("rw", [...SYNC_TABLES.map((t) => db.table(t)), db.meta, db.routineShares, db.exercises], async (tx) => {
     (tx as unknown as Record<symbol, boolean>)[REMOTE] = true;
     return fn();
   });
@@ -101,7 +102,11 @@ export async function push(db: LiftlogDB, userId: string, fetchFn: FetchLike): P
   return sent;
 }
 
-export async function pull(db: LiftlogDB, fetchFn: FetchLike): Promise<number> {
+/**
+ * `userId` is needed to drop a friend's routine when the user's subscription to it ends; without
+ * it (older callers) shares are still stored but nothing is removed.
+ */
+export async function pull(db: LiftlogDB, fetchFn: FetchLike, userId?: string): Promise<number> {
   const t = tables(db);
   let received = 0;
   for (let page = 0; page < 50; page++) {
@@ -119,6 +124,9 @@ export async function pull(db: LiftlogDB, fetchFn: FetchLike): Promise<number> {
           received += 1;
         }
       }
+      // Friends' routines (issue #81): exercises they use, and shares that started or ended.
+      if (body.sharedExercises?.length) await db.exercises.bulkPut(body.sharedExercises);
+      if (body.shares?.length) await applyShares(db, body.shares, userId);
       await db.meta.put({ key: CURSOR_KEY, value: body.cursor });
     });
     if (!body.more) break;
@@ -145,7 +153,7 @@ export function syncNow(db: LiftlogDB, userId: string, fetchFn: FetchLike = (i, 
   running ??= (async () => {
     try {
       await push(db, userId, fetchFn);
-      await pull(db, fetchFn);
+      await pull(db, fetchFn, userId);
       await db.meta.put({ key: LAST_SYNC_KEY, value: new Date().toISOString() });
       await db.meta.delete(LAST_ERROR_KEY);
     } catch (e) {
