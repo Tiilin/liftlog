@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { DialogHost } from "./dialog";
 import { listenForInstallPrompt } from "./install";
 import { keepPagesScrollable } from "./ios-viewport";
 import "./index.css";
@@ -13,5 +14,6 @@ keepPagesScrollable();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    <DialogHost />
   </StrictMode>,
 );

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { autoConfirm, signedIn } from "./helpers";
 
 test("profile lists connected apps and disconnects Claude", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   let apps = [{ clientId: "claude-1", name: "Claude", scopes: ["openid", "liftlog:read", "liftlog:write"], connectedAt: "2026-12-17T22:00:00.000Z" }];
   let deleted: string | null = null;

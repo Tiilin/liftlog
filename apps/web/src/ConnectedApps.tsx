@@ -1,6 +1,7 @@
 import { connectedAppsResponseSchema, type ConnectedApp } from "@liftlog/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "./ui";
+import { confirmDialog } from "./dialog";
 
 /** Apps connected via OAuth (e.g. Claude through the MCP server), with disconnect. */
 export function ConnectedApps() {
@@ -27,7 +28,7 @@ export function ConnectedApps() {
   }, [load]);
 
   async function disconnect(app: ConnectedApp) {
-    if (!confirm(`Disconnect ${app.name}? It will lose access to your Liftlog data right away.`)) return;
+    if (!(await confirmDialog({ title: `Disconnect ${app.name}?`, message: "It will lose access to your Liftlog data right away.", confirmLabel: "Disconnect", destructive: true }))) return;
     const res = await fetch(`/api/connected-apps/${encodeURIComponent(app.clientId)}`, { method: "DELETE", credentials: "same-origin" });
     if (!res.ok) setError(`Couldn't disconnect ${app.name}. Try again.`);
     await load();

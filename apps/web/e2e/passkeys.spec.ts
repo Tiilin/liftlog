@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { autoConfirm, signedIn } from "./helpers";
 
 test("profile lists passkeys, removes an old one and can always add Face ID for this address", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   let list = [{ id: "old", name: "iPhone", createdAt: "2026-12-17T20:59:52.605Z" }];
   await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: list }));

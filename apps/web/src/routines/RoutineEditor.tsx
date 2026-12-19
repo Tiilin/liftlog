@@ -13,6 +13,7 @@ import { ExerciseControls, LogAsChip, RestChip } from "../workout/ExerciseContro
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { formatClock, formatKg, parseDecimal, parseDuration, parseInteger } from "../workout/format";
+import { confirmDialog } from "../dialog";
 
 
 /** `fromWorkoutId`: start a new routine from a logged workout ("Save as routine"). */
@@ -111,7 +112,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
   }
 
   async function removeRoutine() {
-    if (!draft.id || !confirm("Delete this routine? Past workouts are kept.")) return;
+    if (!draft.id || !(await confirmDialog({ title: "Delete this routine?", message: "Past workouts are kept.", confirmLabel: "Delete routine", destructive: true }))) return;
     await deleteRoutine(db, draft.id);
     requestSync();
     navigate("/", { replace: true });

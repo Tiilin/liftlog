@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
 
 test("your week: workouts, totals and new PRs, reached from Profile; earlier weeks can be browsed", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   // A late achievement celebration can cover buttons (see export.spec.ts).
   await page.addLocatorHandler(page.getByRole("dialog", { name: "Achievement unlocked" }), async (d) => {
     await d.getByRole("button", { name: "Nice!" }).click();

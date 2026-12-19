@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
 
 test("profile → My exercises → exercise progress", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-03T17:00:00Z") });
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   // An achievement popup can appear late and cover the page.
   await page.addLocatorHandler(page.getByRole("dialog", { name: "Achievement unlocked" }), (d) => d.getByRole("button", { name: "Nice!" }).click());

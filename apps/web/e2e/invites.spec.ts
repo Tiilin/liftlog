@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { autoConfirm, signedIn } from "./helpers";
 
 test("non-admins don't see invites", async ({ page }) => {
   await signedIn(page);
@@ -9,7 +9,7 @@ test("non-admins don't see invites", async ({ page }) => {
 });
 
 test("admin invites a friend and can share the link when email is off", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", email: "tim@example.com", name: "Tim", isAdmin: true } }));
   let invites: { id: string; email: string; createdAt: string; joinedAt: string | null }[] = [

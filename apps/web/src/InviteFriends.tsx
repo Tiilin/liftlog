@@ -7,6 +7,7 @@ import {
 } from "@liftlog/shared";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Card } from "./ui";
+import { confirmDialog } from "./dialog";
 
 interface Cached {
   isAdmin: boolean;
@@ -135,7 +136,7 @@ export function InviteFriends({ userId }: { userId: string }) {
   }
 
   async function remove(i: Invite) {
-    if (!confirm(`Remove the invite for ${i.email}?`)) return;
+    if (!(await confirmDialog({ title: `Remove the invite for ${i.email}?`, confirmLabel: "Remove invite", destructive: true }))) return;
     const ok = await fetch(`/api/admin/invites/${i.id}`, { method: "DELETE", credentials: "same-origin" })
       .then((r) => r.ok)
       .catch(() => false);

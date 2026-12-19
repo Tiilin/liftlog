@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { choose, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, choose, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
 
 async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   await page.getByRole("button", { name: "+ New routine" }).click();
@@ -23,7 +23,7 @@ async function createLegs(page: Page, alternation: "weekly" | "per_session") {
 const table = (page: Page) => page.getByRole("table", { name: "Barbell Squat sets" });
 
 test("heavy/light routine alternates per session and prefills per variant", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
   await createLegs(page, "per_session");
@@ -91,7 +91,7 @@ test("weekly alternation follows ISO week parity", async ({ page }) => {
 });
 
 test("save a logged workout as a routine", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"], ["105", "5"], ["105", "5"]]);

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { createSyncStore, dismissCelebration, signedIn } from "./helpers";
+import { autoConfirm, createSyncStore, dismissCelebration, signedIn } from "./helpers";
 
 test("log, chart, edit and delete body weight from the profile @android", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-19T08:00:00") });
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   const store = createSyncStore();
   await signedIn(page, store);
   await page.goto("/profile");

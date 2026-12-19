@@ -13,6 +13,7 @@ import { formatSet } from "./format-set";
 import { WorkoutVolumeBadge } from "./WorkoutVolumeBadge";
 import { workoutVolume } from "../data/workout-badges";
 import { ExerciseThumb } from "../library/ExerciseImage";
+import { confirmDialog } from "../dialog";
 
 export function WorkoutDetail({ id }: { id: string }) {
   const detail = useLiveQuery(async () => (await workoutDetail(db, id)) ?? null, [id]);
@@ -36,7 +37,7 @@ export function WorkoutDetail({ id }: { id: string }) {
   const positions = supersetPositions(exercises.map((e) => e.we.supersetGroup));
 
   async function remove() {
-    if (!confirm("Delete this workout? This can't be undone.")) return;
+    if (!(await confirmDialog({ title: "Delete this workout?", message: "This can't be undone.", confirmLabel: "Delete workout", destructive: true }))) return;
     await discardWorkout(db, workout.id);
     requestSync();
     back();

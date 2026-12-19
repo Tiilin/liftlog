@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { choose, createSyncStore, dismissCelebration, signedIn } from "./helpers";
+import { autoConfirm, choose, createSyncStore, dismissCelebration, signedIn } from "./helpers";
 
 test("timed exercise: routine target in seconds, timer counts down and fills in the set", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.clock.install({ time: new Date("2026-12-18T10:00:00") });
   await signedIn(page);
   await page.goto("/");
@@ -62,7 +62,7 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
 });
 
 test("'Log as' changes how an exercise is logged, everywhere, and syncs", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   const store = createSyncStore();
   await signedIn(page, store);
   await page.goto("/");
@@ -93,7 +93,7 @@ test("'Log as' changes how an exercise is logged, everywhere, and syncs", async 
 });
 
 test("weight & distance: carry targets in metres, logged as kg × m, with a distance PR", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
 

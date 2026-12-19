@@ -19,11 +19,27 @@ export type SheetItem<T> = {
 export type SheetSection<T> = { title?: string; items: SheetItem<T>[] };
 
 /** Backdrop + panel with a grab handle. Closes on backdrop tap and Escape. */
-export function Sheet({ label, title, onClose, children }: { label: string; title?: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({
+  label,
+  title,
+  onClose,
+  children,
+  role = "dialog",
+}: {
+  label: string;
+  title?: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** `alertdialog` for confirmations (dialog.tsx). */
+  role?: "dialog" | "alertdialog";
+}) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    const first = panel.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? panel.current?.querySelector<HTMLElement>("button");
+    const first =
+      panel.current?.querySelector<HTMLElement>("input") ??
+      panel.current?.querySelector<HTMLElement>('[aria-checked="true"]') ??
+      panel.current?.querySelector<HTMLElement>("button");
     first?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -42,7 +58,7 @@ export function Sheet({ label, title, onClose, children }: { label: string; titl
   // Portal so a sheet opened inside another sheet or a transformed card isn't clipped.
   return createPortal(
     <div
-      role="dialog"
+      role={role}
       aria-modal="true"
       aria-label={label}
       className="sheet-backdrop fixed inset-0 z-40 flex items-end bg-black/60"
