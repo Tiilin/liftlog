@@ -24,6 +24,8 @@ describe("tracking", () => {
     expect(formatTarget(defaultTarget("distance_duration"), "distance_duration")).toBe("20 min");
     expect(formatTarget({ sets: 1, durationSeconds: 1800, distanceM: 8000 }, "distance_duration")).toBe("30 min · 8 km");
     expect(formatTarget({ sets: 3, reps: null, weightKg: null }, "duration")).toBe("3 × ?");
+    expect(formatTarget(defaultTarget("weight_distance"), "weight_distance")).toBe("3 × 20 m");
+    expect(formatTarget({ sets: 4, distanceM: 25, weightKg: 60 }, "weight_distance")).toBe("4 × 25 m · 60 kg");
   });
 
   it("a personal choice overrides the library, can be reset, and the newest of duplicates wins", async () => {

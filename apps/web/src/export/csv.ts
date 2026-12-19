@@ -57,9 +57,9 @@ const trim = (n: number) => String(Math.round(n * 1000) / 1000);
 
 /** Only the fields the exercise is logged with, so a stale value from another tracking type isn't exported. */
 function measures(s: WorkoutSet, t: TrackingType) {
-  const kg = t === "weight_reps" && s.weightKg != null ? trim(s.weightKg) : "";
+  const kg = (t === "weight_reps" || t === "weight_distance") && s.weightKg != null ? trim(s.weightKg) : "";
   const reps = (t === "weight_reps" || t === "reps_only") && s.reps != null ? String(s.reps) : "";
-  const km = t === "distance_duration" && s.distanceM != null ? trim(s.distanceM / 1000) : "";
+  const km = (t === "distance_duration" || t === "weight_distance") && s.distanceM != null ? trim(s.distanceM / 1000) : "";
   const sec = (t === "duration" || t === "distance_duration") && s.durationSeconds != null ? String(s.durationSeconds) : "";
   return { kg, reps, km, sec };
 }

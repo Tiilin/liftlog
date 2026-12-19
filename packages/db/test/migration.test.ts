@@ -1,7 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, isNull } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -173,5 +174,52 @@ describe("migrations", () => {
     expect(files.sort()).toEqual([...YOGA_IMAGES].map((s) => `${s}.svg`).sort());
     const [squat] = await db.select().from(schema.exercises).where(eq(schema.exercises.slug, "Barbell_Squat"));
     expect(squat?.updatedAt.getTime()).toBe(past.getTime());
+  }, 30_000);
+  it("0014 adds weight_distance on an existing database and moves carries to it", async () => {
+    // Migrate up to 0013 first, as prod is: a type created earlier can't use a value
+    // added in the same transaction, which a fresh database would never show.
+    const before = mkdtempSync(join(tmpdir(), "liftlog-mig-"));
+    cpSync(MIGRATIONS_FOLDER, before, { recursive: true });
+    const journalPath = join(before, "meta/_journal.json");
+    const journal = JSON.parse(readFileSync(journalPath, "utf8"));
+    journal.entries = journal.entries.filter((e: { tag: string }) => e.tag < "0014");
+    writeFileSync(journalPath, JSON.stringify(journal));
+    const db = drizzle(new PGlite(), { schema });
+    await migrate(db, { migrationsFolder: before });
+
+    const record = (id: string, name: string, category: string) => ({ ...sample[0]!, id, name, category, equipment: "other", images: [] });
+    const rows = toExerciseRows([record("Farmers_Walk", "Farmer's Walk", "strongman"), record("Prowler_Sprint", "Prowler Sprint", "cardio"), record("Sled_Row", "Sled Row", "strongman")]);
+    const old: Record<string, "weight_reps" | "distance_duration"> = { Farmers_Walk: "weight_reps", Prowler_Sprint: "distance_duration", Sled_Row: "weight_reps" };
+    const past = new Date("2026-01-01T00:00:00Z");
+    await upsertLibraryExercises(db, rows.map((r) => ({ ...r, trackingType: old[r.slug]! })));
+    await db.update(schema.exercises).set({ updatedAt: past });
+    await db.insert(schema.user).values({ id: "u1", name: "Tim", email: "t@x.se" });
+    const customId = crypto.randomUUID();
+    await db.insert(schema.exercises).values({ ...rows[0]!, id: customId, isCustom: true, ownerId: "u1", trackingType: "weight_reps" });
+    const farmer = rows.find((r) => r.slug === "Farmers_Walk")!;
+    await db.insert(schema.exercisePrefs).values({ id: crypto.randomUUID(), userId: "u1", exerciseId: farmer.id, trackingType: "duration" });
+
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    const library = await db.select().from(schema.exercises).where(isNull(schema.exercises.ownerId));
+    for (const r of library) {
+      if (r.slug === "Sled_Row") {
+        expect(r.trackingType).toBe("weight_reps");
+        expect(r.updatedAt.getTime()).toBe(past.getTime());
+      } else {
+        expect(r.trackingType).toBe("weight_distance");
+        expect(r.trackingType).toBe(rows.find((x) => x.slug === r.slug)!.trackingType);
+        expect(r.updatedAt.getTime()).toBeGreaterThan(past.getTime());
+      }
+    }
+    const [custom] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, customId));
+    expect(custom?.trackingType).toBe("weight_reps");
+    const [pref] = await db.select().from(schema.exercisePrefs);
+    expect(pref?.trackingType).toBe("duration");
+    // The column default survives the rebuilt type
+    const id = crypto.randomUUID();
+    await db.insert(schema.exercises).values({ ...rows[2]!, id, slug: "x", isCustom: true, ownerId: "u1", trackingType: undefined });
+    const [x] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, id));
+    expect(x?.trackingType).toBe("weight_reps");
   }, 30_000);
 });

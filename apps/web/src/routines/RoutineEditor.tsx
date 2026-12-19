@@ -354,6 +354,18 @@ function TargetRow({ label, tracking, value, onChange }: { label: string; tracki
       );
       cols = "grid-cols-[3.5rem_1fr_auto_1.25fr_auto_1.25fr]";
       break;
+    case "weight_distance":
+      fields = (
+        <>
+          {sets}
+          {x}
+          {blurField(`${label} distance in metres`, "m", formatKg(value.distanceM ?? null), (s) => ({ distanceM: parseDecimal(s) }))}
+          <span className="text-muted">@</span>
+          {blurField(`${label} weight in kg`, "kg", formatKg(value.weightKg), (s) => ({ weightKg: parseDecimal(s) }))}
+        </>
+      );
+      cols = "grid-cols-[3.5rem_1fr_auto_1.25fr_auto_1.25fr]";
+      break;
     default:
       fields = (
         <>

@@ -14,12 +14,15 @@ export type MetricId =
   | "bestReps"
   | "longest"
   | "totalTime"
-  | "distance";
+  | "distance"
+  | "heaviestCarry"
+  | "longestCarry"
+  | "carryDistance";
 
 export interface MetricDef {
   id: MetricId;
   label: string;
-  unit: "kg" | "reps" | "time" | "km";
+  unit: "kg" | "reps" | "time" | "km" | "m";
   compute: (sets: WorkoutSet[]) => number | null;
 }
 
@@ -43,6 +46,10 @@ const DEFS: Record<MetricId, MetricDef> = {
   longest: { id: "longest", label: "Longest", unit: "time", compute: (s) => maxOf(working(s).map((x) => x.durationSeconds)) },
   totalTime: { id: "totalTime", label: "Total time", unit: "time", compute: (s) => sumOf(working(s).map((x) => x.durationSeconds)) },
   distance: { id: "distance", label: "Distance", unit: "km", compute: (s) => { const m = sumOf(working(s).map((x) => x.distanceM)); return m == null ? null : m / 1000; } },
+  // Weight & distance (carries, sled): the load moved, and how far. Not kg × reps volume.
+  heaviestCarry: { id: "heaviestCarry", label: "Heaviest", unit: "kg", compute: (s) => maxOf(working(s).map((x) => (x.distanceM ? x.weightKg : null))) },
+  longestCarry: { id: "longestCarry", label: "Longest distance", unit: "m", compute: (s) => maxOf(working(s).map((x) => x.distanceM)) },
+  carryDistance: { id: "carryDistance", label: "Total distance", unit: "m", compute: (s) => sumOf(working(s).map((x) => x.distanceM)) },
 };
 
 /** Metrics offered per tracking type; the first is the default. */
@@ -52,6 +59,7 @@ export function metricsFor(tracking: TrackingType): MetricDef[] {
     reps_only: ["bestReps", "totalReps"],
     duration: ["longest", "totalTime"],
     distance_duration: ["distance", "totalTime"],
+    weight_distance: ["heaviestCarry", "longestCarry", "carryDistance"],
   };
   return ids[tracking].map((id) => DEFS[id]);
 }

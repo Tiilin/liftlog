@@ -14,7 +14,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Log a workout, even offline
 
-Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time or distance. Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
+Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge. The finished workout tells you what you lifted in it (about a hippo, say)
 - **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
@@ -27,7 +27,7 @@ Start an empty workout or a routine and log sets per exercise: weight × reps, r
 
 ### Routines with heavy and light days
 
-Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Each exercise in a routine can have its own rest time and log type (weight & reps, reps, time or distance & time), set from chips on the exercise. Routines also support notes and supersets.
+Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps; carries keep the distance with a lighter load), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Each exercise in a routine can have its own rest time and log type (weight & reps, reps, time, distance & time or weight & distance), set from chips on the exercise. Routines also support notes and supersets.
 
 <p align="center">
   <img src="docs/screenshots/start-routine.png" width="250" alt="Starting the Upper routine with Heavy suggested for week 51">

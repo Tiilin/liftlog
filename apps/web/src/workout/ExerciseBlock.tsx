@@ -43,8 +43,9 @@ export function ExerciseBlock({
   if (!sets) return null;
   const rewards = rewardsOn && bests && previous ? rewardsFor(sets, previous, tracking, bests) : undefined;
   const heads = [
-    tracking === "weight_reps" && "kg",
+    (tracking === "weight_reps" || tracking === "weight_distance") && "kg",
     tracking === "distance_duration" && "km",
+    tracking === "weight_distance" && "m",
     (tracking === "weight_reps" || tracking === "reps_only") && "Reps",
     (tracking === "duration" || tracking === "distance_duration") && "Time",
     showRpe && "RPE",

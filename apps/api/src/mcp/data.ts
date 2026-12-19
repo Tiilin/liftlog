@@ -43,6 +43,8 @@ function setLabel(s: SetRow, tracking: TrackingType) {
       return `${t}${s.durationSeconds ?? "?"} s${rpe}`;
     case "distance_duration":
       return `${t}${s.distanceM ?? "?"} m in ${s.durationSeconds ?? "?"} s`;
+    case "weight_distance":
+      return `${t}${s.weightKg ?? "?"} kg × ${s.distanceM ?? "?"} m${rpe}`;
   }
 }
 
@@ -375,10 +377,10 @@ export async function listRoutines(db: AnyDb, userId: string) {
 
 const targetInput = z.object({
   sets: z.number().int().min(1).max(20),
-  reps: z.number().int().min(1).max(100).nullable().optional().describe("Leave out for timed exercises and cardio"),
+  reps: z.number().int().min(1).max(100).nullable().optional().describe("Leave out for timed exercises, cardio and weight & distance (carries, sled)"),
   weightKg: z.number().min(0).max(1000).nullable().optional(),
   durationSeconds: z.number().int().min(1).max(36_000).nullable().optional().describe("Per set, for timed exercises (plank) and cardio"),
-  distanceM: z.number().min(0).max(1_000_000).nullable().optional().describe("Per set, for cardio"),
+  distanceM: z.number().min(0).max(1_000_000).nullable().optional().describe("Per set in metres, for cardio and weight & distance exercises (carries, sled: with weightKg)"),
 });
 
 export const routineInput = z.object({

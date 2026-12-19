@@ -57,6 +57,13 @@ describe("inferTrackingType", () => {
     expect(t("Burpees", "cardio", "body only")).toBe("reps_only");
     expect(t("Running, Treadmill", "cardio", "machine")).toBe("distance_duration");
   });
+
+  it("logs carries and sled work as weight & distance (issue #47)", () => {
+    expect(t("Farmer's Walk", "strongman", "other")).toBe("weight_distance");
+    expect(t("Sled Push", "strongman", "other")).toBe("weight_distance");
+    expect(t("Prowler Sprint", "cardio", "other")).toBe("weight_distance");
+    expect(t("Sled Row", "strongman", "other")).toBe("weight_reps");
+  });
 });
 
 describe("exerciseImageUrl", () => {
@@ -114,5 +121,6 @@ describe("routines", () => {
     // Timed work and cardio: ~75 % of the time (5 s steps) and distance (100 m steps).
     expect(suggestLightTargets({ sets: 3, reps: null, weightKg: null, durationSeconds: 60 })).toMatchObject({ durationSeconds: 45, reps: null });
     expect(suggestLightTargets({ sets: 1, reps: null, weightKg: null, durationSeconds: 1800, distanceM: 8000 })).toMatchObject({ durationSeconds: 1350, distanceM: 6000 });
+    expect(suggestLightTargets({ sets: 3, reps: null, weightKg: 60, distanceM: 20 })).toMatchObject({ weightKg: 45, distanceM: 20 });
   });
 });

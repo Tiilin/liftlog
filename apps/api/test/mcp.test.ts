@@ -199,6 +199,17 @@ describe("mcp", () => {
     });
   });
 
+  it("creates weight & distance targets (carries): light days go lighter over the same distance", async () => {
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const created = text(
+      await client.callTool({
+        name: "create_routine",
+        arguments: { name: "Carries", variantsEnabled: true, exercises: [{ exerciseId: SQUAT_ID, heavy: { sets: 3, weightKg: 60, distanceM: 20 } }] },
+      }),
+    );
+    expect(created.exercises[0]).toMatchObject({ heavy: { sets: 3, reps: null, weightKg: 60, distanceM: 20 }, light: { sets: 3, weightKg: 45, distanceM: 20 } });
+  });
+
   it("creates routines with notes and supersets that sync to the app", async () => {
     const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
     const created = text(

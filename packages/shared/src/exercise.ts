@@ -100,6 +100,17 @@ const TRACKING_OVERRIDES: Record<string, (typeof TRACKING_TYPES)[number]> = {
   "Shadow Boxing": "duration",
   Burpees: "reps_only",
   "Jumping Jacks": "reps_only",
+  // Carries and sled work: load moved over a distance (issue #47)
+  "Farmer's Walk": "weight_distance",
+  "Yoke Walk": "weight_distance",
+  "Rickshaw Carry": "weight_distance",
+  "Sled Push": "weight_distance",
+  "Sled Drag - Harness": "weight_distance",
+  "Backward Drag": "weight_distance",
+  "Bear Crawl Sled Drags": "weight_distance",
+  "Forward Drag with Press": "weight_distance",
+  "Sled Overhead Backward Walk": "weight_distance",
+  "Prowler Sprint": "weight_distance",
 };
 
 /** Bodyweight moves that free-exercise-db files under equipment "other" (bars, rings, straps). */

@@ -30,6 +30,9 @@ export function formatDuration(sec: number | null): string {
 
 export const formatKg = (kg: number | null) => (kg == null ? "" : String(Math.round(kg * 100) / 100));
 
+/** Carry/sled distance: "20 m", "12.5 m". */
+export const formatMeters = (m: number | null) => (m == null ? "" : `${Math.round(m * 10) / 10} m`);
+
 export function formatElapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
@@ -64,6 +67,8 @@ export function formatPrevious(set: WorkoutSet | undefined, tracking: TrackingTy
       const parts = [set.distanceM != null ? `${formatKg(Math.round(set.distanceM / 10) / 100)} km` : null, set.durationSeconds != null ? formatTime(set.durationSeconds) : null].filter(Boolean);
       return parts.length ? parts.join(" · ") : "–";
     }
+    case "weight_distance":
+      return set.distanceM != null ? `${set.weightKg != null ? `${formatKg(set.weightKg)} kg × ` : ""}${formatMeters(set.distanceM)}` : "–";
   }
 }
 
