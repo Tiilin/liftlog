@@ -82,3 +82,9 @@ export const CircleCheckIcon = ({ size = 48, strokeWidth = 1.5 }: Sized) => (
 export const LinkIcon = ({ size = 14, strokeWidth = 2.5 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13M13 18l-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11M9 15l6-6" /></svg>
 );
+export const BellIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></svg>
+);
+export const DatabaseIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0" /></svg>
+);

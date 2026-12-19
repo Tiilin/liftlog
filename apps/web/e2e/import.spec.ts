@@ -15,7 +15,7 @@ const file = { name: "hevy_workouts.csv", mimeType: "text/csv", buffer: Buffer.f
 
 test("import a Hevy export: review matches, fix one, import, and re-import safely", async ({ page }) => {
   await signedIn(page);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import from Hevy" })).toBeVisible();
 

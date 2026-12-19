@@ -37,7 +37,7 @@ test("passkey sign-in says the server is unreachable on a 502", async ({ page })
 test("signing out on purpose forgets the cached user", async ({ page }) => {
   await signedIn(page);
   await page.route("**/api/auth/sign-out", (r) => r.fulfill({ json: { success: true } }));
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.unroute("**/api/auth/get-session");
   await page.route("**/api/auth/get-session", (r) => r.fulfill(down));

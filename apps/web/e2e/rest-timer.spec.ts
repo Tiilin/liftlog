@@ -6,7 +6,7 @@ test("rest timer starts on a completed set, adjusts, ends and is configurable", 
   page.on("dialog", (d) => d.accept());
   await signedIn(page);
 
-  await page.goto("/settings");
+  await page.goto("/settings/workouts");
   await page.getByLabel("Default rest timer").selectOption("30");
   // The 10-second warning beep is on by default and can be turned off.
   const warning = page.getByRole("switch", { name: /10-second warning/ });

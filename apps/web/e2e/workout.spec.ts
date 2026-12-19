@@ -58,7 +58,7 @@ test("log a workout, then see previous values next time", { tag: "@android" }, a
 
 test("RPE column appears only when enabled", async ({ page }) => {
   await signedIn(page);
-  await page.goto("/settings");
+  await page.goto("/settings/workouts");
   await page.getByRole("switch", { name: /Track RPE/ }).click();
   await expect(page.getByRole("switch", { name: /Track RPE/ })).toBeChecked();
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();

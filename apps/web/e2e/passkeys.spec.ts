@@ -16,6 +16,7 @@ test("profile lists passkeys, removes an old one and can always add Face ID for 
   await page.goto("/");
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Account/ }).click();
   const passkeys = page.getByRole("list", { name: "Passkeys" });
   await expect(passkeys).toContainText("iPhone");
   // Even with a passkey on the account, Face ID can be set up for this address.
@@ -36,7 +37,7 @@ test("on Android, a new passkey is named after Android and set up as fingerprint
     name = new URL(r.request().url()).searchParams.get("name") ?? undefined;
     await r.fulfill({ status: 400, json: { message: "stop here" } });
   });
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   await expect(page.getByRole("heading", { name: "Fingerprint" })).toBeVisible();
   await page.getByRole("button", { name: "Set up fingerprint on this device" }).click();
   await expect.poll(() => name).toMatch(/^Android · /);

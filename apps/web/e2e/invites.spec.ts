@@ -3,8 +3,8 @@ import { signedIn } from "./helpers";
 
 test("non-admins don't see invites", async ({ page }) => {
   await signedIn(page);
-  await page.goto("/settings");
-  await expect(page.getByRole("region", { name: "Connected apps" })).toBeVisible();
+  await page.goto("/settings/friends");
+  await expect(page.getByRole("switch", { name: /Share with friends/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Invite friends" })).toHaveCount(0);
 });
 
@@ -28,7 +28,7 @@ test("admin invites a friend and can share the link when email is off", async ({
     await r.fulfill({ json: { ok: true } });
   });
 
-  await page.goto("/settings");
+  await page.goto("/settings/friends");
   const section = page.getByRole("region", { name: "Invite friends" });
   await expect(section).toContainText("joined@example.com");
   await expect(section).toContainText("Joined");
@@ -55,9 +55,9 @@ test("invites survive a sleeping API: shown from cache, then retried until the s
 
   // First visit while the API is asleep: nothing cached yet, so nothing to show...
   up = false;
-  await page.goto("/settings");
+  await page.goto("/settings/friends");
   const section = page.getByRole("region", { name: "Invite friends" });
-  await expect(page.getByRole("region", { name: "Connected apps" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /Share with friends/ })).toBeVisible();
   await expect(section).toHaveCount(0);
   // ...but it retries, and appears once the server is up – no restart needed.
   up = true;
@@ -79,10 +79,10 @@ test("a definite 'not admin' answer hides a cached card", async ({ page }) => {
   let admin = true;
   await page.route("**/api/me", (r) => r.fulfill({ json: { ...ADMIN, isAdmin: admin } }));
   await page.route("**/api/admin/invites", (r) => r.fulfill({ json: LIST }));
-  await page.goto("/settings");
+  await page.goto("/settings/friends");
   await expect(page.getByRole("region", { name: "Invite friends" })).toBeVisible();
   admin = false;
   await page.reload();
-  await expect(page.getByRole("region", { name: "Connected apps" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /Share with friends/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Invite friends" })).toHaveCount(0);
 });

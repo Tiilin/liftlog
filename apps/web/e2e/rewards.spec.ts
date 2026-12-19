@@ -55,7 +55,7 @@ test("beat last time chip, live PR badge and the finish summary", async ({ page 
 test("the Rewards setting turns chips and badges off", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
   await signedIn(page);
-  await page.goto("/settings");
+  await page.goto("/settings/workouts");
   const toggle = page.getByRole("switch", { name: /Rewards/ });
   await expect(toggle).toBeChecked(); // on by default
   await toggle.click();

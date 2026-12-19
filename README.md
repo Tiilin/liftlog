@@ -17,7 +17,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge. The finished workout tells you what you lifted in it (about a hippo, say)
-- **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
+- **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings → Workouts). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
 - **Plate calculator** on barbell lifts shows which plates go on each side
 
 <p align="center">
@@ -69,7 +69,7 @@ Badges for milestones such as workout counts, streaks and total weight lifted, e
 
 ### Notifications
 
-Once Liftlog is on the Home Screen, turn on notifications in Settings and pick what you want: friend requests, a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
+Once Liftlog is on the Home Screen, turn on notifications in Settings → Notifications and pick what you want: friend requests, a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
 
 Tapping the Friday summary opens **Your week** (also linked from the weekly goal on Profile): the week's workouts, time and volume, new personal records, badges unlocked and muscles trained, with earlier weeks a swipe of the arrow away.
 
@@ -78,9 +78,18 @@ Tapping the Friday summary opens **Your week** (also linked from the weekly goal
   <img src="docs/screenshots/week.png" width="250" alt="Your week: workouts, totals and new personal records">
 </p>
 
+### Settings
+
+The gear on the Profile opens a short menu, Hevy style, where each group has its own page: **Workouts** (weekly goal, default rest timer and 10-second warning, RPE, rewards, plate calculator), **Friends & privacy** (what friends see), **Notifications**, **Appearance**, **Data** (sync, import from Hevy, export) and **Account** (Face ID, connected apps, sign out).
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" width="250" alt="Settings menu with Workouts, Friends and privacy, Notifications, Appearance, Data and Account">
+  <img src="docs/screenshots/settings-workouts.png" width="250" alt="Workout settings with weekly goal, rest timer, RPE, rewards and plate calculator">
+</p>
+
 ### Light and dark
 
-Follows the system theme, or pick light or dark in Settings.
+Follows the system theme, or pick light or dark in Settings → Appearance.
 
 <p align="center">
   <img src="docs/screenshots/profile-dark.png" width="250" alt="Profile in dark theme">
@@ -91,7 +100,7 @@ Follows the system theme, or pick light or dark in Settings.
 
 - **Sign in with Face ID** (passkeys, fingerprint on Android), with a magic link as fallback. Sign-up is invite only
 - **Android:** install from Settings → *Install app* in Chrome; notifications work in Chrome without installing
-- **Import from Hevy:** bring your history over from Hevy's CSV export
+- **Import from Hevy:** bring your history over from Hevy's CSV export (Settings → Data)
 - **Export your data:** all workouts as a CSV file in Hevy's format, saved through the phone's share sheet. Importing that file into another account brings back each workout's heavy/light tag and links it to the routine with the same name
 - **Save a workout as a routine**
 - **Claude integration:** an MCP server at `/api/mcp` lets Claude build routines and analyse your training and body weight, with OAuth and read/write scopes
