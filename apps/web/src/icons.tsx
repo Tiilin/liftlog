@@ -88,3 +88,12 @@ export const BellIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
 export const DatabaseIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0" /></svg>
 );
+export const TrashIcon = ({ size = 20, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" /></svg>
+);
+export const UnlinkIcon = ({ size = 20, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71M5.17 11.75l-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71M8 2v3M2 8h3M16 22v-3M22 16h-3" /></svg>
+);
+export const ChevronDown = ({ size = 16, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+);

@@ -14,10 +14,11 @@ import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDuration, formatKg, parseDecimal } from "./workout/format";
-import { BellIcon, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, UserIcon, UsersIcon } from "./icons";
+import { BellIcon, ChevronDown, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, UserIcon, UsersIcon } from "./icons";
 import { navigate, usePath } from "./router";
 import { InstallApp } from "./InstallApp";
 import { capitalized, deviceName, unlockName } from "./device";
+import { choices, FIELD, SheetSelect } from "./sheet";
 import { Button, Card } from "./ui";
 
 type Props = { email: string; userId: string };
@@ -152,6 +153,9 @@ function Row({ id, title, text, children }: { id: string; title: string; text: s
   );
 }
 
+const WEEKLY_GOALS = [1, 2, 3, 4, 5, 6, 7];
+const restLabel = (sec: number) => (sec === 0 ? "Off" : formatDuration(sec));
+
 function WorkoutSettings({ userId }: { userId: string }) {
   const showRpe = useShowRpe();
   const rewards = useRewards();
@@ -163,30 +167,30 @@ function WorkoutSettings({ userId }: { userId: string }) {
     <>
       <Card>
         <Row id="weekly-goal" title="Weekly goal" text="Workouts per week that keep your week streak going.">
-          <select
+          <SheetSelect
             id="weekly-goal"
-            value={sharing.weeklyGoal}
-            onChange={(e) => void changeSettings(userId, { weeklyGoal: Number(e.target.value) })}
-            className="rounded-lg bg-surface-2 px-3 py-2 text-base"
+            label="Weekly goal"
+            sections={[{ items: choices(WEEKLY_GOALS, sharing.weeklyGoal, (n) => `${n} / week`) }]}
+            onSelect={(n) => void changeSettings(userId, { weeklyGoal: n })}
+            className={FIELD}
           >
-            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <option key={n} value={n}>{n} / week</option>
-            ))}
-          </select>
+            <span>{sharing.weeklyGoal} / week</span>
+            <ChevronDown />
+          </SheetSelect>
         </Row>
       </Card>
       <Card className="flex flex-col gap-4">
         <Row id="default-rest" title="Default rest timer" text="Starts when you complete a set. Change it per exercise with the Rest chip.">
-          <select
+          <SheetSelect
             id="default-rest"
-            value={defaultRest ?? ""}
-            onChange={(e) => setDefaultRest(db, Number(e.target.value))}
-            className="rounded-lg bg-surface-2 px-3 py-2 text-base"
+            label="Default rest timer"
+            sections={[{ items: choices<number>(REST_CHOICES, defaultRest ?? -1, restLabel) }]}
+            onSelect={(sec) => setDefaultRest(db, sec)}
+            className={FIELD}
           >
-            {REST_CHOICES.map((sec) => (
-              <option key={sec} value={sec}>{sec === 0 ? "Off" : formatDuration(sec)}</option>
-            ))}
-          </select>
+            <span>{defaultRest == null ? "…" : restLabel(defaultRest)}</span>
+            <ChevronDown />
+          </SheetSelect>
         </Row>
         <Row id="rest-warning" title="10-second warning" text="A short beep when 10 seconds of rest are left.">
           <input id="rest-warning" type="checkbox" role="switch" checked={restWarning} onChange={(e) => setRestWarning(e.target.checked)} className={SWITCH} />

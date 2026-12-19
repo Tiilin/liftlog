@@ -2,7 +2,8 @@ import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
-import { SearchIcon } from "../icons";
+import { ChevronDown, SearchIcon } from "../icons";
+import { SheetSelect } from "../sheet";
 import { navigate } from "../router";
 import { CategoryChips, useSessionCategory } from "./CategoryChips";
 import { ExerciseThumb } from "./ExerciseImage";
@@ -145,25 +146,15 @@ function FilterSelect(props: {
 }) {
   const active = props.value !== null;
   return (
-    <label
-      className={`relative flex-1 rounded-full px-3 py-2 text-center text-sm font-medium ${active ? "bg-accent text-white" : "bg-surface-2 text-fg"}`}
+    <SheetSelect
+      label={props.label}
+      title={props.label}
+      sections={[{ items: [{ value: null as string | null, label: props.allLabel, checked: !active }, ...props.options.map((o) => ({ value: o as string | null, label: titleCase(o), checked: o === props.value }))] }]}
+      onSelect={props.onChange}
+      className={`flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-2 text-sm font-medium ${active ? "bg-accent text-white" : "bg-surface-2 text-fg"}`}
     >
-      <span className="sr-only">{props.label}</span>
-      <span aria-hidden="true">{active ? titleCase(props.value!) : props.allLabel} ▾</span>
-      {/* Native select: iOS shows its own wheel picker. */}
-      <select
-        aria-label={props.label}
-        value={props.value ?? ""}
-        onChange={(e) => props.onChange(e.target.value || null)}
-        className="absolute inset-0 opacity-0"
-      >
-        <option value="">{props.allLabel}</option>
-        {props.options.map((o) => (
-          <option key={o} value={o}>
-            {titleCase(o)}
-          </option>
-        ))}
-      </select>
-    </label>
+      <span className="truncate">{active ? titleCase(props.value!) : props.allLabel}</span>
+      <ChevronDown size={14} />
+    </SheetSelect>
   );
 }

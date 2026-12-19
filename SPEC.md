@@ -233,6 +233,7 @@ Settings → Appearance: System / Light / Dark (`apps/web/src/theme.ts`).
 - A **per-device** preference in `localStorage` (`liftlog.theme`; no key = System), not synced
 - An inline script in `apps/web/index.html` applies it before first paint to avoid a flash; it also sets the `theme-color` and iOS status bar style. While on System the app follows OS changes live
 - Colours are theme tokens (CSS variables) toggled by a `light` class on `<html>`; dark is the default. Use the tokens (`bg`, `surface`, `fg`, `muted`, `accent`, …) rather than fixed colours in new UI
+- **Menus and pickers are app-styled bottom sheets, never a native `<select>`** (issue #79; on iOS a select opens the system picker or context menu, which looks out of place). `apps/web/src/sheet.tsx`: `SheetSelect` is the trigger button plus its sheet, `MenuSheet` the grouped rows (optional icon, current choice checked and announced as `menuitemradio`, destructive rows red), `Sheet` the base panel with grab handle; it is portalled to `<body>`, slides up, and closes on backdrop tap, Escape or a choice. e2e tests pick with `choose(scope, label, option)` from `e2e/helpers.ts`
 
 ## Backlog
 

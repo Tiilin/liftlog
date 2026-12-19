@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { REST_CHOICES } from "../data/rest";
 import { TRACKING_LABEL } from "../data/tracking";
 import { LogTypeIcon, NoteIcon, TimerIcon } from "../icons";
+import { choices as sheetChoices, SheetSelect } from "../sheet";
 import { NoteField } from "../ui";
 import { formatClock } from "./format";
 
@@ -15,7 +16,7 @@ const chip = "relative inline-flex items-center gap-1.5 rounded-lg bg-surface-2 
 
 const restText = (sec: number) => (sec === 0 ? "Off" : formatClock(sec));
 
-/** A chip that opens the native picker (a wheel on iOS). `null` is only offered with `defaultLabel`. */
+/** A chip that opens a sheet of rest times. `null` is only offered with `defaultLabel`. */
 export function RestChip({
   name,
   seconds,
@@ -31,45 +32,34 @@ export function RestChip({
   const choices: number[] = [...REST_CHOICES];
   if (seconds != null && !choices.includes(seconds)) choices.push(seconds);
   choices.sort((a, b) => a - b);
+  const current: number | "default" = seconds == null ? "default" : seconds;
+  const values: (number | "default")[] = [...(defaultLabel !== undefined ? (["default"] as const) : []), ...choices];
   return (
-    <label className={chip}>
+    <SheetSelect
+      label={`${name} rest timer`}
+      title="Rest timer"
+      sections={[{ items: sheetChoices(values, current, (v) => (v === "default" ? defaultLabel! : restText(v))) }]}
+      onSelect={(v) => onChange(v === "default" ? null : v)}
+      className={chip}
+    >
       <TimerIcon />
       <span>Rest: {seconds == null ? (defaultLabel ?? "") : restText(seconds)}</span>
-      <select
-        aria-label={`${name} rest timer`}
-        value={seconds == null ? "default" : String(seconds)}
-        onChange={(e) => onChange(e.target.value === "default" ? null : Number(e.target.value))}
-        className="absolute inset-0 opacity-0"
-      >
-        {defaultLabel !== undefined && <option value="default">{defaultLabel}</option>}
-        {choices.map((sec) => (
-          <option key={sec} value={sec}>
-            {sec === 0 ? "Off" : formatClock(sec)}
-          </option>
-        ))}
-      </select>
-    </label>
+    </SheetSelect>
   );
 }
 
 export function LogAsChip({ name, value, onChange }: { name: string; value: TrackingType; onChange: (t: TrackingType) => void }) {
   return (
-    <label className={chip}>
+    <SheetSelect
+      label={`${name} log as`}
+      title="Log as"
+      sections={[{ items: sheetChoices(TRACKING_TYPES, value, (t) => TRACKING_LABEL[t]) }]}
+      onSelect={onChange}
+      className={chip}
+    >
       <LogTypeIcon />
       <span>{TRACKING_LABEL[value]}</span>
-      <select
-        aria-label={`${name} log as`}
-        value={value}
-        onChange={(e) => onChange(e.target.value as TrackingType)}
-        className="absolute inset-0 opacity-0"
-      >
-        {TRACKING_TYPES.map((t) => (
-          <option key={t} value={t}>
-            Log as {TRACKING_LABEL[t].toLowerCase()}
-          </option>
-        ))}
-      </select>
-    </label>
+    </SheetSelect>
   );
 }
 
