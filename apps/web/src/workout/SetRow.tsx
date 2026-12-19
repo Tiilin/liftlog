@@ -19,7 +19,7 @@ const TYPE_COLOR: Record<SetType, string> = {
 };
 
 export const gridCols = (tracking: TrackingType, showRpe: boolean) => {
-  const fields = tracking === "weight_reps" || tracking === "distance_duration" ? 2 : 1;
+  const fields = tracking === "weight_reps" || tracking === "distance_duration" || tracking === "weight_distance" ? 2 : 1;
   return `2.25rem minmax(0,1fr) repeat(${fields + (showRpe ? 1 : 0)}, 3.75rem) 2.5rem`;
 };
 
@@ -88,11 +88,14 @@ export function SetRow(props: {
   }, [shown?.done]);
 
   const fields: { id: string; aria: string; value: string; placeholder: string; mode: "decimal" | "numeric"; commit: (s: string) => SetPatch }[] = [];
-  if (tracking === "weight_reps") {
+  if (tracking === "weight_reps" || tracking === "weight_distance") {
     fields.push({ id: "kg", aria: "Weight in kg", value: formatKg(set.weightKg), placeholder: formatKg(previous?.weightKg ?? null), mode: "decimal", commit: (s) => ({ weightKg: parseDecimal(s) }) });
   }
   if (tracking === "distance_duration") {
     fields.push({ id: "km", aria: "Distance in km", value: set.distanceM == null ? "" : formatKg(set.distanceM / 1000), placeholder: previous?.distanceM == null ? "" : formatKg(previous.distanceM / 1000), mode: "decimal", commit: (s) => { const km = parseDecimal(s); return { distanceM: km == null ? null : km * 1000 }; } });
+  }
+  if (tracking === "weight_distance") {
+    fields.push({ id: "m", aria: "Distance in metres", value: formatKg(set.distanceM), placeholder: formatKg(previous?.distanceM ?? null), mode: "decimal", commit: (s) => ({ distanceM: parseDecimal(s) }) });
   }
   if (tracking === "weight_reps" || tracking === "reps_only") {
     fields.push({ id: "reps", aria: "Reps", value: set.reps == null ? "" : String(set.reps), placeholder: previous?.reps == null ? "" : String(previous.reps), mode: "numeric", commit: (s) => ({ reps: parseInteger(s) }) });

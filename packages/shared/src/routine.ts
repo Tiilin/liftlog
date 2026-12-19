@@ -96,6 +96,7 @@ export function suggestLightTargets(heavy: {
   const reps = heavy.reps == null ? null : Math.max(heavy.reps + 3, Math.round(heavy.reps * 1.6));
   const weightKg = heavy.weightKg == null ? null : Math.round((heavy.weightKg * 0.75) / 2.5) * 2.5;
   const durationSeconds = heavy.durationSeconds == null ? null : Math.max(5, Math.round((heavy.durationSeconds * 0.75) / 5) * 5);
-  const distanceM = heavy.distanceM == null ? null : Math.round((heavy.distanceM * 0.75) / 100) * 100;
+  // A weighted distance (carries, sled) gets lighter over the same distance; cardio gets shorter.
+  const distanceM = heavy.distanceM == null ? null : heavy.weightKg != null ? heavy.distanceM : Math.round((heavy.distanceM * 0.75) / 100) * 100;
   return { sets: heavy.sets, reps, weightKg, durationSeconds, distanceM };
 }

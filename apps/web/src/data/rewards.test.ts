@@ -59,6 +59,15 @@ describe("beatsPrevious", () => {
     expect(beatsPrevious(set({ distanceM: 2000, durationSeconds: 500 }), p, "distance_duration")).toBeNull();
     expect(beatsPrevious(set({ distanceM: 1500, durationSeconds: 300 }), p, "distance_duration")).toBeNull();
   });
+
+  it("weight_distance: heavier over the same distance, or further with the same load", () => {
+    const p = set({ weightKg: 60, distanceM: 20 });
+    expect(beatsPrevious(set({ weightKg: 70, distanceM: 20 }), p, "weight_distance")).toBe("+10 kg");
+    expect(beatsPrevious(set({ weightKg: 60, distanceM: 30 }), p, "weight_distance")).toBe("+10 m");
+    expect(beatsPrevious(set({ weightKg: 62.5, distanceM: 25 }), p, "weight_distance")).toBe("+2.5 kg · +5 m");
+    expect(beatsPrevious(set({ weightKg: 80, distanceM: 10 }), p, "weight_distance")).toBeNull();
+    expect(beatsPrevious(set({ weightKg: 60, distanceM: 20 }), p, "weight_distance")).toBeNull();
+  });
 });
 
 describe("rewardsFor", () => {
@@ -103,6 +112,10 @@ describe("rewardsFor", () => {
     const s = set({ durationSeconds: 90 });
     expect(rewardsFor([s], [], "duration", plank).get(s.id)).toMatchObject({ kind: "pr", label: "Longest" });
     expect(bestsFrom([{ sets: [set({ distanceM: 2000, durationSeconds: 400 })] }], "distance_duration")).toEqual({});
+    const carry = bestsFrom([{ sets: [set({ weightKg: 60, distanceM: 20 }), set({ weightKg: 40, distanceM: 40 })] }], "weight_distance");
+    expect(carry).toEqual({ heaviestCarry: 60, longestCarry: 40 });
+    const c = set({ weightKg: 70, distanceM: 20 });
+    expect(rewardsFor([c], [], "weight_distance", carry).get(c.id)).toMatchObject({ kind: "pr", label: "Heaviest" });
   });
 });
 

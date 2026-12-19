@@ -14,6 +14,7 @@ export const TRACKING_LABEL: Record<TrackingType, string> = {
   reps_only: "Reps",
   duration: "Time",
   distance_duration: "Distance & time",
+  weight_distance: "Weight & distance",
 };
 
 export async function trackingOverrides(db: LiftlogDB, userId: string): Promise<Map<string, TrackingType | null>> {
@@ -63,6 +64,8 @@ export function defaultTarget(t: TrackingType): TargetDraft {
       return { sets: 3, reps: null, weightKg: null, durationSeconds: 45, distanceM: null };
     case "distance_duration":
       return { sets: 1, reps: null, weightKg: null, durationSeconds: 20 * 60, distanceM: null };
+    case "weight_distance":
+      return { sets: 3, reps: null, weightKg: null, durationSeconds: null, distanceM: 20 };
     default:
       return { sets: 3, reps: 8, weightKg: null, durationSeconds: null, distanceM: null };
   }
@@ -71,6 +74,7 @@ export function defaultTarget(t: TrackingType): TargetDraft {
 const time = (s: number) => (s >= 60 ? (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${s / 60} min`) : `${s} s`);
 const km = (m: number) => `${Math.round(m / 100) / 10} km`;
 const kg = (v: number) => `${Math.round(v * 100) / 100} kg`;
+const m = (v: number) => `${Math.round(v * 10) / 10} m`;
 
 /** "3 × 8 · 60 kg", "3 × 45 s", "20 min · 8 km" – empty when nothing is set. */
 export function formatTarget(t: Partial<TargetDraft> | undefined, tracking: TrackingType): string {
@@ -82,6 +86,10 @@ export function formatTarget(t: Partial<TargetDraft> | undefined, tracking: Trac
       return t.durationSeconds ? prefix(time(t.durationSeconds)) : sets ? `${sets} × ?` : "";
     case "distance_duration": {
       const parts = [t.durationSeconds ? time(t.durationSeconds) : null, t.distanceM ? km(t.distanceM) : null].filter(Boolean).join(" · ");
+      return parts ? prefix(parts) : sets ? `${sets} × ?` : "";
+    }
+    case "weight_distance": {
+      const parts = [t.distanceM ? m(t.distanceM) : null, t.weightKg != null ? kg(t.weightKg) : null].filter(Boolean).join(" · ");
       return parts ? prefix(parts) : sets ? `${sets} × ?` : "";
     }
     case "reps_only":

@@ -170,6 +170,22 @@ describe("buildWorkoutsCsv", () => {
     expect(plank[12]).toBe("");
   });
 
+  it("writes weight and distance for carries, and they read back in", () => {
+    const FARMER = exercise(7, "Farmer's Walk", "weight_distance");
+    const csv = buildWorkoutsCsv({
+      workouts: [WORKOUTS[1]!],
+      workoutExercises: [block(41, 2, FARMER.id, 0)],
+      workoutSets: [set(41, 41, 0, { weightKg: 60, distanceM: 20, reps: 3, durationSeconds: 30 })],
+      exercises: new Map([[FARMER.id, FARMER]]),
+      routines: new Map(),
+    });
+    const [, row] = parseCsv(csv);
+    const r = Object.fromEntries(EXPORT_COLUMNS.map((c, i) => [c, row![i]]));
+    expect(r).toMatchObject({ weight_kg: "60", reps: "", distance_km: "0.02", duration_seconds: "", tracking_type: "weight_distance" });
+    const parsed = parseHevyCsv(csv);
+    expect(parsed.workouts[0]!.exercises[0]!.sets[0]).toMatchObject({ weightKg: 60, distanceM: 20, reps: null, durationSeconds: null });
+  });
+
   it("starts with a BOM, uses CRLF and quotes only where needed", () => {
     const csv = buildWorkoutsCsv({ workouts: [], workoutExercises: [], workoutSets: [], exercises: new Map(), routines: new Map() });
     expect(csv).toBe("\uFEFF" + EXPORT_COLUMNS.join(",") + "\r\n");

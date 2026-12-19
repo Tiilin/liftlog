@@ -49,6 +49,18 @@ export function beatsPrevious(set: WorkoutSet, previous: WorkoutSet | undefined,
       }
       return null;
     }
+    case "weight_distance": {
+      // Heavier over at least the same distance, or further with at least the same load.
+      const w = set.weightKg ?? 0;
+      const pw = previous.weightKg ?? 0;
+      const moreWeight = w > pw && gte(set.distanceM, previous.distanceM);
+      const further = gt(set.distanceM, previous.distanceM) && w >= pw;
+      if (!moreWeight && !further) return null;
+      const parts: string[] = [];
+      if (w > pw) parts.push(`+${kg(w - pw)}`);
+      if (gt(set.distanceM, previous.distanceM)) parts.push(`+${Math.round((set.distanceM! - previous.distanceM!) * 10) / 10} m`);
+      return parts.join(" · ");
+    }
   }
 }
 
@@ -56,7 +68,7 @@ export function beatsPrevious(set: WorkoutSet, previous: WorkoutSet | undefined,
  * History metrics that are a best *single set* (so one set can beat them), per tracking type.
  * Same definitions as the history charts (`metricsFor`); totals like session volume are left out.
  */
-const PER_SET: Partial<Record<MetricId, true>> = { e1rm: true, heaviest: true, bestSetVolume: true, bestReps: true, longest: true };
+const PER_SET: Partial<Record<MetricId, true>> = { e1rm: true, heaviest: true, bestSetVolume: true, bestReps: true, longest: true, heaviestCarry: true, longestCarry: true };
 export function recordMetrics(tracking: TrackingType): MetricDef[] {
   return metricsFor(tracking).filter((m) => PER_SET[m.id]);
 }

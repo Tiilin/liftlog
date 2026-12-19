@@ -89,3 +89,61 @@ test("'Log as' changes how an exercise is logged, everywhere, and syncs", async 
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(() => [...store.rows.values()].filter((r) => r.table === "exercisePrefs").map((r) => (r.row as { trackingType?: string }).trackingType)).toContain("reps_only");
 });
+
+test("weight & distance: carry targets in metres, logged as kg × m, with a distance PR", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await signedIn(page);
+  await page.goto("/");
+
+  // Log the squat as a carry, the way Farmer's Walk and sled work default to it.
+  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  await page.getByLabel("Barbell Squat options").selectOption("track:weight_distance");
+
+  const table = page.getByRole("table", { name: "Barbell Squat sets" });
+  await expect(table.getByText("m", { exact: true })).toBeVisible();
+  await expect(table.getByLabel("Reps")).toHaveCount(0);
+  await expect(table.getByLabel("Time (m:ss)")).toHaveCount(0);
+  await table.getByLabel("Weight in kg").first().fill("60");
+  await table.getByLabel("Distance in metres").first().fill("20");
+  await page.getByRole("button", { name: "Complete set 1" }).click();
+  await expect(page.getByRole("button", { name: "Undo set 1" })).toBeVisible();
+  const timer = page.getByRole("timer", { name: "Rest timer" });
+  if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
+  await page.getByRole("button", { name: "Finish" }).click();
+  await dismissCelebration(page);
+  // Carries aren't kg × reps, so they don't add to the volume.
+  await expect(page.getByLabel("Recent workouts")).toContainText("1 exercise · 1 set");
+  await expect(page.getByLabel("Recent workouts")).not.toContainText(" kg");
+
+  // Next time: previous shows kg × m, and going further at the same load is a PR.
+  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  await expect(table).toContainText("60 kg × 20 m");
+  await expect(table.getByLabel("Distance in metres").first()).toHaveAttribute("placeholder", "20");
+  await table.getByLabel("Distance in metres").first().fill("30");
+  await page.getByRole("button", { name: "Complete set 1" }).click();
+  // Further at the same load: a Longest distance PR (which replaces the beat-last-time chip).
+  await expect(table).toContainText("New PR");
+  await page.getByRole("button", { name: "Discard workout" }).click();
+
+  // Routine targets: sets × metres @ kg.
+  await page.getByRole("button", { name: "+ New routine" }).click();
+  await page.getByPlaceholder("e.g. Legs").fill("Carries");
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  await expect(page.getByLabel("Target distance in metres")).toHaveValue("20");
+  await page.getByLabel("Target weight in kg").fill("70");
+  await page.getByLabel("Target weight in kg").blur();
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: /^Carries/ }).click();
+  await expect(page.getByRole("dialog", { name: "Start Carries" })).toContainText("3 × 20 m · 70 kg");
+});
