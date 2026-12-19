@@ -132,6 +132,8 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 
 The tab bar has four tabs: Workout (`/`), Exercises, Friends, Profile. Statistics, Calendar, Achievements, History, Import and Settings are pages under Profile (`apps/web/src/TabBar.tsx`, routing in `apps/web/src/App.tsx`).
 
+Bottom-anchored fixed bars (tab bar, rest timer, the exercise picker's Add button) use the `bottom-screen` utility instead of `bottom-0`. On iOS 26 the Home Screen app's viewport is sometimes shorter than the screen by the top safe area (WebKit bug 313800), most visibly on pages too short to scroll; `apps/web/src/screen-gap.ts` measures that strip as `--screen-gap` (0 unless it matches the bug exactly, and only when `navigator.standalone`) so the bars still reach the real bottom. A new page also starts scrolled to the top (`router.ts`).
+
 ## Profile, statistics and calendar
 
 Hevy-style profile page. Everything is derived on the phone from finished local workouts (`workoutFacts()` in `apps/web/src/data/profile-stats.ts`); nothing is stored or fetched from the API.

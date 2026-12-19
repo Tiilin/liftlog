@@ -24,3 +24,25 @@ test("a new page starts at the top, and the tab bar stays at the bottom", { tag:
   const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
   expect(Math.round(nav!.y + nav!.height)).toBe(600);
 });
+
+test("iOS Home Screen app: the tab bar reaches the real bottom when iOS shortens the viewport", async ({ page }) => {
+  // Simulate the iOS 26 bug: the viewport (600) is shorter than the screen by the top inset (60).
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { get: () => true });
+    Object.defineProperty(screen, "height", { get: () => 660 });
+    Object.defineProperty(screen, "width", { get: () => 390 });
+    document.addEventListener("DOMContentLoaded", () => {
+      const s = document.createElement("style");
+      s.textContent = "body { padding-top: 60px !important; }";
+      document.head.append(s);
+    });
+  });
+  await signedIn(page);
+  await page.goto("/friends");
+  await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect.poll(async () => {
+    const box = await nav.boundingBox();
+    return Math.round(box!.y + box!.height);
+  }).toBe(660);
+});
