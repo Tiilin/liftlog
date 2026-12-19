@@ -3,10 +3,7 @@ import { useSyncExternalStore } from "react";
 /** Minimal history-based router; keeps the iOS back swipe working. */
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
-window.addEventListener("popstate", () => {
-  notify();
-  window.dispatchEvent(new Event("liftlog:navigate"));
-});
+window.addEventListener("popstate", notify);
 
 export function navigate(path: string, opts: { replace?: boolean } = {}) {
   if (path === location.pathname) return;
@@ -16,7 +13,6 @@ export function navigate(path: string, opts: { replace?: boolean } = {}) {
   // bar too high when going from a long, scrolled page (Profile) to a short one (Friends).
   window.scrollTo(0, 0);
   notify();
-  window.dispatchEvent(new Event("liftlog:navigate"));
 }
 
 export function usePath(): string {

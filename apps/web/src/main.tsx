@@ -2,13 +2,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { listenForInstallPrompt } from "./install";
-import { watchScreenGap } from "./screen-gap";
+import { keepPagesScrollable } from "./ios-viewport";
 import "./index.css";
 
 // Chrome fires beforeinstallprompt early, often before Settings is ever opened.
 listenForInstallPrompt();
-// iOS Home Screen app: keep bottom bars at the real bottom of the screen (see screen-gap.ts).
-watchScreenGap();
+// iOS Home Screen app: short pages make iOS lift the tab bar (see ios-viewport.ts).
+keepPagesScrollable();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

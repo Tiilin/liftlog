@@ -42,11 +42,8 @@ body {
   -webkit-tap-highlight-color: transparent;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
-}
-
-/* Bottom of the screen for fixed bars, including the strip iOS sometimes leaves below the viewport (screen-gap.ts). */
-@utility bottom-screen {
-  bottom: calc(0px - var(--screen-gap, 0px));
+  /* Set only in the installed iPhone app, see ios-viewport.ts. */
+  min-height: var(--page-min-height, auto);
 }
 
 /* Achievement unlock: badge pops in, rays turn slowly, sparks burst once. */
