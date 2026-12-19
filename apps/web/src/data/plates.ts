@@ -6,6 +6,43 @@ export const DEFAULT_PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
 /** Plates offered in settings (the user ticks the ones their gym has). */
 export const PLATE_CHOICES_KG = [50, 25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5, 0.25];
 
+/** Bars offered in the plate calculator; any other weight set in Settings shows as "Custom". */
+export const BAR_CHOICES = [
+  { kg: 20, label: "Standard" },
+  { kg: 15, label: "Women's" },
+  { kg: 10, label: "Technique" },
+];
+
+export type PlateLook = {
+  color: string;
+  /** Text colour on the plate. */
+  ink: string;
+  /** Drawing units: thickness along the sleeve and diameter. */
+  thickness: number;
+  height: number;
+};
+
+// Colours follow the usual competition code (25 red, 20 blue, 15 yellow, 10 green, 5 white,
+// change plates repeating it smaller); sizes are rough real proportions.
+const LOOKS: Record<string, PlateLook> = {
+  "50": { color: "#1f2937", ink: "#fff", thickness: 30, height: 120 },
+  "25": { color: "#dc2626", ink: "#fff", thickness: 26, height: 120 },
+  "20": { color: "#2563eb", ink: "#fff", thickness: 23, height: 120 },
+  "15": { color: "#eab308", ink: "#111", thickness: 20, height: 120 },
+  "10": { color: "#16a34a", ink: "#fff", thickness: 17, height: 120 },
+  "5": { color: "#f3f4f6", ink: "#111", thickness: 13, height: 80 },
+  "2.5": { color: "#dc2626", ink: "#fff", thickness: 11, height: 64 },
+  "2": { color: "#2563eb", ink: "#fff", thickness: 10, height: 58 },
+  "1.25": { color: "#9ca3af", ink: "#111", thickness: 9, height: 52 },
+  "1": { color: "#16a34a", ink: "#fff", thickness: 8, height: 48 },
+  "0.5": { color: "#f3f4f6", ink: "#111", thickness: 7, height: 42 },
+  "0.25": { color: "#9ca3af", ink: "#111", thickness: 6, height: 38 },
+};
+
+export function plateLook(kg: number): PlateLook {
+  return LOOKS[String(kg)] ?? { color: "#6b7280", ink: "#fff", thickness: Math.max(6, Math.min(30, kg)), height: kg >= 10 ? 120 : 50 };
+}
+
 export type PlateLoad = {
   /** Plates on each side, heaviest first. */
   perSide: number[];

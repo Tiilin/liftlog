@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
-import { calculatePlates, DEFAULT_BAR_KG, DEFAULT_PLATES_KG, getPlateSettings, setBarKg, setPlatesKg } from "./plates";
+import { calculatePlates, DEFAULT_BAR_KG, DEFAULT_PLATES_KG, getPlateSettings, PLATE_CHOICES_KG, plateLook, setBarKg, setPlatesKg } from "./plates";
 
 const calc = (kg: number, bar = DEFAULT_BAR_KG, plates = DEFAULT_PLATES_KG) => calculatePlates(kg, bar, plates);
 
@@ -50,5 +50,20 @@ describe("plate settings", () => {
     expect(await getPlateSettings(db)).toEqual({ barKg: 15, platesKg: [20, 5, 1.25] });
     await setPlatesKg(db, []);
     expect((await getPlateSettings(db)).platesKg).toEqual([]);
+  });
+});
+
+describe("plateLook", () => {
+  it("has a look for every plate size offered, heavier plates no thinner or smaller", () => {
+    const looks = PLATE_CHOICES_KG.map(plateLook);
+    for (let i = 1; i < looks.length; i++) {
+      expect(looks[i]!.thickness).toBeLessThan(looks[i - 1]!.thickness);
+      expect(looks[i]!.height).toBeLessThanOrEqual(looks[i - 1]!.height);
+    }
+    expect(plateLook(25).color).not.toBe(plateLook(20).color);
+  });
+
+  it("falls back for an unknown size", () => {
+    expect(plateLook(7).thickness).toBeGreaterThan(0);
   });
 });
