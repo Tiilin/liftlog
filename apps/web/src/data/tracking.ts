@@ -1,4 +1,4 @@
-import type { Exercise, ExercisePref, TrackingType } from "@liftlog/shared";
+import { effectiveTracking, formatKg, formatMeters, type ExercisePref, type TrackingType } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { LiftlogDB } from "./db";
 import type { TargetDraft } from "./routines";
@@ -24,10 +24,7 @@ export async function trackingOverrides(db: LiftlogDB, userId: string): Promise<
   return new Map(rows.map((r) => [r.exerciseId, r.trackingType]));
 }
 
-export function effectiveTracking(exercise: Pick<Exercise, "id" | "trackingType"> | undefined, overrides: Map<string, TrackingType | null> | undefined): TrackingType {
-  if (!exercise) return "weight_reps";
-  return overrides?.get(exercise.id) ?? exercise.trackingType;
-}
+export { effectiveTracking };
 
 export function useTrackingOverrides(db: LiftlogDB, userId: string) {
   return useLiveQuery(() => trackingOverrides(db, userId), [userId]);
@@ -73,8 +70,8 @@ export function defaultTarget(t: TrackingType): TargetDraft {
 
 const time = (s: number) => (s >= 60 ? (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${s / 60} min`) : `${s} s`);
 const km = (m: number) => `${Math.round(m / 100) / 10} km`;
-const kg = (v: number) => `${Math.round(v * 100) / 100} kg`;
-const m = (v: number) => `${Math.round(v * 10) / 10} m`;
+const kg = (v: number) => `${formatKg(v)} kg`;
+const m = formatMeters;
 
 /** "3 × 8 · 60 kg", "3 × 45 s", "20 min · 8 km" – empty when nothing is set. */
 export function formatTarget(t: Partial<TargetDraft> | undefined, tracking: TrackingType): string {

@@ -33,13 +33,23 @@ const TABLES = {
   bodyWeights: schema.bodyWeights,
 } satisfies Record<SyncTable, PgTable>;
 
-const DATE_FIELDS = new Set(["createdAt", "updatedAt", "deletedAt", "startedAt", "finishedAt", "completedAt", "measuredAt"]);
+/** Timestamp columns per table, read from the Drizzle schema: their ISO strings become Dates on push. */
+const DATE_FIELDS = Object.fromEntries(
+  SYNC_TABLES.map((name): [SyncTable, ReadonlySet<string>] => [
+    name,
+    new Set(
+      Object.entries(getTableColumns(TABLES[name]))
+        .filter(([, col]) => col.dataType === "date")
+        .map(([key]) => key),
+    ),
+  ]),
+) as Record<SyncTable, ReadonlySet<string>>;
 /** Re-send the last few seconds on each pull so concurrent writes are never missed. */
 const CURSOR_OVERLAP_MS = 10_000;
 
-const toDb = (row: Record<string, unknown>, userId: string) => {
+const toDb = (row: Record<string, unknown>, userId: string, dates: ReadonlySet<string>) => {
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) out[k] = DATE_FIELDS.has(k) && typeof v === "string" ? new Date(v) : v;
+  for (const [k, v] of Object.entries(row)) out[k] = dates.has(k) && typeof v === "string" ? new Date(v) : v;
   out.userId = userId;
   return out;
 };
@@ -74,7 +84,7 @@ export function createSyncRoutes(db: AnyDb) {
           if (key === "id" || key === "userId" || key === "createdAt") continue;
           set[key] = key === "syncedAt" ? sql`clock_timestamp()` : sql.raw(`excluded."${col.name}"`);
         }
-        const values = rows.map((r) => ({ ...toDb(r as Record<string, unknown>, userId), syncedAt: sql`clock_timestamp()` }));
+        const values = rows.map((r) => ({ ...toDb(r as Record<string, unknown>, userId, DATE_FIELDS[name]), syncedAt: sql`clock_timestamp()` }));
         const written = await tx
           .insert(table)
           .values(values as never)

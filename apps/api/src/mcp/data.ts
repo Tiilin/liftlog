@@ -2,6 +2,9 @@ import { schema } from "@liftlog/db";
 import {
   ALTERNATIONS,
   VARIANTS,
+  effectiveTracking,
+  formatSet,
+  workoutVolume,
   metricsFor,
   suggestLightTargets,
   WEEK_PARITIES,
@@ -18,11 +21,24 @@ import type { AnyDb } from "../auth";
  * the synced server copy; writes stamp synced_at so the phone pulls them.
  */
 
-const { bodyWeights, exercises, routines, routineExercises, routineExerciseTargets, workouts, workoutExercises, workoutSets } = schema;
+const { bodyWeights, exercisePrefs, exercises, routines, routineExercises, routineExerciseTargets, workouts, workoutExercises, workoutSets } = schema;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const round = (n: number | null, step = 0.1) => (n == null ? null : Math.round(n / step) * step);
 
 type SetRow = typeof workoutSets.$inferSelect;
+
+/**
+ * The user's own "Log as" choices (exercise_prefs), like `trackingOverrides()` in the app:
+ * if two devices created a row for the same exercise, the newest wins.
+ */
+async function trackingOverrides(db: AnyDb, userId: string): Promise<Map<string, TrackingType | null>> {
+  const rows = await db
+    .select({ exerciseId: exercisePrefs.exerciseId, trackingType: exercisePrefs.trackingType })
+    .from(exercisePrefs)
+    .where(and(eq(exercisePrefs.userId, userId), isNull(exercisePrefs.deletedAt)))
+    .orderBy(asc(exercisePrefs.updatedAt));
+  return new Map(rows.map((r) => [r.exerciseId, r.trackingType]));
+}
 const toShared = (s: SetRow): WorkoutSet => ({
   ...s,
   completedAt: iso(s.completedAt),
@@ -31,22 +47,7 @@ const toShared = (s: SetRow): WorkoutSet => ({
   deletedAt: iso(s.deletedAt),
 });
 
-function setLabel(s: SetRow, tracking: TrackingType) {
-  const t = s.setType === "normal" ? "" : `${s.setType} `;
-  const rpe = s.rpe != null ? ` @RPE ${s.rpe}` : "";
-  switch (tracking) {
-    case "weight_reps":
-      return `${t}${s.weightKg ?? "?"} kg × ${s.reps ?? "?"}${rpe}`;
-    case "reps_only":
-      return `${t}${s.reps ?? "?"} reps${rpe}`;
-    case "duration":
-      return `${t}${s.durationSeconds ?? "?"} s${rpe}`;
-    case "distance_duration":
-      return `${t}${s.distanceM ?? "?"} m in ${s.durationSeconds ?? "?"} s`;
-    case "weight_distance":
-      return `${t}${s.weightKg ?? "?"} kg × ${s.distanceM ?? "?"} m${rpe}`;
-  }
-}
+const setLabel = (s: SetRow, tracking: TrackingType) => formatSet(s, tracking, "long");
 
 // ---------------------------------------------------------------- exercises
 
@@ -69,7 +70,10 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
   if (input.equipment) conds.push(eq(exercises.equipment, input.equipment.toLowerCase()));
   if (input.category) conds.push(eq(exercises.category, input.category.toLowerCase()));
   if (input.pregnancyFriendly) conds.push(eq(exercises.pregnancyFriendly, true));
-  const rows = await db.select().from(exercises).where(and(...conds)).orderBy(asc(exercises.name)).limit(input.limit);
+  const [rows, overrides] = await Promise.all([
+    db.select().from(exercises).where(and(...conds)).orderBy(asc(exercises.name)).limit(input.limit),
+    trackingOverrides(db, userId),
+  ]);
   return rows.map((e) => ({
     exerciseId: e.id,
     name: e.name,
@@ -78,7 +82,7 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
     equipment: e.equipment,
     category: e.category,
     level: e.level,
-    trackingType: e.trackingType,
+    trackingType: effectiveTracking(e, overrides),
     pregnancyFriendly: e.pregnancyFriendly,
   }));
 }
@@ -89,6 +93,7 @@ export async function getExercise(db: AnyDb, userId: string, exerciseId: string)
     .from(exercises)
     .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
   if (!e) return null;
+  const overrides = await trackingOverrides(db, userId);
   return {
     exerciseId: e.id,
     name: e.name,
@@ -99,7 +104,7 @@ export async function getExercise(db: AnyDb, userId: string, exerciseId: string)
     level: e.level,
     mechanic: e.mechanic,
     force: e.force,
-    trackingType: e.trackingType,
+    trackingType: effectiveTracking(e, overrides),
     pregnancyFriendly: e.pregnancyFriendly,
     instructions: e.instructions,
   };
@@ -137,12 +142,17 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
     .limit(opts.limit ?? 1000);
   if (!ws.length) return [];
 
-  const wes = await db
-    .select({ we: workoutExercises, name: exercises.name, tracking: exercises.trackingType, muscles: exercises.primaryMuscles })
+  const overrides = await trackingOverrides(db, userId);
+  const rawWes = await db
+    .select({ we: workoutExercises, name: exercises.name, libraryTracking: exercises.trackingType, muscles: exercises.primaryMuscles })
     .from(workoutExercises)
     .innerJoin(exercises, eq(exercises.id, workoutExercises.exerciseId))
     .where(and(inArray(workoutExercises.workoutId, ws.map((x) => x.w.id)), isNull(workoutExercises.deletedAt)))
     .orderBy(asc(workoutExercises.position));
+  const wes = rawWes.map(({ libraryTracking, ...x }) => ({
+    ...x,
+    tracking: effectiveTracking({ id: x.we.exerciseId, trackingType: libraryTracking }, overrides),
+  }));
   const sets = wes.length
     ? await db
         .select()
@@ -160,8 +170,6 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
   }));
 }
 
-const volumeOf = (sets: SetRow[]) =>
-  sets.reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
 
 export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(30).default(10).describe("Max workouts to return (newest first)") });
 
@@ -173,7 +181,7 @@ export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typ
     durationMinutes: w.finishedAt ? Math.round((w.finishedAt.getTime() - w.startedAt.getTime()) / 60000) : null,
     routine: routineName,
     variant: w.variant,
-    volumeKg: Math.round(volumeOf(ex.flatMap((e) => e.sets))),
+    volumeKg: Math.round(workoutVolume(ex.flatMap((e) => e.sets))),
     exercises: ex.map((e) => ({ name: e.name, sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
   }));
 }
@@ -299,12 +307,12 @@ export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<
     for (const e of w.exercises) {
       const working = e.sets.filter((s) => s.setType !== "warmup");
       workingSets += working.length;
-      volume += volumeOf(e.sets);
+      volume += workoutVolume(e.sets);
       for (const m of e.muscles) setsByMuscle[m] = (setsByMuscle[m] ?? 0) + working.length;
       const b = (byExercise[e.name] ??= { sessions: 0, workingSets: 0, volumeKg: 0 });
       b.sessions += 1;
       b.workingSets += working.length;
-      b.volumeKg += volumeOf(e.sets);
+      b.volumeKg += workoutVolume(e.sets);
     }
   }
   const first = ws.at(-1)?.workout.startedAt;
@@ -594,28 +602,27 @@ export async function logWorkout(db: AnyDb, userId: string, input: z.infer<typeo
         updatedAt: now,
         syncedAt: now,
       });
-      await tx.insert(workoutSets).values(
-        e.sets.map((st, i) => {
-          setCount++;
-          if (st.type !== "warmup" && st.weightKg != null && st.reps != null) volumeKg += st.weightKg * st.reps;
-          return {
-            id: crypto.randomUUID(),
-            userId,
-            workoutExerciseId: weId,
-            position: i,
-            setType: st.type,
-            weightKg: st.weightKg ?? null,
-            reps: st.reps ?? null,
-            durationSeconds: st.durationSeconds ?? null,
-            distanceM: st.distanceM ?? null,
-            rpe: st.rpe ?? null,
-            completedAt: finished,
-            createdAt: now,
-            updatedAt: now,
-            syncedAt: now,
-          };
-        }),
-      );
+      const rows = e.sets.map((st, i) => {
+        setCount++;
+        return {
+          id: crypto.randomUUID(),
+          userId,
+          workoutExerciseId: weId,
+          position: i,
+          setType: st.type,
+          weightKg: st.weightKg ?? null,
+          reps: st.reps ?? null,
+          durationSeconds: st.durationSeconds ?? null,
+          distanceM: st.distanceM ?? null,
+          rpe: st.rpe ?? null,
+          completedAt: finished,
+          createdAt: now,
+          updatedAt: now,
+          syncedAt: now,
+        };
+      });
+      volumeKg += workoutVolume(rows);
+      await tx.insert(workoutSets).values(rows);
     }
   });
   return { workoutId, startedAt: started.toISOString(), finishedAt: finished.toISOString(), exercises: input.exercises.length, sets: setCount, volumeKg: Math.round(volumeKg) };

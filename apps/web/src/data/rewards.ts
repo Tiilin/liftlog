@@ -1,4 +1,4 @@
-import { metricsFor, type MetricDef, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { formatClock, formatKg, metricsFor, type MetricDef, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 import { exerciseHistory } from "./history";
 import { previousForWorkout } from "./routines";
@@ -15,8 +15,7 @@ import { listSets, listWorkoutExercises } from "./workouts";
 export type Reward = { kind: "beat"; label: string } | { kind: "pr"; metrics: MetricId[]; label: string };
 
 const isWarmup = (s: WorkoutSet | undefined) => s?.setType === "warmup";
-const kg = (n: number) => `${Math.round(n * 100) / 100} kg`;
-const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+const kg = (n: number) => `${formatKg(n)} kg`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The "↑ +2.5 kg"-style label when `set` beats `previous`, otherwise null. */
@@ -41,11 +40,11 @@ export function beatsPrevious(set: WorkoutSet, previous: WorkoutSet | undefined,
     case "reps_only":
       return gt(set.reps, previous.reps) ? `+${plural(set.reps! - previous.reps!, "rep")}` : null;
     case "duration":
-      return gt(set.durationSeconds, previous.durationSeconds) ? `+${clock(set.durationSeconds! - previous.durationSeconds!)}` : null;
+      return gt(set.durationSeconds, previous.durationSeconds) ? `+${formatClock(set.durationSeconds! - previous.durationSeconds!)}` : null;
     case "distance_duration": {
       if (gt(set.distanceM, previous.distanceM)) return `+${Math.round(set.distanceM! - previous.distanceM!) / 1000} km`;
       if (set.distanceM != null && set.distanceM === previous.distanceM && gt(previous.durationSeconds, set.durationSeconds) && set.durationSeconds! > 0) {
-        return `−${clock(previous.durationSeconds! - set.durationSeconds!)}`;
+        return `−${formatClock(previous.durationSeconds! - set.durationSeconds!)}`;
       }
       return null;
     }

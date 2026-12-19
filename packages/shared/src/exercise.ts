@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TRACKING_TYPES } from "./enums";
+import { TRACKING_TYPES, type TrackingType } from "./enums";
 
 export const EXERCISE_IMAGE_BASE =
   "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/";
@@ -145,3 +145,18 @@ export const exercisePrefSchema = z.object({
   deletedAt: z.iso.datetime().nullable(),
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;
+
+/** Per-user "Log as" choices: exercise id → tracking type (null = the exercise's own). */
+export type TrackingOverrides = ReadonlyMap<string, TrackingType | null>;
+
+/**
+ * How the user logs an exercise: their own "Log as" choice, else the exercise's type.
+ * Used by the app and the MCP tools so both read sets the same way.
+ */
+export function effectiveTracking(
+  exercise: { id: string; trackingType: TrackingType } | undefined,
+  overrides: TrackingOverrides | undefined,
+): TrackingType {
+  if (!exercise) return "weight_reps";
+  return overrides?.get(exercise.id) ?? exercise.trackingType;
+}
