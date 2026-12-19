@@ -18,7 +18,7 @@ Start an empty workout or a routine and log sets per exercise: weight × reps, r
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge. The finished workout tells you what you lifted in it (about a hippo, say)
 - **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings → Workouts). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
-- **Plate calculator** on barbell lifts shows which plates go on each side
+- **Plate calculator** on barbell lifts shows which plates go on each side (turn it off in Settings if you don't need it)
 
 <p align="center">
   <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
