@@ -17,7 +17,7 @@ const W = "aaaaaaaa-0000-4000-8000-000000000001";
 const WE = "aaaaaaaa-0000-4000-8000-000000000002";
 const S1 = "aaaaaaaa-0000-4000-8000-000000000003";
 
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [] });
 
 function workoutChanges(updatedAt: string, weightKg: number): SyncChanges {
   const ts = { userId: "ignored-by-server", createdAt: "2026-12-17T10:00:00.000Z", updatedAt, deletedAt: null };
@@ -47,7 +47,7 @@ describe("sync", () => {
   });
 
   it("pushes, pulls and applies last-write-wins", async () => {
-    expect(await (await push(tim, workoutChanges("2026-12-17T11:00:00.000Z", 100))).json()).toEqual({ applied: 3, skipped: 0 });
+    expect(await (await push(tim, workoutChanges("2026-12-17T11:00:00.000Z", 100))).json()).toMatchObject({ applied: 3, skipped: 0 });
 
     const first = await pull(tim);
     expect(first.changes.workoutSets.map((s) => s.weightKg)).toEqual([100]);
@@ -56,7 +56,7 @@ describe("sync", () => {
     expect(row?.userId).not.toBe("ignored-by-server");
 
     // Older edit loses, newer edit wins.
-    expect(await (await push(tim, workoutChanges("2026-12-17T10:30:00.000Z", 90))).json()).toEqual({ applied: 0, skipped: 3 });
+    expect(await (await push(tim, workoutChanges("2026-12-17T10:30:00.000Z", 90))).json()).toMatchObject({ applied: 0, skipped: 3 });
     await push(tim, workoutChanges("2026-12-17T12:00:00.000Z", 105));
     const later = await pull(tim, first.cursor);
     expect(later.changes.workoutSets.map((s) => s.weightKg)).toEqual([105]);
@@ -80,6 +80,21 @@ describe("sync", () => {
       body: JSON.stringify({ changes: { routineExercises: [old] } }),
     });
     expect(res.status).toBe(200);
+  });
+
+  it("syncs body weights and lists its tables in the push answer", async () => {
+    const ts = { userId: "x", createdAt: "2026-12-18T07:00:00.000Z", updatedAt: "2026-12-18T07:00:00.000Z", deletedAt: null };
+    const entry = { id: "cccccccc-0000-4000-8000-000000000001", measuredAt: "2026-12-18T07:00:00.000Z", weightKg: 82.4, notes: "Morning", ...ts };
+    const res = await push(tim, { ...empty(), bodyWeights: [entry] });
+    const body = (await res.json()) as { tables?: string[] };
+    expect(body).toMatchObject({ applied: 1 });
+    expect(body.tables).toContain("bodyWeights");
+    const got = (await pull(tim)).changes.bodyWeights;
+    expect(got).toEqual([{ ...entry, userId: expect.not.stringMatching(/^x$/) }]);
+    expect((await pull(friend)).changes.bodyWeights).toEqual([]);
+
+    // Typos outside 20–400 kg are rejected.
+    expect((await push(tim, { ...empty(), bodyWeights: [{ ...entry, weightKg: 824 }] })).status).toBe(400);
   });
 
   it("never leaks or overwrites another user's rows", async () => {

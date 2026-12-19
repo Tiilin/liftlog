@@ -134,6 +134,32 @@ describe("mcp", () => {
     expect(bad.isError).toBe(true);
   });
 
+  it("reads body weights pushed from the app, and their change in training_summary", async () => {
+    const ts = { userId: "x", createdAt: "2026-12-01T07:00:00.000Z", updatedAt: "2026-12-01T07:00:00.000Z", deletedAt: null };
+    const rows = [
+      { id: "dddddddd-0000-4000-8000-000000000001", measuredAt: "2026-12-01T07:00:00.000Z", weightKg: 84.2, notes: null, ...ts },
+      { id: "dddddddd-0000-4000-8000-000000000002", measuredAt: "2026-12-15T07:00:00.000Z", weightKg: 83.1, notes: "After run", ...ts },
+      { id: "dddddddd-0000-4000-8000-000000000003", measuredAt: "2026-12-10T07:00:00.000Z", weightKg: 99, notes: null, ...ts, deletedAt: "2026-12-11T00:00:00.000Z" },
+    ];
+    const pushed = await ctx.app.request("/api/sync/push", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ changes: { bodyWeights: rows } }),
+    });
+    expect(pushed.status).toBe(200);
+
+    const client = await connect(await authorize("openid offline_access liftlog:read"));
+    expect((await client.listTools()).tools.map((t) => t.name)).toContain("list_body_weights");
+    expect(text(await client.callTool({ name: "list_body_weights", arguments: {} }))).toEqual([
+      { date: "2026-12-15T07:00:00.000Z", weightKg: 83.1, notes: "After run" },
+      { date: "2026-12-01T07:00:00.000Z", weightKg: 84.2 },
+    ]);
+    expect(text(await client.callTool({ name: "list_body_weights", arguments: { from: "2026-12-10" } }))).toHaveLength(1);
+
+    const summary = text(await client.callTool({ name: "training_summary", arguments: { from: "2026-12-01", to: "2026-12-31" } }));
+    expect(summary.bodyWeight).toEqual({ weighIns: 2, firstKg: 84.2, firstDate: "2026-12-01", lastKg: 83.1, lastDate: "2026-12-15", changeKg: -1.1 });
+  });
+
   it("logs a forgotten workout that syncs to the app, and refuses a duplicate or a future one", async () => {
     const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
     const args = {

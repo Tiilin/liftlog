@@ -412,6 +412,26 @@ export const exercisePrefs = pgTable(
   (t) => [index("exercise_prefs_user_updated_idx").on(t.userId, t.updatedAt), index("exercise_prefs_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
+/**
+ * Body weight log (issue #4): one row per weigh-in, synced like workouts. `measured_at` is the
+ * moment of the weigh-in (the app shows and charts it by local day).
+ */
+export const bodyWeights = pgTable(
+  "body_weights",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    measuredAt: timestamp("measured_at", { withTimezone: true }).notNull(),
+    weightKg: real("weight_kg").notNull(),
+    notes: text("notes"),
+    ...timestamps,
+    ...synced,
+  },
+  (t) => [index("body_weights_user_measured_idx").on(t.userId, t.measuredAt), index("body_weights_user_synced_idx").on(t.userId, t.syncedAt)],
+);
+
 /** Postgres `bytea`; postgres.js returns a Buffer, PGlite a Uint8Array (both are Uint8Arrays). */
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 

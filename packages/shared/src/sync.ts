@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { routineExerciseSchema, routineExerciseTargetSchema, routineSchema } from "./routine";
+import { bodyWeightSchema } from "./body-weight";
 import { exercisePrefSchema } from "./exercise";
 import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workout";
 
@@ -15,6 +16,7 @@ export const SYNC_TABLES = [
   "workoutExercises",
   "workoutSets",
   "exercisePrefs",
+  "bodyWeights",
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
@@ -26,6 +28,7 @@ export const syncRowSchemas = {
   workoutExercises: workoutExerciseSchema,
   workoutSets: workoutSetSchema,
   exercisePrefs: exercisePrefSchema,
+  bodyWeights: bodyWeightSchema,
 } as const;
 
 const changesShape = Object.fromEntries(
@@ -43,6 +46,11 @@ export const syncPushResponseSchema = z.object({
   applied: z.number().int(),
   /** Rows ignored because the server already had a newer version. */
   skipped: z.number().int(),
+  /**
+   * Tables this server knows. Missing from an older API, which silently drops tables it
+   * doesn't know; the client then keeps those rows dirty and pushes them again later.
+   */
+  tables: z.array(z.string()).optional(),
 });
 export type SyncPushResponse = z.infer<typeof syncPushResponseSchema>;
 
@@ -56,3 +64,6 @@ export const syncPullResponseSchema = z.object({
 export type SyncPullResponse = z.infer<typeof syncPullResponseSchema>;
 
 export const SYNC_PAGE_SIZE = 1000;
+
+/** Tables every deployed API has synced since before `tables` was added to the push response. */
+export const LEGACY_SYNC_TABLES: readonly SyncTable[] = SYNC_TABLES.filter((t) => t !== "bodyWeights");

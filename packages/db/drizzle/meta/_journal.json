@@ -92,6 +92,13 @@
       "when": 1797635863229,
       "tag": "0012_user_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797695902493,
+      "tag": "0013_body_weights",
+      "breakpoints": true
     }
   ]
 }

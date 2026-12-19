@@ -27,7 +27,7 @@ const exercises = [
   { ...ex(4, "Plank", "abdominals", null), trackingType: "duration" },
 ];
 
-const SYNC_TABLES = ["routines", "routineExercises", "routineExerciseTargets", "workouts", "workoutExercises", "workoutSets", "exercisePrefs"];
+const SYNC_TABLES = ["routines", "routineExercises", "routineExerciseTargets", "workouts", "workoutExercises", "workoutSets", "exercisePrefs", "bodyWeights"];
 
 /** In-memory stand-in for the sync API (same semantics: LWW on updatedAt, server cursor). Share one between pages to simulate two devices. */
 export function createSyncStore() {
@@ -47,7 +47,7 @@ export function createSyncStore() {
             applied++;
           }
         }
-        await route.fulfill({ json: { applied, skipped: 0 } });
+        await route.fulfill({ json: { applied, skipped: 0, tables: SYNC_TABLES } });
       });
       await page.route("**/api/sync/pull*", async (route) => {
         const since = new URL(route.request().url()).searchParams.get("since");

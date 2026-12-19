@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { authClient } from "../auth-client";
+import { formatKg, listBodyWeights } from "../data/body-weight";
 import { db } from "../data/db";
 import { AchievementsStrip } from "../achievements/AchievementsStrip";
 import { computeAchievements } from "../data/achievements";
@@ -8,7 +9,7 @@ import { weekStreak, weeklyBuckets, workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
 import { recentWorkouts } from "../data/workouts";
 import { WorkoutCard } from "../history/WorkoutCard";
-import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, PencilIcon } from "../icons";
+import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, PencilIcon, ScaleIcon } from "../icons";
 import { navigate } from "../router";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { WeeklyChart, type WeeklyMetric } from "./WeeklyChart";
@@ -27,6 +28,7 @@ export function displayName(name: string | null | undefined, email: string) {
 export function Profile({ userId, email, name }: { userId: string; email: string; name: string | null }) {
   const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
   const recent = useLiveQuery(() => recentWorkouts(db, userId, 3), [userId]);
+  const latestWeight = useLiveQuery(async () => (await listBodyWeights(db, userId))[0] ?? null, [userId]);
   const [metric, setMetric] = useState<WeeklyMetric>("duration");
   const shown = displayName(name, email);
 
@@ -106,6 +108,14 @@ export function Profile({ userId, email, name }: { userId: string; email: string
                 {t.label}
               </button>
             ))}
+          <button onClick={() => navigate("/body-weight")} className="col-span-2 flex items-center gap-3 rounded-2xl bg-surface p-4 text-left font-semibold active:bg-surface-2">
+            <ScaleIcon />
+            <span className="flex-1">Body weight</span>
+            {latestWeight !== undefined && (
+              <span className="font-normal tabular-nums text-muted">{latestWeight ? formatKg(latestWeight.weightKg) : "Log weight"}</span>
+            )}
+            <ChevronRight />
+          </button>
         </div>
       </section>
 

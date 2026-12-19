@@ -122,7 +122,7 @@ export function buildDemoRows(library: Exercise[]) {
   };
   const created = new Date("2026-09-01T12:00:00Z");
   const rows: Record<string, Record<string, unknown>[]> = {
-    routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [],
+    routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [],
   };
 
   const routineIds = new Map<string, string>();
@@ -184,6 +184,14 @@ export function buildDemoRows(library: Exercise[]) {
         }
       }
     }
+  }
+  // Morning weigh-ins every few days for ~4 months, drifting down about 3 kg with day-to-day noise.
+  for (let daysAgo = 120; daysAgo >= 0; daysAgo -= daysAgo % 7 === 0 ? 3 : 4) {
+    const at = new Date(NOW);
+    at.setDate(at.getDate() - daysAgo);
+    at.setHours(7, 10, 0, 0);
+    const kg = Math.round((81.8 + daysAgo * 0.025 + Math.sin(daysAgo * 1.7) * 0.4) * 10) / 10;
+    rows.bodyWeights!.push({ id: id(), measuredAt: iso(at), weightKg: kg, notes: daysAgo === 0 ? "After breakfast" : null, ...sync(at) });
   }
   return rows;
 }

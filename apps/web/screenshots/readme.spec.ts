@@ -156,6 +156,10 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await settle(page);
   await page.waitForTimeout(800);
   await shot(page, "my-exercises");
+  await page.goto("/body-weight");
+  await page.getByRole("radio", { name: "Year" }).click();
+  await settle(page);
+  await shot(page, "body-weight");
   await page.goto("/statistics");
   await settle(page);
   await shot(page, "statistics");

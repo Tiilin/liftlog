@@ -18,6 +18,7 @@ import { Celebration } from "./achievements/Celebration";
 import { ImportHevy } from "./import/ImportHevy";
 import { FriendProfile } from "./friends/FriendProfile";
 import { FriendsPage } from "./friends/FriendsPage";
+import { BodyWeightPage } from "./profile/BodyWeightPage";
 import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
@@ -131,6 +132,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <ImportHevy userId={userId} />
       ) : path.startsWith("/achievements") ? (
         <AchievementsPage userId={userId} />
+      ) : path.startsWith("/body-weight") ? (
+        <BodyWeightPage userId={userId} />
       ) : path.startsWith("/calendar") ? (
         <CalendarPage userId={userId} />
       ) : path.startsWith("/profile") ? (
