@@ -198,11 +198,21 @@ describe("round trip through the Hevy importer", () => {
     const mapping = Object.fromEntries([...matches].map(([name, m]) => [name, m.exerciseId]));
 
     let n = 0;
-    const rows = buildImportRows(parsed.workouts, mapping, "u2", [], new Date(), () => id(1000 + ++n));
+    // The other account has its own copy of the routine (same name, other id), plus an older deleted one.
+    const theirs = { ...ROUTINE, id: id(300), userId: "u2" };
+    const deleted = { ...ROUTINE, id: id(301), userId: "u2", updatedAt: "2026-12-05T00:00:00.000Z", deletedAt: "2026-12-05T00:00:00.000Z" };
+    const rows = buildImportRows(parsed.workouts, mapping, "u2", [], [deleted, theirs], new Date(), () => id(1000 + ++n));
     expect(rows.duplicates).toBe(0);
+    expect(rows).toMatchObject({ linkedToRoutine: 1, routineNotFound: 0 });
 
     const original = [WORKOUTS[0]!, WORKOUTS[1]!];
     expect(rows.workouts.map((w) => [w.startedAt, w.finishedAt, w.notes])).toEqual(original.map((w) => [w.startedAt, w.finishedAt, w.notes]));
+    expect(rows.workouts.map((w) => [w.routineId, w.variant])).toEqual([[theirs.id, "heavy"], [null, null]]);
+
+    // Without a routine of that name the workout is imported unlinked, but keeps its variant.
+    const unlinked = buildImportRows(parsed.workouts, mapping, "u2", [], [{ ...theirs, name: "Upper, B" }]);
+    expect(unlinked).toMatchObject({ linkedToRoutine: 0, routineNotFound: 1 });
+    expect(unlinked.workouts.map((w) => [w.routineId, w.variant])).toEqual([[null, "heavy"], [null, null]]);
 
     const blocks = rows.workouts.map((w) =>
       rows.workoutExercises

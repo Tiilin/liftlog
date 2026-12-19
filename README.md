@@ -91,7 +91,7 @@ Follows the system theme, or pick light or dark in Settings.
 - **Sign in with Face ID** (passkeys, fingerprint on Android), with a magic link as fallback. Sign-up is invite only
 - **Android:** install from Settings → *Install app* in Chrome; notifications work in Chrome without installing
 - **Import from Hevy:** bring your history over from Hevy's CSV export
-- **Export your data:** all workouts as a CSV file in Hevy's format, saved through the phone's share sheet
+- **Export your data:** all workouts as a CSV file in Hevy's format, saved through the phone's share sheet. Importing that file into another account brings back each workout's heavy/light tag and links it to the routine with the same name
 - **Save a workout as a routine**
 - **Claude integration:** an MCP server at `/api/mcp` lets Claude build routines and analyse your training, with OAuth and read/write scopes
 
