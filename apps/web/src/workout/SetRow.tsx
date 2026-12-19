@@ -8,6 +8,7 @@ import type { Reward } from "../data/rewards";
 import { playChime, playReward, unlockAudio } from "./sound";
 import { formatClock, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
 import { PlateSheet } from "./PlateSheet";
+import { TrophyIcon } from "../icons";
 
 const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
 const TYPE_COLOR: Record<SetType, string> = {
@@ -196,7 +197,7 @@ function RewardChip({ reward, label }: { reward: Reward; label: string }) {
         title={reward.label}
         className="reward-pr inline-flex min-w-0 items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-black"
       >
-        <span aria-hidden="true">🏆</span>
+        <TrophyIcon size={12} strokeWidth={2.5} />
         <span className="truncate">New PR</span>
       </span>
     );

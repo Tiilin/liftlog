@@ -17,8 +17,8 @@ test("your week: workouts, totals and new PRs, reached from Profile; earlier wee
   await expect(page).toHaveURL(/\/week$/);
 
   const highlight = page.getByRole("region", { name: "Highlight" });
-  await expect(highlight.getByRole("heading")).toHaveText("2 workouts this week 💪");
-  await expect(highlight).toContainText("1 new personal record 📈");
+  await expect(highlight.getByRole("heading")).toHaveText("2 workouts this week");
+  await expect(highlight).toContainText("1 new personal record");
   await expect(page.getByLabel("Totals")).toContainText("830 kg");
   const prs = page.getByRole("region", { name: "Personal records" });
   await expect(prs).toContainText("Barbell Squat");
@@ -29,16 +29,16 @@ test("your week: workouts, totals and new PRs, reached from Profile; earlier wee
   await expect(page.getByRole("button", { name: "Next week" })).toBeDisabled();
 
   await page.getByRole("button", { name: "Previous week" }).click();
-  await expect(highlight.getByRole("heading")).toHaveText("A rest week 🌿");
+  await expect(highlight.getByRole("heading")).toHaveText("A rest week");
   await expect(page.getByRole("region", { name: "Workouts" })).toHaveCount(0);
   await page.getByRole("button", { name: "Next week" }).click();
-  await expect(highlight.getByRole("heading")).toHaveText("2 workouts this week 💪");
+  await expect(highlight.getByRole("heading")).toHaveText("2 workouts this week");
 });
 
 test("your week: an empty week is a warm invitation, never a reproach", async ({ page }) => {
   await signedIn(page);
   await page.goto("/week");
-  await expect(page.getByRole("region", { name: "Highlight" }).getByRole("heading")).toHaveText("A fresh week ahead 🌿");
+  await expect(page.getByRole("region", { name: "Highlight" }).getByRole("heading")).toHaveText("A fresh week ahead");
   await page.getByRole("button", { name: "Start a workout" }).click();
   await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
 });

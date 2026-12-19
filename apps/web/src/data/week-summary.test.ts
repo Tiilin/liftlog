@@ -25,7 +25,7 @@ const NOW = new Date(2026, 11, 18, 17, 30); // Friday 18 Dec 2026, local time
 const THIS_WEEK = weekStartBefore(NOW, 0);
 const LAST_WEEK = weekStartBefore(NOW, 1);
 const at = (day: number, hour = 18) => new Date(2026, 11, day, hour).toISOString();
-const badge = (id: string, unlockedAt: string | null) => ({ id, icon: "🏅", title: id, description: "", group: "workouts", unlockedAt, value: 1 }) as AchievementState;
+const badge = (id: string, unlockedAt: string | null) => ({ id, icon: "star", tier: "gold", title: id, description: "", group: "workouts", unlockedAt, value: 1 }) as AchievementState;
 
 /** Words that would shame, guilt or compare. None of the copy may contain them. */
 const SHAME = /miss|didn'?t|did not|broke|break|lost|lose|behind|fail|lazy|skip|only|friends|than|should/i;
@@ -54,21 +54,21 @@ describe("your week", () => {
 
   it("celebrates a met goal and the streak behind it", () => {
     const w = summarizeWeek(history, [], 3, THIS_WEEK, NOW);
-    expect(w).toMatchObject({ goalMet: true, streak: 2, headline: "3 workouts this week 💪", subline: "Weekly goal reached – 2 weeks in a row 🔥" });
+    expect(w).toMatchObject({ goalMet: true, streak: 2, headline: "3 workouts this week", subline: "Weekly goal reached – 2 weeks in a row" });
   });
 
   it("an unmet goal is never mentioned: the subline is about what was done", () => {
     const w = summarizeWeek(history, [], 5, THIS_WEEK, NOW);
-    expect(w).toMatchObject({ goalMet: false, streak: 0, subline: "2 new personal records 📈" });
+    expect(w).toMatchObject({ goalMet: false, streak: 0, subline: "2 new personal records" });
     const plain = summarizeWeek([fact(at(15), { [SQUAT]: [60, 5] })], [], 3, THIS_WEEK, NOW);
     expect(plain.subline).toBe("Every session counts. Nice work!");
   });
 
   it("an empty week gets a warm message", () => {
     const current = summarizeWeek(history.slice(0, 3), [], 3, THIS_WEEK, NOW);
-    expect(current).toMatchObject({ headline: "A fresh week ahead 🌿" });
+    expect(current).toMatchObject({ headline: "A fresh week ahead" });
     const past = summarizeWeek(history, [], 3, weekStartBefore(NOW, 3), NOW);
-    expect(past).toMatchObject({ isCurrent: false, headline: "A rest week 🌿", subline: "Rest is part of training too." });
+    expect(past).toMatchObject({ isCurrent: false, headline: "A rest week", subline: "Rest is part of training too." });
   });
 
   it("looks at earlier weeks without counting later workouts", () => {
@@ -76,7 +76,7 @@ describe("your week", () => {
     expect(w.workouts).toHaveLength(3);
     expect(w.prs).toEqual([{ exerciseId: SQUAT, kg: 105, reps: 3, previousKg: 100 }]);
     expect(w.badges.map((b) => b.id)).toEqual(["early"]);
-    expect(w.headline).toBe("3 workouts that week 💪");
+    expect(w.headline).toBe("3 workouts that week");
   });
 
   it("never uses shaming words", () => {

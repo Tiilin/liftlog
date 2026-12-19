@@ -135,9 +135,9 @@ function WeeklyGoal({ done, goal, streak }: { done: number; goal: number; streak
   const left = Math.max(0, goal - done);
   const message =
     left === 0
-      ? `Weekly goal reached${streak > 1 ? ` – ${streak} weeks in a row` : ""}! 🎉`
+      ? `Weekly goal reached${streak > 1 ? ` – ${streak} weeks in a row` : ""}!`
       : streak > 0
-        ? `${left} more ${left === 1 ? "workout" : "workouts"} this week to make it ${streak + 1} weeks in a row 🔥`
+        ? `${left} more ${left === 1 ? "workout" : "workouts"} this week to make it ${streak + 1} weeks in a row`
         : `${left} more ${left === 1 ? "workout" : "workouts"} this week to start a streak`;
   return (
     <section aria-label="Weekly goal" className="flex items-center gap-4 rounded-2xl bg-surface p-4">

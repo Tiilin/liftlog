@@ -5,7 +5,7 @@ import { db } from "../data/db";
 import { deleteRoutine, draftFromWorkout, getRoutineFull, saveRoutine, toDraft, type RoutineDraft, type TargetDraft } from "../data/routines";
 import { requestSync } from "../data/sync";
 import { defaultTarget, effectiveTracking, setTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
-import { ChevronLeft } from "../icons";
+import { ChevronLeft, LinkIcon } from "../icons";
 import { navigate } from "../router";
 import { Button, Card, NoteField } from "../ui";
 import { ExerciseControls, LogAsChip, RestChip } from "../workout/ExerciseControls";
@@ -262,7 +262,7 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
                 aria-label={linked ? `Unlink ${name} from superset` : `Superset ${name} with next`}
                 className={`mx-auto my-1 rounded-full px-3 py-1 text-xs font-semibold ${linked ? "bg-violet-500/20 text-violet-300" : "text-muted"}`}
               >
-                {linked ? "⛓ Superset" : "+ Superset with next"}
+                {linked ? <span className="inline-flex items-center gap-1"><LinkIcon /> Superset</span> : "+ Superset with next"}
               </button>
             )}
             {(!editLayout || i === draft.exercises.length - 1) && <div className="h-3" />}
