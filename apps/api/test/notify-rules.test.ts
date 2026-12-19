@@ -46,13 +46,13 @@ describe("localClock", () => {
 describe("nudges", () => {
   it("nudges when a running streak needs this week's goal", () => {
     const n = nudge(s({ streak: 6, thisWeek: 1 }), WED_18);
-    expect(n).toMatchObject({ url: "/", body: "2 more workouts this week keeps your 6-week streak going 💪" });
-    expect(nudge(s({ streak: 6, thisWeek: 2 }), SAT_18)?.body).toBe("One more workout this week keeps your 6-week streak going 💪");
+    expect(n).toMatchObject({ url: "/", body: "2 more workouts this week keeps your 6-week streak going" });
+    expect(nudge(s({ streak: 6, thisWeek: 2 }), SAT_18)?.body).toBe("One more workout this week keeps your 6-week streak going");
   });
 
   it("nudges without a streak only when the goal is just about reachable", () => {
     expect(nudge(s({ thisWeek: 1 }), WED_18)).toBeNull(); // 2 left, 5 days: plenty of room
-    expect(nudge(s({ thisWeek: 1 }), SAT_18)?.body).toBe("2 more workouts this week and you've hit your goal of 3. You've got this 💪");
+    expect(nudge(s({ thisWeek: 1 }), SAT_18)?.body).toBe("2 more workouts this week and you've hit your goal of 3. You've got this.");
     expect(nudge(s({ weeklyGoal: 5, thisWeek: 0 }), WED_18)).not.toBeNull(); // 5 left, 5 days
   });
 
@@ -64,7 +64,7 @@ describe("nudges", () => {
   });
 
   it("rolls a summary from last week forward: the streak counts only if last week's goal was met", () => {
-    expect(nudge(s({ weekStart: "2026-12-07", thisWeek: 3, streak: 4 }), WED_18)?.body).toBe("3 more workouts this week keeps your 4-week streak going 💪");
+    expect(nudge(s({ weekStart: "2026-12-07", thisWeek: 3, streak: 4 }), WED_18)?.body).toBe("3 more workouts this week keeps your 4-week streak going");
     expect(nudge(s({ weekStart: "2026-12-07", thisWeek: 2, streak: 4 }), WED_18)).toBeNull(); // last week missed: no streak, plenty of room
   });
 
@@ -88,8 +88,8 @@ describe("Friday summary", () => {
       FRI_17,
     );
     expect(sum).toEqual({
-      title: "Your week: 3 workouts 💪",
-      body: "12.4 t lifted · 3 h 05 min trained · 2 new PRs 📈 · 6-week streak 🔥 · Unlocked 🦍 Gorilla",
+      title: "Your week: 3 workouts",
+      body: "12.4 t lifted · 3 h 05 min trained · 2 new PRs · 6-week streak · Unlocked Gorilla",
       url: "/week",
       tag: "summary",
     });
@@ -97,14 +97,14 @@ describe("Friday summary", () => {
 
   it("never mentions a missed goal or a streak that's not secured", () => {
     const sum = weeklySummary(s({ thisWeek: 1, streak: 8, week: { volumeKg: 640, minutes: 50, prs: 0 } }), FRI_17);
-    expect(sum.title).toBe("Your week: 1 workout 💪");
+    expect(sum.title).toBe("Your week: 1 workout");
     expect(sum.body).toBe("640 kg lifted · 50 min trained");
   });
 
   it("a week without workouts gets a warm weekend message, never 'you didn't train'", () => {
     for (const summary of [s({ thisWeek: 0, streak: 5 }), s({ weekStart: "2026-11-30", thisWeek: 4 })]) {
       const sum = weeklySummary(summary, FRI_17);
-      expect(sum.title).toBe("Weekend's here 🌿");
+      expect(sum.title).toBe("Weekend's here");
       expect(`${sum.title} ${sum.body}`).not.toMatch(SHAME);
       expect(sum.body).not.toMatch(/0|zero|no workouts/i);
     }
@@ -112,7 +112,7 @@ describe("Friday summary", () => {
 
   it("works with summaries from older apps that don't publish week totals", () => {
     expect(weeklySummary(s({ thisWeek: 2 }), FRI_17).body).toBe("Nice work this week. Enjoy the weekend!");
-    expect(weeklySummary(s({ thisWeek: 3, streak: 1 }), FRI_17).body).toBe("Weekly goal reached ✅");
+    expect(weeklySummary(s({ thisWeek: 3, streak: 1 }), FRI_17).body).toBe("Weekly goal reached");
   });
 
   it("never uses shaming words", () => {
