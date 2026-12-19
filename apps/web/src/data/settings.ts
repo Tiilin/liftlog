@@ -40,3 +40,14 @@ export function useRestWarning(): boolean {
 export async function setRestWarning(on: boolean) {
   await db.meta.put({ key: REST_WARNING_KEY, value: on ? "1" : "0" });
 }
+
+const PLATE_CALCULATOR_KEY = "settings.plateCalculator";
+
+/** Plate button on barbell sets. On by default. */
+export function usePlateCalculator(): boolean {
+  return useLiveQuery(async () => (await db.meta.get(PLATE_CALCULATOR_KEY))?.value !== "0", [], true);
+}
+
+export async function setPlateCalculator(on: boolean) {
+  await db.meta.put({ key: PLATE_CALCULATOR_KEY, value: on ? "1" : "0" });
+}
