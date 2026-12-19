@@ -3,6 +3,8 @@ import {
   ALTERNATIONS,
   VARIANTS,
   effectiveTracking,
+  formatSet,
+  workoutVolume,
   metricsFor,
   suggestLightTargets,
   WEEK_PARITIES,
@@ -45,22 +47,7 @@ const toShared = (s: SetRow): WorkoutSet => ({
   deletedAt: iso(s.deletedAt),
 });
 
-function setLabel(s: SetRow, tracking: TrackingType) {
-  const t = s.setType === "normal" ? "" : `${s.setType} `;
-  const rpe = s.rpe != null ? ` @RPE ${s.rpe}` : "";
-  switch (tracking) {
-    case "weight_reps":
-      return `${t}${s.weightKg ?? "?"} kg × ${s.reps ?? "?"}${rpe}`;
-    case "reps_only":
-      return `${t}${s.reps ?? "?"} reps${rpe}`;
-    case "duration":
-      return `${t}${s.durationSeconds ?? "?"} s${rpe}`;
-    case "distance_duration":
-      return `${t}${s.distanceM ?? "?"} m in ${s.durationSeconds ?? "?"} s`;
-    case "weight_distance":
-      return `${t}${s.weightKg ?? "?"} kg × ${s.distanceM ?? "?"} m${rpe}`;
-  }
-}
+const setLabel = (s: SetRow, tracking: TrackingType) => formatSet(s, tracking, "long");
 
 // ---------------------------------------------------------------- exercises
 
@@ -183,8 +170,6 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
   }));
 }
 
-const volumeOf = (sets: SetRow[]) =>
-  sets.reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
 
 export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(30).default(10).describe("Max workouts to return (newest first)") });
 
@@ -196,7 +181,7 @@ export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typ
     durationMinutes: w.finishedAt ? Math.round((w.finishedAt.getTime() - w.startedAt.getTime()) / 60000) : null,
     routine: routineName,
     variant: w.variant,
-    volumeKg: Math.round(volumeOf(ex.flatMap((e) => e.sets))),
+    volumeKg: Math.round(workoutVolume(ex.flatMap((e) => e.sets))),
     exercises: ex.map((e) => ({ name: e.name, sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
   }));
 }
@@ -322,12 +307,12 @@ export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<
     for (const e of w.exercises) {
       const working = e.sets.filter((s) => s.setType !== "warmup");
       workingSets += working.length;
-      volume += volumeOf(e.sets);
+      volume += workoutVolume(e.sets);
       for (const m of e.muscles) setsByMuscle[m] = (setsByMuscle[m] ?? 0) + working.length;
       const b = (byExercise[e.name] ??= { sessions: 0, workingSets: 0, volumeKg: 0 });
       b.sessions += 1;
       b.workingSets += working.length;
-      b.volumeKg += volumeOf(e.sets);
+      b.volumeKg += workoutVolume(e.sets);
     }
   }
   const first = ws.at(-1)?.workout.startedAt;
@@ -617,28 +602,27 @@ export async function logWorkout(db: AnyDb, userId: string, input: z.infer<typeo
         updatedAt: now,
         syncedAt: now,
       });
-      await tx.insert(workoutSets).values(
-        e.sets.map((st, i) => {
-          setCount++;
-          if (st.type !== "warmup" && st.weightKg != null && st.reps != null) volumeKg += st.weightKg * st.reps;
-          return {
-            id: crypto.randomUUID(),
-            userId,
-            workoutExerciseId: weId,
-            position: i,
-            setType: st.type,
-            weightKg: st.weightKg ?? null,
-            reps: st.reps ?? null,
-            durationSeconds: st.durationSeconds ?? null,
-            distanceM: st.distanceM ?? null,
-            rpe: st.rpe ?? null,
-            completedAt: finished,
-            createdAt: now,
-            updatedAt: now,
-            syncedAt: now,
-          };
-        }),
-      );
+      const rows = e.sets.map((st, i) => {
+        setCount++;
+        return {
+          id: crypto.randomUUID(),
+          userId,
+          workoutExerciseId: weId,
+          position: i,
+          setType: st.type,
+          weightKg: st.weightKg ?? null,
+          reps: st.reps ?? null,
+          durationSeconds: st.durationSeconds ?? null,
+          distanceM: st.distanceM ?? null,
+          rpe: st.rpe ?? null,
+          completedAt: finished,
+          createdAt: now,
+          updatedAt: now,
+          syncedAt: now,
+        };
+      });
+      volumeKg += workoutVolume(rows);
+      await tx.insert(workoutSets).values(rows);
     }
   });
   return { workoutId, startedAt: started.toISOString(), finishedAt: finished.toISOString(), exercises: input.exercises.length, sets: setCount, volumeKg: Math.round(volumeKg) };

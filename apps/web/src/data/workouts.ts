@@ -1,4 +1,4 @@
-import { toggleSupersetLink, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { isWorkingSet, setVolume, toggleSupersetLink, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 
 /**
@@ -281,7 +281,7 @@ export async function summarizeWorkout(db: LiftlogDB, workout: Workout): Promise
   for (const we of wes) {
     for (const s of await listSets(db, we.id)) {
       setCount += 1;
-      if (s.setType !== "warmup" && s.weightKg != null && s.reps != null) volumeKg += s.weightKg * s.reps;
+      if (isWorkingSet(s)) volumeKg += setVolume(s) ?? 0;
     }
   }
   return { workout, exerciseCount: wes.length, setCount, volumeKg };

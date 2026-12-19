@@ -1,4 +1,4 @@
-import type { WorkoutSet } from "@liftlog/shared";
+import { workoutVolume } from "@liftlog/shared";
 import type { BadgeArtKey } from "../badge-art";
 import type { LiftlogDB } from "./db";
 import { listSets, listWorkoutExercises } from "./workouts";
@@ -28,15 +28,12 @@ export const WORKOUT_VOLUME_TIERS: readonly WorkoutVolumeTier[] = [
   { kg: 20_000, icon: "fire-engine", title: "Fire engine", object: "a fire engine" },
 ];
 
-/** Weight × reps over working sets (warm-ups and sets without weight or reps don't count). */
-export function workoutVolume(sets: readonly WorkoutSet[]): number {
-  return sets.reduce((a, s) => (s.setType !== "warmup" && s.weightKg != null && s.reps != null ? a + s.weightKg * s.reps : a), 0);
-}
+export { workoutVolume };
 
 /** Volume of a workout's completed working sets, read from Dexie. */
 export async function loggedVolume(db: LiftlogDB, workoutId: string): Promise<number> {
   let kg = 0;
-  for (const we of await listWorkoutExercises(db, workoutId)) kg += workoutVolume((await listSets(db, we.id)).filter((s) => s.completedAt));
+  for (const we of await listWorkoutExercises(db, workoutId)) kg += workoutVolume(await listSets(db, we.id));
   return kg;
 }
 

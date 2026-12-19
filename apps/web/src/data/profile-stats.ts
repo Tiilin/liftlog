@@ -1,4 +1,4 @@
-import type { Workout, WorkoutSet } from "@liftlog/shared";
+import { isWorkingSet, setVolume, type Workout } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 import { listSets, listWorkoutExercises } from "./workouts";
 
@@ -18,7 +18,6 @@ export interface WorkoutFacts {
 }
 
 const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
-const working = (s: WorkoutSet) => s.setType !== "warmup" && s.completedAt !== null;
 
 export async function workoutFacts(db: LiftlogDB, userId: string): Promise<WorkoutFacts[]> {
   const workouts = (await db.workouts.where("userId").equals(userId).filter((w) => alive(w) && w.finishedAt !== null).toArray()).sort(
@@ -33,8 +32,8 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     const bestRepsByExercise: Record<string, number> = {};
     for (const we of await listWorkoutExercises(db, workout.id)) {
       const ex = await db.exercises.get(we.exerciseId);
-      for (const s of (await listSets(db, we.id)).filter(working)) {
-        if (s.weightKg != null && s.reps != null) volumeKg += s.weightKg * s.reps;
+      for (const s of (await listSets(db, we.id)).filter(isWorkingSet)) {
+        volumeKg += setVolume(s) ?? 0;
         if (s.weightKg != null && s.weightKg > 0 && (s.reps ?? 0) >= 1) {
           const prev = bestKgByExercise[we.exerciseId] ?? 0;
           if (s.weightKg > prev) bestRepsByExercise[we.exerciseId] = s.reps!;

@@ -1,4 +1,4 @@
-import { metricsFor, type Exercise, type MetricDef, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { isWorkingSet, metricsFor, type Exercise, type MetricDef, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 import { effectiveTracking } from "./tracking";
 
@@ -21,7 +21,6 @@ export interface MyExercise {
 export type MyExercisesSort = "recent" | "name" | "sessions";
 
 const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
-const working = (s: WorkoutSet) => alive(s) && s.setType !== "warmup" && s.completedAt !== null;
 
 /** Best value over sessions: the first metric of the type that has a value (e.g. bodyweight squats logged by weight fall back to reps). */
 function bestOf(tracking: TrackingType, sessions: WorkoutSet[][]): MyExercise["best"] {
@@ -44,7 +43,7 @@ export function aggregateMyExercises(input: {
   const finished = new Map(input.workouts.filter((w) => alive(w) && w.finishedAt !== null).map((w) => [w.id, w]));
   const setsByWe = new Map<string, WorkoutSet[]>();
   for (const s of input.sets) {
-    if (!working(s)) continue;
+    if (!isWorkingSet(s)) continue;
     setsByWe.set(s.workoutExerciseId, [...(setsByWe.get(s.workoutExerciseId) ?? []), s]);
   }
   // exerciseId → workoutId → sets (an exercise can appear twice in one workout).

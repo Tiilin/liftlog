@@ -1,4 +1,5 @@
 import type { TrackingType } from "./enums";
+import { isWorkingSet, setVolume } from "./sets";
 import { estimatedOneRepMax, type WorkoutSet } from "./workout";
 
 /**
@@ -26,7 +27,7 @@ export interface MetricDef {
   compute: (sets: WorkoutSet[]) => number | null;
 }
 
-const working = (sets: WorkoutSet[]) => sets.filter((s) => s.setType !== "warmup" && s.completedAt);
+const working = (sets: WorkoutSet[]) => sets.filter(isWorkingSet);
 const maxOf = (xs: (number | null)[]) => {
   const v = xs.filter((x): x is number => x != null);
   return v.length ? Math.max(...v) : null;
@@ -39,8 +40,8 @@ const sumOf = (xs: (number | null)[]) => {
 const DEFS: Record<MetricId, MetricDef> = {
   e1rm: { id: "e1rm", label: "Est. 1RM", unit: "kg", compute: (s) => maxOf(working(s).map((x) => estimatedOneRepMax(x.weightKg, x.reps))) },
   heaviest: { id: "heaviest", label: "Heaviest", unit: "kg", compute: (s) => maxOf(working(s).map((x) => (x.reps ? x.weightKg : null))) },
-  bestSetVolume: { id: "bestSetVolume", label: "Best set", unit: "kg", compute: (s) => maxOf(working(s).map((x) => (x.weightKg != null && x.reps != null ? x.weightKg * x.reps : null))) },
-  volume: { id: "volume", label: "Volume", unit: "kg", compute: (s) => sumOf(working(s).map((x) => (x.weightKg != null && x.reps != null ? x.weightKg * x.reps : null))) },
+  bestSetVolume: { id: "bestSetVolume", label: "Best set", unit: "kg", compute: (s) => maxOf(working(s).map(setVolume)) },
+  volume: { id: "volume", label: "Volume", unit: "kg", compute: (s) => sumOf(working(s).map(setVolume)) },
   totalReps: { id: "totalReps", label: "Reps", unit: "reps", compute: (s) => sumOf(working(s).map((x) => x.reps)) },
   bestReps: { id: "bestReps", label: "Most reps", unit: "reps", compute: (s) => maxOf(working(s).map((x) => x.reps)) },
   longest: { id: "longest", label: "Longest", unit: "time", compute: (s) => maxOf(working(s).map((x) => x.durationSeconds)) },
