@@ -31,9 +31,12 @@ Start an empty workout or a routine and log sets per exercise: weight × reps, r
 
 Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps; carries keep the distance with a lighter load), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Each exercise in a routine can have its own rest time and log type (weight & reps, reps, time, distance & time or weight & distance), set from chips on the exercise. Routines also support notes and supersets.
 
+Share a routine with friends from the routine editor. They get an invite on the Friends page (and a push notification), and once they accept, the routine shows up in their list marked "Shared by" you, with your targets. They follow it rather than get a copy: when you change the routine, their app gets the change. They can't edit it, but they can save their own copy or unsubscribe, and you can stop sharing with someone at any time.
+
 <p align="center">
   <img src="docs/screenshots/start-routine.png" width="250" alt="Starting the Upper routine with Heavy suggested for week 51">
   <img src="docs/screenshots/routine-editor.png" width="250" alt="Routine editor with heavy and light targets per exercise">
+  <img src="docs/screenshots/share-routine.png" width="250" alt="Sharing the Lower routine: Sam follows it, Robin can be invited">
 </p>
 
 ### Exercise library and progress
@@ -105,7 +108,7 @@ Follows the system theme, or pick light or dark in Settings → Appearance.
 - **Import from Hevy:** bring your history over from Hevy's CSV export (Settings → Data)
 - **Export your data:** all workouts as a CSV file in Hevy's format, saved through the phone's share sheet. Importing that file into another account brings back each workout's heavy/light tag and links it to the routine with the same name
 - **Save a workout as a routine**
-- **Claude integration:** an MCP server at `/api/mcp` lets Claude build routines and analyse your training and body weight, with OAuth and read/write scopes
+- **Claude integration:** an MCP server at `/api/mcp` lets Claude build routines (and see the ones friends share with you) and analyse your training and body weight, with OAuth and read/write scopes
 
 ## How it works
 

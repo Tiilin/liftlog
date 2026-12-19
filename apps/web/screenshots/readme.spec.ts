@@ -8,9 +8,11 @@ mkdirSync(OUT, { recursive: true });
 
 const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
 
-async function demo(page: Page) {
+/** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[] } = {}) {
   const library = await loadLibrary();
   const rows = buildDemoRows(library);
+  const shares = opts.shares?.(rows) ?? [];
   await page.clock.install({ time: NOW });
   // Exercise images come from jsDelivr in the app; serve the same files from GitHub here.
   await page.route("https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/**", async (r) => {
@@ -27,7 +29,7 @@ async function demo(page: Page) {
   await page.route("**/api/sync/pull*", (r) => {
     const since = new URL(r.request().url()).searchParams.get("since");
     const changes = since ? Object.fromEntries(Object.keys(rows).map((k) => [k, []])) : rows;
-    return r.fulfill({ json: { changes, cursor: NOW.toISOString(), more: false } });
+    return r.fulfill({ json: { changes, cursor: NOW.toISOString(), more: false, shares: since ? [] : shares } });
   });
   await page.route("**/api/profile/settings", (r) => r.fulfill({ json: { weeklyGoal: 3, shareProfile: true, shareRecords: true } }));
   await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
@@ -66,8 +68,8 @@ const friends = {
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}${name}.png` });
 
-async function open(page: Page, path = "/") {
-  await demo(page);
+async function open(page: Page, path = "/", opts: Parameters<typeof demo>[1] = {}) {
+  await demo(page, opts);
   // Wait on the Workout tab for the first sync to land in Dexie, then open the page.
   await page.goto("/");
   await page.getByRole("button", { name: /Wednesday, Dec 16/ }).waitFor();
@@ -127,6 +129,22 @@ test("routine editor with heavy and light days", async ({ page }) => {
   await page.mouse.wheel(0, 250);
   await settle(page);
   await shot(page, "routine-editor");
+});
+
+test("sharing a routine with friends", async ({ page }) => {
+  await open(page, "/", {
+    shares: (rows) => {
+      const lower = rows.routines!.find((r) => r.name === "Lower")!;
+      const base = { routineId: lower.id, routineName: "Lower", ownerId: user.id, ownerName: user.name, createdAt: "2026-12-10T18:00:00.000Z", endedAt: null, updatedAt: "2026-12-10T18:00:00.000Z" };
+      return [{ ...base, id: "00000000-0000-4000-8000-0000000a0001", friendId: "f1", friendName: "Sam", acceptedAt: "2026-12-10T19:00:00.000Z" }];
+    },
+  });
+  await page.getByRole("button", { name: /^Lower, suggested/ }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Share with friends" }).click();
+  await page.getByRole("dialog", { name: "Share Lower" }).getByText("Following this routine").waitFor();
+  await settle(page);
+  await shot(page, "share-routine");
 });
 
 test("exercise library and progress", async ({ page }) => {

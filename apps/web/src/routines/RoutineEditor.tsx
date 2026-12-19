@@ -46,10 +46,11 @@ export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = n
     : copyOf
       ? copyDraft(copyOf)
       : (fromWorkout ?? { name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] });
-  return <Editor key={id ?? `new-${fromWorkoutId ?? ""}-${copyFromId ?? ""}`} initial={initial} userId={userId} />;
+  return <Editor key={id ?? `new-${fromWorkoutId ?? ""}-${copyFromId ?? ""}`} initial={initial} userId={userId} isCopy={!!copyOf} />;
 }
 
-function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) {
+/** `isCopy`: saving goes to the routine list, not back to the friend's routine it was copied from. */
+function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; userId: string; isCopy?: boolean }) {
   const [draft, setDraft] = useState<RoutineDraft>(initial);
   const [picking, setPicking] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -122,7 +123,8 @@ function Editor({ initial, userId }: { initial: RoutineDraft; userId: string }) 
       await setTracking(db, userId, exerciseId, t === exercise.trackingType ? null : t);
     }
     requestSync();
-    back();
+    if (isCopy) navigate("/", { replace: true });
+    else back();
   }
 
   async function removeRoutine() {
