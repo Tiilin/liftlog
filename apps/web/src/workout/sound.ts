@@ -24,25 +24,68 @@ export function unlockAudio() {
   }
 }
 
+/**
+ * Output chain for the timer sounds: a compressor lets us drive the beeps close to full
+ * scale without clipping, which matters on weak phone speakers (issue #10).
+ */
+let loud: AudioNode | null = null;
+function loudOut(c: AudioContext): AudioNode {
+  if (loud) return loud;
+  const comp = c.createDynamicsCompressor();
+  comp.threshold.value = -12;
+  comp.knee.value = 6;
+  comp.ratio.value = 8;
+  comp.attack.value = 0.002;
+  comp.release.value = 0.1;
+  comp.connect(c.destination);
+  loud = comp;
+  return comp;
+}
+
+/**
+ * One loud beep: a square wave (rich in harmonics) plus a sine an octave down for body,
+ * with a fast attack and a short decay at the end.
+ */
+function beep(c: AudioContext, at: number, freq: number, len: number, peak = 0.9) {
+  const out = loudOut(c);
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(peak, at + 0.01);
+  gain.gain.setValueAtTime(peak, at + len - 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  gain.connect(out);
+  for (const [type, f, level] of [["square", freq, 0.6], ["sine", freq / 2, 0.4]] as const) {
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.value = f;
+    g.gain.value = level;
+    osc.connect(g).connect(gain);
+    osc.start(at);
+    osc.stop(at + len + 0.02);
+  }
+}
+
+/** End of rest: two pairs of high beeps around 2.5–3 kHz, where phone speakers and hearing are strongest. */
 export function playChime() {
   try {
     navigator.vibrate?.([200, 100, 200]);
     if (!ctx) return;
     if (ctx.state === "suspended") void ctx.resume();
     const t0 = ctx.currentTime;
-    // Three rising beeps.
-    [0, 0.18, 0.36].forEach((offset, i) => {
-      const osc = ctx!.createOscillator();
-      const gain = ctx!.createGain();
-      osc.type = "sine";
-      osc.frequency.value = 880 + i * 220;
-      gain.gain.setValueAtTime(0.0001, t0 + offset);
-      gain.gain.exponentialRampToValueAtTime(0.5, t0 + offset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.15);
-      osc.connect(gain).connect(ctx!.destination);
-      osc.start(t0 + offset);
-      osc.stop(t0 + offset + 0.16);
-    });
+    [0, 0.32, 0.8, 1.12].forEach((offset, i) => beep(ctx!, t0 + offset, i % 2 === 0 ? 2500 : 2960, 0.27));
+  } catch {
+    // ignore
+  }
+}
+
+/** 10 seconds left: one short beep, lower than the end chime so the two are easy to tell apart. */
+export function playWarning() {
+  try {
+    navigator.vibrate?.(100);
+    if (!ctx) return;
+    if (ctx.state === "suspended") void ctx.resume();
+    beep(ctx, ctx.currentTime, 1320, 0.2, 0.8);
   } catch {
     // ignore
   }

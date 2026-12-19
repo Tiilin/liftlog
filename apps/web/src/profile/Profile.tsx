@@ -10,6 +10,7 @@ import { recentWorkouts } from "../data/workouts";
 import { WorkoutCard } from "../history/WorkoutCard";
 import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, PencilIcon } from "../icons";
 import { navigate } from "../router";
+import { ProfileAvatar } from "./ProfileAvatar";
 import { WeeklyChart, type WeeklyMetric } from "./WeeklyChart";
 
 const METRICS: { id: WeeklyMetric; label: string }[] = [
@@ -57,12 +58,7 @@ export function Profile({ userId, email, name }: { userId: string; email: string
       </header>
 
       <section aria-label="Overview" className="flex items-center gap-5">
-        <div
-          aria-hidden="true"
-          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-strong text-3xl font-bold text-white"
-        >
-          {shown.slice(0, 1).toUpperCase()}
-        </div>
+        <ProfileAvatar userId={userId} name={shown} />
         <dl className="grid flex-1 grid-cols-3 gap-2">
           {[
             ["Workouts", facts?.length ?? 0],
@@ -101,7 +97,7 @@ export function Profile({ userId, email, name }: { userId: string; email: string
         <div className="grid grid-cols-2 gap-3">
           {[
             { label: "Statistics", icon: <ChartIcon />, to: "/statistics" },
-            { label: "Exercises", icon: <ListIcon />, to: "/exercises" },
+            { label: "Exercises", icon: <ListIcon />, to: "/my-exercises" },
             { label: "Calendar", icon: <CalendarIcon />, to: "/calendar" },
             { label: "History", icon: <ClockIcon />, to: "/history" },
           ].map((t) => (

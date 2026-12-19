@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { avatarHashSchema } from "./avatar";
 
 export const meResponseSchema = z.object({
   id: z.string(),
   email: z.string(),
   name: z.string(),
   isAdmin: z.boolean(),
+  /** Own profile picture version (see `avatarUrl()`); null = initials. */
+  avatarHash: avatarHashSchema.nullable().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

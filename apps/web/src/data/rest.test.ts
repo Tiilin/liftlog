@@ -9,6 +9,7 @@ import {
   getTimer,
   getWorkoutRest,
   remainingMs,
+  shouldWarn,
   setDefaultRest,
   setRestSeconds,
   setWorkoutRest,
@@ -81,5 +82,43 @@ describe("rest timer", () => {
     await startRest(db, squat);
     await clearTimer(db);
     expect(await getTimer(db)).toBeNull();
+  });
+});
+
+describe("10-second warning", () => {
+  const timer = (startedAt: number, endsAt: number) => ({ workoutId: "w", exerciseId: "e", startedAt, endsAt });
+
+  it("fires once the remaining time crosses 10 s", () => {
+    const t = timer(0, 60_000);
+    expect(shouldWarn(t, 49_000, null)).toBe(false);
+    expect(shouldWarn(t, 50_000, null)).toBe(true);
+    expect(shouldWarn(t, 55_000, null)).toBe(true);
+  });
+
+  it("fires only once per timer", () => {
+    const t = timer(0, 60_000);
+    expect(shouldWarn(t, 51_000, 0)).toBe(false);
+    // A new timer (new start) warns again.
+    expect(shouldWarn(timer(100_000, 160_000), 151_000, 0)).toBe(true);
+  });
+
+  it("does not fire once rest is over", () => {
+    expect(shouldWarn(timer(0, 60_000), 60_000, null)).toBe(false);
+    expect(shouldWarn(timer(0, 60_000), 3_600_000, null)).toBe(false);
+  });
+
+  it("follows +/- adjustments of the end time", () => {
+    // 60 s timer, +15 s: the warning moves to 65 s.
+    expect(shouldWarn(timer(0, 75_000), 60_000, null)).toBe(false);
+    expect(shouldWarn(timer(0, 75_000), 65_000, null)).toBe(true);
+    // -15 s with 20 s left jumps past the mark: warn right away.
+    expect(shouldWarn(timer(0, 45_000), 40_000, null)).toBe(true);
+  });
+
+  it("is skipped for rest of 15 s or less", () => {
+    expect(shouldWarn(timer(0, 15_000), 6_000, null)).toBe(false);
+    expect(shouldWarn(timer(0, 30_000), 22_000, null)).toBe(true);
+    // A 30 s timer shortened by 15 s is 15 s in total.
+    expect(shouldWarn(timer(0, 15_000), 10_000, null)).toBe(false);
   });
 });

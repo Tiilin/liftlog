@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { formatKg } from "../workout/format";
-import { Avatar, GoalDots } from "./FriendsPage";
+import { Avatar } from "../Avatar";
+import { GoalDots } from "./FriendsPage";
 import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
 
@@ -44,7 +45,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
     <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
       <PageHeader title="" />
       <header className="-mt-4 flex items-center gap-4">
-        <Avatar name={f.name} size="lg" />
+        <Avatar name={f.name} userId={f.userId} hash={f.avatarHash} size="lg" />
         <div className="min-w-0">
           <h1 className="truncate text-3xl font-bold">{f.name}</h1>
           {f.updatedAt && <p className="text-sm text-muted">Updated {relativeDay(f.updatedAt.slice(0, 10))}</p>}

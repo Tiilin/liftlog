@@ -14,6 +14,7 @@ import { createAdminRoutes } from "./admin";
 import { createConnectedAppsRoutes, hasConsent } from "./connected-apps";
 import type { Mailer } from "./mailer";
 import { createSyncRoutes } from "./sync";
+import { avatarHash, createAvatarRoutes } from "./avatars";
 import { createJobRoutes, createNotificationRoutes } from "./notifications";
 import { noPush, type Push } from "./push";
 
@@ -97,6 +98,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
         email: session!.user.email,
         name: session!.user.name,
         isAdmin: access.isAdmin(session!.user.email),
+        avatarHash: await avatarHash(db, session!.user.id),
       }),
     );
   });
@@ -145,6 +147,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
     return c.json(exerciseListResponseSchema.parse({ exercises, version }));
   });
 
+  app.route("/", createAvatarRoutes(db));
   app.route("/sync", createSyncRoutes(db));
   app.route("/connected-apps", createConnectedAppsRoutes(db));
   app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));

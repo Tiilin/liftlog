@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { avatarHashSchema } from "./avatar";
 
 /** Local calendar date, e.g. "2026-12-14". */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -67,6 +68,8 @@ export const friendSchema = z.object({
   updatedAt: z.iso.datetime().nullable(),
   /** High-fives you've already given them, so the buttons can show "sent". */
   givenHighFives: z.array(z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string() })),
+  /** Profile picture version, see `avatarUrl()`. Null = initials. Optional for lists cached before it existed. */
+  avatarHash: avatarHashSchema.nullable().optional(),
 });
 export type Friend = z.infer<typeof friendSchema>;
 
