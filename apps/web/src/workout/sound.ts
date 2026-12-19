@@ -66,14 +66,14 @@ function beep(c: AudioContext, at: number, freq: number, len: number, peak = 0.9
   }
 }
 
-/** End of rest: two pairs of high beeps around 2.5–3 kHz, where phone speakers and hearing are strongest. */
+/** End of rest: two pairs of beeps around 1.8–2.1 kHz (A6 and C7): loud on phone speakers without sounding shrill. */
 export function playChime() {
   try {
     navigator.vibrate?.([200, 100, 200]);
     if (!ctx) return;
     if (ctx.state === "suspended") void ctx.resume();
     const t0 = ctx.currentTime;
-    [0, 0.32, 0.8, 1.12].forEach((offset, i) => beep(ctx!, t0 + offset, i % 2 === 0 ? 2500 : 2960, 0.27));
+    [0, 0.32, 0.8, 1.12].forEach((offset, i) => beep(ctx!, t0 + offset, i % 2 === 0 ? 1760 : 2093, 0.27));
   } catch {
     // ignore
   }
