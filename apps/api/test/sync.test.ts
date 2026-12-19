@@ -105,3 +105,33 @@ describe("sync", () => {
     expect(timRows.changes.workoutSets[0]?.weightKg).toBe(105);
   });
 });
+
+describe("sync round trip", () => {
+  // One full row per synced table (parents first). Typed by table, so a new synced table
+  // fails typecheck until it gets a row here, and every column (timestamps included) is checked.
+  const ts = { userId: "ignored-by-server", createdAt: "2026-12-18T08:00:00.000Z", updatedAt: "2026-12-18T09:00:00.000Z", deletedAt: null };
+  const id = (n: number) => `cccccccc-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const rows: { [K in keyof SyncChanges]: SyncChanges[K][number] } = {
+    routines: { id: id(1), name: "Full row", notes: "n", variantsEnabled: true, alternation: "weekly", heavyWeekParity: "odd", ...ts },
+    routineExercises: { id: id(2), routineId: id(1), exerciseId: SQUAT_ID, position: 0, restSeconds: 90, notes: "n", supersetGroup: 1, variant: "heavy", ...ts },
+    routineExerciseTargets: { id: id(3), routineExerciseId: id(2), variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: 30, targetDistanceM: 20, ...ts },
+    workouts: { id: id(4), routineId: id(1), variant: "heavy", startedAt: "2026-12-18T08:00:00.000Z", finishedAt: "2026-12-18T09:00:00.000Z", notes: "n", ...ts },
+    workoutExercises: { id: id(5), workoutId: id(4), exerciseId: SQUAT_ID, position: 0, notes: "n", supersetGroup: 1, ...ts },
+    workoutSets: { id: id(6), workoutExerciseId: id(5), position: 0, setType: "failure", weightKg: 100, reps: 5, durationSeconds: 30, distanceM: 20, rpe: 9.5, completedAt: "2026-12-18T08:10:00.000Z", ...ts },
+    exercisePrefs: { id: id(7), exerciseId: SQUAT_ID, trackingType: "reps_only", ...ts },
+    bodyWeights: { id: id(8), measuredAt: "2026-12-18T07:00:00.000Z", weightKg: 82.4, notes: "n", ...ts },
+  };
+
+  it("every synced table comes back exactly as pushed, timestamps included", async () => {
+    const changes = Object.fromEntries(Object.entries(rows).map(([t, r]) => [t, [r]])) as unknown as SyncChanges;
+    const res = await push(friend, changes);
+    expect(await res.json()).toMatchObject({ applied: Object.keys(rows).length, skipped: 0 });
+
+    const pulled = await pull(friend);
+    for (const [table, row] of Object.entries(rows)) {
+      const back = (pulled.changes[table as keyof SyncChanges] as { id: string; userId: string }[]).find((r) => r.id === row.id);
+      expect(back, table).toEqual({ ...row, userId: expect.any(String) });
+      expect(back?.userId, table).not.toBe("ignored-by-server");
+    }
+  });
+});
