@@ -4,7 +4,7 @@ import { db } from "../data/db";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
-import { useRewards } from "../data/settings";
+import { usePlateCalculator, useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
 import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
 import { ExerciseThumb } from "../library/ExerciseImage";
@@ -35,6 +35,7 @@ export function ExerciseBlock({
   const overrides = useTrackingOverrides(db, we.userId);
   const tracking = effectiveTracking(exercise, overrides);
   const rewardsOn = useRewards();
+  const platesOn = usePlateCalculator();
   // All-time bests from finished workouts only (local Dexie, no network); the active workout isn't finished.
   const bests = useLiveQuery(
     () => (rewardsOn && exercise ? exerciseBests(db, we.userId, we.exerciseId, tracking) : undefined),
@@ -111,7 +112,7 @@ export function ExerciseBlock({
           <span className="text-right">✓</span>
         </div>
         {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} />
+          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} />
         ))}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">

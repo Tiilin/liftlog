@@ -66,3 +66,32 @@ test("plate calculator opens from a barbell set and follows the settings", async
   await expect(page.getByLabel("Bar weight in kg")).toHaveValue("20");
   await expect(page.getByRole("button", { name: "20 kg plate" })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("turning the plate calculator off hides the plate button and its options", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/settings/workouts");
+  const toggle = page.getByRole("switch", { name: "Plate calculator" });
+  await expect(toggle).toBeChecked();
+  await expect(page.getByLabel("Bar weight in kg")).toBeVisible();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByLabel("Bar weight in kg")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "20 kg plate" })).toHaveCount(0);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startWith(page, "squat", /Barbell Squat/);
+  const sets = page.getByRole("table", { name: "Barbell Squat sets" });
+  await sets.getByLabel("Weight in kg").first().fill("100");
+  await sets.getByLabel("Reps").first().click();
+  await expect(sets.getByRole("button", { name: /Plates for set/ })).toHaveCount(0);
+
+  // Back on: the button returns.
+  await page.goto("/settings/workouts");
+  // Wait for the stored "off" to load before toggling (the switch renders on by default first).
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
+  await expect(page.getByRole("table", { name: "Barbell Squat sets" }).getByRole("button", { name: "Plates for set 1" })).toBeVisible();
+});
