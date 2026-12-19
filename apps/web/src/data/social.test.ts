@@ -127,6 +127,24 @@ describe("sharing", () => {
     expect((await readSettings(db)).shareRecords).toBe(false);
   });
 
+  it("a change made while a save is in flight stays marked unsaved", async () => {
+    let first = true;
+    const fetchFn = async () => {
+      if (first) {
+        first = false;
+        // Second change lands while the first save is on the wire, and can't reach the server.
+        await updateSettings(db, { shareProfile: false }, async () => {
+          throw new TypeError("offline");
+        });
+      }
+      return new Response("{}");
+    };
+    await updateSettings(db, { shareRecords: false }, fetchFn);
+    const api = fakeApi();
+    await afterSync(db, U, api.fetchFn);
+    expect(api.calls[0]).toMatchObject({ method: "PUT", body: { shareProfile: false, shareRecords: false } });
+  });
+
   it("a change made offline is kept and sent on the next sync", async () => {
     const offline = async () => {
       throw new TypeError("offline");

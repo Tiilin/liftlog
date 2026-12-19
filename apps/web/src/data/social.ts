@@ -46,25 +46,33 @@ export function useSharingSettings(db: LiftlogDB): ProfileSettings {
 
 /** Change settings: applies locally at once, then saves to the account (retried on the next sync if offline). */
 export async function updateSettings(db: LiftlogDB, patch: Partial<ProfileSettings>, fetchFn: Fetch = defaultFetch) {
-  const next = { ...(await readSettings(db)), ...patch };
-  next.weeklyGoal = Math.min(7, Math.max(1, Math.round(next.weeklyGoal)));
-  await writeLocal(db, next);
-  await db.meta.bulkPut([
-    { key: SETTINGS_DIRTY, value: "1" },
-    { key: VERSION, value: String(Number((await db.meta.get(VERSION))?.value ?? 0) + 1) },
-  ]);
+  // One transaction, so syncSettings can't write the account's values between this write and the
+  // version bump it checks (it would overwrite the change and then upload the old value).
+  await db.transaction("rw", db.meta, async () => {
+    const next = { ...(await readSettings(db)), ...patch };
+    next.weeklyGoal = Math.min(7, Math.max(1, Math.round(next.weeklyGoal)));
+    await writeLocal(db, next);
+    await db.meta.bulkPut([
+      { key: SETTINGS_DIRTY, value: "1" },
+      { key: VERSION, value: String(Number((await db.meta.get(VERSION))?.value ?? 0) + 1) },
+    ]);
+  });
   await pushSettings(db, fetchFn).catch(() => undefined);
 }
 
 async function pushSettings(db: LiftlogDB, fetchFn: Fetch) {
+  const [version, settings] = await db.transaction("r", db.meta, async () => [(await db.meta.get(VERSION))?.value, await readSettings(db)] as const);
   const res = await fetchFn("/api/profile/settings", {
     method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(await readSettings(db)),
+    body: JSON.stringify(settings),
   });
   if (!res.ok) throw new Error(`settings ${res.status}`);
-  await db.meta.delete(SETTINGS_DIRTY);
-  await db.meta.put({ key: SETTINGS_SYNCED, value: "1" });
+  await db.transaction("rw", db.meta, async () => {
+    // A change made while this was in flight is still unsaved: keep it marked dirty.
+    if ((await db.meta.get(VERSION))?.value === version) await db.meta.delete(SETTINGS_DIRTY);
+    await db.meta.put({ key: SETTINGS_SYNCED, value: "1" });
+  });
 }
 
 /**
@@ -72,10 +80,15 @@ async function pushSettings(db: LiftlogDB, fetchFn: Fetch) {
  * device does this, its existing local goal is uploaded rather than overwritten by the default.
  */
 export async function syncSettings(db: LiftlogDB, fetchFn: Fetch = defaultFetch) {
-  const [dirty, synced] = await Promise.all([db.meta.get(SETTINGS_DIRTY), db.meta.get(SETTINGS_SYNCED)]);
-  const hasLocalGoal = !!(await db.meta.get(GOAL_KEY));
+  // Read together: a change landing between the dirty check and the version read would otherwise
+  // look already saved, and the account's older values would overwrite it.
+  const [dirty, synced, hasLocalGoal, before] = await db.transaction("r", db.meta, async () => [
+    await db.meta.get(SETTINGS_DIRTY),
+    await db.meta.get(SETTINGS_SYNCED),
+    !!(await db.meta.get(GOAL_KEY)),
+    (await db.meta.get(VERSION))?.value,
+  ] as const);
   if (dirty || (!synced && hasLocalGoal)) return pushSettings(db, fetchFn);
-  const before = (await db.meta.get(VERSION))?.value;
   const res = await fetchFn("/api/profile/settings");
   if (!res.ok) throw new Error(`settings ${res.status}`);
   const remote = profileSettingsSchema.parse(await res.json());

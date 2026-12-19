@@ -18,12 +18,12 @@ Start an empty workout or a routine and log sets per exercise: weight × reps, r
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge. The finished workout tells you what you lifted in it (about a hippo, say)
 - **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings → Workouts). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
-- **Plate calculator** on barbell lifts shows which plates go on each side (turn it off in Settings if you don't need it)
+- **Plate calculator** on barbell lifts draws the bar with the plates for each side, colour-coded by size, and lets you pick your bar and the plates your gym has right in the sheet (turn it off in Settings if you don't need it)
 - **Menus that fit the app:** the ⋯ menu, set types, rest times, *Log as* and filters open the app's own bottom sheet, with the current choice checked, instead of the phone's system picker
 
 <p align="center">
   <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
-  <img src="docs/screenshots/plates.png" width="250" alt="Plate calculator showing 25 and 15 kg per side for 100 kg">
+  <img src="docs/screenshots/plates.png" width="250" alt="Plate calculator drawing a bar with a 25 and a 15 kg plate per side for 100 kg, with plate and bar choices below">
   <img src="docs/screenshots/exercise-menu.png" width="250" alt="Exercise menu sheet with Log as choices, Superset with next and Remove exercise">
 </p>
 
