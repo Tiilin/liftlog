@@ -40,8 +40,17 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
   // Pause the clock so the real time the clicks take (rounded to seconds on stop) can't add a second.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   await table.getByRole("button", { name: "Start set 2 timer" }).click();
+  // Dexie tells live queries about a write with setTimeout(0), which a paused clock only runs when
+  // the test advances it. If the timer write commits after runFor (CI load), the button stays on
+  // Start for good (#65). So wait for the timer to show first; runFor(0) fires due timers without
+  // moving time, and startedAt was already taken from the paused clock at the click.
+  const stop = table.getByRole("button", { name: "Stop set 2 timer" });
+  await expect(async () => {
+    await page.clock.runFor(0);
+    await expect(stop).toBeVisible({ timeout: 250 });
+  }).toPass();
   await page.clock.runFor(12_000);
-  await table.getByRole("button", { name: "Stop set 2 timer" }).click();
+  await stop.click();
   await page.clock.resume();
   await expect(table.getByLabel("Time (m:ss)").nth(1)).toHaveValue("0:12");
   await expect(table.getByRole("button", { name: "Undo set 2" })).toBeVisible();
