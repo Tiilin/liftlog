@@ -20,6 +20,7 @@ import { ProgressChart } from "../history/ProgressChart";
 import { ChartIcon } from "../icons";
 import { Button } from "../ui";
 import { PageHeader } from "./PageHeader";
+import { confirmDialog } from "../dialog";
 
 const RANGES: { id: BodyWeightRange; label: string; empty: string }[] = [
   { id: "week", label: "Week", empty: "the last 7 days" },
@@ -163,7 +164,7 @@ function WeighInSheet({ userId, entry, lastKg, onClose }: { userId: string; entr
   }
 
   async function remove() {
-    if (!entry || !confirm("Delete this weigh-in?")) return;
+    if (!entry || !(await confirmDialog({ title: "Delete this weigh-in?", confirmLabel: "Delete", destructive: true }))) return;
     await deleteBodyWeight(db, entry.id);
     requestSync();
     onClose();

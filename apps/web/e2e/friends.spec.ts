@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createSocialApi, createSyncStore, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, createSocialApi, createSyncStore, logSquatWorkout, signedIn } from "./helpers";
 
 const ANNA = "user-anna";
 const annaSummary = {
@@ -90,7 +90,7 @@ test("an old summary doesn't show a streak that has lapsed", async ({ page }) =>
 });
 
 test("your summary is published after a workout, and the sharing switches update it", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   const social = createSocialApi();
   await signedIn(page, createSyncStore(), social);
   await page.goto("/");

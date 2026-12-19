@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { choose, signedIn } from "./helpers";
+import { autoConfirm, choose, signedIn } from "./helpers";
 
 test("routine notes, exercise notes and supersets carry into the workout", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
 

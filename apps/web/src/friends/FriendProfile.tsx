@@ -10,6 +10,7 @@ import { friendsAction, loadFriends, useFriendsState } from "./store";
 import { BadgeArt, BadgeMedal } from "../badge-art";
 import { achievementLook } from "../data/achievements";
 import { MoonIcon, HandFistIcon } from "../icons";
+import { confirmDialog } from "../dialog";
 
 /** A friend's shared profile, with high-fives for their streak and latest workout. */
 export function FriendProfile({ userId, friendId }: { userId: string; friendId: string }) {
@@ -40,7 +41,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
     setBusy(null);
   }
   async function remove() {
-    if (!confirm(`Remove ${f!.name} from your friends? You'll both stop seeing each other's progress.`)) return;
+    if (!(await confirmDialog({ title: `Remove ${f!.name} from your friends?`, message: "You'll both stop seeing each other's progress.", confirmLabel: "Remove friend", destructive: true }))) return;
     if (await friendsAction(userId, `/${f!.userId}`, "DELETE")) navigate("/friends");
   }
 

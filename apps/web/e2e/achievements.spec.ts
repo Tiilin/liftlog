@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { choose, logSquatWorkout, seenAchievementIds, signedIn } from "./helpers";
+import { autoConfirm, choose, logSquatWorkout, seenAchievementIds, signedIn } from "./helpers";
 
 test("finishing a first workout celebrates once; profile and achievements page show progress", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.clock.install({ time: new Date("2026-12-16T17:00:00") });
   await signedIn(page);
   await page.goto("/profile");
@@ -55,7 +55,7 @@ test("finishing a first workout celebrates once; profile and achievements page s
 });
 
 test("no celebration for achievements earned before the feature was first opened on this device", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"]]); // the helper dismisses the first party

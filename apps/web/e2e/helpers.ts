@@ -160,3 +160,8 @@ export async function choose(scope: Page | Locator, label: string, option: strin
   await sheet.getByRole("menuitemradio", { name: option, exact: true }).or(sheet.getByRole("menuitem", { name: option, exact: true })).click();
   await sheet.waitFor({ state: "detached" });
 }
+
+/** Accepts the app's confirm/alert sheets (dialog.tsx) whenever one is in the way. */
+export async function autoConfirm(page: Page) {
+  await page.addLocatorHandler(page.getByRole("alertdialog"), (d) => d.locator('button[type="submit"]').click());
+}

@@ -13,6 +13,7 @@ import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, P
 import { navigate } from "../router";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { WeeklyChart, type WeeklyMetric } from "./WeeklyChart";
+import { promptDialog } from "../dialog";
 
 const METRICS: { id: WeeklyMetric; label: string }[] = [
   { id: "duration", label: "Duration" },
@@ -40,7 +41,7 @@ export function Profile({ userId, email, name }: { userId: string; email: string
   const achievements = facts && computeAchievements(facts, goal);
 
   async function editName() {
-    const next = prompt("Your name", name ?? "");
+    const next = await promptDialog({ title: "Your name", defaultValue: name ?? "" });
     if (next === null || !next.trim()) return;
     await authClient.updateUser({ name: next.trim() });
   }

@@ -14,6 +14,7 @@ import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
 import { formatElapsed } from "./format";
 import { useWakeLock } from "./useWakeLock";
+import { alertDialog, confirmDialog } from "../dialog";
 
 export function ActiveWorkout({ workout }: { workout: Workout }) {
   useWakeLock();
@@ -32,18 +33,18 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
 
   async function finish() {
     const incomplete = await countIncompleteSets(db, workout.id);
-    if (incomplete > 0 && !confirm(`${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed. Finish anyway?`)) return;
+    if (incomplete > 0 && !(await confirmDialog({ title: "Finish anyway?", message: `${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed.`, confirmLabel: "Finish workout" }))) return;
     await clearTimer(db);
     // Rewards are judged against history, so compute them before this workout joins it.
     const rewards = rewardsOn ? await workoutRewards(db, workout) : null;
     const saved = await finishWorkout(db, workout.id);
     if (saved && rewards) await saveFinishSummary(db, workout.id, rewards, await loggedVolume(db, workout.id));
     requestSync();
-    if (!saved) alert("Nothing was logged, so the workout was discarded.");
+    if (!saved) void alertDialog({ title: "Workout discarded", message: "Nothing was logged, so the workout was discarded." });
   }
 
   async function discard() {
-    if (!confirm("Discard this workout? Everything logged in it will be removed.")) return;
+    if (!(await confirmDialog({ title: "Discard this workout?", message: "Everything logged in it will be removed.", confirmLabel: "Discard workout", destructive: true }))) return;
     await clearTimer(db);
     await discardWorkout(db, workout.id);
     requestSync();

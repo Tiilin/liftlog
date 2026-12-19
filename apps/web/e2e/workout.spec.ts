@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissCelebration, signedIn } from "./helpers";
+import { autoConfirm, dismissCelebration, signedIn } from "./helpers";
 
 const squatSets = (page: Page) => page.getByRole("table", { name: "Barbell Squat sets" });
 
 test("log a workout, then see previous values next time", { tag: "@android" }, async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
 

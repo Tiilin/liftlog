@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
 
 test("history list, workout detail and exercise progress chart", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-03T17:00:00Z") });
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
 

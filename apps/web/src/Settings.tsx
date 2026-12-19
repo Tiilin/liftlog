@@ -20,6 +20,7 @@ import { InstallApp } from "./InstallApp";
 import { capitalized, deviceName, unlockName } from "./device";
 import { choices, FIELD, SheetSelect } from "./sheet";
 import { Button, Card } from "./ui";
+import { confirmDialog } from "./dialog";
 
 type Props = { email: string; userId: string };
 
@@ -344,7 +345,7 @@ function Passkeys() {
   }
 
   async function removePasskey(id: string, name: string) {
-    if (!confirm(`Remove the passkey "${name}"? You can't sign in with it afterwards.`)) return;
+    if (!(await confirmDialog({ title: `Remove the passkey "${name}"?`, message: "You can't sign in with it afterwards.", confirmLabel: "Remove passkey", destructive: true }))) return;
     const res = await authClient.passkey.deletePasskey({ id });
     if (res?.error) setMessage(res.error.message ?? "Could not remove the passkey");
     else {

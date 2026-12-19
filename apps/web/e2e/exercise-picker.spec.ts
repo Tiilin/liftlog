@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { choose, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, choose, logSquatWorkout, signedIn } from "./helpers";
 
 test("picker: filters, multi-select with check badges, details keep the selection, recent exercises", async ({ page }) => {
   await signedIn(page);
@@ -35,7 +35,7 @@ test("picker: filters, multi-select with check badges, details keep the selectio
 });
 
 test("picker shows recently used exercises first", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"]]);

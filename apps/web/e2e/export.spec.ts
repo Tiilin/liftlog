@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
 
 /**
  * Logging a workout unlocks achievements, and on a slow machine the celebration can appear after
@@ -59,7 +59,7 @@ test("export on a phone opens the share sheet with a CSV that re-imports cleanly
 
 test("export downloads the CSV where files can't be shared", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false, configurable: true }));
-  page.on("dialog", (d) => d.accept()); // "1 set is not completed…" when finishing
+  await autoConfirm(page); // "1 set is not completed…" when finishing
   await page.clock.install({ time: new Date("2026-12-15T17:00:00Z") });
   await closeCelebrations(page);
   await signedIn(page);

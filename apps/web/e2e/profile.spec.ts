@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
 
 test("profile shows stats, weekly chart, dashboard and recent workouts", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-16T17:00:00") });
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/profile");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tim");

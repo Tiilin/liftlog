@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { choose, signedIn } from "./helpers";
+import { autoConfirm, choose, signedIn } from "./helpers";
 
 test("rest timer starts on a completed set, adjusts, ends and is configurable", async ({ page }) => {
   await page.clock.install();
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
 
   await page.goto("/settings/workouts");

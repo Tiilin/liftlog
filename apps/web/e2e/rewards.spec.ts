@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
 
 test("beat last time chip, live PR badge and the finish summary", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"], ["90", "5"]]);
@@ -53,7 +53,7 @@ test("beat last time chip, live PR badge and the finish summary", async ({ page 
 });
 
 test("the Rewards setting turns chips and badges off", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/settings/workouts");
   const toggle = page.getByRole("switch", { name: /Rewards/ });
@@ -76,7 +76,7 @@ test("the Rewards setting turns chips and badges off", async ({ page }) => {
 });
 
 test("a heavy workout without PRs still shows what it lifted, and not as an achievement", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
   await logSquatWorkout(page, [["100", "10"], ["100", "10"], ["100", "10"]]);

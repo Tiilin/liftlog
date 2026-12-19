@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { createSyncStore, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, createSyncStore, logSquatWorkout, signedIn } from "./helpers";
 
 test("a workout logged on one device appears on another after sync", async ({ browser }) => {
   const server = createSyncStore();
   const phone = await browser.newPage();
   const laptop = await browser.newPage();
-  phone.on("dialog", (d) => d.accept());
+  await autoConfirm(phone);
 
   await signedIn(phone, server);
   await phone.goto("/");
@@ -30,7 +30,7 @@ test("a workout logged on one device appears on another after sync", async ({ br
 
 test("changes made offline sync when back online", async ({ page, context }) => {
   const server = createSyncStore();
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await signedIn(page, server);
   await page.goto("/");
   await context.setOffline(true);
