@@ -74,7 +74,10 @@ test("turning the plate calculator off hides the plate button and its options", 
 
   // Back on: the button returns.
   await page.goto("/settings/workouts");
-  await page.getByRole("switch", { name: "Plate calculator" }).click();
+  // Wait for the stored "off" to load before toggling (the switch renders on by default first).
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
   await expect(page.getByRole("table", { name: "Barbell Squat sets" }).getByRole("button", { name: "Plates for set 1" })).toBeVisible();
 });
