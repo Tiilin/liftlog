@@ -62,8 +62,8 @@ export function nudge(summary: ProfileSummary, clock: LocalClock): PushPayload |
   if (left <= 0 || left > daysLeft) return null;
   if (streak > 0) {
     return {
-      title: "Keep your streak going 🔥",
-      body: `${workouts(left)} this week keeps your ${streak}-week streak going 💪`,
+      title: "Keep your streak going",
+      body: `${workouts(left)} this week keeps your ${streak}-week streak going`,
       url: "/",
       tag: "nudge",
     };
@@ -71,7 +71,7 @@ export function nudge(summary: ProfileSummary, clock: LocalClock): PushPayload |
   if (left >= daysLeft) {
     return {
       title: "Your weekly goal is in reach",
-      body: `${workouts(left)} this week and you've hit your goal of ${summary.weeklyGoal}. You've got this 💪`,
+      body: `${workouts(left)} this week and you've hit your goal of ${summary.weeklyGoal}. You've got this.`,
       url: "/",
       tag: "nudge",
     };
@@ -99,8 +99,8 @@ export function weeklySummary(summary: ProfileSummary, clock: LocalClock): PushP
   const done = current ? summary.thisWeek : 0;
   if (done === 0) {
     return {
-      title: "Weekend's here 🌿",
-      body: "Rest, move, or squeeze in a session – whatever feels good. You've got this 💪",
+      title: "Weekend's here",
+      body: "Rest, move, or squeeze in a session – whatever feels good. You've got this.",
       url: "/week",
       tag: "summary",
     };
@@ -109,12 +109,12 @@ export function weeklySummary(summary: ProfileSummary, clock: LocalClock): PushP
   const week = summary.week;
   if (week && week.volumeKg >= 1) parts.push(formatVolume(week.volumeKg));
   if (week && week.minutes >= 1) parts.push(formatMinutes(week.minutes));
-  if (week && week.prs > 0) parts.push(`${week.prs} new PR${week.prs === 1 ? "" : "s"} 📈`);
-  if (done >= summary.weeklyGoal) parts.push(summary.streak >= 2 ? `${summary.streak}-week streak 🔥` : "Weekly goal reached ✅");
+  if (week && week.prs > 0) parts.push(`${week.prs} new PR${week.prs === 1 ? "" : "s"}`);
+  if (done >= summary.weeklyGoal) parts.push(summary.streak >= 2 ? `${summary.streak}-week streak` : "Weekly goal reached");
   const unlocked = summary.achievements.recent.filter((a) => a.day >= clock.weekStart);
-  if (unlocked.length) parts.push(`Unlocked ${unlocked[0]!.icon} ${unlocked[0]!.title}${unlocked.length > 1 ? ` +${unlocked.length - 1}` : ""}`);
+  if (unlocked.length) parts.push(`Unlocked ${unlocked[0]!.title}${unlocked.length > 1 ? ` +${unlocked.length - 1}` : ""}`);
   return {
-    title: `Your week: ${done} workout${done === 1 ? "" : "s"} 💪`,
+    title: `Your week: ${done} workout${done === 1 ? "" : "s"}`,
     body: parts.length ? parts.join(" · ") : "Nice work this week. Enjoy the weekend!",
     url: "/week",
     tag: "summary",

@@ -10,6 +10,7 @@ import { navigate } from "../router";
 import { Button, Card } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { buildImportRows, matchExercises, parseHevyCsv, type MatchResult, type ParseResult } from "./hevy";
+import { CircleCheckIcon } from "../icons";
 
 const MAP_KEY = "import.hevy.map";
 
@@ -81,7 +82,7 @@ export function ImportHevy({ userId }: { userId: string }) {
     return (
       <Page>
         <Card className="flex flex-col items-center gap-2 py-8 text-center">
-          <p className="text-4xl" aria-hidden="true">✅</p>
+          <span className="text-good"><CircleCheckIcon /></span>
           <h2 className="text-xl font-bold">
             Imported {done.imported} {done.imported === 1 ? "workout" : "workouts"}
           </h2>

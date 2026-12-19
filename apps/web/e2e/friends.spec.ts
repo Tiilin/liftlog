@@ -64,6 +64,9 @@ test("friends: see a high-five, accept a request, view a friend and high-five th
   await expect(page.getByRole("region", { name: "Streak" })).toContainText("3/3 this week");
   await expect(page.getByRole("region", { name: "Personal records" })).toContainText("140 kg × 3");
   await expect(page.getByRole("region", { name: "Achievements" })).toContainText("Centurion");
+  // The summary still carries an old emoji icon: the badge art comes from the achievement id instead.
+  await expect(page.getByRole("region", { name: "Achievements" }).locator('svg[data-art="medal-silver"]')).toBeVisible();
+  await expect(page.getByRole("region", { name: "Achievements" })).not.toContainText("🥈");
 
   await page.getByRole("button", { name: "High-five Anna's streak" }).click();
   await expect(page.getByRole("button", { name: "High-five Anna's streak – sent" })).toBeDisabled();

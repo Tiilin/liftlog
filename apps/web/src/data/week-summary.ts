@@ -77,16 +77,16 @@ export function summarizeWeek(facts: readonly WorkoutFacts[], achievements: read
   let headline: string;
   let subline: string;
   if (n === 0) {
-    headline = isCurrent ? "A fresh week ahead 🌿" : "A rest week 🌿";
-    subline = isCurrent ? "Whenever you're ready, your next session is waiting. You've got this 💪" : "Rest is part of training too.";
+    headline = isCurrent ? "A fresh week ahead" : "A rest week";
+    subline = isCurrent ? "Whenever you're ready, your next session is waiting. You've got this." : "Rest is part of training too.";
   } else {
-    headline = `${n} workout${n === 1 ? "" : "s"} ${isCurrent ? "this week" : "that week"} 💪`;
+    headline = `${n} workout${n === 1 ? "" : "s"} ${isCurrent ? "this week" : "that week"}`;
     subline = goalMet
       ? streak >= 2
-        ? `Weekly goal reached – ${streak} weeks in a row 🔥`
-        : "Weekly goal reached ✅"
+        ? `Weekly goal reached – ${streak} weeks in a row`
+        : "Weekly goal reached"
       : prs.size
-        ? `${prs.size} new personal record${prs.size === 1 ? "" : "s"} 📈`
+        ? `${prs.size} new personal record${prs.size === 1 ? "" : "s"}`
         : "Every session counts. Nice work!";
   }
 

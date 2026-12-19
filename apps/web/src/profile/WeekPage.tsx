@@ -13,6 +13,7 @@ import { navigate } from "../router";
 import { formatKg } from "../workout/format";
 import { PageHeader } from "./PageHeader";
 import { formatWeekly } from "./WeeklyChart";
+import { BadgeMedal } from "../badge-art";
 
 function weekLabel(start: Date, end: Date) {
   const last = new Date(end);
@@ -82,7 +83,7 @@ export function WeekPage({ userId }: { userId: string }) {
 
               {week.prs.length > 0 && (
                 <section aria-label="Personal records" className="rounded-2xl bg-surface p-4">
-                  <h2 className="mb-2 text-lg font-semibold">New personal records 📈</h2>
+                  <h2 className="mb-2 text-lg font-semibold">New personal records</h2>
                   <ul className="flex flex-col gap-2">
                     {week.prs.map((p) => (
                       <li key={p.exerciseId} className="flex items-baseline justify-between gap-3">
@@ -103,7 +104,7 @@ export function WeekPage({ userId }: { userId: string }) {
                   <ul className="flex flex-col gap-2">
                     {week.badges.map((b) => (
                       <li key={b.id} className="flex items-center gap-3">
-                        <span aria-hidden="true" className="text-2xl">{b.icon}</span>
+                        <BadgeMedal art={b.icon} tier={b.tier} className="h-10 w-10 shrink-0 drop-shadow" />
                         <span>
                           <span className="block font-medium">{b.title}</span>
                           <span className="block text-sm text-muted">{b.description}</span>

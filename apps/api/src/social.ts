@@ -54,7 +54,7 @@ export function createProfileRoutes(db: AnyDb) {
   return app;
 }
 
-const accepted = (name: string) => ({ title: `${name} accepted your friend request 🎉`, body: "You can now follow each other's streaks and send high-fives.", url: "/friends", tag: "friend-accepted" });
+const accepted = (name: string) => ({ title: `${name} accepted your friend request`, body: "You can now follow each other's streaks and send high-fives.", url: "/friends", tag: "friend-accepted" });
 
 /** Pushes are sent in the background; a slow or failing push service never delays or fails the request. */
 const notifyLater = (p: Promise<unknown>) => void p.catch((err: unknown) => console.warn("push failed", err));
@@ -160,7 +160,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
       const [existing] = await db.select().from(friendships).where(pairWith(me, other.id));
       if (!existing) {
         await db.insert(friendships).values({ requesterId: me, addresseeId: other.id });
-        notifyLater(push.notify(other.id, "friends", { title: `${name} wants to be friends on Liftlog`, body: "Tap to see the request 🤝", url: "/friends", tag: "friend-request" }));
+        notifyLater(push.notify(other.id, "friends", { title: `${name} wants to be friends on Liftlog`, body: "Tap to see the request", url: "/friends", tag: "friend-request" }));
       } else if (!existing.acceptedAt && existing.addresseeId === me) {
         await db.update(friendships).set({ acceptedAt: new Date() }).where(eq(friendships.id, existing.id));
         notifyLater(push.notify(other.id, "friends", accepted(name)));

@@ -5,6 +5,8 @@ import { Avatar } from "../Avatar";
 import { Button } from "../ui";
 import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
+import { BadgeArt } from "../badge-art";
+import { HandFistIcon, HandshakeIcon } from "../icons";
 
 /** Friends tab: high-fives you got, requests, your friends' streaks, and adding someone. */
 export function FriendsPage({ userId }: { userId: string }) {
@@ -25,7 +27,7 @@ export function FriendsPage({ userId }: { userId: string }) {
         <section aria-label="High-fives" className="flex flex-col gap-2">
           {fives.map((h) => (
             <p key={h.id} className="flex items-center gap-3 rounded-2xl bg-accent/15 p-4">
-              <span className="text-2xl" aria-hidden="true">👊</span>
+              <span className="text-accent"><HandFistIcon /></span>
               <span>
                 <strong>{h.fromName}</strong> high-fived your {h.kind === "streak" ? "streak" : "workout"}
               </span>
@@ -59,9 +61,9 @@ export function FriendsPage({ userId }: { userId: string }) {
         <section aria-label="Your friends" className="flex flex-col gap-2">
           {data.friends.length === 0 ? (
             <div className="rounded-2xl bg-surface p-6 text-center">
-              <p className="text-3xl" aria-hidden="true">🤝</p>
+              <span className="mx-auto block w-fit text-muted"><HandshakeIcon /></span>
               <p className="mt-2 font-semibold">Train together</p>
-              <p className="mt-1 text-sm text-muted">Add friends to see each other's streaks and personal records, and send a 👊 when someone's on a roll.</p>
+              <p className="mt-1 text-sm text-muted">Add friends to see each other's streaks and personal records, and send a high-five when someone's on a roll.</p>
             </div>
           ) : (
             data.friends.map((f) => <FriendRow key={f.userId} f={f} week={week} />)
@@ -102,8 +104,9 @@ function FriendRow({ f, week }: { f: Friend; week: string }) {
       </span>
       {s && now && (
         <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="text-lg font-bold tabular-nums" aria-label={`${now.streak} week streak`}>
-            {now.streak > 0 ? "🔥" : ""} {now.streak}
+          <span className="flex items-center gap-1 text-lg font-bold tabular-nums" aria-label={`${now.streak} week streak`}>
+            {now.streak > 0 && <BadgeArt art="flame" className="h-5 w-5" />}
+            {now.streak}
           </span>
           <GoalDots done={now.thisWeek} goal={s.weeklyGoal} />
         </span>

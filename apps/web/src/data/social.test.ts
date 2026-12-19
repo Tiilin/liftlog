@@ -51,6 +51,7 @@ describe("sharing", () => {
     expect(s).toMatchObject({ weekStart: "2026-12-14", weeklyGoal: 2, thisWeek: 2, streak: 1, totalWorkouts: 2 });
     expect(s.lastWorkout).toMatchObject({ day: "2026-12-14", label: "Quadriceps" });
     expect(s.achievements.recent[0]).toMatchObject({ day: "2026-12-14" });
+    expect(s.achievements.recent[0]).not.toHaveProperty("icon"); // friends look the art up by id
     expect(s.achievements.unlocked).toBeGreaterThan(0);
     expect(s.records).toEqual([{ exerciseId: SQUAT, name: "Barbell Squat", weightKg: 110, reps: 4, day: "2026-12-14" }]);
     expect(JSON.stringify(s)).not.toMatch(/T\d\d:\d\d/); // no clock times leak

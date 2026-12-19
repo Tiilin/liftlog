@@ -34,6 +34,9 @@ test("finishing a first workout celebrates once; profile and achievements page s
   await expect(page.getByRole("heading", { name: "Achievements" })).toBeVisible();
   await expect(page.getByRole("listitem", { name: "First rep, unlocked" })).toContainText("Unlocked");
   await expect(page.getByRole("listitem", { name: "Getting started, locked" })).toContainText("1 / 10");
+  // Badges are illustrated SVG medallions (no emoji); locked ones are marked by more than colour.
+  await expect(page.getByRole("listitem", { name: "First rep, unlocked" }).locator('svg[data-art="party"]:not([data-locked])')).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Getting started, locked" }).locator('svg[data-art="kettlebell"][data-locked]')).toBeVisible();
 
   // Seen once means seen: no repeat after a reload.
   await page.reload();

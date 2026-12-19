@@ -28,7 +28,11 @@ export const profileSummarySchema = z.object({
   achievements: z.object({
     unlocked: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
-    recent: z.array(z.object({ id: z.string(), icon: z.string().max(8), title: z.string().max(40), day })).max(8),
+    /**
+     * `icon` is legacy: older apps sent an emoji. Current apps leave it out and every app shows the
+     * art for the achievement `id` (unknown ids get a fallback badge).
+     */
+    recent: z.array(z.object({ id: z.string(), icon: z.string().max(8).optional(), title: z.string().max(40), day })).max(8),
   }),
   /** Heaviest set on the user's most-trained lifts; only present when they share personal records. */
   records: z

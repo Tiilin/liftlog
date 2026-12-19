@@ -59,7 +59,7 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 ### Achievements and friends
 
-Badges for milestones such as workout counts, streaks and total weight lifted. Each workout also shows what it lifted on its own, from a grand piano to a fire engine. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
+Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
 
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">
@@ -141,6 +141,7 @@ They are written to `docs/screenshots/`.
 ## Credits
 
 - Exercises and photos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense)
+- Interface icons partly from [Lucide](https://lucide.dev) (ISC)
 - Yoga poses: [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (MIT), with its CC0 illustrations
 - <a href="https://www.flaticon.com/free-icons/yoga" title="yoga icons">Yoga icons created by dDara - Flaticon</a>
 - <a href="https://www.flaticon.com/free-icons/easy" title="easy icons">Easy icons created by monkik - Flaticon</a>

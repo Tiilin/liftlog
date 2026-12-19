@@ -71,7 +71,7 @@ describe("notifications", () => {
   it("friend requests and accepts push to the other person, if they want friend pushes", async () => {
     await ctx.app.request("/api/friends/requests", req(anna, "POST", { email: "tim@example.com" }));
     await settle();
-    expect(sent.map((s) => s.payload)).toEqual([{ title: "anna wants to be friends on Liftlog", body: "Tap to see the request 🤝", url: "/friends", tag: "friend-request" }]);
+    expect(sent.map((s) => s.payload)).toEqual([{ title: "anna wants to be friends on Liftlog", body: "Tap to see the request", url: "/friends", tag: "friend-request" }]);
 
     // Anna hasn't enabled notifications, so Tim accepting sends nothing to her.
     sent.length = 0;
@@ -88,7 +88,7 @@ describe("notifications", () => {
     const [again] = friendsResponseSchema.parse(await (await ctx.app.request("/api/friends", { headers: { cookie: tim } })).json()).incoming;
     await ctx.app.request(`/api/friends/requests/${again!.id}/accept`, req(tim, "POST"));
     await settle();
-    expect(sent.find((s) => s.endpoint.endsWith("/anna"))?.payload.title).toBe("tim accepted your friend request 🎉");
+    expect(sent.find((s) => s.endpoint.endsWith("/anna"))?.payload.title).toBe("tim accepted your friend request");
   });
 
   it("friends never see the week totals meant for the owner's own summary", async () => {
@@ -106,7 +106,7 @@ describe("notifications", () => {
   it("nudges on Wednesday evening when the streak is at risk, once a day", async () => {
     sent.length = 0;
     expect(await (await runJob()).json()).toMatchObject({ nudges: 1, summaries: 0 });
-    expect(sent.map((s) => s.payload.body)).toEqual(["2 more workouts this week keeps your 6-week streak going 💪"]);
+    expect(sent.map((s) => s.payload.body)).toEqual(["2 more workouts this week keeps your 6-week streak going"]);
     now = new Date("2026-12-16T18:05:00Z"); // 19:05, next hourly run
     expect(await (await runJob()).json()).toMatchObject({ nudges: 0 });
     expect(sent).toHaveLength(1);
@@ -124,7 +124,7 @@ describe("notifications", () => {
     sent.length = 0;
     now = new Date("2026-12-18T16:10:00Z"); // Friday 17:10
     expect(await (await runJob()).json()).toMatchObject({ summaries: 1 });
-    expect(sent[0]!.payload).toMatchObject({ title: "Your week: 3 workouts 💪", url: "/week" });
+    expect(sent[0]!.payload).toMatchObject({ title: "Your week: 3 workouts", url: "/week" });
     expect(await (await runJob()).json()).toMatchObject({ summaries: 0 });
 
     await ctx.app.request("/api/notifications/settings", req(tim, "PUT", { summary: false }));

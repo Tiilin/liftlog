@@ -122,7 +122,7 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     achievements: {
       unlocked: unlocked.length,
       total: achievements.length,
-      recent: unlocked.slice(0, 8).map((a) => ({ id: a.id, icon: a.icon, title: a.title, day: localDayKey(new Date(a.unlockedAt!)) })),
+      recent: unlocked.slice(0, 8).map((a) => ({ id: a.id, title: a.title, day: localDayKey(new Date(a.unlockedAt!)) })),
     },
   };
 

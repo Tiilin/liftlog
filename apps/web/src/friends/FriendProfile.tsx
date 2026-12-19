@@ -7,6 +7,9 @@ import { Avatar } from "../Avatar";
 import { GoalDots } from "./FriendsPage";
 import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
+import { BadgeArt, BadgeMedal } from "../badge-art";
+import { achievementLook } from "../data/achievements";
+import { MoonIcon, HandFistIcon } from "../icons";
 
 /** A friend's shared profile, with high-fives for their streak and latest workout. */
 export function FriendProfile({ userId, friendId }: { userId: string; friendId: string }) {
@@ -57,7 +60,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
       ) : (
         <>
           <section aria-label="Streak" className="flex items-center gap-4 rounded-2xl bg-surface p-4">
-            <span className="text-4xl" aria-hidden="true">{now.streak > 0 ? "🔥" : "💤"}</span>
+            {now.streak > 0 ? <BadgeArt art="flame" className="h-12 w-12 shrink-0" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center text-muted"><MoonIcon size={32} strokeWidth={1.75} /></span>}
             <div className="min-w-0 flex-1">
               <p className="text-2xl font-bold tabular-nums">
                 {now.streak} {now.streak === 1 ? "week" : "weeks"}
@@ -130,9 +133,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
               <div className="grid grid-cols-4 gap-2 rounded-2xl bg-surface p-4">
                 {s.achievements.recent.map((a) => (
                   <span key={a.id} className="flex flex-col items-center gap-1.5">
-                    <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-2xl ring-2 ring-amber-200/60">
-                      {a.icon}
-                    </span>
+                    <BadgeMedal art={achievementLook(a.id).icon} tier={achievementLook(a.id).tier} className="h-12 w-12 drop-shadow-md" />
                     <span className="line-clamp-2 text-center text-xs leading-tight">{a.title}</span>
                   </span>
                 ))}
@@ -157,7 +158,7 @@ function HighFiveButton({ sent, busy, onClick, label }: { sent: boolean; busy: b
       aria-label={sent ? `${label} – sent` : label}
       className={`flex shrink-0 flex-col items-center rounded-2xl px-3 py-2 text-xs font-semibold ${sent ? "bg-surface-2 text-muted" : "bg-accent text-white active:bg-accent-strong"}`}
     >
-      <span className={`text-2xl ${sent ? "" : "transition active:scale-125"}`} aria-hidden="true">👊</span>
+      <span className={sent ? "" : "transition active:scale-125"}><HandFistIcon /></span>
       {sent ? "Sent" : "High-five"}
     </button>
   );
