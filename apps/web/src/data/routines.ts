@@ -1,5 +1,10 @@
 import {
+  buildRoutineRows,
   normalizeSupersets,
+  existingRoutine,
+  newSetRow,
+  newWorkoutExerciseRow,
+  newWorkoutRow,
   suggestLightTargets,
   suggestVariant,
   type Alternation,
@@ -9,7 +14,6 @@ import {
   type Variant,
   type WeekParity,
   type Workout,
-  type WorkoutExercise,
   type WorkoutSet,
 } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
@@ -117,81 +121,25 @@ export function toDraft(full: RoutineFull): RoutineDraft {
   };
 }
 
-/** Create or replace a routine from an editor draft. Removed rows are soft-deleted. */
+/** Create or replace a routine from an editor draft (rows built by `buildRoutineRows`). Removed rows are soft-deleted. */
 export async function saveRoutine(db: LiftlogDB, userId: string, draft: RoutineDraft, clock: Clock = () => new Date()): Promise<string> {
   const now = clock().toISOString();
   const routineId = draft.id ?? uuid();
-  const groups = normalizeSupersets(draft.exercises.map((e) => e.supersetGroup));
-  const text = (v: string | null | undefined) => v?.trim() || null;
   await db.transaction("rw", db.routines, db.routineExercises, db.routineExerciseTargets, async () => {
-    const existing = await db.routines.get(routineId);
-    await db.routines.put({
-      id: routineId,
-      userId,
-      name: draft.name.trim() || "Routine",
-      notes: text(draft.notes),
-      variantsEnabled: draft.variantsEnabled,
-      alternation: draft.alternation,
-      heavyWeekParity: draft.heavyWeekParity,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-      deletedAt: null,
-    });
+    const stored = await db.routineExercises.where("routineId").equals(routineId).toArray();
+    const storedTargets = await db.routineExerciseTargets.where("routineExerciseId").anyOf(stored.map((re) => re.id)).toArray();
+    const rows = buildRoutineRows(routineId, draft, { userId, now, newId: uuid }, existingRoutine(await db.routines.get(routineId), stored, storedTargets));
 
-    const keep = new Set<string>();
-    for (const [position, e] of draft.exercises.entries()) {
-      const reId = e.id ?? uuid();
-      keep.add(reId);
-      const prev = await db.routineExercises.get(reId);
-      // Scope only applies while the routine has heavy and light days.
-      const scope = draft.variantsEnabled ? (e.variant ?? null) : null;
-      // A light-only exercise that becomes "both" (variants turned off) keeps its light targets.
-      const heavyDraft = !draft.variantsEnabled && e.variant === "light" ? e.light : e.heavy;
-      await db.routineExercises.put({
-        id: reId,
-        userId,
-        routineId,
-        exerciseId: e.exerciseId,
-        position,
-        restSeconds: e.restSeconds !== undefined ? e.restSeconds : (prev?.restSeconds ?? null),
-        notes: text(e.notes),
-        supersetGroup: groups[position] ?? null,
-        variant: scope,
-        createdAt: prev?.createdAt ?? now,
-        updatedAt: now,
-        deletedAt: null,
-      });
-      const current = await db.routineExerciseTargets.where("routineExerciseId").equals(reId).filter(alive).toArray();
-      for (const variant of ["heavy", "light"] as const) {
-        const existingTarget = current.find((t) => t.variant === variant);
-        const wanted = variant === "heavy" || draft.variantsEnabled;
-        if (!wanted) {
-          if (existingTarget) await db.routineExerciseTargets.update(existingTarget.id, { deletedAt: now, updatedAt: now });
-          continue;
-        }
-        const d = variant === "heavy" ? heavyDraft : e.light;
-        await db.routineExerciseTargets.put({
-          id: existingTarget?.id ?? uuid(),
-          userId,
-          routineExerciseId: reId,
-          variant,
-          targetSets: d.sets,
-          targetReps: d.reps,
-          targetWeightKg: d.weightKg,
-          targetDurationSeconds: d.durationSeconds ?? null,
-          targetDistanceM: d.distanceM ?? null,
-          createdAt: existingTarget?.createdAt ?? now,
-          updatedAt: now,
-          deletedAt: null,
-        });
-      }
-    }
+    await db.routines.put(rows.routine);
+    await db.routineExercises.bulkPut(rows.routineExercises);
+    await db.routineExerciseTargets.bulkPut(rows.targets);
+    const removed = { deletedAt: now, updatedAt: now };
+    for (const id of rows.obsoleteTargetIds) await db.routineExerciseTargets.update(id, removed);
 
-    const all = await db.routineExercises.where("routineId").equals(routineId).filter(alive).toArray();
-    for (const re of all.filter((r) => !keep.has(r.id))) {
-      await db.routineExercises.update(re.id, { deletedAt: now, updatedAt: now });
-      const ts = await db.routineExerciseTargets.where("routineExerciseId").equals(re.id).filter(alive).toArray();
-      for (const t of ts) await db.routineExerciseTargets.update(t.id, { deletedAt: now, updatedAt: now });
+    const keep = new Set(rows.routineExercises.map((re) => re.id));
+    for (const re of stored.filter((r) => alive(r) && !keep.has(r.id))) {
+      await db.routineExercises.update(re.id, removed);
+      for (const t of storedTargets.filter((t) => alive(t) && t.routineExerciseId === re.id)) await db.routineExerciseTargets.update(t.id, removed);
     }
   });
   return routineId;
@@ -287,56 +235,18 @@ export async function startRoutineWorkout(
   const full = await getRoutineFull(db, routineId);
   if (!full) throw new Error("Routine not found");
   const now = clock().toISOString();
-  const workout: Workout = {
-    id: uuid(),
-    userId,
-    routineId,
-    variant: full.routine.variantsEnabled ? variant : null,
-    startedAt: now,
-    finishedAt: null,
-    notes: null,
-    createdAt: now,
-    updatedAt: now,
-    deletedAt: null,
-  };
+  const ctx = { userId, now, newId: uuid };
+  const workout = newWorkoutRow(ctx, { routineId, variant: full.routine.variantsEnabled ? variant : null, startedAt: now });
   await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.routineExercises, db.routineExerciseTargets], async () => {
     await db.workouts.add(workout);
     for (const [position, { re, targets }] of exercisesForVariant(full, workout.variant ?? "heavy").entries()) {
-      const we: WorkoutExercise = {
-        id: uuid(),
-        userId,
-        workoutId: workout.id,
-        exerciseId: re.exerciseId,
-        position,
-        // Carry the routine's exercise note and superset into the session.
-        notes: re.notes ?? null,
-        supersetGroup: re.supersetGroup ?? null,
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-      };
+      // Carry the routine's exercise note and superset into the session.
+      const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId: re.exerciseId, position, notes: re.notes, supersetGroup: re.supersetGroup });
       await db.workoutExercises.add(we);
       const target = targets[workout.variant ?? "heavy"];
       const prev = await previousForWorkout(db, workout, re.exerciseId);
       const count = target?.targetSets ?? (prev.length || 1);
-      await db.workoutSets.bulkAdd(
-        Array.from({ length: count }, (_, i) => ({
-          id: uuid(),
-          userId,
-          workoutExerciseId: we.id,
-          position: i,
-          setType: prev[i]?.setType ?? "normal",
-          weightKg: null,
-          reps: null,
-          durationSeconds: null,
-          distanceM: null,
-          rpe: null,
-          completedAt: null,
-          createdAt: now,
-          updatedAt: now,
-          deletedAt: null,
-        })),
-      );
+      await db.workoutSets.bulkAdd(Array.from({ length: count }, (_, i) => newSetRow(ctx, we.id, i, { setType: prev[i]?.setType })));
     }
   });
   return workout;
