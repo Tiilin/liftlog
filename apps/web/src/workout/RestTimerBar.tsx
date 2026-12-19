@@ -57,7 +57,7 @@ export function RestTimerBar() {
       role="timer"
       aria-label="Rest timer"
       className="fixed inset-x-0 z-20 px-3"
-      style={{ bottom: "calc(env(safe-area-inset-bottom) + 4rem)" }}
+      style={{ bottom: "calc(env(safe-area-inset-bottom) + 4rem - var(--screen-gap, 0px))" }}
     >
       <div className={`mx-auto max-w-md overflow-hidden rounded-2xl shadow-lg shadow-black/40 ${done ? "bg-emerald-600 text-white" : "bg-surface-2"}`}>
         <div className="h-1 bg-accent transition-[width] duration-200" style={{ width: `${progress * 100}%` }} />

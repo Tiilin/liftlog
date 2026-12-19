@@ -128,7 +128,7 @@ export function ExercisePicker({
       </ul>
 
       {selected.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 px-4 pt-6" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}>
+        <div className="pointer-events-none fixed inset-x-0 bottom-screen px-4 pt-6" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}>
           <button onClick={() => onAdd(selected)} className="pointer-events-auto w-full rounded-xl bg-accent py-3.5 text-lg font-semibold text-white shadow-lg shadow-black/40 active:brightness-90">
             Add {selected.length} {selected.length === 1 ? "exercise" : "exercises"}
           </button>
