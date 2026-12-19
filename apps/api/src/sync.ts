@@ -14,6 +14,7 @@ import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AnyDb } from "./auth";
+import { toDbRow } from "./rows";
 
 /**
  * Sync API (SPEC: sync design).
@@ -33,26 +34,10 @@ const TABLES = {
   bodyWeights: schema.bodyWeights,
 } satisfies Record<SyncTable, PgTable>;
 
-/** Timestamp columns per table, read from the Drizzle schema: their ISO strings become Dates on push. */
-const DATE_FIELDS = Object.fromEntries(
-  SYNC_TABLES.map((name): [SyncTable, ReadonlySet<string>] => [
-    name,
-    new Set(
-      Object.entries(getTableColumns(TABLES[name]))
-        .filter(([, col]) => col.dataType === "date")
-        .map(([key]) => key),
-    ),
-  ]),
-) as Record<SyncTable, ReadonlySet<string>>;
 /** Re-send the last few seconds on each pull so concurrent writes are never missed. */
 const CURSOR_OVERLAP_MS = 10_000;
 
-const toDb = (row: Record<string, unknown>, userId: string, dates: ReadonlySet<string>) => {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) out[k] = dates.has(k) && typeof v === "string" ? new Date(v) : v;
-  out.userId = userId;
-  return out;
-};
+const toDb = (table: PgTable, row: Record<string, unknown>, userId: string) => ({ ...toDbRow(table, row), userId });
 
 const fromDb = (row: Record<string, unknown>) => {
   const out: Record<string, unknown> = {};
@@ -84,7 +69,7 @@ export function createSyncRoutes(db: AnyDb) {
           if (key === "id" || key === "userId" || key === "createdAt") continue;
           set[key] = key === "syncedAt" ? sql`clock_timestamp()` : sql.raw(`excluded."${col.name}"`);
         }
-        const values = rows.map((r) => ({ ...toDb(r as Record<string, unknown>, userId, DATE_FIELDS[name]), syncedAt: sql`clock_timestamp()` }));
+        const values = rows.map((r) => ({ ...toDb(table, r as Record<string, unknown>, userId), syncedAt: sql`clock_timestamp()` }));
         const written = await tx
           .insert(table)
           .values(values as never)

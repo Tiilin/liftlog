@@ -1,4 +1,4 @@
-import { isWorkingSet, setVolume, toggleSupersetLink, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, setVolume, toggleSupersetLink, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 
 /**
@@ -23,18 +23,7 @@ export async function startWorkout(db: LiftlogDB, userId: string, clock: Clock =
   const existing = await getActiveWorkout(db, userId);
   if (existing) return existing;
   const now = iso(clock);
-  const workout: Workout = {
-    id: uuid(),
-    userId,
-    routineId: null,
-    variant: null,
-    startedAt: now,
-    finishedAt: null,
-    notes: null,
-    createdAt: now,
-    updatedAt: now,
-    deletedAt: null,
-  };
+  const workout = newWorkoutRow({ userId, now, newId: uuid }, { startedAt: now });
   await db.workouts.add(workout);
   return workout;
 }
@@ -50,22 +39,7 @@ export async function listSets(db: LiftlogDB, workoutExerciseId: string): Promis
 }
 
 function newSet(userId: string, workoutExerciseId: string, position: number, now: string, from?: Partial<WorkoutSet>): WorkoutSet {
-  return {
-    id: uuid(),
-    userId,
-    workoutExerciseId,
-    position,
-    setType: from?.setType ?? "normal",
-    weightKg: null,
-    reps: null,
-    durationSeconds: null,
-    distanceM: null,
-    rpe: null,
-    completedAt: null,
-    createdAt: now,
-    updatedAt: now,
-    deletedAt: null,
-  };
+  return newSetRow({ userId, now, newId: uuid }, workoutExerciseId, position, { setType: from?.setType });
 }
 
 /**
@@ -83,18 +57,7 @@ export async function addExercises(
     const current = await listWorkoutExercises(db, workout.id);
     let position = current.length ? Math.max(...current.map((c) => c.position)) + 1 : 0;
     for (const exerciseId of exerciseIds) {
-      const we: WorkoutExercise = {
-        id: uuid(),
-        userId: workout.userId,
-        workoutId: workout.id,
-        exerciseId,
-        position: position++,
-        notes: null,
-        supersetGroup: null,
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-      };
+      const we = newWorkoutExerciseRow({ userId: workout.userId, now, newId: uuid }, { workoutId: workout.id, exerciseId, position: position++ });
       await db.workoutExercises.add(we);
       const previous = await getPreviousSets(db, workout.userId, exerciseId, workout.id);
       const template = previous.length ? previous : [undefined];

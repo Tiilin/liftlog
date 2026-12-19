@@ -14,3 +14,4 @@ export * from "./avatar";
 export * from "./body-weight";
 export * from "./sets";
 export * from "./format";
+export * from "./rows";

@@ -2,19 +2,20 @@ import { schema } from "@liftlog/db";
 import {
   ALTERNATIONS,
   VARIANTS,
+  buildRoutineRows,
+  buildWorkoutRows,
   effectiveTracking,
   formatSet,
   workoutVolume,
   metricsFor,
-  suggestLightTargets,
   WEEK_PARITIES,
-  normalizeSupersets,
   type TrackingType,
   type WorkoutSet,
 } from "@liftlog/shared";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AnyDb } from "../auth";
+import { toDbRow } from "../rows";
 
 /**
  * Data access for the MCP tools. Everything is scoped to one user. Reads use
@@ -26,6 +27,9 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const round = (n: number | null, step = 0.1) => (n == null ? null : Math.round(n / step) * step);
 
 type SetRow = typeof workoutSets.$inferSelect;
+
+/** A shared row (ISO timestamps) as Drizzle values, stamped so the phone pulls it on its next sync. */
+const synced = (table: Parameters<typeof toDbRow>[0], row: object, now: Date) => ({ ...toDbRow(table, row), syncedAt: now }) as never;
 
 /**
  * The user's own "Log as" choices (exercise_prefs), like `trackingOverrides()` in the app:
@@ -437,13 +441,11 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
   const now = new Date();
   const id = routineId ?? crypto.randomUUID();
   await db.transaction(async (tx) => {
+    let createdAt: string | undefined;
     if (routineId) {
       const [existing] = await tx.select().from(routines).where(and(eq(routines.id, routineId), eq(routines.userId, userId), isNull(routines.deletedAt)));
       if (!existing) throw new Error("Routine not found");
-      await tx
-        .update(routines)
-        .set({ name: input.name, notes: input.notes?.trim() || null, variantsEnabled: input.variantsEnabled, alternation: input.alternation, heavyWeekParity: input.heavyWeekParity, updatedAt: now, syncedAt: now })
-        .where(eq(routines.id, routineId));
+      createdAt = existing.createdAt.toISOString();
       // Replace the exercise list: soft-delete the old rows so devices drop them.
       const old = await tx.select({ id: routineExercises.id }).from(routineExercises).where(and(eq(routineExercises.routineId, routineId), isNull(routineExercises.deletedAt)));
       if (old.length) {
@@ -453,67 +455,22 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
           .set({ deletedAt: now, updatedAt: now, syncedAt: now })
           .where(and(inArray(routineExerciseTargets.routineExerciseId, old.map((o) => o.id)), isNull(routineExerciseTargets.deletedAt)));
       }
+    }
+    // Same rules as the app's editor (packages/shared buildRoutineRows): supersets, scope, light targets.
+    const rows = buildRoutineRows(
+      id,
+      { ...input, exercises: input.exercises.map(({ onlyOn, ...e }) => ({ ...e, variant: onlyOn ?? null })) },
+      { userId, now: now.toISOString(), newId: () => crypto.randomUUID() },
+      createdAt ? { routine: { createdAt } } : {},
+    );
+    if (routineId) {
+      const { name, notes, variantsEnabled, alternation, heavyWeekParity, updatedAt } = rows.routine;
+      await tx.update(routines).set(synced(routines, { name, notes, variantsEnabled, alternation, heavyWeekParity, updatedAt }, now)).where(eq(routines.id, routineId));
     } else {
-      await tx.insert(routines).values({
-        id,
-        userId,
-        name: input.name,
-        notes: input.notes?.trim() || null,
-        variantsEnabled: input.variantsEnabled,
-        alternation: input.alternation,
-        heavyWeekParity: input.heavyWeekParity,
-        createdAt: now,
-        updatedAt: now,
-        syncedAt: now,
-      });
+      await tx.insert(routines).values(synced(routines, rows.routine, now));
     }
-    const groups = normalizeSupersets(input.exercises.map((e) => e.supersetGroup));
-    for (const [position, e] of input.exercises.entries()) {
-      const reId = crypto.randomUUID();
-      await tx.insert(routineExercises).values({
-        id: reId,
-        userId,
-        routineId: id,
-        exerciseId: e.exerciseId,
-        position,
-        restSeconds: e.restSeconds ?? null,
-        notes: e.notes?.trim() || null,
-        supersetGroup: groups[position] ?? null,
-        variant: input.variantsEnabled ? (e.onlyOn ?? null) : null,
-        createdAt: now,
-        updatedAt: now,
-        syncedAt: now,
-      });
-      const norm = (x: z.infer<typeof targetInput>) => ({
-        sets: x.sets,
-        reps: x.reps ?? null,
-        weightKg: x.weightKg ?? null,
-        durationSeconds: x.durationSeconds ?? null,
-        distanceM: x.distanceM ?? null,
-      });
-      const heavy = norm(e.heavy);
-      const rows: { variant: "heavy" | "light"; t: typeof heavy }[] = [{ variant: "heavy", t: heavy }];
-      if (input.variantsEnabled) {
-        const light = e.light ? norm(e.light) : suggestLightTargets(heavy);
-        rows.push({ variant: "light" as const, t: light as typeof heavy });
-      }
-      for (const { variant, t } of rows) {
-        await tx.insert(routineExerciseTargets).values({
-          id: crypto.randomUUID(),
-          userId,
-          routineExerciseId: reId,
-          variant,
-          targetSets: t.sets,
-          targetReps: t.reps,
-          targetWeightKg: t.weightKg,
-          targetDurationSeconds: t.durationSeconds,
-          targetDistanceM: t.distanceM,
-          createdAt: now,
-          updatedAt: now,
-          syncedAt: now,
-        });
-      }
-    }
+    if (rows.routineExercises.length) await tx.insert(routineExercises).values(rows.routineExercises.map((r) => synced(routineExercises, r, now)));
+    if (rows.targets.length) await tx.insert(routineExerciseTargets).values(rows.targets.map((t) => synced(routineExerciseTargets, t, now)));
   });
   return (await listRoutines(db, userId)).find((r) => r.routineId === id)!;
 }
@@ -571,59 +528,27 @@ export async function logWorkout(db: AnyDb, userId: string, input: z.infer<typeo
     .where(and(eq(workouts.userId, userId), isNull(workouts.deletedAt), gte(workouts.startedAt, minute), lte(workouts.startedAt, new Date(minute.getTime() + 59_999))));
   if (clash) throw new Error(`A workout already starts at that time (workoutId ${clash.id}). Use get_workout to look at it.`);
 
-  const workoutId = crypto.randomUUID();
-  const groups = normalizeSupersets(input.exercises.map((e) => e.supersetGroup ?? null));
-  let setCount = 0;
-  let volumeKg = 0;
-  await db.transaction(async (tx) => {
-    await tx.insert(workouts).values({
-      id: workoutId,
-      userId,
-      routineId: null,
-      variant: null,
-      startedAt: started,
-      finishedAt: finished,
-      notes: input.notes?.trim() || null,
-      createdAt: now,
-      updatedAt: now,
-      syncedAt: now,
-    });
-    for (const [position, e] of input.exercises.entries()) {
-      const weId = crypto.randomUUID();
-      await tx.insert(workoutExercises).values({
-        id: weId,
-        userId,
-        workoutId,
+  const rows = buildWorkoutRows(
+    {
+      startedAt: started.toISOString(),
+      finishedAt: finished.toISOString(),
+      notes: input.notes,
+      exercises: input.exercises.map((e) => ({
         exerciseId: e.exerciseId,
-        position,
-        notes: e.notes?.trim() || null,
-        supersetGroup: groups[position] ?? null,
-        createdAt: now,
-        updatedAt: now,
-        syncedAt: now,
-      });
-      const rows = e.sets.map((st, i) => {
-        setCount++;
-        return {
-          id: crypto.randomUUID(),
-          userId,
-          workoutExerciseId: weId,
-          position: i,
-          setType: st.type,
-          weightKg: st.weightKg ?? null,
-          reps: st.reps ?? null,
-          durationSeconds: st.durationSeconds ?? null,
-          distanceM: st.distanceM ?? null,
-          rpe: st.rpe ?? null,
-          completedAt: finished,
-          createdAt: now,
-          updatedAt: now,
-          syncedAt: now,
-        };
-      });
-      volumeKg += workoutVolume(rows);
-      await tx.insert(workoutSets).values(rows);
-    }
+        notes: e.notes,
+        supersetGroup: e.supersetGroup,
+        sets: e.sets.map(({ type, ...v }) => ({ ...v, setType: type, completedAt: finished.toISOString() })),
+      })),
+    },
+    { userId, now: now.toISOString(), newId: () => crypto.randomUUID() },
+  );
+  await db.transaction(async (tx) => {
+    await tx.insert(workouts).values(synced(workouts, rows.workout, now));
+    await tx.insert(workoutExercises).values(rows.workoutExercises.map((r) => synced(workoutExercises, r, now)));
+    await tx.insert(workoutSets).values(rows.workoutSets.map((r) => synced(workoutSets, r, now)));
   });
+  const workoutId = rows.workout.id;
+  const setCount = rows.workoutSets.length;
+  const volumeKg = workoutVolume(rows.workoutSets);
   return { workoutId, startedAt: started.toISOString(), finishedAt: finished.toISOString(), exercises: input.exercises.length, sets: setCount, volumeKg: Math.round(volumeKg) };
 }
