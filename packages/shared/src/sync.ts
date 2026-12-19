@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { routineExerciseSchema, routineExerciseTargetSchema, routineSchema } from "./routine";
 import { bodyWeightSchema } from "./body-weight";
-import { exercisePrefSchema } from "./exercise";
+import { exercisePrefSchema, exerciseSchema } from "./exercise";
+import { routineShareSchema } from "./routine-share";
 import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workout";
 
 /**
@@ -60,6 +61,17 @@ export const syncPullResponseSchema = z.object({
   cursor: z.iso.datetime(),
   /** True when a table hit the page limit; pull again with the new cursor. */
   more: z.boolean(),
+  /**
+   * Routine shares the user owns or receives, changed since the cursor (issue #81). Rows of
+   * routines shared with the user arrive in `changes` with the owner's `userId`; when a share
+   * the user receives has ended, the app drops that routine's rows. Missing from older APIs.
+   */
+  shares: z.array(routineShareSchema).optional(),
+  /**
+   * Other users' custom exercises the user needs: used in a routine shared with them, or in
+   * their own workouts. Missing from older APIs.
+   */
+  sharedExercises: z.array(exerciseSchema).optional(),
 });
 export type SyncPullResponse = z.infer<typeof syncPullResponseSchema>;
 

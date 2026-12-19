@@ -393,6 +393,40 @@ export const highFives = pgTable(
   (t) => [uniqueIndex("high_fives_once_idx").on(t.fromUserId, t.toUserId, t.kind, t.ref), index("high_fives_to_idx").on(t.toUserId)],
 );
 
+/**
+ * A routine shared with a friend (issue #81). The friend subscribes to the owner's routine: once
+ * accepted, its rows sync to the friend's devices read-only and follow the owner's edits. Server-only
+ * (reached through /api/routine-shares and listed in sync pulls), so ids are generated here.
+ * One row per routine and friend; sharing again after it ended reopens the same row as a new invite.
+ */
+export const routineShares = pgTable(
+  "routine_shares",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    routineId: uuid("routine_id")
+      .notNull()
+      .references(() => routines.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    friendId: text("friend_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Null while the invite is pending. */
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    /** Declined, revoked by the owner, unsubscribed by the friend, or the friendship ended. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Server clock of the last change; sync pulls send shares changed after their cursor. */
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("routine_shares_routine_friend_idx").on(t.routineId, t.friendId),
+    index("routine_shares_friend_idx").on(t.friendId, t.updatedAt),
+    index("routine_shares_owner_idx").on(t.ownerId, t.updatedAt),
+  ],
+);
+
 /** Per-user choices for an exercise, e.g. logging a plank with weight. Synced like workouts. */
 export const exercisePrefs = pgTable(
   "exercise_prefs",

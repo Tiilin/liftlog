@@ -139,7 +139,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
     "list_routines",
     {
       title: "List routines",
-      description: "The user's saved routines with exercises and heavy/light targets (sets × reps @ kg).",
+      description: "The user's saved routines with exercises and heavy/light targets (sets × reps @ kg). Routines friends share with the user come last, marked sharedBy and readOnly: they can be used for workouts but not changed with update_routine.",
       inputSchema: z.object({}),
       annotations: read,
     },
