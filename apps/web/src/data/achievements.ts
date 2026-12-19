@@ -1,3 +1,4 @@
+import { FALLBACK_ART, type BadgeArtKey, type BadgeTier } from "../badge-art";
 import { weekStart, type WorkoutFacts } from "./profile-stats";
 
 /**
@@ -11,7 +12,10 @@ export type AchievementGroup = "workouts" | "streak" | "volume" | "records" | "t
 export interface AchievementDef {
   id: string;
   group: AchievementGroup;
-  icon: string;
+  /** Illustration key (`badge-art.tsx`). */
+  icon: BadgeArtKey;
+  /** Medallion metal. */
+  tier: BadgeTier;
   title: string;
   description: string;
   /** Target for the progress bar; omitted for one-off achievements. */
@@ -36,26 +40,27 @@ export const GROUP_LABEL: Record<AchievementGroup, string> = {
 };
 
 const workoutDefs: AchievementDef[] = [
-  { id: "workouts-1", group: "workouts", icon: "🎉", title: "First rep", description: "Finish your first workout", target: 1, unit: "workouts" },
-  { id: "workouts-10", group: "workouts", icon: "💪", title: "Getting started", description: "Finish 10 workouts", target: 10, unit: "workouts" },
-  { id: "workouts-25", group: "workouts", icon: "🏋️", title: "Regular", description: "Finish 25 workouts", target: 25, unit: "workouts" },
-  { id: "workouts-50", group: "workouts", icon: "🥉", title: "Half century", description: "Finish 50 workouts", target: 50, unit: "workouts" },
-  { id: "workouts-100", group: "workouts", icon: "🥈", title: "Centurion", description: "Finish 100 workouts", target: 100, unit: "workouts" },
-  { id: "workouts-250", group: "workouts", icon: "🥇", title: "Lifer", description: "Finish 250 workouts", target: 250, unit: "workouts" },
-  { id: "workouts-500", group: "workouts", icon: "👑", title: "Iron legend", description: "Finish 500 workouts", target: 500, unit: "workouts" },
+  { id: "workouts-1", group: "workouts", icon: "party", tier: "bronze", title: "First rep", description: "Finish your first workout", target: 1, unit: "workouts" },
+  { id: "workouts-10", group: "workouts", icon: "kettlebell", tier: "bronze", title: "Getting started", description: "Finish 10 workouts", target: 10, unit: "workouts" },
+  { id: "workouts-25", group: "workouts", icon: "barbell", tier: "bronze", title: "Regular", description: "Finish 25 workouts", target: 25, unit: "workouts" },
+  { id: "workouts-50", group: "workouts", icon: "medal-bronze", tier: "bronze", title: "Half century", description: "Finish 50 workouts", target: 50, unit: "workouts" },
+  { id: "workouts-100", group: "workouts", icon: "medal-silver", tier: "silver", title: "Centurion", description: "Finish 100 workouts", target: 100, unit: "workouts" },
+  { id: "workouts-250", group: "workouts", icon: "medal-gold", tier: "gold", title: "Lifer", description: "Finish 250 workouts", target: 250, unit: "workouts" },
+  { id: "workouts-500", group: "workouts", icon: "crown", tier: "gold", title: "Iron legend", description: "Finish 500 workouts", target: 500, unit: "workouts" },
 ];
 
 export const streakDefs = (goal: number): AchievementDef[] =>
   [
-    [2, "🔥", "On a roll"],
-    [4, "📅", "A month strong"],
-    [12, "🗓️", "Quarter"],
-    [26, "⚡", "Half a year"],
-    [52, "🏆", "Full year"],
-  ].map(([n, icon, title]) => ({
+    [2, "flame", "bronze", "On a roll"],
+    [4, "calendar-4", "bronze", "A month strong"],
+    [12, "calendar-12", "silver", "Quarter"],
+    [26, "bolt", "gold", "Half a year"],
+    [52, "trophy", "gold", "Full year"],
+  ].map(([n, icon, tier, title]) => ({
     id: `streak-${n}`,
     group: "streak" as const,
-    icon: icon as string,
+    icon: icon as BadgeArtKey,
+    tier: tier as BadgeTier,
     title: title as string,
     description: `Hit your weekly goal (${goal} ${goal === 1 ? "workout" : "workouts"}) ${n} weeks in a row`,
     target: n as number,
@@ -64,15 +69,16 @@ export const streakDefs = (goal: number): AchievementDef[] =>
 
 // Rough real-world weights, rounded so the joke lands rather than the decimals.
 const volumeDefs: AchievementDef[] = [
-  [1_000, "🚗", "Small car", "Lift 1 tonne in total – about a small car"],
-  [6_000, "🐘", "Elephant", "Lift 6 tonnes in total – about an African elephant"],
-  [40_000, "🚛", "Loaded truck", "Lift 40 tonnes in total – about a fully loaded truck"],
-  [150_000, "🐋", "Blue whale", "Lift 150 tonnes in total – about a blue whale"],
-  [1_000_000, "🗼", "Megaton-ish", "Lift 1,000 tonnes in total"],
-].map(([kg, icon, title, description]) => ({
+  [1_000, "car", "bronze", "Small car", "Lift 1 tonne in total – about a small car"],
+  [6_000, "elephant", "bronze", "Elephant", "Lift 6 tonnes in total – about an African elephant"],
+  [40_000, "truck", "silver", "Loaded truck", "Lift 40 tonnes in total – about a fully loaded truck"],
+  [150_000, "whale", "gold", "Blue whale", "Lift 150 tonnes in total – about a blue whale"],
+  [1_000_000, "tower", "gold", "Megaton-ish", "Lift 1,000 tonnes in total"],
+].map(([kg, icon, tier, title, description]) => ({
   id: `volume-${kg}`,
   group: "volume" as const,
-  icon: icon as string,
+  icon: icon as BadgeArtKey,
+  tier: tier as BadgeTier,
   title: title as string,
   description: description as string,
   target: kg as number,
@@ -80,32 +86,42 @@ const volumeDefs: AchievementDef[] = [
 }));
 
 const recordDefs: AchievementDef[] = [
-  { id: "records-1", group: "records", icon: "📈", title: "New best", description: "Beat your heaviest weight on an exercise", target: 1, unit: "records" },
-  { id: "records-10", group: "records", icon: "🚀", title: "Climbing", description: "Set 10 personal records", target: 10, unit: "records" },
-  { id: "records-50", group: "records", icon: "🌟", title: "Record breaker", description: "Set 50 personal records", target: 50, unit: "records" },
+  { id: "records-1", group: "records", icon: "chart-up", tier: "bronze", title: "New best", description: "Beat your heaviest weight on an exercise", target: 1, unit: "records" },
+  { id: "records-10", group: "records", icon: "rocket", tier: "silver", title: "Climbing", description: "Set 10 personal records", target: 10, unit: "records" },
+  { id: "records-50", group: "records", icon: "star", tier: "gold", title: "Record breaker", description: "Set 50 personal records", target: 50, unit: "records" },
 ];
 
 const timeDefs: AchievementDef[] = [
-  { id: "hours-10", group: "time", icon: "⏱️", title: "Ten hours", description: "Train for 10 hours in total", target: 10, unit: "hours" },
-  { id: "hours-50", group: "time", icon: "⌛", title: "Fifty hours", description: "Train for 50 hours in total", target: 50, unit: "hours" },
-  { id: "hours-100", group: "time", icon: "🕰️", title: "Hundred hours", description: "Train for 100 hours in total", target: 100, unit: "hours" },
+  { id: "hours-10", group: "time", icon: "stopwatch", tier: "bronze", title: "Ten hours", description: "Train for 10 hours in total", target: 10, unit: "hours" },
+  { id: "hours-50", group: "time", icon: "hourglass", tier: "silver", title: "Fifty hours", description: "Train for 50 hours in total", target: 50, unit: "hours" },
+  { id: "hours-100", group: "time", icon: "clock", tier: "gold", title: "Hundred hours", description: "Train for 100 hours in total", target: 100, unit: "hours" },
 ];
 
 const varietyDefs: AchievementDef[] = [
-  { id: "variety-10", group: "variety", icon: "🧩", title: "Explorer", description: "Train 10 different exercises", target: 10, unit: "exercises" },
-  { id: "variety-25", group: "variety", icon: "🗺️", title: "Well rounded", description: "Train 25 different exercises", target: 25, unit: "exercises" },
-  { id: "variety-50", group: "variety", icon: "🧭", title: "Try everything", description: "Train 50 different exercises", target: 50, unit: "exercises" },
+  { id: "variety-10", group: "variety", icon: "puzzle", tier: "bronze", title: "Explorer", description: "Train 10 different exercises", target: 10, unit: "exercises" },
+  { id: "variety-25", group: "variety", icon: "map", tier: "silver", title: "Well rounded", description: "Train 25 different exercises", target: 25, unit: "exercises" },
+  { id: "variety-50", group: "variety", icon: "compass", tier: "gold", title: "Try everything", description: "Train 50 different exercises", target: 50, unit: "exercises" },
 ];
 
 const funDefs: AchievementDef[] = [
-  { id: "early-bird", group: "fun", icon: "🌅", title: "Early bird", description: "Start a workout before 7:00" },
-  { id: "night-owl", group: "fun", icon: "🦉", title: "Night owl", description: "Start a workout after 21:00" },
-  { id: "weekend", group: "fun", icon: "🛋️", title: "No days off", description: "Train on both Saturday and Sunday of the same weekend" },
-  { id: "heavy-light", group: "fun", icon: "🌊", title: "Wave rider", description: "Do both the heavy and the light variant of a routine" },
+  { id: "early-bird", group: "fun", icon: "sunrise", tier: "silver", title: "Early bird", description: "Start a workout before 7:00" },
+  { id: "night-owl", group: "fun", icon: "owl", tier: "silver", title: "Night owl", description: "Start a workout after 21:00" },
+  { id: "weekend", group: "fun", icon: "sofa", tier: "silver", title: "No days off", description: "Train on both Saturday and Sunday of the same weekend" },
+  { id: "heavy-light", group: "fun", icon: "wave", tier: "silver", title: "Wave rider", description: "Do both the heavy and the light variant of a routine" },
 ];
 
 export function achievementDefs(goal: number): AchievementDef[] {
   return [...workoutDefs, ...streakDefs(goal), ...volumeDefs, ...recordDefs, ...timeDefs, ...varietyDefs, ...funDefs];
+}
+
+const looks = new Map(achievementDefs(1).map((d) => [d.id, { icon: d.icon, tier: d.tier }]));
+
+/**
+ * Art and tier for an achievement id, e.g. one in a friend's published summary. Looked up by id
+ * rather than trusting the summary's `icon`, which older apps filled with an emoji.
+ */
+export function achievementLook(id: string): { icon: BadgeArtKey; tier: BadgeTier } {
+  return looks.get(id) ?? { icon: FALLBACK_ART, tier: "gold" };
 }
 
 /** Replay finished workouts (any order) and report every achievement's state. */

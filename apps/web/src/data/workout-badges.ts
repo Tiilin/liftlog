@@ -1,4 +1,5 @@
 import type { WorkoutSet } from "@liftlog/shared";
+import type { BadgeArtKey } from "../badge-art";
 import type { LiftlogDB } from "./db";
 import { listSets, listWorkoutExercises } from "./workouts";
 
@@ -9,7 +10,8 @@ import { listSets, listWorkoutExercises } from "./workouts";
  */
 export interface WorkoutVolumeTier {
   kg: number;
-  icon: string;
+  /** Illustration key (`badge-art.tsx`). */
+  icon: BadgeArtKey;
   title: string;
   /** Completes "You lifted …" / "about …". */
   object: string;
@@ -17,13 +19,13 @@ export interface WorkoutVolumeTier {
 
 // Rough real-world weights, rounded so the joke lands rather than the decimals.
 export const WORKOUT_VOLUME_TIERS: readonly WorkoutVolumeTier[] = [
-  { kg: 500, icon: "🎹", title: "Grand piano", object: "a grand piano" },
-  { kg: 1_000, icon: "🦬", title: "Bison", object: "a bison" },
-  { kg: 2_500, icon: "🦛", title: "Hippo", object: "a hippo" },
-  { kg: 4_000, icon: "🚐", title: "Camper van", object: "a camper van" },
-  { kg: 8_000, icon: "🦖", title: "T. rex", object: "a T. rex" },
-  { kg: 12_000, icon: "🚌", title: "City bus", object: "a city bus" },
-  { kg: 20_000, icon: "🚒", title: "Fire engine", object: "a fire engine" },
+  { kg: 500, icon: "piano", title: "Grand piano", object: "a grand piano" },
+  { kg: 1_000, icon: "bison", title: "Bison", object: "a bison" },
+  { kg: 2_500, icon: "hippo", title: "Hippo", object: "a hippo" },
+  { kg: 4_000, icon: "camper-van", title: "Camper van", object: "a camper van" },
+  { kg: 8_000, icon: "t-rex", title: "T. rex", object: "a T. rex" },
+  { kg: 12_000, icon: "bus", title: "City bus", object: "a city bus" },
+  { kg: 20_000, icon: "fire-engine", title: "Fire engine", object: "a fire engine" },
 ];
 
 /** Weight × reps over working sets (warm-ups and sets without weight or reps don't count). */

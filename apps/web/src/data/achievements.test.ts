@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { computeAchievements, formatProgress, recentlyUnlocked } from "./achievements";
+import { isBadgeArt, FALLBACK_ART } from "../badge-art";
+import { achievementDefs, achievementLook, computeAchievements, formatProgress, recentlyUnlocked } from "./achievements";
+import { WORKOUT_VOLUME_TIERS } from "./workout-badges";
 import type { WorkoutFacts } from "./profile-stats";
 
 let n = 0;
@@ -83,5 +85,22 @@ describe("achievements", () => {
     );
     for (const id of ["early-bird", "night-owl", "weekend", "heavy-light"]) expect(get(s, id).unlockedAt, id).not.toBeNull();
     expect(recentlyUnlocked(s)[0]!.id).toBe("heavy-light");
+  });
+});
+
+describe("badge art", () => {
+  it("every achievement and volume tier has illustrated art and a tier", () => {
+    for (const d of achievementDefs(3)) {
+      expect(isBadgeArt(d.icon), d.id).toBe(true);
+      expect(["bronze", "silver", "gold"]).toContain(d.tier);
+    }
+    for (const t of WORKOUT_VOLUME_TIERS) expect(isBadgeArt(t.icon), t.title).toBe(true);
+  });
+
+  it("looks art up by achievement id, with a fallback for ids this app doesn't know", () => {
+    expect(achievementLook("workouts-100")).toEqual({ icon: "medal-silver", tier: "silver" });
+    expect(achievementLook("streak-52")).toEqual({ icon: "trophy", tier: "gold" });
+    expect(achievementLook("from-a-newer-app")).toEqual({ icon: FALLBACK_ART, tier: "gold" });
+    expect(isBadgeArt("🥈")).toBe(false);
   });
 });
