@@ -33,6 +33,11 @@ node scripts/check-migrations.mjs   # migration history sanity check
 
 A task is only done when `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass and the PR's CI is green. New features need tests; user-facing flows need a Playwright test.
 
+Playwright notes:
+- The `iphone` project runs every test; `android` (Pixel 7) runs only tests tagged `@android` or `@android-only`, to keep CI fast. Tag tests for platform-sensitive flows (install, share, file input, notifications, anything in `apps/web/src/device.ts`) with `@android`
+- `page.route` does not see requests made by the service worker. A test that mocks such a request (e.g. `/api/avatars`) needs `serviceWorkers: "block"`
+- Pick from sheets with the `choose()` helper and accept app dialogs with `autoConfirm(page)` (`apps/web/e2e/helpers.ts`)
+
 A PR that adds a major feature or visibly changes the UI also updates `README.md` in the same PR: describe the feature, and add or update its screenshots in `apps/web/screenshots/readme.spec.ts` (fake demo data only, never real users), then regenerate them with `pnpm --filter @liftlog/web screenshots` and commit the changed files in `docs/screenshots/`.
 
 ## Conventions
@@ -45,14 +50,23 @@ A PR that adds a major feature or visibly changes the UI also updates `README.md
 - UI writes go to Dexie first; the API is only reached through the sync layer
 - Weights are stored in kg
 - Keep dependencies few; ask before adding a large library
+- Sync, set and row rules live once in `packages/shared` (`sets.ts`, `format.ts`, `rows.ts`, `sync.ts`) and are used by both the web app and the MCP server; don't write the same rule again in either. Adding a synced table follows the checklist in `SPEC.md`
+
+## UI rules
+
+- No native menus or dialogs. Pickers and action menus use `SheetSelect` / `MenuSheet` from `apps/web/src/sheet.tsx`, never `<select>`; every bottom sheet uses the shared `Sheet` (grab handle, swipe down to close), no hand-rolled ones. Confirm/alert/prompt use `confirmDialog` / `alertDialog` / `promptDialog` from `apps/web/src/dialog.tsx`. ESLint enforces `no-alert` and bans JSX `<select>`
+- No emoji anywhere in the UI or in push notification text. Interface icons are flat line icons, inline SVG in `apps/web/src/icons.tsx` (copy from Lucide/Tabler, no icon library). Achievements and other rewards use the colourful art in `apps/web/src/badge-art.tsx`
+- Settings is a menu of groups, each at `/settings/<group>`. A new setting goes into a group, never onto the menu itself
+- Notification and reward copy is positive only: encourage, never shame or nag
 
 ## Hard rules (cost and portability)
 
 - No WebSockets, no polling, no server-sent events
 - Sync is incremental (`since` timestamp); never fetch full history on load
-- Exercise images load from jsDelivr, never from our own hosting
+- Exercise images load from jsDelivr, never from Render. The one exception is licensed images that may not be redistributed (Flaticon): they live only in the private repo `Tiilin/liftlog-assets`, are loaded into the DB by CI and reach signed-in users through sync (see `SPEC.md`). Never commit such files to this public repo or serve them from jsDelivr
 - Service worker precaches the app shell only; images use runtime caching
-- Never commit secrets; use `.env` (gitignored) and Render env vars
+- Never commit secrets; use `.env` (gitignored) and Render env vars. The repo is public
+- GitHub Actions are pinned to a commit SHA with a version comment (`uses: owner/action@<sha> # vX.Y.Z`); pin any new one the same way. Keep the CI job names `checks`, `unit`, `e2e` and `migration-preview`: the `main` ruleset requires them
 
 ## Workflow (several agents work in parallel)
 
@@ -79,3 +93,5 @@ A PR that adds a major feature or visibly changes the UI also updates `README.md
 - Schema change = edit `schema.ts`, run `pnpm db:generate`, rename the file to a descriptive tag (e.g. `0007_body_weight`) and update the tag in `meta/_journal.json`
 - Only one open PR at a time should add a migration. If `main` gained a migration since you branched: rebase, delete your generated migration (SQL, snapshot, journal entry), and run `pnpm db:generate` again so the number and timestamp come after main's. Drizzle silently skips a migration with an older timestamp than the last applied one; `scripts/check-migrations.mjs` (run in CI) fails in that case
 - Migrations must work with the code currently in prod, because CI migrates before Render deploys: add columns as nullable or with defaults, and remove or rename in a later PR once nothing uses the old shape
+- Drizzle runs all pending migrations in one transaction. So `ALTER TYPE … ADD VALUE` followed by any use of the new value fails on prod, even though it passes on a fresh database; rebuild the enum instead (see `0014_weight_distance`), and test by migrating to the previous migration first
+- The release step seeds the exercise library only when it is empty. A change that should reach existing library rows (e.g. a new default tracking type) needs a data migration that updates them by slug and bumps `updated_at`, so clients pull only the changed rows
