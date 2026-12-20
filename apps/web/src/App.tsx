@@ -106,9 +106,12 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <ExerciseDetail id={detail} userId={userId} syncing={syncing} />
       ) : routineMatch ? (
         <RoutineEditor
+          // A new page per URL: going from a friend's routine to "Save as my own copy" must not reuse its loaded state.
+          key={path + location.search}
           id={routineMatch === "new" ? null : routineMatch}
           userId={userId}
           fromWorkoutId={routineMatch === "new" ? new URLSearchParams(location.search).get("from") : null}
+          copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
         />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} />
@@ -117,7 +120,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : path.startsWith("/my-exercises") ? (
         <MyExercises userId={userId} />
       ) : path.startsWith("/exercises") ? (
-        <Library syncing={syncing} syncError={syncError} />
+        <Library syncing={syncing} syncError={syncError} userId={userId} />
       ) : path.startsWith("/settings") ? (
         <Settings email={email} userId={userId} />
       ) : path.startsWith("/week") ? (

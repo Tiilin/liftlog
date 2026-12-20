@@ -54,7 +54,7 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
     }
     const fresh = data.highFives.filter((h) => !state.received.some((r) => r.id === h.id));
     if (fresh.length) void fetch("/api/friends/high-fives/seen", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
-    set({ data, received: [...fresh, ...state.received], stale: false, loading: false, badge: data.incoming.length });
+    set({ data, received: [...fresh, ...state.received], stale: false, loading: false, badge: data.incoming.length + (data.routineInvites?.length ?? 0) });
   } catch {
     set({ stale: true, loading: false });
     if (attempt < RETRY_MS.length) setTimeout(() => void loadFriends(userId, attempt + 1), RETRY_MS[attempt]);
@@ -67,7 +67,7 @@ export async function refreshBadge(userId: string) {
     const res = await fetch("/api/friends/badge", { credentials: "same-origin" });
     if (!res.ok) return;
     const b = friendsBadgeResponseSchema.parse(await res.json());
-    set({ badge: b.incoming + b.highFives });
+    set({ badge: b.incoming + b.highFives + (b.routineInvites ?? 0) });
   } catch {
     /* next app start */
   }

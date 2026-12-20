@@ -13,12 +13,12 @@ import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AnyDb } from "./auth";
 import { noPush, type Push } from "./push";
+import { displayName, endSharesBetween, loadShares, pendingInvitesFor } from "./routine-shares";
 
 const { user, profiles, friendships, highFives, userAvatars } = schema;
 type Vars = { Variables: { userId: string; email: string; name: string } };
 
 const DEFAULTS: ProfileSettings = { weeklyGoal: 3, shareProfile: true, shareRecords: true };
-const displayName = (name: string | null, email: string) => name?.trim() || email.split("@")[0]!;
 
 /** Settings and the published summary (the user's own data). */
 export function createProfileRoutes(db: AnyDb) {
@@ -113,6 +113,8 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
       .orderBy(sql`${highFives.createdAt} desc`)
       .limit(20);
 
+    const routineInvites = await loadShares(db, pendingInvitesFor(me));
+
     return c.json(
       friendsResponseSchema.parse({
         friends: people
@@ -133,6 +135,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         incoming: pending.filter((p) => p.addresseeId === me).map(request),
         outgoing: pending.filter((p) => p.requesterId === me).map(request),
         highFives: received.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), kind: r.kind, createdAt: r.createdAt.toISOString() })),
+        routineInvites,
       }),
     );
   });
@@ -142,7 +145,8 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     const me = c.get("userId");
     const [req] = await db.select({ n: sql<number>`count(*)::int` }).from(friendships).where(and(eq(friendships.addresseeId, me), isNull(friendships.acceptedAt)));
     const [hf] = await db.select({ n: sql<number>`count(*)::int` }).from(highFives).where(and(eq(highFives.toUserId, me), isNull(highFives.seenAt)));
-    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0 }));
+    const [ri] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.routineShares).where(pendingInvitesFor(me));
+    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0 }));
   });
 
   /**
@@ -190,7 +194,12 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
   });
 
   app.delete("/:userId", async (c) => {
-    await db.delete(friendships).where(and(pairWith(c.get("userId"), c.req.param("userId")), isNotNull(friendships.acceptedAt)));
+    const removed = await db
+      .delete(friendships)
+      .where(and(pairWith(c.get("userId"), c.req.param("userId")), isNotNull(friendships.acceptedAt)))
+      .returning({ id: friendships.id });
+    // Shared routines only go to friends.
+    if (removed.length) await endSharesBetween(db, c.get("userId"), c.req.param("userId"));
     return c.json({ ok: true });
   });
 

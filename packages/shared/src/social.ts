@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { avatarHashSchema } from "./avatar";
+import { routineShareSchema } from "./routine-share";
 
 /** Local calendar date, e.g. "2026-12-14". */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -99,10 +100,12 @@ export const friendsResponseSchema = z.object({
   outgoing: z.array(friendRequestSchema),
   /** Not yet seen; marked seen with POST /api/friends/high-fives/seen. */
   highFives: z.array(receivedHighFiveSchema),
+  /** Routines friends want to share with you, waiting for Accept or Decline (issue #81). Optional for cached lists. */
+  routineInvites: z.array(routineShareSchema).optional(),
 });
 export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 
-export const friendsBadgeResponseSchema = z.object({ incoming: z.number().int(), highFives: z.number().int() });
+export const friendsBadgeResponseSchema = z.object({ incoming: z.number().int(), highFives: z.number().int(), routineInvites: z.number().int().optional() });
 
 export const addFriendRequestSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
 export const highFiveRequestSchema = z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string().min(1).max(64) });

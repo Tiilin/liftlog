@@ -34,7 +34,8 @@ export function ExercisePicker({
   title?: string;
   initialQuery?: string;
 }) {
-  const all = useLiveQuery(() => db.exercises.toArray(), []);
+  // Friends' custom exercises (used in routines they share) can't be added to your own workouts.
+  const all = useLiveQuery(() => db.exercises.filter((e) => !e.ownerId || e.ownerId === userId).toArray(), [userId]);
   const recentIds = useLiveQuery(() => recentExerciseIds(db, userId, 8), [userId]);
   const [filter, setFilter] = useState<LibraryFilter>({ ...EMPTY_FILTER, query: initialQuery });
   const [storedCategory, setCategory] = useSessionCategory("picker");

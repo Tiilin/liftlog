@@ -12,10 +12,11 @@ import {
   type TrackingType,
   type WorkoutSet,
 } from "@liftlog/shared";
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AnyDb } from "../auth";
 import { toDbRow } from "../rows";
+import { loadShares } from "../routine-shares";
 
 /**
  * Data access for the MCP tools. Everything is scoped to one user. Reads use
@@ -340,8 +341,22 @@ export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<
 
 // ---------------------------------------------------------------- routines
 
+/** Routines friends share with the user (accepted, still open), by routine id, with the owner's name. */
+async function sharedRoutineOwners(db: AnyDb, userId: string): Promise<Map<string, string>> {
+  const shares = await loadShares(db, and(eq(schema.routineShares.friendId, userId), isNotNull(schema.routineShares.acceptedAt), isNull(schema.routineShares.endedAt)));
+  return new Map(shares.map((s) => [s.routineId, s.ownerName]));
+}
+
+/** The user's routines, then routines friends share with them (read-only, `sharedBy` = the owner's name). */
 export async function listRoutines(db: AnyDb, userId: string) {
-  const rs = await db.select().from(routines).where(and(eq(routines.userId, userId), isNull(routines.deletedAt))).orderBy(asc(routines.name));
+  const shared = await sharedRoutineOwners(db, userId);
+  const rs = (
+    await db
+      .select()
+      .from(routines)
+      .where(and(isNull(routines.deletedAt), shared.size ? or(eq(routines.userId, userId), inArray(routines.id, [...shared.keys()])) : eq(routines.userId, userId)))
+      .orderBy(asc(routines.name))
+  ).sort((a, b) => Number(a.userId !== userId) - Number(b.userId !== userId));
   if (!rs.length) return [];
   const res = await db
     .select({ re: routineExercises, name: exercises.name })
@@ -367,6 +382,8 @@ export async function listRoutines(db: AnyDb, userId: string) {
   return rs.map((r) => ({
     routineId: r.id,
     name: r.name,
+    // A friend's routine: can be used for workouts, but only its owner can change it.
+    ...(r.userId !== userId ? { sharedBy: shared.get(r.id) ?? "a friend", readOnly: true } : {}),
     notes: r.notes,
     variantsEnabled: r.variantsEnabled,
     alternation: r.alternation,
@@ -444,7 +461,10 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
     let createdAt: string | undefined;
     if (routineId) {
       const [existing] = await tx.select().from(routines).where(and(eq(routines.id, routineId), eq(routines.userId, userId), isNull(routines.deletedAt)));
-      if (!existing) throw new Error("Routine not found");
+      if (!existing) {
+        const owner = (await sharedRoutineOwners(tx, userId)).get(routineId);
+        throw new Error(owner ? `This routine is shared by ${owner} and only they can change it. Use create_routine to make your own version.` : "Routine not found");
+      }
       createdAt = existing.createdAt.toISOString();
       // Replace the exercise list: soft-delete the old rows so devices drop them.
       const old = await tx.select({ id: routineExercises.id }).from(routineExercises).where(and(eq(routineExercises.routineId, routineId), isNull(routineExercises.deletedAt)));

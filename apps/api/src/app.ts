@@ -14,6 +14,7 @@ import { createAdminRoutes } from "./admin";
 import { createConnectedAppsRoutes, hasConsent } from "./connected-apps";
 import type { Mailer } from "./mailer";
 import { createSyncRoutes } from "./sync";
+import { createRoutineShareRoutes, toExercise } from "./routine-shares";
 import { avatarHash, createAvatarRoutes } from "./avatars";
 import { createJobRoutes, createNotificationRoutes } from "./notifications";
 import { noPush, type Push } from "./push";
@@ -120,28 +121,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
       db.select({ v: max(e.updatedAt) }).from(e).where(visible),
     ]);
 
-    const exercises: Exercise[] = rows
-      .filter((r) => query.since || r.deletedAt === null)
-      .map((r) => ({
-        id: r.id,
-        slug: r.slug,
-        name: r.name,
-        primaryMuscles: r.primaryMuscles,
-        secondaryMuscles: r.secondaryMuscles,
-        equipment: r.equipment,
-        category: r.category,
-        level: r.level,
-        force: r.force,
-        mechanic: r.mechanic,
-        instructions: r.instructions,
-        imagePaths: r.imagePaths,
-        trackingType: r.trackingType,
-        pregnancyFriendly: r.pregnancyFriendly,
-        isCustom: r.isCustom,
-        ownerId: r.ownerId,
-        updatedAt: r.updatedAt.toISOString(),
-        deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
-      }));
+    const exercises: Exercise[] = rows.filter((r) => query.since || r.deletedAt === null).map(toExercise);
 
     const version = latest?.v ? latest.v.toISOString() : new Date(0).toISOString();
     return c.json(exerciseListResponseSchema.parse({ exercises, version }));
@@ -153,6 +133,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));
   app.route("/profile", createProfileRoutes(db));
   app.route("/friends", createFriendRoutes(db, push));
+  app.route("/routine-shares", createRoutineShareRoutes(db, push));
   app.route("/notifications", createNotificationRoutes(db, push));
 
   // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.

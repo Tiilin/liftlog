@@ -51,7 +51,7 @@ describe("friends", () => {
 
   it("the other person accepts; only friends see the shared summary", async () => {
     expect((await friends(tim)).outgoing.map((r) => r.email)).toEqual(["anna@example.com"]);
-    expect(await badge(anna)).toEqual({ incoming: 1, highFives: 0 });
+    expect(await badge(anna)).toEqual({ incoming: 1, highFives: 0, routineInvites: 0 });
     const incoming = (await friends(anna)).incoming;
     expect(incoming).toMatchObject([{ name: "tim", email: "tim@example.com" }]);
     // Tim can't accept his own request.
@@ -91,10 +91,10 @@ describe("friends", () => {
     expect((await ctx.app.request(`/api/friends/${annaId}/high-fives`, req(bo, "POST", five))).status).toBe(403); // bo and anna aren't friends
 
     expect((await friends(tim)).friends.find((f) => f.name === "anna")!.givenHighFives).toEqual([five]);
-    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 1 });
+    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 1, routineInvites: 0 });
     expect((await friends(anna)).highFives).toMatchObject([{ fromName: "tim", kind: "streak" }]);
     await ctx.app.request("/api/friends/high-fives/seen", req(anna, "POST"));
-    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 0 });
+    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 0, routineInvites: 0 });
   });
 
   it("removing a friend stops sharing both ways", async () => {
