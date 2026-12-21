@@ -1,5 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import type { LiftlogDB } from "./db";
+import { localSetting, number } from "./local-setting";
 
 export const DEFAULT_BAR_KG = 20;
 export const DEFAULT_PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
@@ -91,29 +92,27 @@ export function calculatePlates(targetKg: number, barKg: number, platesKg: numbe
   return { perSide, totalKg: totalG / 1000, exact: totalG === g(targetKg) };
 }
 
-const BAR_KEY = "settings.barKg";
-const PLATES_KEY = "settings.platesKg";
+const bar = localSetting("settings.barKg", DEFAULT_BAR_KG, number());
+/** "25,20,15"; empty = no plates. */
+const plates = localSetting("settings.platesKg", DEFAULT_PLATES_KG, {
+  encode: (kg: number[]) => kg.join(","),
+  decode: (raw) => raw.split(",").filter(Boolean).map(Number).filter((p) => p > 0),
+});
 
 export type PlateSettings = { barKg: number; platesKg: number[] };
 
 export async function getPlateSettings(db: LiftlogDB): Promise<PlateSettings> {
-  const [bar, plates] = await Promise.all([db.meta.get(BAR_KEY), db.meta.get(PLATES_KEY)]);
-  const barKg = Number(bar?.value);
-  return {
-    barKg: bar && Number.isFinite(barKg) && barKg >= 0 ? barKg : DEFAULT_BAR_KG,
-    platesKg: plates ? plates.value.split(",").filter(Boolean).map(Number).filter((p) => p > 0) : DEFAULT_PLATES_KG,
-  };
+  const [barKg, platesKg] = await Promise.all([bar.get(db), plates.get(db)]);
+  return { barKg, platesKg };
 }
 
 export function usePlateSettings(db: LiftlogDB): PlateSettings | undefined {
   return useLiveQuery(() => getPlateSettings(db), []);
 }
 
-export async function setBarKg(db: LiftlogDB, kg: number) {
-  await db.meta.put({ key: BAR_KEY, value: String(kg) });
-}
+export const setBarKg = (db: LiftlogDB, kg: number) => bar.set(kg, db);
 
 export async function setPlatesKg(db: LiftlogDB, platesKg: number[]) {
   const sorted = [...new Set(platesKg)].sort((a, b) => b - a);
-  await db.meta.put({ key: PLATES_KEY, value: sorted.join(",") });
+  await plates.set(sorted, db);
 }

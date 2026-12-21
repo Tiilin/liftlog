@@ -1,6 +1,8 @@
 import { formatClock, formatKg, metricsFor, type MetricDef, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { z } from "zod";
 import type { LiftlogDB } from "./db";
 import { exerciseHistory } from "./history";
+import { json, localSetting } from "./local-setting";
 import { previousForWorkout } from "./routines";
 import { workoutVolumeTier } from "./workout-badges";
 import { effectiveTracking, trackingOverrides } from "./tracking";
@@ -158,31 +160,24 @@ export async function workoutRewards(db: LiftlogDB, workout: Workout): Promise<R
   return summary;
 }
 
-const SUMMARY_KEY = "rewards.lastSummary";
-
 export interface FinishSummary extends RewardSummary {
   workoutId: string;
   /** The workout's volume, for its "total lifted" badge (`workout-badges.ts`). */
   volumeKg?: number;
 }
 
+const line = z.object({ exercise: z.string(), label: z.string() });
+const lastSummary = localSetting<FinishSummary, null>(
+  "rewards.lastSummary",
+  null,
+  json(z.object({ workoutId: z.string(), beat: z.array(line), prs: z.array(line), volumeKg: z.number().optional() })),
+);
+
 /** Kept locally (never synced) until dismissed, so the Workout tab can show it after finishing. */
 export async function saveFinishSummary(db: LiftlogDB, workoutId: string, summary: RewardSummary, volumeKg = 0) {
-  if (!summaryLine(summary) && !workoutVolumeTier(volumeKg)) return db.meta.delete(SUMMARY_KEY);
-  await db.meta.put({ key: SUMMARY_KEY, value: JSON.stringify({ workoutId, ...summary, volumeKg }) });
+  if (!summaryLine(summary) && !workoutVolumeTier(volumeKg)) return lastSummary.clear(db);
+  await lastSummary.set({ workoutId, ...summary, volumeKg }, db);
 }
 
-export async function getFinishSummary(db: LiftlogDB): Promise<FinishSummary | null> {
-  const raw = (await db.meta.get(SUMMARY_KEY))?.value;
-  if (!raw) return null;
-  try {
-    const v = JSON.parse(raw) as FinishSummary;
-    return Array.isArray(v.beat) && Array.isArray(v.prs) ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function dismissFinishSummary(db: LiftlogDB) {
-  await db.meta.delete(SUMMARY_KEY);
-}
+export const getFinishSummary = (db: LiftlogDB): Promise<FinishSummary | null> => lastSummary.get(db);
+export const dismissFinishSummary = (db: LiftlogDB) => lastSummary.clear(db);

@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { computeAchievements, recentlyUnlocked } from "./achievements";
 import type { LiftlogDB } from "./db";
 import { localDayKey, weekStart, weekStreak, workoutFacts, type WorkoutFacts } from "./profile-stats";
-import { DEFAULT_WEEKLY_GOAL } from "./settings";
+import { DEFAULT_WEEKLY_GOAL, shareProfile, shareRecords, weeklyGoal } from "./settings";
 
 /**
  * Sharing with friends. Settings live on the account (so the weekly goal follows you between
@@ -11,9 +11,6 @@ import { DEFAULT_WEEKLY_GOAL } from "./settings";
  * from the same numbers as your own profile, and published after a sync when it changed.
  */
 
-const GOAL_KEY = "settings.weeklyGoal";
-const SHARE_KEY = "settings.shareProfile";
-const RECORDS_KEY = "settings.shareRecords";
 const SETTINGS_DIRTY = "social.settingsDirty";
 const SETTINGS_SYNCED = "social.settingsSynced";
 const PUBLISHED = "social.published";
@@ -24,20 +21,15 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 const defaultFetch: Fetch = (i, init) => fetch(i, { credentials: "same-origin", ...init });
 
 export async function readSettings(db: LiftlogDB): Promise<ProfileSettings> {
-  const [goal, share, records] = await Promise.all([db.meta.get(GOAL_KEY), db.meta.get(SHARE_KEY), db.meta.get(RECORDS_KEY)]);
-  return {
-    weeklyGoal: Number(goal?.value) || DEFAULT_WEEKLY_GOAL,
-    shareProfile: share?.value !== "false",
-    shareRecords: records?.value !== "false",
-  };
+  const [goal, share, records] = await Promise.all([weeklyGoal.get(db), shareProfile.get(db), shareRecords.get(db)]);
+  return { weeklyGoal: goal, shareProfile: share, shareRecords: records };
 }
 
+/** Call inside a `meta` transaction, so the three land together. */
 async function writeLocal(db: LiftlogDB, s: ProfileSettings) {
-  await db.meta.bulkPut([
-    { key: GOAL_KEY, value: String(s.weeklyGoal) },
-    { key: SHARE_KEY, value: String(s.shareProfile) },
-    { key: RECORDS_KEY, value: String(s.shareRecords) },
-  ]);
+  await weeklyGoal.set(s.weeklyGoal, db);
+  await shareProfile.set(s.shareProfile, db);
+  await shareRecords.set(s.shareRecords, db);
 }
 
 export function useSharingSettings(db: LiftlogDB): ProfileSettings {
@@ -85,7 +77,7 @@ export async function syncSettings(db: LiftlogDB, fetchFn: Fetch = defaultFetch)
   const [dirty, synced, hasLocalGoal, before] = await db.transaction("r", db.meta, async () => [
     await db.meta.get(SETTINGS_DIRTY),
     await db.meta.get(SETTINGS_SYNCED),
-    !!(await db.meta.get(GOAL_KEY)),
+    !!(await db.meta.get(weeklyGoal.key)),
     (await db.meta.get(VERSION))?.value,
   ] as const);
   if (dirty || (!synced && hasLocalGoal)) return pushSettings(db, fetchFn);
