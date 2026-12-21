@@ -1,53 +1,31 @@
-import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "./db";
+import { bool, boolWord, localSetting, number } from "./local-setting";
 
-const KEY = "settings.showRpe";
+/** The device-local settings shown in Settings. Rest and plates have theirs in `rest.ts` and `plates.ts`. */
 
-export function useShowRpe(): boolean {
-  return useLiveQuery(async () => (await db.meta.get(KEY))?.value === "1", [], false);
-}
+const showRpe = localSetting("settings.showRpe", false, bool);
+export const useShowRpe = showRpe.use;
+export const setShowRpe = showRpe.set;
 
-export async function setShowRpe(on: boolean) {
-  await db.meta.put({ key: KEY, value: on ? "1" : "0" });
-}
-
-const GOAL_KEY = "settings.weeklyGoal";
 export const DEFAULT_WEEKLY_GOAL = 3;
+/** Workouts per week that count toward the week streak. Saved to the account too: change it with `updateSettings` in `social.ts`. */
+export const weeklyGoal = localSetting("settings.weeklyGoal", DEFAULT_WEEKLY_GOAL, number(1));
+export const useWeeklyGoal = weeklyGoal.use;
 
-/** Workouts per week that count toward the week streak. */
-export function useWeeklyGoal(): number {
-  return useLiveQuery(async () => Number((await db.meta.get(GOAL_KEY))?.value) || DEFAULT_WEEKLY_GOAL, [], DEFAULT_WEEKLY_GOAL);
-}
-
-const REWARDS_KEY = "settings.rewards";
+/** What friends see. Saved to the account, like the weekly goal. */
+export const shareProfile = localSetting("settings.shareProfile", true, boolWord);
+export const shareRecords = localSetting("settings.shareRecords", true, boolWord);
 
 /** "Beat last time" chips, live PR badges, their sounds and the finish summary. On by default. */
-export function useRewards(): boolean {
-  return useLiveQuery(async () => (await db.meta.get(REWARDS_KEY))?.value !== "0", [], true);
-}
-
-export async function setRewards(on: boolean) {
-  await db.meta.put({ key: REWARDS_KEY, value: on ? "1" : "0" });
-}
-
-const REST_WARNING_KEY = "settings.restWarning";
+const rewards = localSetting("settings.rewards", true, bool);
+export const useRewards = rewards.use;
+export const setRewards = rewards.set;
 
 /** Short beep when 10 seconds of rest are left. On by default. */
-export function useRestWarning(): boolean {
-  return useLiveQuery(async () => (await db.meta.get(REST_WARNING_KEY))?.value !== "0", [], true);
-}
-
-export async function setRestWarning(on: boolean) {
-  await db.meta.put({ key: REST_WARNING_KEY, value: on ? "1" : "0" });
-}
-
-const PLATE_CALCULATOR_KEY = "settings.plateCalculator";
+const restWarning = localSetting("settings.restWarning", true, bool);
+export const useRestWarning = restWarning.use;
+export const setRestWarning = restWarning.set;
 
 /** Plate button on barbell sets. On by default. */
-export function usePlateCalculator(): boolean {
-  return useLiveQuery(async () => (await db.meta.get(PLATE_CALCULATOR_KEY))?.value !== "0", [], true);
-}
-
-export async function setPlateCalculator(on: boolean) {
-  await db.meta.put({ key: PLATE_CALCULATOR_KEY, value: on ? "1" : "0" });
-}
+const plateCalculator = localSetting("settings.plateCalculator", true, bool);
+export const usePlateCalculator = plateCalculator.use;
+export const setPlateCalculator = plateCalculator.set;

@@ -1,5 +1,6 @@
 import { friendsBadgeResponseSchema, friendsResponseSchema, type FriendsResponse } from "@liftlog/shared";
 import { useEffect, useSyncExternalStore } from "react";
+import { api, type Method } from "../data/api";
 
 /**
  * Friends data, shared by the list, a friend's page and the tab dot. Fetched when a friends
@@ -43,9 +44,7 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
   init(userId);
   set({ loading: true });
   try {
-    const res = await fetch("/api/friends", { credentials: "same-origin" });
-    if (!res.ok) throw new Error(String(res.status));
-    const data = friendsResponseSchema.parse(await res.json());
+    const data = await api.get("/api/friends", friendsResponseSchema);
     try {
       // Received high-fives are shown once; don't keep them in the cache.
       localStorage.setItem(cacheKey(userId), JSON.stringify({ ...data, highFives: [] }));
@@ -53,7 +52,7 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
       /* ignore */
     }
     const fresh = data.highFives.filter((h) => !state.received.some((r) => r.id === h.id));
-    if (fresh.length) void fetch("/api/friends/high-fives/seen", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+    if (fresh.length) void api.send("POST", "/api/friends/high-fives/seen").catch(() => undefined);
     set({ data, received: [...fresh, ...state.received], stale: false, loading: false, badge: data.incoming.length + (data.routineInvites?.length ?? 0) });
   } catch {
     set({ stale: true, loading: false });
@@ -64,25 +63,20 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
 export async function refreshBadge(userId: string) {
   init(userId);
   try {
-    const res = await fetch("/api/friends/badge", { credentials: "same-origin" });
-    if (!res.ok) return;
-    const b = friendsBadgeResponseSchema.parse(await res.json());
+    const b = await api.get("/api/friends/badge", friendsBadgeResponseSchema);
     set({ badge: b.incoming + b.highFives + (b.routineInvites ?? 0) });
   } catch {
     /* next app start */
   }
 }
 
+/** Ask someone to be friends. Throws with the API's message (see `apiErrorText`) when it says no. */
+export const sendFriendRequest = (email: string): Promise<void> => api.send("POST", "/api/friends/requests", { email });
+
 /** Call a friends endpoint, then reload the list. Returns false on failure. */
-export async function friendsAction(userId: string, path: string, method: string, body?: unknown): Promise<boolean> {
+export async function friendsAction(userId: string, path: string, method: Method, body?: unknown): Promise<boolean> {
   try {
-    const res = await fetch(`/api/friends${path}`, {
-      method,
-      credentials: "same-origin",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (!res.ok) return false;
+    await api.send(method, `/api/friends${path}`, body);
     await loadFriends(userId);
     return true;
   } catch {

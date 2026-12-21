@@ -1,33 +1,26 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
+import { z } from "zod";
 import { computeAchievements, type AchievementState } from "../data/achievements";
 import { db } from "../data/db";
+import { json, localSetting } from "../data/local-setting";
 import { workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
 import { getActiveWorkout } from "../data/workouts";
 import { navigate } from "../router";
 import { Badge } from "./Badge";
 
-const SEEN = "achievements.seen";
-
-interface Seen {
-  /** When this device started watching; anything unlocked before (e.g. history pulled by sync) is never celebrated. */
-  since: string;
-  ids: string[];
-}
-
-/** Tolerant read: anything unexpected counts as "nothing seen yet, starting now". */
-function parseSeen(raw: string | undefined): Seen | null {
-  if (!raw) return null;
-  try {
-    const v: unknown = JSON.parse(raw);
-    if (Array.isArray(v)) return { since: new Date(0).toISOString(), ids: v.filter((x): x is string => typeof x === "string") };
-    if (v && typeof v === "object" && "since" in v && "ids" in v && Array.isArray((v as Seen).ids)) return v as Seen;
-  } catch {
-    /* fall through */
-  }
-  return null;
-}
+const seenSchema = z.union([
+  z.object({
+    /** When this device started watching; anything unlocked before (e.g. history pulled by sync) is never celebrated. */
+    since: z.string(),
+    ids: z.array(z.string()),
+  }),
+  // The first version stored only the ids.
+  z.array(z.string()).transform((ids) => ({ since: new Date(0).toISOString(), ids })),
+]);
+/** Null = nothing seen yet; watching starts now. */
+const seenSetting = localSetting("achievements.seen", null, json(seenSchema));
 
 /**
  * Shows newly unlocked achievements once (typically right after finishing a workout).
@@ -40,13 +33,12 @@ export function Celebration({ userId }: { userId: string }) {
   const state = useLiveQuery(async () => {
     if (await getActiveWorkout(db, userId)) return null;
     const unlocked = computeAchievements(await workoutFacts(db, userId), goal).filter((a) => a.unlockedAt);
-    return { unlocked, seen: parseSeen((await db.meta.get(SEEN))?.value) };
+    return { unlocked, seen: await seenSetting.get() };
   }, [userId, goal]);
 
   useEffect(() => {
     if (state && state.seen === null) {
-      const seen: Seen = { since: new Date().toISOString(), ids: state.unlocked.map((a) => a.id) };
-      void db.meta.put({ key: SEEN, value: JSON.stringify(seen) });
+      void seenSetting.set({ since: new Date().toISOString(), ids: state.unlocked.map((a) => a.id) });
     }
   }, [state]);
 
@@ -64,9 +56,8 @@ export function Celebration({ userId }: { userId: string }) {
     if (go) navigate("/achievements");
     void (async () => {
       try {
-        const stored = parseSeen((await db.meta.get(SEEN))?.value) ?? { since: new Date().toISOString(), ids: [] };
-        stored.ids = [...new Set([...stored.ids, ...ids])];
-        await db.meta.put({ key: SEEN, value: JSON.stringify(stored) });
+        const stored = (await seenSetting.get()) ?? { since: new Date().toISOString(), ids: [] };
+        await seenSetting.set({ ...stored, ids: [...new Set([...stored.ids, ...ids])] });
       } catch {
         /* still closed for this session */
       }

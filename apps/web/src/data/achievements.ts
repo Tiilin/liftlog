@@ -86,7 +86,7 @@ const volumeDefs: AchievementDef[] = [
 }));
 
 const recordDefs: AchievementDef[] = [
-  { id: "records-1", group: "records", icon: "chart-up", tier: "bronze", title: "New best", description: "Beat your heaviest weight on an exercise", target: 1, unit: "records" },
+  { id: "records-1", group: "records", icon: "chart-up", tier: "bronze", title: "New best", description: "Beat your best on an exercise", target: 1, unit: "records" },
   { id: "records-10", group: "records", icon: "rocket", tier: "silver", title: "Climbing", description: "Set 10 personal records", target: 10, unit: "records" },
   { id: "records-50", group: "records", icon: "star", tier: "gold", title: "Record breaker", description: "Set 50 personal records", target: 50, unit: "records" },
 ];
@@ -137,7 +137,6 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
   let records = 0;
   let bestStreak = 0;
   const exercises = new Set<string>();
-  const bestKg = new Map<string, number>();
   const perWeek = new Map<number, number>();
   const metWeeks = new Set<number>();
   const weekendDays = new Map<number, Set<number>>();
@@ -150,12 +149,8 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
     workouts += 1;
     volume += f.volumeKg;
     minutes += f.durationMin;
+    records += f.records.length;
 
-    for (const [id, kg] of Object.entries(f.bestKgByExercise)) {
-      const prev = bestKg.get(id);
-      if (prev !== undefined && kg > prev) records += 1;
-      if (prev === undefined || kg > prev) bestKg.set(id, kg);
-    }
     for (const id of Object.keys(f.bestKgByExercise)) exercises.add(id);
 
     // Week goal: a week counts once it reaches the goal; streak = consecutive met weeks ending here.

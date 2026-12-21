@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { authClient } from "../auth-client";
+import { answerOAuthConsent, fetchOAuthClientName } from "../data/connected-apps";
 import { Button, Card } from "../ui";
-import { followRedirect, SCOPE_TEXT } from "./flow";
+import { SCOPE_TEXT } from "./flow";
 
 /** consentPage for OAuth: show who is asking for what, then allow or deny. */
 export function OAuthConsent() {
@@ -17,27 +18,22 @@ export function OAuthConsent() {
 
   useEffect(() => {
     if (!clientId) return;
-    fetch(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(clientId)}`, { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((c: { client_name?: string } | null) => setClientName(c?.client_name ?? null))
+    fetchOAuthClientName(clientId)
+      .then(setClientName)
       .catch(() => setClientName(null));
   }, [clientId]);
 
   async function answer(accept: boolean) {
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/auth/oauth2/consent", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+    try {
+      const { url } = await answerOAuthConsent({
         accept,
         scope: scopes.filter((s) => s !== "liftlog:write" || allowWrite).join(" "),
         oauth_query: window.location.search.slice(1),
-      }),
-    });
-    const body: unknown = await res.json().catch(() => null);
-    if (!res.ok || !followRedirect(body)) {
+      });
+      window.location.assign(url);
+    } catch {
       setError("Something went wrong. Go back to Claude and try connecting again.");
       setBusy(false);
     }

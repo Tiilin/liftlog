@@ -1,12 +1,8 @@
-import {
-  createInviteResponseSchema,
-  invitesResponseSchema,
-  meResponseSchema,
-  type CreateInviteResponse,
-  type Invite,
-} from "@liftlog/shared";
+import type { CreateInviteResponse, Invite } from "@liftlog/shared";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Card } from "./ui";
+import { createInvite, fetchInvites, fetchMe, removeInvite } from "./data/admin";
+import { apiErrorText } from "./data/api";
 import { confirmDialog } from "./dialog";
 
 interface Cached {
@@ -56,20 +52,14 @@ export function InviteFriends({ userId }: { userId: string }) {
   /** Resolves true when the server gave a definite answer, false on network/server trouble. */
   const load = useCallback(async (): Promise<boolean> => {
     try {
-      const meRes = await fetch("/api/me", { credentials: "same-origin" });
-      if (!meRes.ok) return false;
-      const me = meResponseSchema.safeParse(await meRes.json());
-      if (!me.success) return false;
-      if (!me.data.isAdmin) {
+      if (!(await fetchMe()).isAdmin) {
         setIsAdmin(false);
         setInvites([]);
         writeCache(userId, { isAdmin: false, invites: [] });
         return true;
       }
       setIsAdmin(true);
-      const res = await fetch("/api/admin/invites", { credentials: "same-origin" });
-      if (!res.ok) return false;
-      const list = invitesResponseSchema.parse(await res.json()).invites;
+      const list = await fetchInvites();
       setInvites(list);
       setStale(false);
       writeCache(userId, { isAdmin: true, invites: list });
@@ -114,22 +104,11 @@ export function InviteFriends({ userId }: { userId: string }) {
     setError(null);
     setResult(null);
     try {
-      const res = await fetch("/api/admin/invites", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const body: unknown = await res.json().catch(() => null);
-      if (res.ok) {
-        setResult(createInviteResponseSchema.parse(body));
-        setEmail("");
-        await load();
-      } else {
-        setError((body as { error?: string } | null)?.error ?? "Couldn't send the invite.");
-      }
-    } catch {
-      setError("Couldn't reach the server. Check your connection and try again.");
+      setResult(await createInvite(email));
+      setEmail("");
+      await load();
+    } catch (e) {
+      setError(apiErrorText(e, "Couldn't send the invite.", "Couldn't reach the server. Check your connection and try again."));
     } finally {
       setBusy(false);
     }
@@ -137,10 +116,7 @@ export function InviteFriends({ userId }: { userId: string }) {
 
   async function remove(i: Invite) {
     if (!(await confirmDialog({ title: `Remove the invite for ${i.email}?`, confirmLabel: "Remove invite", destructive: true }))) return;
-    const ok = await fetch(`/api/admin/invites/${i.id}`, { method: "DELETE", credentials: "same-origin" })
-      .then((r) => r.ok)
-      .catch(() => false);
-    if (!ok) setError("Couldn't remove the invite. Try again when you're online.");
+    await removeInvite(i.id).catch(() => setError("Couldn't remove the invite. Try again when you're online."));
     await load();
   }
 

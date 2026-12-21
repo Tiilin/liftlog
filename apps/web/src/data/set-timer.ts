@@ -1,14 +1,13 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
+import { json, localSetting } from "./local-setting";
 
 /**
  * Timer for timed sets (plank, cardio). Like the rest timer it's a start timestamp in
  * IndexedDB, not a counter, so it stays right when the screen sleeps or the app reloads.
  * With a target it counts down; without one it's a stopwatch. One at a time.
  */
-
-const KEY = "set.timer";
 
 export const setTimerSchema = z.object({
   setId: z.string(),
@@ -17,21 +16,18 @@ export const setTimerSchema = z.object({
   targetSeconds: z.number().int().positive().nullable(),
 });
 export type SetTimer = z.infer<typeof setTimerSchema>;
+const timer = localSetting("set.timer", null, json(setTimerSchema));
 
-export async function getSetTimer(db: LiftlogDB): Promise<SetTimer | null> {
-  const raw = (await db.meta.get(KEY))?.value;
-  if (!raw) return null;
-  const parsed = setTimerSchema.safeParse(JSON.parse(raw));
-  return parsed.success ? parsed.data : null;
-}
+export const getSetTimer = (db: LiftlogDB): Promise<SetTimer | null> => timer.get(db);
 
+/** Undefined until the first read is done. */
 export function useSetTimer(db: LiftlogDB): SetTimer | null | undefined {
   return useLiveQuery(() => getSetTimer(db), []);
 }
 
 export async function startSetTimer(db: LiftlogDB, setId: string, targetSeconds: number | null, now = Date.now()) {
   const t: SetTimer = { setId, startedAt: now, targetSeconds: targetSeconds && targetSeconds > 0 ? targetSeconds : null };
-  await db.meta.put({ key: KEY, value: JSON.stringify(t) });
+  await timer.set(t, db);
 }
 
 /**
@@ -43,15 +39,13 @@ export async function finishSetTimer(db: LiftlogDB, setId: string, now = Date.no
   return db.transaction("rw", db.meta, async () => {
     const t = await getSetTimer(db);
     if (!t || t.setId !== setId) return null;
-    await db.meta.delete(KEY);
+    await timer.clear(db);
     const elapsed = Math.max(1, Math.round((now - t.startedAt) / 1000));
     return t.targetSeconds ? Math.min(elapsed, t.targetSeconds) : elapsed;
   });
 }
 
-export async function cancelSetTimer(db: LiftlogDB) {
-  await db.meta.delete(KEY);
-}
+export const cancelSetTimer = (db: LiftlogDB) => timer.clear(db);
 
 /** Seconds shown: remaining for a countdown, elapsed for a stopwatch. */
 export function timerDisplay(t: SetTimer, now = Date.now()): { seconds: number; done: boolean } {

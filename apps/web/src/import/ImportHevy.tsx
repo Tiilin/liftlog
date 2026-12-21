@@ -1,7 +1,9 @@
 import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
+import { z } from "zod";
 import { db } from "../data/db";
+import { json, localSetting } from "../data/local-setting";
 import { requestSync } from "../data/sync";
 import { syncExercises } from "../data/sync-exercises";
 import { ExerciseThumb } from "../library/ExerciseImage";
@@ -12,7 +14,8 @@ import { ExercisePicker } from "../workout/ExercisePicker";
 import { buildImportRows, matchExercises, parseHevyCsv, type MatchResult, type ParseResult } from "./hevy";
 import { CircleCheckIcon } from "../icons";
 
-const MAP_KEY = "import.hevy.map";
+/** Hevy exercise name → exercise id, from earlier imports on this device. */
+const rememberedMatches = localSetting("import.hevy.map", {}, json(z.record(z.string(), z.string())));
 
 type Choice = string | null; // exercise id, or null = leave out
 
@@ -43,7 +46,7 @@ export function ImportHevy({ userId }: { userId: string }) {
         library = await db.exercises.toArray();
       }
       if (!library.length) throw new Error("The exercise library hasn't loaded yet. Check your connection and try again.");
-      const remembered = JSON.parse((await db.meta.get(MAP_KEY))?.value ?? "{}") as Record<string, string>;
+      const remembered = await rememberedMatches.get();
       const m = matchExercises(result.exerciseNames, library, remembered);
       setMatches(m);
       // Confident matches are pre-chosen; unsure ones start on the best guess but are flagged for a look.
@@ -66,9 +69,9 @@ export function ImportHevy({ userId }: { userId: string }) {
         await db.workoutExercises.bulkAdd(rows.workoutExercises);
         await db.workoutSets.bulkAdd(rows.workoutSets);
         // Remember choices so the next export (with newer workouts) imports without questions.
-        const remembered = JSON.parse((await db.meta.get(MAP_KEY))?.value ?? "{}") as Record<string, string>;
+        const remembered = { ...(await rememberedMatches.get()) };
         for (const [name, id] of Object.entries(choices)) if (id) remembered[name] = id;
-        await db.meta.put({ key: MAP_KEY, value: JSON.stringify(remembered) });
+        await rememberedMatches.set(remembered);
       });
       requestSync();
       setDone({

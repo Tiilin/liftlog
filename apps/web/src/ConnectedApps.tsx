@@ -1,6 +1,7 @@
-import { connectedAppsResponseSchema, type ConnectedApp } from "@liftlog/shared";
+import type { ConnectedApp } from "@liftlog/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "./ui";
+import { disconnectApp, fetchConnectedApps } from "./data/connected-apps";
 import { confirmDialog } from "./dialog";
 
 /** Apps connected via OAuth (e.g. Claude through the MCP server), with disconnect. */
@@ -12,9 +13,7 @@ export function ConnectedApps() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/connected-apps", { credentials: "same-origin" });
-      if (!res.ok) throw new Error(String(res.status));
-      setApps(connectedAppsResponseSchema.parse(await res.json()).apps);
+      setApps(await fetchConnectedApps());
       setError(null);
     } catch {
       setError("Couldn't load connected apps. Check your connection.");
@@ -29,9 +28,10 @@ export function ConnectedApps() {
 
   async function disconnect(app: ConnectedApp) {
     if (!(await confirmDialog({ title: `Disconnect ${app.name}?`, message: "It will lose access to your Liftlog data right away.", confirmLabel: "Disconnect", destructive: true }))) return;
-    const res = await fetch(`/api/connected-apps/${encodeURIComponent(app.clientId)}`, { method: "DELETE", credentials: "same-origin" });
-    if (!res.ok) setError(`Couldn't disconnect ${app.name}. Try again.`);
-    await load();
+    let failed = false;
+    await disconnectApp(app.clientId).catch(() => (failed = true));
+    await load(); // clears the error of an earlier try
+    if (failed) setError(`Couldn't disconnect ${app.name}. Try again.`);
   }
 
   return (

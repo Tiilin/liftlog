@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isBadgeArt, FALLBACK_ART } from "../badge-art";
 import { achievementDefs, achievementLook, computeAchievements, formatProgress, recentlyUnlocked } from "./achievements";
 import { WORKOUT_VOLUME_TIERS } from "./workout-badges";
+import type { ExerciseRecord } from "./records";
 import type { WorkoutFacts } from "./profile-stats";
 
 let n = 0;
@@ -27,8 +28,10 @@ function fact(start: Date, opts: Partial<Omit<WorkoutFacts, "workout">> & { minu
     muscleSets: {},
     bestKgByExercise: opts.bestKgByExercise ?? {},
     bestRepsByExercise: {},
+    records: opts.records ?? [],
   };
 }
+const record = (exerciseId: string): ExerciseRecord => ({ exerciseId, tracking: "weight_reps", values: [] });
 const get = (s: ReturnType<typeof computeAchievements>, id: string) => s.find((a) => a.id === id)!;
 
 describe("achievements", () => {
@@ -48,17 +51,17 @@ describe("achievements", () => {
     expect(formatProgress(get(s, "volume-40000"))).toBe("7 / 40 t");
   });
 
-  it("counts personal records only when an exercise beats its own earlier best", () => {
+  it("counts the personal records of every workout", () => {
     const s = computeAchievements(
       [
         fact(new Date(2026, 10, 2, 18), { bestKgByExercise: { squat: 100, bench: 80 } }),
         fact(new Date(2026, 10, 4, 18), { bestKgByExercise: { squat: 100 } }),
-        fact(new Date(2026, 10, 6, 18), { bestKgByExercise: { squat: 105, row: 60 } }),
+        fact(new Date(2026, 10, 6, 18), { bestKgByExercise: { squat: 105, row: 60 }, records: [record("squat"), record("plank")] }),
       ],
       3,
     );
     expect(get(s, "records-1").unlockedAt).not.toBeNull();
-    expect(get(s, "records-10").value).toBe(1);
+    expect(get(s, "records-10").value).toBe(2);
     expect(get(s, "variety-10").value).toBe(3);
   });
 

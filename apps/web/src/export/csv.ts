@@ -1,5 +1,6 @@
 import type { Exercise, Routine, TrackingType, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "../data/db";
+import { loadFinishedHistory } from "../data/history";
 import { effectiveTracking, trackingOverrides } from "../data/tracking";
 
 /**
@@ -130,19 +131,15 @@ export function buildWorkoutsCsv(input: ExportInput): string {
 
 /** Everything the export needs, read from the device. */
 export async function loadExport(db: LiftlogDB, userId: string): Promise<ExportInput> {
-  const workouts = (await db.workouts.where("userId").equals(userId).toArray()).filter((w) => alive(w) && w.finishedAt);
-  const ids = workouts.map((w) => w.id);
-  const workoutExercises = await db.workoutExercises.where("workoutId").anyOf(ids).toArray();
-  const workoutSets = await db.workoutSets.where("workoutExerciseId").anyOf(workoutExercises.map((we) => we.id)).toArray();
-  const exercises = (await db.exercises.bulkGet([...new Set(workoutExercises.map((we) => we.exerciseId))])).filter((e): e is Exercise => !!e);
+  const { workouts, workoutExercises, sets, exercises } = await loadFinishedHistory(db, userId);
   const routines = (await db.routines.bulkGet([...new Set(workouts.map((w) => w.routineId).filter((id): id is string => !!id))])).filter(
     (r): r is Routine => !!r,
   );
   return {
     workouts,
     workoutExercises,
-    workoutSets,
-    exercises: new Map(exercises.map((e) => [e.id, e])),
+    workoutSets: sets,
+    exercises,
     routines: new Map(routines.map((r) => [r.id, r])),
     overrides: await trackingOverrides(db, userId),
   };

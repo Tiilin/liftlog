@@ -1,4 +1,5 @@
 import { routineShareState, routineSharesResponseSchema, type RoutineShare } from "@liftlog/shared";
+import { ApiError, createApi, type Fetch, type Method } from "./api";
 import type { LiftlogDB } from "./db";
 import { getRoutineFull, toDraft, type RoutineDraft, type RoutineFull } from "./routines";
 
@@ -7,9 +8,6 @@ import { getRoutineFull, toDraft, type RoutineDraft, type RoutineFull } from "./
  * sync with the owner's `userId` and is read-only here. Shares themselves are server-owned: stored
  * from sync pulls and API answers, never pushed. Sharing, accepting and ending need a connection.
  */
-
-export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-const defaultFetch: Fetch = (i, init) => fetch(i, init);
 
 const isActive = (s: RoutineShare) => routineShareState(s) === "accepted";
 
@@ -72,25 +70,24 @@ export async function routineNameFor(db: LiftlogDB, routineId: string | null): P
   return (await db.routineShares.where("routineId").equals(routineId).first())?.routineName ?? null;
 }
 
-async function call(db: LiftlogDB, path: string, method: string, body: unknown, userId: string, fetchFn: Fetch): Promise<RoutineShare[]> {
-  const res = await fetchFn(`/api/routine-shares${path}`, {
-    method,
-    credentials: "same-origin",
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(res.status === 403 ? "You can only share routines with friends." : "Couldn't reach the server. Check your connection and try again.");
-  const { shares } = routineSharesResponseSchema.parse(await res.json());
+async function call(db: LiftlogDB, path: string, method: Method, body: unknown, userId: string, fetchFn?: Fetch): Promise<RoutineShare[]> {
+  const { shares } = await createApi(fetchFn)
+    .send(method, `/api/routine-shares${path}`, body, routineSharesResponseSchema)
+    .catch((e: unknown) => {
+      throw e instanceof ApiError
+        ? new Error(e.status === 403 ? "You can only share routines with friends." : "Couldn't reach the server. Check your connection and try again.")
+        : e;
+    });
   await db.transaction("rw", [db.routineShares, db.routines, db.routineExercises, db.routineExerciseTargets], () => applyShares(db, shares, userId));
   return shares;
 }
 
-export const shareRoutine = (db: LiftlogDB, userId: string, routineId: string, friendIds: string[], fetchFn: Fetch = defaultFetch) =>
+export const shareRoutine = (db: LiftlogDB, userId: string, routineId: string, friendIds: string[], fetchFn?: Fetch) =>
   call(db, "", "POST", { routineId, friendIds }, userId, fetchFn);
-export const acceptShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn: Fetch = defaultFetch) => call(db, `/${shareId}/accept`, "POST", undefined, userId, fetchFn);
-export const declineShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn: Fetch = defaultFetch) => call(db, `/${shareId}/decline`, "POST", undefined, userId, fetchFn);
+export const acceptShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn?: Fetch) => call(db, `/${shareId}/accept`, "POST", undefined, userId, fetchFn);
+export const declineShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn?: Fetch) => call(db, `/${shareId}/decline`, "POST", undefined, userId, fetchFn);
 /** The owner revokes a share, or the friend unsubscribes (the routine leaves this device at once). */
-export const endShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn: Fetch = defaultFetch) => call(db, `/${shareId}`, "DELETE", undefined, userId, fetchFn);
+export const endShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn?: Fetch) => call(db, `/${shareId}`, "DELETE", undefined, userId, fetchFn);
 
 /** "Save as my own copy": the friend's routine as a new, independent draft (fresh ids on save). */
 export function copyDraft(full: RoutineFull): RoutineDraft {

@@ -1,5 +1,6 @@
 import { notificationSettingsSchema, pushConfigSchema, type NotificationSettings } from "@liftlog/shared";
 import { platform } from "../device";
+import { api } from "./api";
 
 /**
  * Web Push on this device. Preferences live on the account (GET/PUT /api/notifications/settings);
@@ -20,25 +21,10 @@ export function pushSupport(nav: Navigator = navigator, win: Window = window): P
 
 export const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const json = { "content-type": "application/json" };
-
-export async function fetchPushConfig(): Promise<string | null> {
-  const res = await fetch("/api/notifications/config");
-  if (!res.ok) throw new Error(`config ${res.status}`);
-  return pushConfigSchema.parse(await res.json()).publicKey;
-}
-
-export async function fetchNotificationSettings(): Promise<NotificationSettings> {
-  const res = await fetch("/api/notifications/settings");
-  if (!res.ok) throw new Error(`settings ${res.status}`);
-  return notificationSettingsSchema.parse(await res.json());
-}
-
-export async function saveNotificationSettings(patch: Partial<NotificationSettings>): Promise<NotificationSettings> {
-  const res = await fetch("/api/notifications/settings", { method: "PUT", headers: json, body: JSON.stringify(patch) });
-  if (!res.ok) throw new Error(`settings ${res.status}`);
-  return notificationSettingsSchema.parse(await res.json());
-}
+export const fetchPushConfig = async (): Promise<string | null> => (await api.get("/api/notifications/config", pushConfigSchema)).publicKey;
+export const fetchNotificationSettings = (): Promise<NotificationSettings> => api.get("/api/notifications/settings", notificationSettingsSchema);
+export const saveNotificationSettings = (patch: Partial<NotificationSettings>): Promise<NotificationSettings> =>
+  api.send("PUT", "/api/notifications/settings", patch, notificationSettingsSchema);
 
 async function registration(): Promise<ServiceWorkerRegistration> {
   // The service worker can take a moment on first launch; don't hang forever if it never comes.
@@ -69,12 +55,7 @@ export async function enablePush(publicKey: string): Promise<"granted" | Notific
   if (permission !== "granted") return permission;
   const reg = await registration();
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
-  const res = await fetch("/api/notifications/subscriptions", {
-    method: "POST",
-    headers: json,
-    body: JSON.stringify({ ...sub.toJSON(), timeZone: deviceTimeZone() }),
-  });
-  if (!res.ok) throw new Error(`subscribe ${res.status}`);
+  await api.send("POST", "/api/notifications/subscriptions", { ...sub.toJSON(), timeZone: deviceTimeZone() });
   return "granted";
 }
 
@@ -82,6 +63,6 @@ export async function enablePush(publicKey: string): Promise<"granted" | Notific
 export async function disablePush(): Promise<void> {
   const sub = await currentSubscription();
   if (!sub) return;
-  await fetch("/api/notifications/subscriptions", { method: "DELETE", headers: json, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => undefined);
+  await api.send("DELETE", "/api/notifications/subscriptions", { endpoint: sub.endpoint }).catch(() => undefined);
   await sub.unsubscribe();
 }

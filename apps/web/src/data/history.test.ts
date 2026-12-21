@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import type { WorkoutSet } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
-import { exerciseHistory, groupByMonth, workoutDetail } from "./history";
+import { exerciseHistory, groupByMonth, loadFinishedHistory, workoutDetail } from "./history";
 import { metricsFor } from "@liftlog/shared";
 import { addExercises, addSet, discardWorkout, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
@@ -73,6 +73,27 @@ describe("history", () => {
     expect(all.map((s) => s.sets[0]!.weightKg)).toEqual([100, 75, 105]);
     const heavy = await exerciseHistory(db, U, SQUAT, "heavy");
     expect(heavy.map((s) => s.sets[0]!.weightKg)).toEqual([100, 105]);
+  });
+
+  it("loads finished workouts only, without deleted rows or other users' workouts", async () => {
+    const a = await log([[100, 5], [90, 5]]);
+    const b = await log([[105, 5]]);
+    const gone = await log([[110, 5]]);
+    await db.workouts.update(gone.id, { deletedAt: "2026-12-01T00:00:00.000Z" });
+    const other = await log([[200, 5]]);
+    await db.workouts.update(other.id, { userId: "u2" });
+    const active = await startWorkout(db, U, clock);
+    await addExercises(db, active, [SQUAT], clock);
+    const [weA] = await listWorkoutExercises(db, a.id);
+    const [, second] = await listSets(db, weA!.id);
+    await db.workoutSets.update(second!.id, { deletedAt: "2026-12-01T00:00:00.000Z" });
+
+    for (const h of [await loadFinishedHistory(db, U), await loadFinishedHistory(db, U, SQUAT)]) {
+      expect(h.workouts.map((w) => w.id)).toEqual([a.id, b.id]);
+      expect(h.workoutExercises).toHaveLength(2);
+      expect(h.setsByWorkoutExercise.get(weA!.id)!.map((s) => s.weightKg)).toEqual([100]);
+      expect(h.sets.map((s) => s.weightKg).sort()).toEqual([100, 105]);
+    }
   });
 
   it("returns workout detail with exercises and sets", async () => {

@@ -1,5 +1,7 @@
-import { AVATAR_SIZE, AVATAR_TARGET_BYTES, avatarResponseSchema, meResponseSchema } from "@liftlog/shared";
+import { AVATAR_SIZE, AVATAR_TARGET_BYTES, avatarResponseSchema } from "@liftlog/shared";
 import { useEffect, useSyncExternalStore } from "react";
+import { fetchMe } from "./admin";
+import { api, ApiError } from "./api";
 
 /**
  * Profile pictures (issue #11). The photo is cropped to the centre square and resized on the
@@ -82,10 +84,8 @@ export function useOwnAvatarHash(userId: string): string | null {
   useEffect(() => {
     if (refreshed.has(userId)) return;
     refreshed.add(userId);
-    fetch("/api/me", { credentials: "same-origin" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        const me = meResponseSchema.parse(await res.json());
+    fetchMe()
+      .then((me) => {
         if (me.id === userId) setCachedHash(userId, me.avatarHash ?? null);
       })
       .catch(() => refreshed.delete(userId));
@@ -93,22 +93,23 @@ export function useOwnAvatarHash(userId: string): string | null {
   return hash;
 }
 
-async function failure(res: Response, fallback: string): Promise<Error> {
-  if (res.status >= 500) return new Error("Can't reach Liftlog right now. Try again in a moment.");
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return new Error(body?.error ?? fallback);
+/** Turn a refusal into a message for the user; a failed connection keeps its own error. */
+function failure(e: unknown, fallback: string): unknown {
+  if (!(e instanceof ApiError)) return e;
+  return new Error(e.status >= 500 ? "Can't reach Liftlog right now. Try again in a moment." : (e.userMessage ?? fallback));
 }
 
 export async function uploadAvatar(userId: string, image: Blob): Promise<string> {
-  const res = await fetch("/api/me/avatar", { method: "PUT", credentials: "same-origin", headers: { "content-type": image.type }, body: image });
-  if (!res.ok) throw await failure(res, "Couldn't save the picture");
-  const { avatarHash } = avatarResponseSchema.parse(await res.json());
+  const { avatarHash } = await api.send("PUT", "/api/me/avatar", image, avatarResponseSchema).catch((e: unknown) => {
+    throw failure(e, "Couldn't save the picture");
+  });
   setCachedHash(userId, avatarHash);
   return avatarHash!;
 }
 
 export async function removeAvatar(userId: string): Promise<void> {
-  const res = await fetch("/api/me/avatar", { method: "DELETE", credentials: "same-origin" });
-  if (!res.ok) throw await failure(res, "Couldn't remove the picture");
+  await api.send("DELETE", "/api/me/avatar").catch((e: unknown) => {
+    throw failure(e, "Couldn't remove the picture");
+  });
   setCachedHash(userId, null);
 }

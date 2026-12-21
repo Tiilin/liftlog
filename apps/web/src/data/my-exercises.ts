@@ -1,5 +1,6 @@
 import { isWorkingSet, metricsFor, type Exercise, type MetricDef, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
+import { loadFinishedHistory } from "./history";
 import { effectiveTracking } from "./tracking";
 
 /**
@@ -88,10 +89,5 @@ export function filterMyExercises(list: MyExercise[], query: string): MyExercise
 }
 
 export async function myExercises(db: LiftlogDB, userId: string, overrides: Map<string, TrackingType | null>): Promise<MyExercise[]> {
-  const workouts = await db.workouts.where("userId").equals(userId).filter((w) => alive(w) && w.finishedAt !== null).toArray();
-  const workoutExercises = await db.workoutExercises.where("workoutId").anyOf(workouts.map((w) => w.id)).toArray();
-  const sets = await db.workoutSets.where("workoutExerciseId").anyOf(workoutExercises.map((we) => we.id)).toArray();
-  const exerciseIds = [...new Set(workoutExercises.map((we) => we.exerciseId))];
-  const exercises = new Map((await db.exercises.bulkGet(exerciseIds)).filter((e): e is Exercise => !!e).map((e) => [e.id, e]));
-  return aggregateMyExercises({ workouts, workoutExercises, sets, exercises, overrides });
+  return aggregateMyExercises({ ...(await loadFinishedHistory(db, userId)), overrides });
 }

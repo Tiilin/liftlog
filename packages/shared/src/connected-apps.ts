@@ -10,3 +10,7 @@ export const connectedAppSchema = z.object({
 export type ConnectedApp = z.infer<typeof connectedAppSchema>;
 
 export const connectedAppsResponseSchema = z.object({ apps: z.array(connectedAppSchema) });
+
+/** The parts the consent page uses of Better Auth's OAuth endpoints (their shapes are Better Auth's, not ours). */
+export const oauthPublicClientSchema = z.object({ client_name: z.string().nullish() });
+export const oauthConsentResponseSchema = z.object({ url: z.string().min(1) });
