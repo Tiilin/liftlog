@@ -147,22 +147,37 @@ export async function getSyncStatus(db: LiftlogDB): Promise<SyncStatus> {
 }
 
 let running: Promise<void> | null = null;
+/** A sync asked for while one was running; it runs once that one ends. */
+let queued: Promise<void> | null = null;
 
-/** Push then pull. Concurrent calls share one run. Errors are recorded, not thrown. */
+async function runSync(db: LiftlogDB, userId: string, fetchFn: FetchLike): Promise<void> {
+  try {
+    await push(db, userId, fetchFn);
+    await pull(db, fetchFn, userId);
+    await db.meta.put({ key: LAST_SYNC_KEY, value: new Date().toISOString() });
+    await db.meta.delete(LAST_ERROR_KEY);
+  } catch (e) {
+    await db.meta.put({ key: LAST_ERROR_KEY, value: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/**
+ * Push then pull. Errors are recorded, not thrown. A call while a sync is running doesn't join it
+ * (that run may already have pulled, missing what changed since, e.g. a routine share just
+ * accepted): it runs once more after it. Several such calls share that one extra run.
+ */
 export function syncNow(db: LiftlogDB, userId: string, fetchFn: FetchLike = (i, init) => fetch(i, init)): Promise<void> {
-  running ??= (async () => {
-    try {
-      await push(db, userId, fetchFn);
-      await pull(db, fetchFn, userId);
-      await db.meta.put({ key: LAST_SYNC_KEY, value: new Date().toISOString() });
-      await db.meta.delete(LAST_ERROR_KEY);
-    } catch (e) {
-      await db.meta.put({ key: LAST_ERROR_KEY, value: e instanceof Error ? e.message : String(e) });
-    } finally {
+  if (!running) {
+    running = runSync(db, userId, fetchFn).finally(() => {
       running = null;
-    }
-  })();
-  return running;
+    });
+    return running;
+  }
+  queued ??= running.then(() => {
+    queued = null;
+    return syncNow(db, userId, fetchFn);
+  });
+  return queued;
 }
 
 /** Fire-and-forget trigger used by the UI after important changes. */

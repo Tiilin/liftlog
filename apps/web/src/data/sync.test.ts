@@ -131,4 +131,26 @@ describe("sync", () => {
     expect(await phone.meta.get("sync.lastError")).toBeUndefined();
     void pull;
   });
+
+  it("a sync asked for while one is running runs again afterwards, so nothing new is missed", async () => {
+    const server = fakeServer();
+    let pulls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const fetchFn: FetchLike = async (input, init) => {
+      if (input.startsWith("/api/sync/pull")) {
+        pulls++;
+        if (pulls === 1) await gate;
+      }
+      return server.fetchFn(input, init);
+    };
+    const first = syncNow(phone, U, fetchFn);
+    await new Promise((r) => setTimeout(r, 10));
+    // Something changed on the server after the running sync started (e.g. a share was accepted).
+    const second = syncNow(phone, U, fetchFn);
+    const third = syncNow(phone, U, fetchFn);
+    release();
+    await Promise.all([first, second, third]);
+    expect(pulls).toBe(2);
+  });
 });
