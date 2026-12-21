@@ -140,7 +140,7 @@ In the installed iPhone app every page is kept at least 1 px taller than the scr
 
 ## Profile, statistics and calendar
 
-Hevy-style profile page. Everything is derived on the phone from finished local workouts (`workoutFacts()` in `apps/web/src/data/profile-stats.ts`); nothing is stored or fetched from the API.
+Hevy-style profile page. Everything is derived on the phone from finished local workouts (`workoutFacts()` in `apps/web/src/data/profile-stats.ts`, fed by `loadFinishedHistory()` in `data/history.ts`, the one bulk reader of training history that My exercises, exercise history and the CSV export also use); nothing is stored or fetched from the API.
 
 - **Profile** (`apps/web/src/profile/Profile.tsx`): name (editable), overview (workouts, this week vs goal, week streak), weekly goal card, a 12-week bar chart with a Duration / Volume / Reps toggle (`WeeklyChart.tsx`), achievements strip, Dashboard links (Statistics, Exercises → My exercises, Calendar, History) and the latest workouts. The gear opens Settings
 - **Settings** (`/settings`, `apps/web/src/Settings.tsx`): a menu of groups (Hevy-style), each its own page at `/settings/<group>` with a back button to the menu: *Workouts* (weekly goal, default rest timer, 10-second warning, Track RPE, Rewards, plate calculator on/off with bar weight and plates), *Friends & privacy* (sharing switches, invites for admins), *Notifications*, *Appearance*, *Data* (sync status, import from Hevy, export) and *Account* (signed-in email, passkeys, connected apps, sign out). Android's *Install app* card sits above the menu. A new setting goes into one of these groups, not onto the menu

@@ -1,5 +1,9 @@
+import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { muscleDistribution, weekStart, weekStreak, weeklyBuckets, workoutsByDay, type WorkoutFacts } from "./profile-stats";
+import type { DBCore } from "dexie";
+import { LiftlogDB } from "./db";
+import { muscleDistribution, weekStart, weekStreak, weeklyBuckets, workoutFacts, workoutsByDay, type WorkoutFacts } from "./profile-stats";
+import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
 const fact = (iso: string, durationMin = 60, volumeKg = 1000, reps = 50, muscleSets: Record<string, number> = { chest: 3 }): WorkoutFacts => ({
   workout: { id: iso, userId: "u", routineId: null, variant: null, startedAt: iso, finishedAt: iso, notes: null, createdAt: iso, updatedAt: iso, deletedAt: null },
@@ -46,5 +50,62 @@ describe("profile stats", () => {
     const facts = [fact("2026-12-17T10:00:00Z", 60, 0, 0, { chest: 3, triceps: 2 }), fact("2026-12-01T10:00:00Z", 60, 0, 0, { lats: 9 })];
     expect(muscleDistribution(facts, new Date(2026, 11, 10))).toEqual([["chest", 3], ["triceps", 2]]);
     expect(workoutsByDay(facts).get("2026-12-17")?.length).toBe(1);
+  });
+});
+
+describe("workoutFacts", () => {
+  const U = "u";
+  const SQUAT = "00000000-0000-5000-8000-000000000001";
+
+  async function logSquats(db: LiftlogDB, count: number) {
+    for (let i = 0; i < count; i++) {
+      const w = await startWorkout(db, U, () => new Date(2026, 10, 1 + i, 18));
+      await addExercises(db, w, [SQUAT]);
+      const [we] = await listWorkoutExercises(db, w.id);
+      const [s] = await listSets(db, we!.id);
+      await updateSet(db, s!.id, { weightKg: 100 + i, reps: 5 });
+      await toggleSetComplete(db, (await db.workoutSets.get(s!.id))!, undefined);
+      await finishWorkout(db, w.id, () => new Date(2026, 10, 1 + i, 19));
+    }
+  }
+
+  /** Reads that reach IndexedDB while `fn` runs. */
+  async function countReads(db: LiftlogDB, fn: () => Promise<unknown>) {
+    let reads = 0;
+    const probe = {
+      stack: "dbcore" as const,
+      name: "count-reads",
+      create: (down: DBCore): DBCore => ({
+        ...down,
+        table: (name) => {
+          const t = down.table(name);
+          const counted = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => (reads++, f(...a));
+          return { ...t, get: counted(t.get), getMany: counted(t.getMany), query: counted(t.query), openCursor: counted(t.openCursor) };
+        },
+      }),
+    };
+    db.close();
+    db.use(probe);
+    await db.open();
+    reads = 0;
+    await fn();
+    return reads;
+  }
+
+  it("reads newest first, and as many times for 12 workouts as for 2", async () => {
+    const reads: number[] = [];
+    for (const count of [2, 12]) {
+      const db = new LiftlogDB(`test-${crypto.randomUUID()}`);
+      await logSquats(db, count);
+      reads.push(
+        await countReads(db, async () => {
+          const facts = await workoutFacts(db, U);
+          expect(facts).toHaveLength(count);
+          expect(facts[0]).toMatchObject({ volumeKg: (99 + count) * 5, durationMin: 60, bestKgByExercise: { [SQUAT]: 99 + count } });
+        }),
+      );
+    }
+    expect(reads[0]).toBeGreaterThan(0);
+    expect(reads[1]).toBe(reads[0]);
   });
 });

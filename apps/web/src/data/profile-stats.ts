@@ -1,6 +1,6 @@
-import { isWorkingSet, setVolume, type Workout } from "@liftlog/shared";
+import { isWorkingSet, setVolume, type Workout, type WorkoutExercise } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
-import { listSets, listWorkoutExercises } from "./workouts";
+import { loadFinishedHistory } from "./history";
 
 /** Aggregates for the profile page, all derived from finished local workouts. */
 
@@ -17,12 +17,12 @@ export interface WorkoutFacts {
   bestRepsByExercise: Record<string, number>;
 }
 
-const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
-
+/** Newest first. */
 export async function workoutFacts(db: LiftlogDB, userId: string): Promise<WorkoutFacts[]> {
-  const workouts = (await db.workouts.where("userId").equals(userId).filter((w) => alive(w) && w.finishedAt !== null).toArray()).sort(
-    (a, b) => b.startedAt.localeCompare(a.startedAt),
-  );
+  const { workouts, workoutExercises, setsByWorkoutExercise, exercises } = await loadFinishedHistory(db, userId);
+  const byWorkout = new Map<string, WorkoutExercise[]>(workouts.map((w) => [w.id, []]));
+  for (const we of workoutExercises) byWorkout.get(we.workoutId)!.push(we);
+
   const out: WorkoutFacts[] = [];
   for (const workout of workouts) {
     let volumeKg = 0;
@@ -30,9 +30,9 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     const muscleSets: Record<string, number> = {};
     const bestKgByExercise: Record<string, number> = {};
     const bestRepsByExercise: Record<string, number> = {};
-    for (const we of await listWorkoutExercises(db, workout.id)) {
-      const ex = await db.exercises.get(we.exerciseId);
-      for (const s of (await listSets(db, we.id)).filter(isWorkingSet)) {
+    for (const we of byWorkout.get(workout.id)!) {
+      const ex = exercises.get(we.exerciseId);
+      for (const s of setsByWorkoutExercise.get(we.id)!.filter(isWorkingSet)) {
         volumeKg += setVolume(s) ?? 0;
         if (s.weightKg != null && s.weightKg > 0 && (s.reps ?? 0) >= 1) {
           const prev = bestKgByExercise[we.exerciseId] ?? 0;
@@ -47,7 +47,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
     out.push({ workout, durationMin, volumeKg, reps, muscleSets, bestKgByExercise, bestRepsByExercise });
   }
-  return out;
+  return out.reverse();
 }
 
 /** Monday 00:00 local time of the week containing `d`. */
