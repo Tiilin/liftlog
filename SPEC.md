@@ -140,13 +140,20 @@ All user-owned tables have `user_id` from day one, including child tables (routi
      - the total lifted tier art large (a check mark below the first tier), with "That's about a hippo"
      - **compared with last time:** total lifted against the previous finished workout of the same routine and variant (no variant counts as heavy, as for *Previous*), e.g. "+180 kg (+9 %) vs last heavy day" (the percent left out below 1 %). Only when this workout lifted more; nothing for an empty workout, a first session or a workout with less or no volume
      - the weekly goal ring, filling from before this workout to after it ("2 of 3 this week")
-     - PRs and beaten sets, then the achievements this workout unlocked (those dated at its `finishedAt`). The page marks those as celebrated, and the achievement popup waits while the page is up, so it never repeats them
+     - PRs and beaten sets, the [muscle map](#muscle-map), then the achievements this workout unlocked (those dated at its `finishedAt`). The page marks those as celebrated, and the achievement popup waits while the page is up, so it never repeats them
      - Copy is positive only; a unit test checks it against the same shaming word list as the Friday summary
    - A single *Rewards* switch in Settings (on by default) turns chips, badges, sounds and the finish page off (new achievements then get the popup)
 
 The tab bar has four tabs: Workout (`/`), Exercises, Friends, Profile. Statistics, Calendar, Achievements, History, Import and Settings are pages under Profile (`apps/web/src/TabBar.tsx`, routing in `apps/web/src/App.tsx`).
 
 In the installed iPhone app every page is kept at least 1 px taller than the screen (`apps/web/src/ios-viewport.ts`, `--page-min-height` on `<body>`): on iOS 26, a page shorter than the screen (Friends, or any tab for a moment while it loads) makes WebKit shrink the viewport by about the top safe area, so the fixed tab bar jumps up and anything below that line is clipped. Pages that scroll never show it. A new page also starts scrolled to the top (`router.ts`).
+
+## Muscle map
+
+Our own front and back body figure (issue #87) on the finish page and the workout detail page, colouring the muscles a workout trained: primary muscles in the accent colour, muscles that were only secondary in a lighter tint. The names are listed under the figure, so nothing depends on colour alone.
+
+- Derived on the phone from the workout's exercises (`trainedMuscles()` in `apps/web/src/data/muscles.ts`); an exercise counts when it has at least one working set. Hidden when no muscle is known, e.g. a workout of custom exercises without muscles
+- The 17 muscle groups are `MUSCLE_GROUPS` in `packages/shared/src/muscles.ts`; the shapes for each are inline SVG paths in `apps/web/src/muscle-art.ts`, half a body mirrored for the other side. `MUSCLE_SHAPES` is typed by `MuscleGroup`, so a new group without a shape fails typecheck
 
 ## Profile, statistics and calendar
 

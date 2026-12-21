@@ -1,4 +1,4 @@
-import { formatClock, formatKg, VARIANTS, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { MUSCLE_GROUPS, formatClock, formatKg, VARIANTS, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
 import { exerciseHistory } from "./history";
@@ -159,6 +159,8 @@ const finishSummarySchema = z.object({
   weeklyGoal: z.number().optional(),
   /** Volume of the previous finished workout of the same routine and variant, if any. */
   previousVolumeKg: z.number().nullable().optional(),
+  /** Muscles trained in this workout, for the muscle map. */
+  muscles: z.object({ primary: z.array(z.enum(MUSCLE_GROUPS)), secondary: z.array(z.enum(MUSCLE_GROUPS)) }).optional(),
   /** Achievements this workout unlocked; shown on the finish page instead of the popup. */
   achievements: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })).optional(),
 });

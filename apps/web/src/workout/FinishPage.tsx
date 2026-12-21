@@ -7,6 +7,7 @@ import { dismissFinishSummary, getFinishSummary, type FinishSummary } from "../d
 import { formatKg, workoutVolumeTier } from "../data/workout-badges";
 import { BadgeArt, BadgeMedal } from "../badge-art";
 import { CircleCheckIcon, TrophyIcon } from "../icons";
+import { MuscleMap } from "../MuscleMap";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
 
@@ -101,6 +102,8 @@ export function FinishPageView({ summary, onDone }: { summary: FinishSummary; on
             </ul>
           </section>
         )}
+
+        {summary.muscles && <MuscleMap muscles={summary.muscles} heading="h3" className="mt-3" />}
 
         {achievements.length > 0 && (
           <section aria-label="Achievements unlocked" className="mt-3 rounded-2xl bg-surface p-4">

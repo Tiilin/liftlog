@@ -2,10 +2,12 @@ import { supersetPositions } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { workoutDetail } from "../data/history";
+import { trainedMuscles } from "../data/muscles";
 import { requestSync } from "../data/sync";
 import { effectiveTracking, trackingOverrides } from "../data/tracking";
 import { discardWorkout } from "../data/workouts";
 import { ChevronLeft } from "../icons";
+import { MuscleMap } from "../MuscleMap";
 import { navigate } from "../router";
 import { Button } from "../ui";
 import { formatWorkoutDuration } from "../workout/format";
@@ -62,6 +64,7 @@ export function WorkoutDetail({ id }: { id: string }) {
         ))}
       </dl>
       <WorkoutVolumeBadge volumeKg={volume} />
+      <MuscleMap muscles={trainedMuscles(exercises)} className="mt-4" />
       <ul className="mt-4 flex flex-col gap-3">
         {exercises.map(({ we, exercise, sets }, i) => (
           <li key={we.id} className={`rounded-2xl bg-surface p-4 ${positions[i]?.group ? "border-l-4 border-violet-500" : ""}`}>

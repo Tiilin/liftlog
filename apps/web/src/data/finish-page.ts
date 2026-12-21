@@ -1,11 +1,12 @@
 import { isWorkingSet, type Workout } from "@liftlog/shared";
 import { computeAchievements } from "./achievements";
 import type { LiftlogDB } from "./db";
+import { workoutDetail } from "./history";
+import { trainedMuscles } from "./muscles";
 import { weekStart, workoutFacts } from "./profile-stats";
 import type { FinishSummary, RewardSummary } from "./rewards";
 import { finishedRoutineWorkouts } from "./routines";
 import { formatKg, loggedVolume } from "./workout-badges";
-import { listSets, listWorkoutExercises } from "./workouts";
 
 /**
  * The full-screen page after Finish (`workout/FinishPage.tsx`). Everything is derived on the phone
@@ -24,8 +25,7 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
     .filter((a) => a.unlockedAt === workout.finishedAt)
     .map(({ id, title, description }) => ({ id, title, description }));
 
-  let sets = 0;
-  for (const we of await listWorkoutExercises(db, workoutId)) sets += (await listSets(db, we.id)).filter(isWorkingSet).length;
+  const { exercises } = (await workoutDetail(db, workoutId))!;
   const previous = await previousRoutineWorkout(db, workout);
 
   return {
@@ -34,13 +34,14 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
     ready: true,
     volumeKg: await loggedVolume(db, workoutId),
     durationMin: Math.max(0, (Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) / 60000),
-    sets,
+    sets: exercises.reduce((n, e) => n + e.sets.filter(isWorkingSet).length, 0),
     routineName: workout.routineId ? ((await db.routines.get(workout.routineId))?.name ?? null) : null,
     variant: workout.variant,
     workoutNumber: finished.filter((w) => w.startedAt <= workout.startedAt).length,
     weekCount: finished.filter((w) => weekStart(new Date(w.startedAt)).getTime() === week).length,
     weeklyGoal,
     previousVolumeKg: previous ? await loggedVolume(db, previous.id) : null,
+    muscles: trainedMuscles(exercises),
     achievements,
   };
 }
