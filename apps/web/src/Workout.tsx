@@ -6,7 +6,7 @@ import { getActiveWorkout, recentWorkouts, startWorkout } from "./data/workouts"
 import { capitalized, deviceName, unlockName } from "./device";
 import { Button, Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
-import { FinishSummary } from "./workout/FinishSummary";
+import { FinishPage } from "./workout/FinishPage";
 import { WorkoutCard } from "./history/WorkoutCard";
 import { RoutinesSection } from "./routines/RoutinesSection";
 import { navigate } from "./router";
@@ -30,7 +30,7 @@ export function Workout({ userId }: { userId: string }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <h1 className="text-2xl font-bold">Workout</h1>
-      <FinishSummary />
+      <FinishPage />
       {needsPasskey && (
         <Card className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Use {unlock} next time</h2>

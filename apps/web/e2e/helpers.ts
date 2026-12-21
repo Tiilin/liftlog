@@ -101,8 +101,11 @@ export async function signedIn(page: Page, syncStore = createSyncStore(), social
 }
 
 
-/** Log one finished workout of Barbell Squat with the given [kg, reps] sets via the UI. */
-export async function logSquatWorkout(page: Page, sets: [string, string][]) {
+/**
+ * Log one finished workout of Barbell Squat with the given [kg, reps] sets via the UI. Closes the
+ * finish page afterwards unless `keepFinishPage` is set.
+ */
+export async function logSquatWorkout(page: Page, sets: [string, string][], { keepFinishPage = false } = {}) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
   await page.getByRole("button", { name: "Start empty workout" }).click();
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -120,11 +123,23 @@ export async function logSquatWorkout(page: Page, sets: [string, string][]) {
   if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
   await page.getByRole("button", { name: "Finish" }).click();
   await page.getByRole("button", { name: "Start empty workout" }).waitFor();
-  await dismissCelebration(page);
+  if (!keepFinishPage) await dismissCelebration(page);
 }
 
-/** Finishing a workout may unlock achievements; close the overlay so the test can carry on. */
+/**
+ * Finishing a workout opens the finish page (Rewards on), which also shows new achievements;
+ * with Rewards off they get the popup instead. Close whichever appears so the test can carry on.
+ */
 export async function dismissCelebration(page: Page) {
+  const finish = page.getByRole("dialog", { name: "Workout complete" });
+  const closed = await finish
+    .getByRole("button", { name: "Done" })
+    .click({ timeout: 2500 })
+    .then(() => true, () => false);
+  if (closed) {
+    await finish.waitFor({ state: "detached" });
+    return;
+  }
   await page
     .getByRole("dialog", { name: "Achievement unlocked" })
     .getByRole("button", { name: "Nice!" })

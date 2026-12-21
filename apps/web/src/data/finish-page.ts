@@ -1,0 +1,103 @@
+import { isWorkingSet, type Workout } from "@liftlog/shared";
+import { computeAchievements } from "./achievements";
+import type { LiftlogDB } from "./db";
+import { weekStart, workoutFacts } from "./profile-stats";
+import type { FinishSummary, RewardSummary } from "./rewards";
+import { finishedRoutineWorkouts } from "./routines";
+import { formatKg, loggedVolume } from "./workout-badges";
+import { listSets, listWorkoutExercises } from "./workouts";
+
+/**
+ * The full-screen page after Finish (`workout/FinishPage.tsx`). Everything is derived on the phone
+ * when the workout is finished and kept in `meta` until Done; nothing is synced. Copy is positive
+ * only: a comparison appears only when this workout did better, never when it didn't.
+ */
+
+/** The facts that need the workout to be finished already. `rewards` must be computed before finishing. */
+export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards: RewardSummary, weeklyGoal: number): Promise<FinishSummary | null> {
+  const workout = await db.workouts.get(workoutId);
+  if (!workout?.finishedAt) return null;
+  const finished = await db.workouts.where("userId").equals(workout.userId).filter((w) => w.deletedAt === null && w.finishedAt !== null).toArray();
+  const week = weekStart(new Date(workout.startedAt)).getTime();
+  const facts = await workoutFacts(db, workout.userId);
+  const achievements = computeAchievements(facts, weeklyGoal)
+    .filter((a) => a.unlockedAt === workout.finishedAt)
+    .map(({ id, title, description }) => ({ id, title, description }));
+
+  let sets = 0;
+  for (const we of await listWorkoutExercises(db, workoutId)) sets += (await listSets(db, we.id)).filter(isWorkingSet).length;
+  const previous = await previousRoutineWorkout(db, workout);
+
+  return {
+    ...rewards,
+    workoutId,
+    ready: true,
+    volumeKg: await loggedVolume(db, workoutId),
+    durationMin: Math.max(0, (Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) / 60000),
+    sets,
+    routineName: workout.routineId ? ((await db.routines.get(workout.routineId))?.name ?? null) : null,
+    variant: workout.variant,
+    workoutNumber: finished.filter((w) => w.startedAt <= workout.startedAt).length,
+    weekCount: finished.filter((w) => weekStart(new Date(w.startedAt)).getTime() === week).length,
+    weeklyGoal,
+    previousVolumeKg: previous ? await loggedVolume(db, previous.id) : null,
+    achievements,
+  };
+}
+
+/** The last finished workout of the same routine and variant (no variant counts as heavy, like "Previous"). */
+async function previousRoutineWorkout(db: LiftlogDB, workout: Workout): Promise<Workout | null> {
+  if (!workout.routineId) return null;
+  const variant = workout.variant ?? "heavy";
+  return (
+    (await finishedRoutineWorkouts(db, workout.routineId)).find(
+      (w) => w.id !== workout.id && w.startedAt < workout.startedAt && (w.variant ?? "heavy") === variant,
+    ) ?? null
+  );
+}
+
+const MILESTONES = new Set([10, 25]);
+const isMilestone = (n: number) => MILESTONES.has(n) || (n >= 50 && n % 50 === 0);
+
+/** Headline: weekly goal reached → new PRs → a round workout number → "Workout done". */
+export function finishHeadline(s: FinishSummary): string {
+  const goal = s.weeklyGoal ?? 0;
+  if (goal > 0 && s.weekCount === goal) return "Weekly goal reached";
+  if (s.prs.length) return `${s.prs.length} new ${s.prs.length === 1 ? "PR" : "PRs"}`;
+  const n = s.workoutNumber ?? 0;
+  if (n === 1) return "First workout done";
+  if (isMilestone(n)) return `Workout ${n} done`;
+  return "Workout done";
+}
+
+/** Line under the headline: the routine's name and the workout's number. */
+export function finishSubtitle(s: FinishSummary): string {
+  const parts: string[] = [];
+  if (s.routineName) parts.push(s.routineName);
+  if (s.workoutNumber) parts.push(`Workout ${s.workoutNumber}`);
+  return parts.join(" · ");
+}
+
+/** "+180 kg vs last heavy day" when this workout lifted more than the last one of its routine and variant; otherwise null. */
+export function comparisonLine(s: FinishSummary): string | null {
+  const now = s.volumeKg ?? 0;
+  const before = s.previousVolumeKg ?? 0;
+  if (before <= 0 || now <= before) return null;
+  const since = s.variant ? `last ${s.variant} day` : "last time";
+  return `+${formatKg(now - before)} vs ${since}`;
+}
+
+/** Weekly goal ring: how full it is now and just before this workout (0–1), and its label. */
+export function weekRing(s: FinishSummary): { before: number; after: number; label: string } | null {
+  const goal = s.weeklyGoal ?? 0;
+  const count = s.weekCount ?? 0;
+  if (goal <= 0 || count <= 0) return null;
+  const label = count <= goal ? `${count} of ${goal} this week` : `${count} this week, goal ${goal}`;
+  return { before: Math.min(1, (count - 1) / goal), after: Math.min(1, count / goal), label };
+}
+
+/** "48 min" or "1 h 12 min". */
+export function formatDuration(min: number): string {
+  const m = Math.round(min);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}

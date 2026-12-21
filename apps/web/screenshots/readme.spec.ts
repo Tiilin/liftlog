@@ -121,6 +121,35 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
   await shot(page, "exercise-menu");
 });
 
+test("finish page after a workout", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /^Upper, suggested/ }).click();
+  await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
+  await page.getByRole("table", { name: "Barbell Bench Press - Medium Grip sets" }).waitFor();
+  await page.clock.fastForward("52:00");
+  // The first two exercises a little heavier than last time; the rest are left out.
+  const timer = page.getByRole("timer", { name: "Rest timer" });
+  for (const name of ["Barbell Bench Press - Medium Grip", "Bent Over Barbell Row"]) {
+    const table = page.getByRole("table", { name: `${name} sets` });
+    const weights = table.getByLabel("Weight in kg");
+    for (let i = 0; i < (await weights.count()); i++) {
+      const kg = Number((await weights.nth(i).inputValue()) || (await weights.nth(i).getAttribute("placeholder")));
+      if (kg) await weights.nth(i).fill(String(kg + 2.5));
+    }
+    const labels = await table.getByRole("button", { name: /^Complete set/ }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!));
+    for (const label of labels) {
+      await table.getByRole("button", { name: label, exact: true }).click();
+      await table.getByRole("button", { name: label.replace("Complete", "Undo"), exact: true }).waitFor();
+      if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
+    }
+  }
+  await page.getByRole("button", { name: "Finish" }).click();
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("dialog", { name: "Workout complete" }).waitFor();
+  await page.waitForTimeout(1800);
+  await shot(page, "finish");
+});
+
 test("routine editor with heavy and light days", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: /^Lower, suggested/ }).click();

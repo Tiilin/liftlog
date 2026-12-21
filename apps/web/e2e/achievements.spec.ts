@@ -21,13 +21,20 @@ test("finishing a first workout celebrates once; profile and achievements page s
   await page.getByRole("button", { name: "Complete set 1" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
 
+  // The finish page shows what this workout unlocked, so the popup doesn't repeat it.
+  const finish = page.getByRole("dialog", { name: "Workout complete" });
+  await expect(finish.getByRole("heading", { level: 2 })).toHaveText("First workout done");
+  const unlocked = finish.getByRole("region", { name: "Achievements unlocked" });
+  await expect(unlocked).toContainText("First rep");
+  await expect(unlocked).toContainText("Small car"); // 1,000 kg
+  await expect(unlocked.locator('svg[data-art="party"]')).toBeVisible();
   const party = page.getByRole("dialog", { name: "Achievement unlocked" });
-  await expect(party).toContainText("First rep");
-  await expect(party).toContainText("Small car"); // 1,000 kg
-  // Tapping outside the card closes it too (and it stays closed).
-  await page.mouse.click(10, 10);
   await expect(party).toHaveCount(0);
-  // Dismissing saves "seen" in the background; a full page load could cut that write off (#21).
+  await finish.getByRole("button", { name: "Done" }).click();
+  await expect(finish).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await expect(party).toHaveCount(0);
+  // Done saves "seen"; wait for it before a full page load (#21).
   await expect.poll(() => seenAchievementIds(page)).toContain("workouts-1");
   await page.goto("/achievements");
   await expect(party).toHaveCount(0);
@@ -54,11 +61,27 @@ test("finishing a first workout celebrates once; profile and achievements page s
   await expect(page.getByRole("region", { name: "Achievements" })).toContainText("2 of");
 });
 
+test("with Rewards off, new achievements get the popup instead", async ({ page }) => {
+  await autoConfirm(page);
+  await signedIn(page);
+  await page.goto("/settings/workouts");
+  await page.getByRole("switch", { name: /Rewards/ }).click();
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "10"]], { keepFinishPage: true });
+  const party = page.getByRole("dialog", { name: "Achievement unlocked" });
+  await expect(party).toContainText("First rep");
+  await expect(page.getByRole("dialog", { name: "Workout complete" })).toHaveCount(0);
+  // Tapping outside the card closes it too (and it stays closed).
+  await page.mouse.click(10, 10);
+  await expect(party).toHaveCount(0);
+  await expect.poll(() => seenAchievementIds(page)).toContain("workouts-1");
+});
+
 test("no celebration for achievements earned before the feature was first opened on this device", async ({ page }) => {
   await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
-  await logSquatWorkout(page, [["100", "5"]]); // the helper dismisses the first party
+  await logSquatWorkout(page, [["100", "5"]]); // the helper closes the finish page
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {

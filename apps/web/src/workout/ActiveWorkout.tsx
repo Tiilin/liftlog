@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
 import { requestSync } from "../data/sync";
-import { saveFinishSummary, workoutRewards } from "../data/rewards";
-import { loggedVolume } from "../data/workout-badges";
-import { useRewards, useShowRpe } from "../data/settings";
+import { finishPageFacts } from "../data/finish-page";
+import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
+import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
@@ -20,6 +20,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   useWakeLock();
   const showRpe = useShowRpe();
   const rewardsOn = useRewards();
+  const weeklyGoal = useWeeklyGoal();
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
   const [picking, setPicking] = useState(false);
@@ -37,8 +38,14 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
     await clearTimer(db);
     // Rewards are judged against history, so compute them before this workout joins it.
     const rewards = rewardsOn ? await workoutRewards(db, workout) : null;
+    // Saved before finishing so the achievement popup waits for the finish page, which shows them itself.
+    if (rewards) await saveFinishSummary(db, { ...rewards, workoutId: workout.id, ready: false });
     const saved = await finishWorkout(db, workout.id);
-    if (saved && rewards) await saveFinishSummary(db, workout.id, rewards, await loggedVolume(db, workout.id));
+    if (rewards) {
+      const page = saved ? await finishPageFacts(db, workout.id, rewards, weeklyGoal).catch(() => null) : null;
+      if (page) await saveFinishSummary(db, page);
+      else await dismissFinishSummary(db);
+    }
     requestSync();
     if (!saved) void alertDialog({ title: "Workout discarded", message: "Nothing was logged, so the workout was discarded." });
   }
