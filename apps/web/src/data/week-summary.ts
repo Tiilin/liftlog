@@ -1,18 +1,12 @@
 import type { AchievementState } from "./achievements";
 import { muscleDistribution, weekStart, weekStreak, type WorkoutFacts } from "./profile-stats";
+import { mergeRecords, type ExerciseRecord } from "./records";
 
 /**
  * "Your week" (`/week`, opened by the Friday summary push). Derived on the phone from finished
  * local workouts. Copy follows the notification rules: lead with what the user did, never
  * mention a missed goal, a broken streak or friends.
  */
-
-export interface WeekPr {
-  exerciseId: string;
-  kg: number;
-  reps: number;
-  previousKg: number;
-}
 
 export interface WeekSummary {
   start: Date;
@@ -24,8 +18,8 @@ export interface WeekSummary {
   minutes: number;
   volumeKg: number;
   reps: number;
-  /** Heaviest set on an exercise beating every earlier workout; the week's best per exercise. */
-  prs: WeekPr[];
+  /** The week's personal records, one entry per exercise (the subline counts one per exercise and workout). */
+  prs: ExerciseRecord[];
   goal: number;
   goalMet: boolean;
   /** Weeks in a row meeting the goal, up to this week; only set when this week's goal is met. */
@@ -54,20 +48,12 @@ export function summarizeWeek(facts: readonly WorkoutFacts[], achievements: read
   const oldestFirst = [...facts].sort((a, b) => a.workout.startedAt.localeCompare(b.workout.startedAt));
   const workouts = oldestFirst.filter((f) => inWeek(f.workout.startedAt));
 
-  // Replay history: a PR beats the heaviest weight on that exercise from every earlier workout.
-  const best = new Map<string, number>();
-  const prs = new Map<string, WeekPr>();
-  for (const f of oldestFirst) {
-    if (Date.parse(f.workout.startedAt) >= end.getTime()) break;
-    for (const [id, kg] of Object.entries(f.bestKgByExercise)) {
-      const prev = best.get(id);
-      if (inWeek(f.workout.startedAt) && prev !== undefined && kg > prev) {
-        const earlier = prs.get(id);
-        prs.set(id, { exerciseId: id, kg, reps: f.bestRepsByExercise[id] ?? 1, previousKg: earlier?.previousKg ?? prev });
-      }
-      if (prev === undefined || kg > prev) best.set(id, kg);
-    }
+  const prs = new Map<string, ExerciseRecord>();
+  for (const r of workouts.flatMap((f) => f.records)) {
+    const earlier = prs.get(r.exerciseId);
+    prs.set(r.exerciseId, earlier ? mergeRecords(earlier, r) : r);
   }
+  const prCount = workouts.reduce((a, f) => a + f.records.length, 0);
 
   const n = workouts.length;
   const goalMet = n >= goal;
@@ -85,8 +71,8 @@ export function summarizeWeek(facts: readonly WorkoutFacts[], achievements: read
       ? streak >= 2
         ? `Weekly goal reached – ${streak} weeks in a row`
         : "Weekly goal reached"
-      : prs.size
-        ? `${prs.size} new personal record${prs.size === 1 ? "" : "s"}`
+      : prCount
+        ? `${prCount} new personal record${prCount === 1 ? "" : "s"}`
         : "Every session counts. Nice work!";
   }
 

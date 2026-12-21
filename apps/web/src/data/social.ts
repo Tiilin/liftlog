@@ -123,22 +123,11 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
   };
 
   // This week's totals for the owner's own Friday summary push (friends never get these).
-  // A PR = a set heavier than the previous best on that exercise, as in achievements.
-  const best = new Map<string, number>();
-  let prs = 0;
-  for (const f of [...facts].reverse()) {
-    const inWeek = new Date(f.workout.startedAt) >= monday;
-    for (const [id, kg] of Object.entries(f.bestKgByExercise)) {
-      const prev = best.get(id);
-      if (inWeek && prev !== undefined && kg > prev) prs++;
-      if (prev === undefined || kg > prev) best.set(id, kg);
-    }
-  }
   const weekFacts = facts.filter((f) => new Date(f.workout.startedAt) >= monday);
   summary.week = {
     volumeKg: Math.round(weekFacts.reduce((n, f) => n + f.volumeKg, 0)),
     minutes: Math.round(weekFacts.reduce((n, f) => n + f.durationMin, 0)),
-    prs,
+    prs: weekFacts.reduce((n, f) => n + f.records.length, 0),
   };
 
   if (settings.shareRecords) {

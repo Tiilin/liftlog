@@ -15,7 +15,7 @@ const clock = () => new Date((t += 1000));
 beforeEach(async () => {
   db = new LiftlogDB(`test-${crypto.randomUUID()}`);
   await db.open();
-  await db.exercises.put({ id: SQUAT, slug: "Barbell_Squat", name: "Barbell Squat", primaryMuscles: ["quadriceps"], secondaryMuscles: [], equipment: "barbell" } as unknown as Exercise);
+  await db.exercises.put({ id: SQUAT, slug: "Barbell_Squat", name: "Barbell Squat", primaryMuscles: ["quadriceps"], secondaryMuscles: [], equipment: "barbell", trackingType: "weight_reps" } as unknown as Exercise);
 });
 
 async function logSquat(sets: [number, number][]) {
@@ -62,10 +62,11 @@ describe("sharing", () => {
 
   it("adds this week's totals for the owner's Friday summary: volume, time and PRs", async () => {
     await logSquat([[100, 5], [110, 3]]);
-    await logSquat([[120, 2]]); // heavier than the previous best: 1 PR
-    await logSquat([[115, 5]]);
+    await logSquat([[120, 2]]); // heaviest: 1 PR
+    await logSquat([[115, 5], [115, 6]]); // est. 1RM, twice: still 1 PR
+    await logSquat([[100, 5]]);
     const s = await buildSummary(db, U, { weeklyGoal: 3, shareProfile: true, shareRecords: false }, new Date(t));
-    expect(s.week).toEqual({ volumeKg: 500 + 330 + 240 + 575, minutes: 0, prs: 1 });
+    expect(s.week).toEqual({ volumeKg: 500 + 330 + 240 + 575 + 690 + 500, minutes: 0, prs: 2 });
   });
 
   it("publishes only when something changed", async () => {

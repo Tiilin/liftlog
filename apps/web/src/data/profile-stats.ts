@@ -1,6 +1,8 @@
-import { isWorkingSet, setVolume, type Workout, type WorkoutExercise } from "@liftlog/shared";
+import { isWorkingSet, setVolume, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 import { loadFinishedHistory } from "./history";
+import { bestsFrom, exerciseRecord, raiseBests, type Bests, type ExerciseRecord } from "./records";
+import { effectiveTracking, trackingOverrides } from "./tracking";
 
 /** Aggregates for the profile page, all derived from finished local workouts. */
 
@@ -15,13 +17,18 @@ export interface WorkoutFacts {
   bestKgByExercise: Record<string, number>;
   /** Reps done at that heaviest weight (the most, if several sets tie). */
   bestRepsByExercise: Record<string, number>;
+  /** Personal records set in this workout, at most one per exercise. */
+  records: ExerciseRecord[];
 }
 
-/** Newest first. */
+/** Newest first. Records come from replaying the workouts in order, by each exercise's "Log as" type. */
 export async function workoutFacts(db: LiftlogDB, userId: string): Promise<WorkoutFacts[]> {
   const { workouts, workoutExercises, setsByWorkoutExercise, exercises } = await loadFinishedHistory(db, userId);
   const byWorkout = new Map<string, WorkoutExercise[]>(workouts.map((w) => [w.id, []]));
   for (const we of workoutExercises) byWorkout.get(we.workoutId)!.push(we);
+
+  const overrides = await trackingOverrides(db, userId);
+  const bests = new Map<string, Bests>();
 
   const out: WorkoutFacts[] = [];
   for (const workout of workouts) {
@@ -30,9 +37,13 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     const muscleSets: Record<string, number> = {};
     const bestKgByExercise: Record<string, number> = {};
     const bestRepsByExercise: Record<string, number> = {};
+    // An exercise can appear twice in one workout; its sets count together.
+    const setsByExercise = new Map<string, WorkoutSet[]>();
     for (const we of byWorkout.get(workout.id)!) {
       const ex = exercises.get(we.exerciseId);
-      for (const s of setsByWorkoutExercise.get(we.id)!.filter(isWorkingSet)) {
+      const sets = setsByWorkoutExercise.get(we.id)!.filter(isWorkingSet);
+      setsByExercise.set(we.exerciseId, [...(setsByExercise.get(we.exerciseId) ?? []), ...sets]);
+      for (const s of sets) {
         volumeKg += setVolume(s) ?? 0;
         if (s.weightKg != null && s.weightKg > 0 && (s.reps ?? 0) >= 1) {
           const prev = bestKgByExercise[we.exerciseId] ?? 0;
@@ -44,8 +55,16 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
         for (const m of ex?.primaryMuscles ?? []) muscleSets[m] = (muscleSets[m] ?? 0) + 1;
       }
     }
+    const records: ExerciseRecord[] = [];
+    for (const [id, sets] of setsByExercise) {
+      const tracking = effectiveTracking(exercises.get(id), overrides);
+      const before = bests.get(id) ?? {};
+      const record = exerciseRecord(id, sets, tracking, before);
+      if (record) records.push(record);
+      bests.set(id, raiseBests(before, bestsFrom([{ sets }], tracking)));
+    }
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, bestKgByExercise, bestRepsByExercise });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, bestKgByExercise, bestRepsByExercise, records });
   }
   return out.reverse();
 }

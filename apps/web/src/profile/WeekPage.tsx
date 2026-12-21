@@ -3,6 +3,7 @@ import { useState } from "react";
 import { computeAchievements } from "../data/achievements";
 import { db } from "../data/db";
 import { workoutFacts } from "../data/profile-stats";
+import { recordText } from "../data/records";
 import { useWeeklyGoal } from "../data/settings";
 import { summarizeWeek, weekStartBefore } from "../data/week-summary";
 import { summarizeWorkout } from "../data/workouts";
@@ -10,7 +11,6 @@ import { WorkoutCard } from "../history/WorkoutCard";
 import { ChevronLeft, ChevronRight } from "../icons";
 import { titleCase } from "../library/filter";
 import { navigate } from "../router";
-import { formatKg } from "../workout/format";
 import { PageHeader } from "./PageHeader";
 import { formatWeekly } from "./WeeklyChart";
 import { BadgeMedal } from "../badge-art";
@@ -85,12 +85,12 @@ export function WeekPage({ userId }: { userId: string }) {
                 <section aria-label="Personal records" className="rounded-2xl bg-surface p-4">
                   <h2 className="mb-2 text-lg font-semibold">New personal records</h2>
                   <ul className="flex flex-col gap-2">
-                    {week.prs.map((p) => (
+                    {week.prs.map((p) => ({ ...p, text: recordText(p) })).map((p) => (
                       <li key={p.exerciseId} className="flex items-baseline justify-between gap-3">
                         <span className="min-w-0 truncate">{prNames?.[p.exerciseId] ?? ""}</span>
                         <span className="shrink-0 tabular-nums">
-                          <span className="font-semibold">{formatKg(p.kg)} kg × {p.reps}</span>{" "}
-                          <span className="text-sm text-emerald-500">+{formatKg(p.kg - p.previousKg)} kg</span>
+                          <span className="font-semibold">{p.text.set}</span>{" "}
+                          <span className="text-sm text-emerald-500">{p.text.gain}</span>
                         </span>
                       </li>
                     ))}

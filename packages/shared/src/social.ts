@@ -48,7 +48,7 @@ export const profileSummarySchema = z.object({
     .object({
       volumeKg: z.number().nonnegative(),
       minutes: z.number().int().nonnegative(),
-      /** Sets heavier than the previous best on their exercise. */
+      /** Personal records, at most one per exercise and workout (the app's `data/records.ts`). */
       prs: z.number().int().nonnegative(),
     })
     .optional(),

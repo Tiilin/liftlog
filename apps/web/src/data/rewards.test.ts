@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import type { WorkoutSet } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
-import { beatsPrevious, bestsFrom, exerciseBests, getFinishSummary, rewardsFor, saveFinishSummary, summaryLine, workoutRewards } from "./rewards";
+import { bestsFrom } from "./records";
+import { beatsPrevious, exerciseBests, getFinishSummary, rewardsFor, saveFinishSummary, summaryLine, workoutRewards } from "./rewards";
 import { saveRoutine, startRoutineWorkout } from "./routines";
 import { addExercises, addSet, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
