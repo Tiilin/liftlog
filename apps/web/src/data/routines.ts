@@ -150,7 +150,7 @@ export async function deleteRoutine(db: LiftlogDB, routineId: string, clock: Clo
   await db.routines.update(routineId, { deletedAt: now, updatedAt: now });
 }
 
-async function finishedRoutineWorkouts(db: LiftlogDB, routineId: string): Promise<Workout[]> {
+export async function finishedRoutineWorkouts(db: LiftlogDB, routineId: string): Promise<Workout[]> {
   return (await db.workouts.where("routineId").equals(routineId).filter((w) => alive(w) && w.finishedAt !== null).toArray()).sort(
     (a, b) => b.startedAt.localeCompare(a.startedAt),
   );

@@ -76,8 +76,12 @@ body {
   background: hsl(calc(var(--i) * 40 + 20) 90% 60%);
   animation: celebrate-burst 0.9s ease-out 0.35s both;
 }
+/* Finish page: sparks start at its art, the weekly goal ring fills from before to after this workout. */
+.finish-spark { top: 4.5rem; }
+@keyframes finish-ring { from { stroke-dashoffset: var(--ring-from); } to { stroke-dashoffset: var(--ring-to); } }
+.finish-ring { animation: finish-ring 0.9s ease-out 0.5s both; }
 @media (prefers-reduced-motion: reduce) {
-  .celebrate-card, .celebrate-badge, .celebrate-rays, .celebrate-spark { animation: none; }
+  .celebrate-card, .celebrate-badge, .celebrate-rays, .celebrate-spark, .finish-ring { animation: none; }
   .celebrate-spark { display: none; }
 }
 

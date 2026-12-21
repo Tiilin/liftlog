@@ -1,37 +1,27 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
-import { z } from "zod";
 import { computeAchievements, type AchievementState } from "../data/achievements";
 import { db } from "../data/db";
-import { json, localSetting } from "../data/local-setting";
+import { markAchievementsSeen, seenSetting } from "../data/achievements-seen";
+import { lastSummary } from "../data/rewards";
 import { workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
 import { getActiveWorkout } from "../data/workouts";
 import { navigate } from "../router";
 import { Badge } from "./Badge";
 
-const seenSchema = z.union([
-  z.object({
-    /** When this device started watching; anything unlocked before (e.g. history pulled by sync) is never celebrated. */
-    since: z.string(),
-    ids: z.array(z.string()),
-  }),
-  // The first version stored only the ids.
-  z.array(z.string()).transform((ids) => ({ since: new Date(0).toISOString(), ids })),
-]);
-/** Null = nothing seen yet; watching starts now. */
-const seenSetting = localSetting("achievements.seen", null, json(seenSchema));
-
 /**
  * Shows newly unlocked achievements once (typically right after finishing a workout).
  * Only achievements unlocked after this device started watching are celebrated, so a new
  * device that syncs down old history doesn't throw a party for everything at once.
- * While a workout is in progress it reads nothing heavy, so logging sets stays snappy.
+ * While a workout is in progress it reads nothing heavy, so logging sets stays snappy. While the
+ * finish page is up it waits: that page shows what the workout unlocked and marks it seen.
  */
 export function Celebration({ userId }: { userId: string }) {
   const goal = useWeeklyGoal();
   const state = useLiveQuery(async () => {
     if (await getActiveWorkout(db, userId)) return null;
+    if (await lastSummary.get()) return null;
     const unlocked = computeAchievements(await workoutFacts(db, userId), goal).filter((a) => a.unlockedAt);
     return { unlocked, seen: await seenSetting.get() };
   }, [userId, goal]);
@@ -54,14 +44,8 @@ export function Celebration({ userId }: { userId: string }) {
     const ids = shown.map((a) => a.id);
     setDismissed((d) => [...d, ...ids]);
     if (go) navigate("/achievements");
-    void (async () => {
-      try {
-        const stored = (await seenSetting.get()) ?? { since: new Date().toISOString(), ids: [] };
-        await seenSetting.set({ ...stored, ids: [...new Set([...stored.ids, ...ids])] });
-      } catch {
-        /* still closed for this session */
-      }
-    })();
+    // Still closed for this session if saving fails.
+    markAchievementsSeen(ids).catch(() => {});
   }
 
   const [first, ...rest] = shown;

@@ -3,7 +3,7 @@ import type { WorkoutSet } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import { bestsFrom } from "./records";
-import { beatsPrevious, exerciseBests, getFinishSummary, rewardsFor, saveFinishSummary, summaryLine, workoutRewards } from "./rewards";
+import { beatsPrevious, dismissFinishSummary, exerciseBests, getFinishSummary, rewardsFor, saveFinishSummary, summaryLine, workoutRewards } from "./rewards";
 import { saveRoutine, startRoutineWorkout } from "./routines";
 import { addExercises, addSet, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
@@ -169,14 +169,9 @@ describe("with Dexie", () => {
     const summary = await workoutRewards(db, w);
     expect(summaryLine(summary)).toBe("1 set beat last time · 1 new PR");
     expect(summary.beat).toEqual([{ exercise: "Exercise", label: "+2.5 kg" }]);
-    await saveFinishSummary(db, w.id, summary);
+    await saveFinishSummary(db, { ...summary, workoutId: w.id });
     expect((await getFinishSummary(db))?.workoutId).toBe(w.id);
-    await saveFinishSummary(db, w.id, { beat: [], prs: [] });
-    expect(await getFinishSummary(db)).toBeNull();
-    // A workout heavy enough for a "total lifted" badge keeps the summary even without PRs.
-    await saveFinishSummary(db, w.id, { beat: [], prs: [] }, 1_200);
-    expect((await getFinishSummary(db))?.volumeKg).toBe(1_200);
-    await saveFinishSummary(db, w.id, { beat: [], prs: [] }, 400);
+    await dismissFinishSummary(db);
     expect(await getFinishSummary(db)).toBeNull();
   });
 

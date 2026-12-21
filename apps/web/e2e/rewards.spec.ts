@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
 
 test("beat last time chip, live PR badge and the finish summary", async ({ page }) => {
   await autoConfirm(page);
@@ -41,15 +41,26 @@ test("beat last time chip, live PR badge and the finish summary", async ({ page 
   const timer = page.getByRole("timer", { name: "Rest timer" });
   if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
   await page.getByRole("button", { name: "Finish" }).click();
-  await dismissCelebration(page);
-  const summary = page.getByRole("status", { name: "Workout rewards" });
-  await expect(summary).toHaveText("1 set beat last time · 1 new PR");
-  await expect(page.getByText("· +2.5 kg")).toBeVisible();
+
+  // The finish page leads with the PR and lists what improved.
+  const finish = page.getByRole("dialog", { name: "Workout complete" });
+  await expect(finish.getByRole("heading", { level: 2 })).toHaveText("1 new PR");
+  await expect(finish).toContainText("Workout 2");
+  const list = finish.getByRole("region", { name: "Records and progress" });
+  await expect(list).toContainText(/Barbell Squat · PR .*Heaviest/);
+  await expect(list).toContainText("Barbell Squat · +2.5 kg");
   // 105 × 5 + 92.5 × 5 = 987.5 kg → grand piano.
-  await expect(page.getByText("Lifted 988 kg")).toBeVisible();
-  await expect(page.getByText("· about a grand piano")).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss rewards summary" }).click();
-  await expect(summary).toHaveCount(0);
+  await expect(finish).toContainText("988 kg");
+  await expect(finish).toContainText("That's about a grand piano");
+  await expect(finish.getByLabel("Weekly goal")).toHaveText("2 of 3 this week");
+  // An empty workout has no routine to compare with.
+  await expect(finish.getByLabel("Compared with last time")).toHaveCount(0);
+  await finish.getByRole("button", { name: "Done" }).click();
+  await expect(finish).toHaveCount(0);
+  // Shown once: gone after a reload too.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(finish).toHaveCount(0);
 });
 
 test("the Rewards setting turns chips and badges off", async ({ page }) => {
@@ -73,16 +84,22 @@ test("the Rewards setting turns chips and badges off", async ({ page }) => {
   await page.getByRole("button", { name: "Complete set 1" }).click();
   await expect(page.getByRole("button", { name: "Undo set 1" })).toBeVisible();
   await expect(table.getByRole("status")).toHaveCount(0);
+  // No finish page either.
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("dialog", { name: "Workout complete" })).toHaveCount(0);
 });
 
 test("a heavy workout without PRs still shows what it lifted, and not as an achievement", async ({ page }) => {
   await autoConfirm(page);
   await signedIn(page);
   await page.goto("/");
-  await logSquatWorkout(page, [["100", "10"], ["100", "10"], ["100", "10"]]);
-  const summary = page.getByRole("status", { name: "Workout rewards" });
-  await expect(summary).toHaveText("You lifted about a hippo");
-  await expect(page.getByText("Lifted 3,000 kg")).toBeVisible();
+  await logSquatWorkout(page, [["100", "10"], ["100", "10"], ["100", "10"]], { keepFinishPage: true });
+  const finish = page.getByRole("dialog", { name: "Workout complete" });
+  await expect(finish).toContainText("3,000 kg");
+  await expect(finish).toContainText("That's about a hippo");
+  await finish.getByRole("button", { name: "Done" }).click();
   await page.goto("/achievements");
   await expect(page.getByText("Hippo")).toHaveCount(0);
 });

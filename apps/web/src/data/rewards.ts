@@ -1,11 +1,10 @@
-import { formatClock, formatKg, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { formatClock, formatKg, VARIANTS, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
 import { exerciseHistory } from "./history";
 import { json, localSetting } from "./local-setting";
 import { beatenMetrics, bestsFrom, raiseBests, type Bests } from "./records";
 import { previousForWorkout } from "./routines";
-import { workoutVolumeTier } from "./workout-badges";
 import { effectiveTracking, trackingOverrides } from "./tracking";
 import { listSets, listWorkoutExercises } from "./workouts";
 
@@ -111,7 +110,7 @@ export function summaryLine(s: RewardSummary): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
-/** Rewards across a whole workout (for the finished-workout summary): PRs once per exercise. Call before finishing it. */
+/** Rewards across a whole workout (for the finish page): PRs once per exercise. Call before finishing it. */
 export async function workoutRewards(db: LiftlogDB, workout: Workout): Promise<RewardSummary> {
   const overrides = await trackingOverrides(db, workout.userId);
   const summary: RewardSummary = { beat: [], prs: [] };
@@ -138,24 +137,38 @@ export async function workoutRewards(db: LiftlogDB, workout: Workout): Promise<R
   return summary;
 }
 
-export interface FinishSummary extends RewardSummary {
-  workoutId: string;
-  /** The workout's volume, for its "total lifted" badge (`workout-badges.ts`). */
-  volumeKg?: number;
-}
-
 const line = z.object({ exercise: z.string(), label: z.string() });
-const lastSummary = localSetting<FinishSummary, null>(
-  "rewards.lastSummary",
-  null,
-  json(z.object({ workoutId: z.string(), beat: z.array(line), prs: z.array(line), volumeKg: z.number().optional() })),
-);
+// Fields after volumeKg are optional so a summary saved by an older build still reads.
+const finishSummarySchema = z.object({
+  workoutId: z.string(),
+  beat: z.array(line),
+  prs: z.array(line),
+  /** False while the finish page facts are still being worked out (saved early so the achievement popup waits). */
+  ready: z.boolean().optional(),
+  /** The workout's volume, for its "total lifted" badge (`workout-badges.ts`). */
+  volumeKg: z.number().optional(),
+  durationMin: z.number().optional(),
+  /** Completed working sets. */
+  sets: z.number().optional(),
+  routineName: z.string().nullable().optional(),
+  variant: z.enum(VARIANTS).nullable().optional(),
+  /** This workout's number among all finished workouts (1 = the first). */
+  workoutNumber: z.number().optional(),
+  /** Finished workouts in this workout's week, itself included, and the weekly goal at the time. */
+  weekCount: z.number().optional(),
+  weeklyGoal: z.number().optional(),
+  /** Volume of the previous finished workout of the same routine and variant, if any. */
+  previousVolumeKg: z.number().nullable().optional(),
+  /** Achievements this workout unlocked; shown on the finish page instead of the popup. */
+  achievements: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })).optional(),
+});
 
-/** Kept locally (never synced) until dismissed, so the Workout tab can show it after finishing. */
-export async function saveFinishSummary(db: LiftlogDB, workoutId: string, summary: RewardSummary, volumeKg = 0) {
-  if (!summaryLine(summary) && !workoutVolumeTier(volumeKg)) return lastSummary.clear(db);
-  await lastSummary.set({ workoutId, ...summary, volumeKg }, db);
-}
+/** What the full-screen finish page shows (`workout/FinishPage.tsx`). */
+export type FinishSummary = z.infer<typeof finishSummarySchema>;
 
+/** Kept locally (never synced) until Done, so the Workout tab can show the finish page. */
+export const lastSummary = localSetting<FinishSummary, null>("rewards.lastSummary", null, json(finishSummarySchema));
+
+export const saveFinishSummary = (db: LiftlogDB, summary: FinishSummary) => lastSummary.set(summary, db);
 export const getFinishSummary = (db: LiftlogDB): Promise<FinishSummary | null> => lastSummary.get(db);
 export const dismissFinishSummary = (db: LiftlogDB) => lastSummary.clear(db);
