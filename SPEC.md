@@ -138,7 +138,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
      - a headline, the first that holds: *Weekly goal reached* (this workout made the week's count equal the goal), *N new PRs*, a round workout number (*First workout done*, 10, 25, then every 50), else *Workout done*; below it the routine name, the workout's number and its variant
      - duration, total lifted (when there is any) and completed working sets
      - the total lifted tier art large (a check mark below the first tier), with "That's about a hippo"
-     - **compared with last time:** total lifted against the previous finished workout of the same routine and variant (no variant counts as heavy, as for *Previous*), e.g. "+180 kg vs last heavy day". Only when this workout lifted more; nothing for an empty workout, a first session or a workout with less or no volume
+     - **compared with last time:** total lifted against the previous finished workout of the same routine and variant (no variant counts as heavy, as for *Previous*), e.g. "+180 kg (+9 %) vs last heavy day" (the percent left out below 1 %). Only when this workout lifted more; nothing for an empty workout, a first session or a workout with less or no volume
      - the weekly goal ring, filling from before this workout to after it ("2 of 3 this week")
      - PRs and beaten sets, then the achievements this workout unlocked (those dated at its `finishedAt`). The page marks those as celebrated, and the achievement popup waits while the page is up, so it never repeats them
      - Copy is positive only; a unit test checks it against the same shaming word list as the Friday summary

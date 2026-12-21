@@ -31,8 +31,9 @@ describe("finish page copy", () => {
   });
 
   it("compares with last time only when this workout lifted more", () => {
-    expect(comparisonLine({ ...base, volumeKg: 2_180, previousVolumeKg: 2_000, variant: "heavy" })).toBe("+180 kg vs last heavy day");
-    expect(comparisonLine({ ...base, volumeKg: 1_500, previousVolumeKg: 1_000, variant: null })).toBe("+500 kg vs last time");
+    expect(comparisonLine({ ...base, volumeKg: 2_180, previousVolumeKg: 2_000, variant: "heavy" })).toBe("+180 kg (+9 %) vs last heavy day");
+    expect(comparisonLine({ ...base, volumeKg: 1_500, previousVolumeKg: 1_000, variant: null })).toBe("+500 kg (+50 %) vs last time");
+    expect(comparisonLine({ ...base, volumeKg: 10_040, previousVolumeKg: 10_000 })).toBe("+40 kg vs last time");
     expect(comparisonLine({ ...base, volumeKg: 1_000, previousVolumeKg: 1_000 })).toBeNull();
     expect(comparisonLine({ ...base, volumeKg: 900, previousVolumeKg: 1_000 })).toBeNull();
     expect(comparisonLine({ ...base, volumeKg: 900, previousVolumeKg: null })).toBeNull();
@@ -96,7 +97,7 @@ describe("finishPageFacts", () => {
 
     const page = (await finishPageFacts(db, w.id, { beat: [], prs: [] }, 3))!;
     expect(page).toMatchObject({ workoutId: w.id, ready: true, volumeKg: 550, sets: 1, routineName: "Legs", variant: "heavy", workoutNumber: 3, weekCount: 3, weeklyGoal: 3, previousVolumeKg: 500 });
-    expect(comparisonLine(page)).toBe("+50 kg vs last heavy day");
+    expect(comparisonLine(page)).toBe("+50 kg (+10 %) vs last heavy day");
     expect(finishHeadline(page)).toBe("Weekly goal reached");
   });
 

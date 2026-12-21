@@ -41,7 +41,7 @@ test("the finish page compares with the last workout of the same routine", async
 
   // Heavier: the comparison shows the gain.
   await doLegs("110");
-  await expect(finish.getByLabel("Compared with last time")).toHaveText("↑ +50 kg vs last time");
+  await expect(finish.getByLabel("Compared with last time")).toHaveText("↑ +50 kg (+10 %) vs last time");
   await expect(finish.getByLabel("Weekly goal")).toHaveText("2 of 3 this week");
   await finish.getByRole("button", { name: "Done" }).click();
 

@@ -78,13 +78,15 @@ export function finishSubtitle(s: FinishSummary): string {
   return parts.join(" · ");
 }
 
-/** "+180 kg vs last heavy day" when this workout lifted more than the last one of its routine and variant; otherwise null. */
+/** "+180 kg (+9 %) vs last heavy day" when this workout lifted more than the last one of its routine and variant; otherwise null. */
 export function comparisonLine(s: FinishSummary): string | null {
   const now = s.volumeKg ?? 0;
   const before = s.previousVolumeKg ?? 0;
   if (before <= 0 || now <= before) return null;
   const since = s.variant ? `last ${s.variant} day` : "last time";
-  return `+${formatKg(now - before)} vs ${since}`;
+  // Whole percent; below 1 % it would read "+0 %", so the kg alone says it.
+  const pct = Math.round(((now - before) / before) * 100);
+  return `+${formatKg(now - before)}${pct >= 1 ? ` (+${pct} %)` : ""} vs ${since}`;
 }
 
 /** Weekly goal ring: how full it is now and just before this workout (0–1), and its label. */
