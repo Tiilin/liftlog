@@ -3,6 +3,7 @@ import { friendsBadgeResponseSchema, friendsResponseSchema, routineSharesRespons
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { listRoutines, saveRoutine } from "../src/mcp/data";
+import { sharedExercisesQuery } from "../src/routine-shares";
 import type { Push } from "../src/push";
 import { setup, SQUAT_ID } from "./helpers";
 
@@ -70,6 +71,12 @@ beforeAll(async () => {
 }, 30_000);
 
 describe("routine sharing", () => {
+  it("sends no Date objects as raw query params (postgres.js in prod rejects them; PGlite doesn't)", () => {
+    const { params } = sharedExercisesQuery(ctx.db, annaId, new Date("2026-12-19T19:15:15.745Z")).toSQL();
+    expect(params.some((p) => p instanceof Date)).toBe(false);
+    expect(params).toContain("2026-12-19T19:15:15.745Z");
+  });
+
   it("only shares your own routines, and only with friends", async () => {
     expect((await share(tim, [boId])).status).toBe(403);
     expect((await share(anna, [boId])).status).toBe(404);

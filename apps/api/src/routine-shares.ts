@@ -79,20 +79,28 @@ export const sharedWith = (userId: string, routineId: SQL.Aliased | SQL | unknow
  * changed or became needed after it.
  */
 export async function sharedExercises(db: AnyDb, userId: string, since: Date | null): Promise<Exercise[]> {
+  return (await sharedExercisesQuery(db, userId, since)).map(toExercise);
+}
+
+/**
+ * The query behind `sharedExercises`. `since` goes in as an ISO string cast to timestamptz: in raw
+ * `sql` a Date is passed to the driver as is, which PGlite accepts but postgres.js (prod) rejects.
+ */
+export function sharedExercisesQuery(db: AnyDb, userId: string, since: Date | null) {
   const re = routineExercises;
   const we = schema.workoutExercises;
   const s = routineShares;
+  const at = since ? sql`${since.toISOString()}::timestamptz` : null;
   const viaShare = sql`exists (select 1 from ${re} join ${s} on ${s.routineId} = ${re.routineId} and ${s.ownerId} = ${re.userId}
     where ${re.exerciseId} = ${exercises.id} and ${re.deletedAt} is null and ${s.friendId} = ${userId}
     and ${s.acceptedAt} is not null and ${s.endedAt} is null
-    ${since ? sql`and (${exercises.updatedAt} > ${since} or ${re.syncedAt} > ${since} or ${s.updatedAt} > ${since})` : sql``})`;
+    ${at ? sql`and (${exercises.updatedAt} > ${at} or ${re.syncedAt} > ${at} or ${s.updatedAt} > ${at})` : sql``})`;
   const viaWorkout = sql`exists (select 1 from ${we} where ${we.exerciseId} = ${exercises.id} and ${we.userId} = ${userId}
-    ${since ? sql`and (${exercises.updatedAt} > ${since} or ${we.syncedAt} > ${since})` : sql``})`;
-  const rows = await db
+    ${at ? sql`and (${exercises.updatedAt} > ${at} or ${we.syncedAt} > ${at})` : sql``})`;
+  return db
     .select()
     .from(exercises)
     .where(and(isNotNull(exercises.ownerId), sql`${exercises.ownerId} <> ${userId}`, or(viaShare, viaWorkout)));
-  return rows.map(toExercise);
 }
 
 export function toExercise(r: typeof exercises.$inferSelect): Exercise {
