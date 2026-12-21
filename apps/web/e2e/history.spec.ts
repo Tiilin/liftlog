@@ -28,6 +28,9 @@ test("history list, workout detail and exercise progress chart", async ({ page }
   await expect(badge).toContainText("Bison");
   await expect(badge).toContainText("You lifted about a bison in this workout");
 
+  // Muscle map: names match the exercise's muscles.
+  await expect(page.getByRole("region", { name: "Muscles trained" })).toContainText("Quadriceps");
+
   // Exercise detail → history with chart and metric toggle.
   await page.getByRole("button", { name: "Barbell Squat" }).click();
   const history = page.getByRole("region", { name: "History" });

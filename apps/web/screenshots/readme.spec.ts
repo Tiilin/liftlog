@@ -148,6 +148,9 @@ test("finish page after a workout", async ({ page }) => {
   await page.getByRole("dialog", { name: "Workout complete" }).waitFor();
   await page.waitForTimeout(1800);
   await shot(page, "finish");
+  await page.getByRole("dialog", { name: "Workout complete" }).getByRole("region", { name: "Muscles trained" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await settle(page);
+  await shot(page, "muscle-map");
 });
 
 test("routine editor with heavy and light days", async ({ page }) => {

@@ -36,6 +36,7 @@ test("the finish page compares with the last workout of the same routine", async
   await expect(finish).toContainText("Legs · Workout 1");
   await expect(finish.getByLabel("Compared with last time")).toHaveCount(0);
   await expect(finish.getByLabel("Weekly goal")).toHaveText("1 of 3 this week");
+  await expect(finish.getByRole("region", { name: "Muscles trained" })).toContainText("Quadriceps");
   await finish.getByRole("button", { name: "Done" }).click();
   await expect(finish).toHaveCount(0);
 

@@ -1,6 +1,8 @@
+import { isMuscleGroup } from "@liftlog/shared";
 import { describe, expect, it } from "vitest";
 import { toExerciseRows } from "../src/exercise-import";
 import { uuidV5 } from "../src/uuid";
+import { YOGA_POSES } from "../src/yoga-poses";
 
 describe("uuidV5", () => {
   it("matches the RFC 4122 test vector", () => {
@@ -42,5 +44,12 @@ describe("toExerciseRows", () => {
   });
   it("rejects malformed data", () => {
     expect(() => toExerciseRows([{ id: 1 }])).toThrow();
+  });
+});
+
+describe("muscle groups", () => {
+  it("yoga poses only use groups the muscle map knows", () => {
+    const unknown = YOGA_POSES.flatMap((p) => [...p.primaryMuscles, ...p.secondaryMuscles]).filter((m) => !isMuscleGroup(m));
+    expect(unknown).toEqual([]);
   });
 });

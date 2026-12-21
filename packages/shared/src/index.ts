@@ -17,3 +17,4 @@ export * from "./sets";
 export * from "./format";
 export * from "./rows";
 export * from "./routine-share";
+export * from "./muscles";
