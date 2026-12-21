@@ -1,4 +1,5 @@
 import { summaryAsOf, type Friend, type RoutineShare } from "@liftlog/shared";
+import { apiErrorText } from "../data/api";
 import { db } from "../data/db";
 import { acceptShare, declineShare } from "../data/routine-shares";
 import { requestSync } from "../data/sync";
@@ -7,7 +8,7 @@ import { navigate } from "../router";
 import { Avatar } from "../Avatar";
 import { Button } from "../ui";
 import { currentWeekKey, relativeDay } from "./format";
-import { friendsAction, loadFriends, useFriendsState } from "./store";
+import { friendsAction, loadFriends, sendFriendRequest, useFriendsState } from "./store";
 import { BadgeArt } from "../badge-art";
 import { HandFistIcon, HandshakeIcon } from "../icons";
 
@@ -170,20 +171,12 @@ function AddFriend({ userId }: { userId: string }) {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/friends/requests", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (res.ok) {
-        setMsg({ ok: true, text: `Request sent. If ${email.trim()} uses Liftlog, they'll see it next time they open the app.` });
-        setEmail("");
-        await loadFriends(userId);
-      } else setMsg({ ok: false, text: body?.error ?? "Couldn't send the request." });
-    } catch {
-      setMsg({ ok: false, text: "Couldn't reach the server. Try again in a moment." });
+      await sendFriendRequest(email);
+      setMsg({ ok: true, text: `Request sent. If ${email.trim()} uses Liftlog, they'll see it next time they open the app.` });
+      setEmail("");
+      await loadFriends(userId);
+    } catch (e) {
+      setMsg({ ok: false, text: apiErrorText(e, "Couldn't send the request.", "Couldn't reach the server. Try again in a moment.") });
     } finally {
       setBusy(false);
     }

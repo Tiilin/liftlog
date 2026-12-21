@@ -1,5 +1,6 @@
 import { profileSettingsSchema, type ProfileSettings, type ProfileSummary } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
+import { createApi, type Fetch } from "./api";
 import { computeAchievements, recentlyUnlocked } from "./achievements";
 import type { LiftlogDB } from "./db";
 import { localDayKey, weekStart, weekStreak, workoutFacts, type WorkoutFacts } from "./profile-stats";
@@ -16,9 +17,6 @@ const SETTINGS_SYNCED = "social.settingsSynced";
 const PUBLISHED = "social.published";
 /** Bumped on every local change, so an answer fetched before the change can't overwrite it. */
 const VERSION = "social.settingsVersion";
-
-type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-const defaultFetch: Fetch = (i, init) => fetch(i, { credentials: "same-origin", ...init });
 
 export async function readSettings(db: LiftlogDB): Promise<ProfileSettings> {
   const [goal, share, records] = await Promise.all([weeklyGoal.get(db), shareProfile.get(db), shareRecords.get(db)]);
@@ -37,7 +35,7 @@ export function useSharingSettings(db: LiftlogDB): ProfileSettings {
 }
 
 /** Change settings: applies locally at once, then saves to the account (retried on the next sync if offline). */
-export async function updateSettings(db: LiftlogDB, patch: Partial<ProfileSettings>, fetchFn: Fetch = defaultFetch) {
+export async function updateSettings(db: LiftlogDB, patch: Partial<ProfileSettings>, fetchFn?: Fetch) {
   // One transaction, so syncSettings can't write the account's values between this write and the
   // version bump it checks (it would overwrite the change and then upload the old value).
   await db.transaction("rw", db.meta, async () => {
@@ -52,14 +50,9 @@ export async function updateSettings(db: LiftlogDB, patch: Partial<ProfileSettin
   await pushSettings(db, fetchFn).catch(() => undefined);
 }
 
-async function pushSettings(db: LiftlogDB, fetchFn: Fetch) {
+async function pushSettings(db: LiftlogDB, fetchFn?: Fetch) {
   const [version, settings] = await db.transaction("r", db.meta, async () => [(await db.meta.get(VERSION))?.value, await readSettings(db)] as const);
-  const res = await fetchFn("/api/profile/settings", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(settings),
-  });
-  if (!res.ok) throw new Error(`settings ${res.status}`);
+  await createApi(fetchFn).send("PUT", "/api/profile/settings", settings);
   await db.transaction("rw", db.meta, async () => {
     // A change made while this was in flight is still unsaved: keep it marked dirty.
     if ((await db.meta.get(VERSION))?.value === version) await db.meta.delete(SETTINGS_DIRTY);
@@ -71,7 +64,7 @@ async function pushSettings(db: LiftlogDB, fetchFn: Fetch) {
  * Bring settings in line with the account. Local changes not yet saved win; the very first time a
  * device does this, its existing local goal is uploaded rather than overwritten by the default.
  */
-export async function syncSettings(db: LiftlogDB, fetchFn: Fetch = defaultFetch) {
+export async function syncSettings(db: LiftlogDB, fetchFn?: Fetch) {
   // Read together: a change landing between the dirty check and the version read would otherwise
   // look already saved, and the account's older values would overwrite it.
   const [dirty, synced, hasLocalGoal, before] = await db.transaction("r", db.meta, async () => [
@@ -81,9 +74,7 @@ export async function syncSettings(db: LiftlogDB, fetchFn: Fetch = defaultFetch)
     (await db.meta.get(VERSION))?.value,
   ] as const);
   if (dirty || (!synced && hasLocalGoal)) return pushSettings(db, fetchFn);
-  const res = await fetchFn("/api/profile/settings");
-  if (!res.ok) throw new Error(`settings ${res.status}`);
-  const remote = profileSettingsSchema.parse(await res.json());
+  const remote = await createApi(fetchFn).get("/api/profile/settings", profileSettingsSchema);
   await db.transaction("rw", db.meta, async () => {
     if ((await db.meta.get(VERSION))?.value !== before) return; // changed here meanwhile; that change is being saved
     await writeLocal(db, remote);
@@ -177,25 +168,24 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
 let publishing: Promise<unknown> = Promise.resolve();
 
 /** Publish the summary if it changed since last time. Cheap no-op otherwise. */
-export function publishSummary(db: LiftlogDB, userId: string, fetchFn: Fetch = defaultFetch, now = new Date()): Promise<boolean> {
+export function publishSummary(db: LiftlogDB, userId: string, fetchFn?: Fetch, now = new Date()): Promise<boolean> {
   const run = publishing.catch(() => undefined).then(() => publishNow(db, userId, fetchFn, now));
   publishing = run;
   return run;
 }
 
-async function publishNow(db: LiftlogDB, userId: string, fetchFn: Fetch, now: Date): Promise<boolean> {
+async function publishNow(db: LiftlogDB, userId: string, fetchFn: Fetch | undefined, now: Date): Promise<boolean> {
   const settings = await readSettings(db);
   const summary = await buildSummary(db, userId, settings, now);
   const body = JSON.stringify(summary);
   if ((await db.meta.get(PUBLISHED))?.value === body) return false;
-  const res = await fetchFn("/api/profile/summary", { method: "PUT", headers: { "content-type": "application/json" }, body });
-  if (!res.ok) throw new Error(`summary ${res.status}`);
+  await createApi(fetchFn).send("PUT", "/api/profile/summary", summary);
   await db.meta.put({ key: PUBLISHED, value: body });
   return true;
 }
 
 /** After each sync: settings first (the goal feeds the streak), then the summary. Errors are left for the next sync. */
-export async function afterSync(db: LiftlogDB, userId: string, fetchFn: Fetch = defaultFetch) {
+export async function afterSync(db: LiftlogDB, userId: string, fetchFn?: Fetch) {
   try {
     await syncSettings(db, fetchFn);
     await publishSummary(db, userId, fetchFn);
