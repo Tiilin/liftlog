@@ -30,7 +30,7 @@ export function Workout({ userId }: { userId: string }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <h1 className="text-2xl font-bold">Workout</h1>
-      <FinishPage />
+      <FinishPage userId={userId} />
       {needsPasskey && (
         <Card className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Use {unlock} next time</h2>

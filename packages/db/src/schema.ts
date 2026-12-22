@@ -239,6 +239,12 @@ export const workouts = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     notes: text("notes"),
+    /**
+     * The training partner the user tagged on this workout (issue #82), with their name then. No
+     * foreign key: a stale id must never fail a sync push. Only acted on while the two are partners.
+     */
+    partnerUserId: text("partner_user_id"),
+    partnerName: text("partner_name"),
     ...timestamps,
     ...synced,
   },
@@ -365,6 +371,9 @@ export const friendships = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Null while pending. */
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    /** Training partners (issue #82): who asked, and when the other accepted. Both null = not partners. */
+    partnerRequestedBy: text("partner_requested_by"),
+    partnerAcceptedAt: timestamp("partner_accepted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -425,6 +434,26 @@ export const routineShares = pgTable(
     index("routine_shares_friend_idx").on(t.friendId, t.updatedAt),
     index("routine_shares_owner_idx").on(t.ownerId, t.updatedAt),
   ],
+);
+
+/**
+ * Two training partners' workouts of the same session (issue #82). Server-only. Inserting the row
+ * claims the one push about it. It counts only while both workouts exist and tag each other.
+ */
+export const partnerSessions = pgTable(
+  "partner_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The workout of the user with the lower id, so a pair always lands in the same columns. */
+    workoutAId: uuid("workout_a_id")
+      .notNull()
+      .references(() => workouts.id, { onDelete: "cascade" }),
+    workoutBId: uuid("workout_b_id")
+      .notNull()
+      .references(() => workouts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("partner_sessions_a_idx").on(t.workoutAId), uniqueIndex("partner_sessions_b_idx").on(t.workoutBId)],
 );
 
 /** Per-user choices for an exercise, e.g. logging a plank with weight. Synced like workouts. */

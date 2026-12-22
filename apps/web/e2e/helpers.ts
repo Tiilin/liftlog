@@ -113,6 +113,8 @@ export async function logSquatWorkout(page: Page, sets: [string, string][], { ke
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
   const table = page.getByRole("table", { name: "Barbell Squat sets" });
+  // Its first set is written just after the picker closes; counting before that would add an extra set.
+  await table.getByLabel("Reps").first().waitFor();
   for (const [i, [kg, reps]] of sets.entries()) {
     if ((await table.getByLabel("Reps").count()) <= i) await page.getByRole("button", { name: "+ Add set" }).click();
     await table.getByLabel("Weight in kg").nth(i).fill(kg);

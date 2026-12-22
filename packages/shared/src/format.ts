@@ -60,3 +60,19 @@ export function formatSet(s: FormatSetInput, tracking: TrackingType, style: "sho
       return `${tag}${formatKg(s.weightKg) || "–"} kg × ${s.distanceM != null ? formatMeters(s.distanceM) : "–"}${rpe}`;
   }
 }
+
+/**
+ * All sets of an exercise on one line: "3 × 8 @ 60 kg" when they are the same, otherwise each one
+ * ("60 kg × 8, 62.5 kg × 6").
+ */
+export function formatSets(sets: readonly FormatSetInput[], tracking: TrackingType): string {
+  const each = sets.map((s) => formatSet(s, tracking));
+  const first = sets[0];
+  if (!first || each.length === 1 || each.some((s) => s !== each[0]) || first.setType !== "normal") return each.join(", ");
+  if (tracking === "weight_reps" && first.weightKg != null && first.reps != null) return `${sets.length} × ${first.reps} @ ${formatKg(first.weightKg)} kg`;
+  if (tracking === "weight_distance" && first.weightKg != null && first.distanceM != null) return `${sets.length} × ${formatMeters(first.distanceM)} @ ${formatKg(first.weightKg)} kg`;
+  return `${sets.length} × ${each[0]}`;
+}
+
+/** Two people's total: "12.4 t", or "840 kg" below a tonne. */
+export const formatTogether = (kg: number): string => (Math.round(kg) >= 1000 ? `${Math.round(kg / 100) / 10} t` : `${Math.round(kg)} kg`);

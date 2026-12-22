@@ -15,6 +15,9 @@ export const workoutSchema = z.object({
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
   notes: z.string().nullable(),
+  /** Training partner tagged on this workout, and their name then (issue #82). Missing from older apps. */
+  partnerUserId: z.string().nullish(),
+  partnerName: z.string().nullish(),
   ...syncFields,
 });
 export type Workout = z.infer<typeof workoutSchema>;

@@ -114,7 +114,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
           copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
         />
       ) : workoutId ? (
-        <WorkoutDetail id={workoutId} />
+        <WorkoutDetail id={workoutId} userId={userId} />
       ) : path.startsWith("/history") ? (
         <HistoryTab userId={userId} />
       ) : path.startsWith("/my-exercises") ? (

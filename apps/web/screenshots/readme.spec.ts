@@ -9,7 +9,7 @@ mkdirSync(OUT, { recursive: true });
 const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
 
 /** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
-async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[] } = {}) {
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean } = {}) {
   const library = await loadLibrary();
   const rows = buildDemoRows(library);
   const shares = opts.shares?.(rows) ?? [];
@@ -33,7 +33,8 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   });
   await page.route("**/api/profile/settings", (r) => r.fulfill({ json: { weeklyGoal: 3, shareProfile: true, shareRecords: true } }));
   await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
-  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0 } }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam" }] } : {}) } }));
+  if (opts.partner) await partnerApi(page, library);
   await page.route("**/api/friends", (r) => r.fulfill({ json: friends }));
   await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
   await page.route("**/api/me", (r) => r.fulfill({ json: { id: user.id, email: user.email, name: user.name, isAdmin: false, avatarHash: AVATAR_HASH } }));
@@ -46,6 +47,26 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));
   await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1" }] }));
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
+}
+
+/** Sam is a training partner: made-up last sets and total for a workout done together. */
+async function partnerApi(page: Page, library: Awaited<ReturnType<typeof loadLibrary>>) {
+  const sam: Record<string, [number, number][]> = {
+    "Barbell_Bench_Press_-_Medium_Grip": [[72.5, 5], [72.5, 5], [72.5, 5], [72.5, 5]],
+    Bent_Over_Barbell_Row: [[65, 8], [65, 8], [65, 6]],
+  };
+  await page.route("**/api/partners/f1/last-sets*", (r) =>
+    r.fulfill({
+      json: {
+        exercises: Object.entries(sam).map(([slug, sets]) => ({
+          exerciseId: library.find((e) => e.slug === slug)!.id,
+          tracking: "weight_reps",
+          sets: sets.map(([weightKg, reps]) => ({ setType: "normal", weightKg, reps, durationSeconds: null, distanceM: null })),
+        })),
+      },
+    }),
+  );
+  await page.route("**/api/partners/session*", (r) => r.fulfill({ json: { linked: { userId: "f1", name: "Sam", volumeKg: 4870 }, suggestion: null } }));
 }
 
 const AVATAR_HASH = "0a1b2c3d4e5f6a7b";
@@ -177,6 +198,18 @@ test("sharing a routine with friends", async ({ page }) => {
   await page.getByRole("dialog", { name: "Share Lower" }).getByText("Following this routine").waitFor();
   await settle(page);
   await shot(page, "share-routine");
+});
+
+test("training with a partner", async ({ page }) => {
+  await open(page, "/", { partner: true });
+  await page.getByRole("button", { name: /^Upper, suggested/ }).click();
+  await page.getByLabel("Training partner", { exact: true }).click();
+  await page.getByRole("dialog", { name: "Training partner" }).getByRole("menuitemradio", { name: "Sam" }).click();
+  await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
+  await page.getByText("Sam last time").first().waitFor();
+  await page.clock.fastForward("04:12");
+  await settle(page);
+  await shot(page, "training-partner");
 });
 
 test("exercise library and progress", async ({ page }) => {

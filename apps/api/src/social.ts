@@ -6,13 +6,15 @@ import {
   highFiveRequestSchema,
   profileSettingsSchema,
   profileSummarySchema,
+  type PartnerState,
   type ProfileSettings,
   type ProfileSummary,
 } from "@liftlog/shared";
-import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AnyDb } from "./auth";
 import { noPush, type Push } from "./push";
+import { loadPartners, workoutsTogether } from "./partners";
 import { displayName, endSharesBetween, loadShares, pendingInvitesFor } from "./routine-shares";
 
 const { user, profiles, friendships, highFives, userAvatars } = schema;
@@ -114,6 +116,12 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
       .limit(20);
 
     const routineInvites = await loadShares(db, pendingInvitesFor(me));
+    const partnerRows = await db
+      .select({ a: friendships.requesterId, b: friendships.addresseeId, by: friendships.partnerRequestedBy, at: friendships.partnerAcceptedAt })
+      .from(friendships)
+      .where(and(isNotNull(friendships.acceptedAt), isNotNull(friendships.partnerRequestedBy), or(eq(friendships.requesterId, me), eq(friendships.addresseeId, me))));
+    const partnerStates = new Map(partnerRows.map((r): [string, PartnerState] => [r.a === me ? r.b : r.a, r.at ? "partners" : r.by === me ? "sent" : "received"]));
+    const together = [...partnerStates.values()].includes("partners") ? await workoutsTogether(db, me) : new Map<string, number>();
 
     return c.json(
       friendsResponseSchema.parse({
@@ -129,6 +137,8 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
               updatedAt: summary && p.updatedAt ? p.updatedAt.toISOString() : null,
               givenHighFives: given.filter((g) => g.to === p.id).map((g) => ({ kind: g.kind, ref: g.ref })),
               avatarHash: p.avatarHash,
+              partner: partnerStates.get(p.id) ?? "none",
+              ...(partnerStates.get(p.id) === "partners" ? { workoutsTogether: together.get(p.id) ?? 0 } : {}),
             };
           })
           .sort((a, b) => (b.summary?.streak ?? -1) - (a.summary?.streak ?? -1) || a.name.localeCompare(b.name)),
@@ -140,13 +150,26 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     );
   });
 
-  /** Cheap check for the tab dot, called on app start/resume (never polled). */
+  /** Cheap check for the tab dot (and who the training partners are), called on app start/resume (never polled). */
   app.get("/badge", async (c) => {
     const me = c.get("userId");
     const [req] = await db.select({ n: sql<number>`count(*)::int` }).from(friendships).where(and(eq(friendships.addresseeId, me), isNull(friendships.acceptedAt)));
     const [hf] = await db.select({ n: sql<number>`count(*)::int` }).from(highFives).where(and(eq(highFives.toUserId, me), isNull(highFives.seenAt)));
     const [ri] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.routineShares).where(pendingInvitesFor(me));
-    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0 }));
+    const [pr] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(friendships)
+      .where(
+        and(
+          isNotNull(friendships.acceptedAt),
+          isNull(friendships.partnerAcceptedAt),
+          isNotNull(friendships.partnerRequestedBy),
+          ne(friendships.partnerRequestedBy, me),
+          or(eq(friendships.requesterId, me), eq(friendships.addresseeId, me)),
+        ),
+      );
+    const partners = await loadPartners(db, me);
+    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0, partnerRequests: pr?.n ?? 0, partners }));
   });
 
   /**
@@ -200,6 +223,46 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
       .returning({ id: friendships.id });
     // Shared routines only go to friends.
     if (removed.length) await endSharesBetween(db, c.get("userId"), c.req.param("userId"));
+    return c.json({ ok: true });
+  });
+
+  /**
+   * Ask a friend to be training partners, or accept when they already asked (issue #82). Both have
+   * to say yes here before any sets are shared.
+   */
+  app.post("/:userId/partner", async (c) => {
+    const me = c.get("userId");
+    const other = c.req.param("userId");
+    const name = displayName(c.get("name"), c.get("email"));
+    const friends = and(pairWith(me, other), isNotNull(friendships.acceptedAt));
+    const accepted = await db
+      .update(friendships)
+      .set({ partnerAcceptedAt: new Date() })
+      .where(and(friends, eq(friendships.partnerRequestedBy, other), isNull(friendships.partnerAcceptedAt)))
+      .returning({ id: friendships.id });
+    if (accepted.length) {
+      notifyLater(push.notify(other, "friends", { title: `You and ${name} are training partners`, body: "Pick each other on your next workout together.", url: `/friends/${me}`, tag: "partner-accepted" }));
+      return c.json({ ok: true });
+    }
+    const asked = await db
+      .update(friendships)
+      .set({ partnerRequestedBy: me })
+      .where(and(friends, isNull(friendships.partnerRequestedBy)))
+      .returning({ id: friendships.id });
+    if (asked.length) {
+      notifyLater(push.notify(other, "friends", { title: `${name} wants to be training partners`, body: "Tap to see the request", url: "/friends", tag: "partner-request" }));
+      return c.json({ ok: true }, 201);
+    }
+    const [existing] = await db.select({ id: friendships.id }).from(friendships).where(friends);
+    return existing ? c.json({ ok: true }) : c.json({ error: "You can only train together with friends" }, 403);
+  });
+
+  /** Decline or cancel a request, or stop being partners. Sharing stops at once for both. */
+  app.delete("/:userId/partner", async (c) => {
+    await db
+      .update(friendships)
+      .set({ partnerRequestedBy: null, partnerAcceptedAt: null })
+      .where(pairWith(c.get("userId"), c.req.param("userId")));
     return c.json({ ok: true });
   });
 

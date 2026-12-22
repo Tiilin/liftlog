@@ -7,7 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { navigate } from "../router";
 import { Avatar } from "../Avatar";
 import { Button } from "../ui";
-import { currentWeekKey, relativeDay } from "./format";
+import { currentWeekKey, PARTNER_SHARING, relativeDay } from "./format";
 import { friendsAction, loadFriends, sendFriendRequest, useFriendsState } from "./store";
 import { BadgeArt } from "../badge-art";
 import { HandFistIcon, HandshakeIcon } from "../icons";
@@ -62,6 +62,10 @@ export function FriendsPage({ userId }: { userId: string }) {
       )}
 
       {data && (data.routineInvites?.length ?? 0) > 0 && <RoutineInvites userId={userId} invites={data.routineInvites!} />}
+
+      {data && data.friends.some((f) => f.partner === "received") && (
+        <PartnerRequests userId={userId} friends={data.friends.filter((f) => f.partner === "received")} />
+      )}
 
       {data && (
         <section aria-label="Your friends" className="flex flex-col gap-2">
@@ -132,6 +136,36 @@ function RoutineInvites({ userId, invites }: { userId: string; invites: RoutineS
         </div>
       ))}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </section>
+  );
+}
+
+/** Friends who want to be training partners (issue #82). Says what gets shared before you accept. */
+function PartnerRequests({ userId, friends }: { userId: string; friends: Friend[] }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function answer(friendId: string, accept: boolean) {
+    setBusy(true);
+    setError(!(await friendsAction(userId, `/${friendId}/partner`, accept ? "POST" : "DELETE")));
+    setBusy(false);
+  }
+  return (
+    <section aria-label="Training partner requests" className="flex flex-col gap-2">
+      <h2 className="text-lg font-bold">Train together</h2>
+      {friends.map((f) => (
+        <div key={f.userId} className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+          <div className="flex items-center gap-3">
+            <Avatar name={f.name} userId={f.userId} hash={f.avatarHash} />
+            <p className="min-w-0 flex-1 font-semibold">{f.name} wants to be training partners</p>
+          </div>
+          <p className="text-sm text-muted">{PARTNER_SHARING}</p>
+          <div className="flex gap-2">
+            <Button disabled={busy} onClick={() => void answer(f.userId, true)} aria-label={`Train together with ${f.name}`} className="!py-2.5">Accept</Button>
+            <Button disabled={busy} variant="secondary" onClick={() => void answer(f.userId, false)} aria-label={`Decline training with ${f.name}`} className="!py-2.5">Decline</Button>
+          </div>
+        </div>
+      ))}
+      {error && <p role="alert" className="text-sm text-danger">Couldn't reach the server. Try again in a moment.</p>}
     </section>
   );
 }
