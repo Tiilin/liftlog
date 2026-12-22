@@ -15,7 +15,9 @@ import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AnyDb } from "./auth";
 import { toDbRow } from "./rows";
-import { loadShares, sharedExercises, sharedWith } from "./routine-shares";
+import { linkWorkouts } from "./partners";
+import { noPush, type Push } from "./push";
+import { displayName, loadShares, sharedExercises, sharedWith } from "./routine-shares";
 
 /**
  * Sync API (SPEC: sync design).
@@ -79,8 +81,8 @@ const PARENTS: Partial<Record<SyncTable, { key: string; table: typeof schema.rou
   routineExerciseTargets: { key: "routineExerciseId", table: schema.routineExercises },
 };
 
-export function createSyncRoutes(db: AnyDb) {
-  const app = new Hono<{ Variables: { userId: string } }>();
+export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
+  const app = new Hono<{ Variables: { userId: string; email: string; name: string } }>();
 
   app.post("/push", async (c) => {
     const userId = c.get("userId");
@@ -129,6 +131,11 @@ export function createSyncRoutes(db: AnyDb) {
         skipped += rows.length - written.length;
       }
     });
+    // Finished workouts with a training partner may now match the partner's (issue #82). Never fails the push.
+    const tagged = body.data.changes.workouts.filter((w) => w.partnerUserId && w.finishedAt && !w.deletedAt).map((w) => w.id);
+    if (tagged.length) {
+      await linkWorkouts(db, push, { userId, name: displayName(c.get("name"), c.get("email")) }, tagged).catch((err: unknown) => console.warn("linking partner workouts failed", err));
+    }
     return c.json(syncPushResponseSchema.parse({ applied, skipped, tables: [...SYNC_TABLES] }));
   });
 

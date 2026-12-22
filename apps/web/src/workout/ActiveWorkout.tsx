@@ -3,16 +3,20 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
+import { setWorkoutPartner, taggedPartner } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { finishPageFacts } from "../data/finish-page";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
 import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
+import { useTrainingPartners } from "../friends/store";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
 import { formatElapsed } from "./format";
+import { PartnerChip } from "./PartnerChip";
+import { usePartnerLastSets } from "./usePartnerLastSets";
 import { useWakeLock } from "./useWakeLock";
 import { alertDialog, confirmDialog } from "../dialog";
 
@@ -23,6 +27,9 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   const weeklyGoal = useWeeklyGoal();
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
+  const partners = useTrainingPartners(workout.userId);
+  const partner = taggedPartner(workout);
+  const partnerSets = usePartnerLastSets(workout, partners, exercises);
   const [picking, setPicking] = useState(false);
   const positions = supersetPositions((exercises ?? []).map((x) => x.supersetGroup));
   const [now, setNow] = useState(() => Date.now());
@@ -73,6 +80,9 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
       </header>
 
       <div className="flex flex-col gap-3 px-3 pt-3">
+        {(partners.length > 0 || partner) && (
+          <PartnerChip partners={partners} value={partner} onChange={(p) => void setWorkoutPartner(db, workout.id, p)} />
+        )}
         {exercises?.length === 0 && (
           <p className="py-6 text-center text-muted">Add your first exercise to get started.</p>
         )}
@@ -87,6 +97,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
             superset={positions[i]}
             linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)}
             hasNext={i < exercises.length - 1}
+            partnerLine={partnerSets?.get(we.exerciseId)}
           />
         ))}
         <Button onClick={() => setPicking(true)}>+ Add exercises</Button>

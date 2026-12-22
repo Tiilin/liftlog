@@ -186,6 +186,7 @@ export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typ
     durationMinutes: w.finishedAt ? Math.round((w.finishedAt.getTime() - w.startedAt.getTime()) / 60000) : null,
     routine: routineName,
     variant: w.variant,
+    ...(w.partnerUserId && w.partnerName ? { with: w.partnerName } : {}),
     volumeKg: Math.round(workoutVolume(ex.flatMap((e) => e.sets))),
     exercises: ex.map((e) => ({ name: e.name, sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
   }));
@@ -200,6 +201,7 @@ export async function getWorkout(db: AnyDb, userId: string, workoutId: string) {
     finishedAt: iso(w.workout.finishedAt),
     routine: w.routineName,
     variant: w.workout.variant,
+    ...(w.workout.partnerUserId && w.workout.partnerName ? { with: w.workout.partnerName } : {}),
     notes: w.workout.notes,
     exercises: w.exercises.map((e) => ({
       exerciseId: e.we.exerciseId,

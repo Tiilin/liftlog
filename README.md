@@ -71,9 +71,12 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
 
+**Training partners:** if you train with a friend, ask them to be training partners. Once you both say yes, pick each other with the *With…* chip on a workout. Exercise cards then show what your partner did last time ("Sam last time: 4 × 5 @ 72.5 kg"), and when both of you have finished, the finish page adds it up: "Together you lifted 12.4 t". Notes, RPE and body weight stay private, and either of you can stop at any time.
+
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">
   <img src="docs/screenshots/friends.png" width="250" alt="Friends list with streaks">
+  <img src="docs/screenshots/training-partner.png" width="250" alt="Workout tagged With Sam, with Sam's sets from last time on the bench press card">
 </p>
 
 ### Notifications

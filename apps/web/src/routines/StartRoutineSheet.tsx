@@ -1,4 +1,4 @@
-import { isoWeek, type Variant } from "@liftlog/shared";
+import { isoWeek, type Partner, type Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
@@ -10,6 +10,9 @@ import { ExerciseThumb } from "../library/ExerciseImage";
 import { Button } from "../ui";
 import { createPortal } from "react-dom";
 import { Sheet } from "../sheet";
+import { setWorkoutPartner } from "../data/partners";
+import { useTrainingPartners } from "../friends/store";
+import { PartnerChip } from "../workout/PartnerChip";
 
 /** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
 export function StartRoutineSheet({
@@ -32,6 +35,9 @@ export function StartRoutineSheet({
   const [variant, setVariant] = useState<Variant>(suggested);
   // Preview what this session will contain: "both" exercises plus the chosen variant's own.
   const exercises = exercisesForVariant(full, variant);
+  /** Never preselected: tagging someone is always a choice. */
+  const [partner, setPartner] = useState<Partner | null>(null);
+  const partners = useTrainingPartners(userId);
   /** Exercise shown on top of the sheet; Back returns to the routine. */
   const [info, setInfo] = useState<string | null>(null);
   const last = useLiveQuery(() => lastVariant(db, routine.id), [routine.id]);
@@ -107,10 +113,13 @@ export function StartRoutineSheet({
           })}
         </ul>
 
+        {partners.length > 0 && <PartnerChip partners={partners} value={partner} onChange={setPartner} className="mt-4" />}
+
         <Button
           className="mt-5"
           onClick={async () => {
-            await startRoutineWorkout(db, userId, routine.id, variant);
+            const workout = await startRoutineWorkout(db, userId, routine.id, variant);
+            if (partner) await setWorkoutPartner(db, workout.id, partner);
             onClose();
           }}
         >

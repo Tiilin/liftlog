@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { workoutDetail } from "../data/history";
 import { trainedMuscles } from "../data/muscles";
+import { setWorkoutPartner, taggedPartner } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { effectiveTracking, trackingOverrides } from "../data/tracking";
 import { discardWorkout } from "../data/workouts";
@@ -16,8 +17,12 @@ import { WorkoutVolumeBadge } from "./WorkoutVolumeBadge";
 import { workoutVolume } from "../data/workout-badges";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { confirmDialog } from "../dialog";
+import { useTrainingPartners } from "../friends/store";
+import { PartnerChip } from "../workout/PartnerChip";
+import { PartnerSession } from "../workout/PartnerSession";
 
-export function WorkoutDetail({ id }: { id: string }) {
+export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
+  const partners = useTrainingPartners(userId);
   const detail = useLiveQuery(async () => (await workoutDetail(db, id)) ?? null, [id]);
   const overrides = useLiveQuery(async () => {
     const w = await db.workouts.get(id);
@@ -34,6 +39,7 @@ export function WorkoutDetail({ id }: { id: string }) {
     );
   }
   const { workout, exercises } = detail;
+  const partner = taggedPartner(workout);
   const volume = workoutVolume(exercises.flatMap((e) => e.sets));
   const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
   const positions = supersetPositions(exercises.map((e) => e.we.supersetGroup));
@@ -63,6 +69,15 @@ export function WorkoutDetail({ id }: { id: string }) {
           </div>
         ))}
       </dl>
+      {(partners.length > 0 || partner) && (
+        <PartnerChip
+          partners={partners}
+          value={partner}
+          onChange={(p) => void setWorkoutPartner(db, workout.id, p).then(requestSync)}
+          className="mt-3"
+        />
+      )}
+      <PartnerSession workoutId={workout.id} userId={userId} className="mt-3" />
       <WorkoutVolumeBadge volumeKg={volume} />
       <MuscleMap muscles={trainedMuscles(exercises)} className="mt-4" />
       <ul className="mt-4 flex flex-col gap-3">

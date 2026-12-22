@@ -12,7 +12,7 @@ A personal, offline-first workout tracker (inspired by Heavy) delivered as a PWA
 ## Non-goals (for now)
 
 - Native apps, app store distribution
-- Public feeds or sharing workouts publicly (friends only see a published summary, see [Friends](#friends))
+- Public feeds or sharing workouts publicly (friends only see a published summary, training partners also each other's last sets, see [Friends](#friends))
 - Real-time features (no WebSockets)
 - Payments
 
@@ -59,7 +59,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - `routines` – id, user_id, name, notes, variants_enabled (bool), alternation (`weekly` – by ISO week parity | `per_session` – alternate each time the routine is run | `manual`), heavy_week_parity (`even` | `odd`, for `weekly`)
 - `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds, notes, superset_group, variant (`heavy` | `light` | null – null = used on both days; only applies while the routine has variants)
 - `routine_exercise_targets` – id, routine_exercise_id, variant (`heavy` | `light`; routines without variants use `heavy` only), target_sets, target_reps, target_weight_kg, target_duration_seconds, target_distance_m (timed and cardio exercises)
-- `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes
+- `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes, partner_user_id, partner_name (the training partner tagged on it and their name then; no foreign key, so a stale id can't fail a push; see [Training partners](#training-partners))
 - `workout_exercises` – id, workout_id, exercise_id, position, notes, superset_group
 - `workout_sets` – id, workout_exercise_id, position, set_type (`normal` | `warmup` | `dropset` | `failure`), weight_kg, reps, duration_seconds, distance_m, rpe (optional, 1–10, half steps), completed_at
 - `body_weights` – id, user_id, measured_at (moment of the weigh-in), weight_kg (20–400), notes. Synced like workouts (issue #4)
@@ -69,10 +69,11 @@ All user-owned tables have `user_id` from day one, including child tables (routi
   - `invites` – id, email (lowercase, unique), invited_by, created_at, revoked_at
   - `profiles` – user_id (PK), weekly_goal (1–7, default 3), share_profile, share_records, summary (jsonb `ProfileSummary`), summary_updated_at, updated_at, notify_friends / notify_nudges / notify_summary (default false), time_zone (IANA), last_nudge_day, last_summary_week
   - `push_subscriptions` – id, user_id, endpoint (unique), p256dh, auth, created_at, updated_at, deleted_at (set when the push service answers 404/410 or the device turns notifications off)
-  - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
+  - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), partner_requested_by / partner_accepted_at (training partners: both null = not partners), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
   - `user_avatars` – user_id (PK), content_type (`image/webp` | `image/jpeg`), data (bytea), hash (first 16 hex of its SHA-256), updated_at. One row per user with a picture; removing the picture deletes the row (the image itself has no history worth keeping)
   - `high_fives` – id, from_user_id, to_user_id, kind (`streak` | `workout`), ref (week start or workout id), created_at, seen_at; unique per (from, to, kind, ref)
   - `routine_shares` – id, routine_id, owner_id, friend_id, created_at, accepted_at (null while pending), ended_at (declined, revoked, unsubscribed or unfriended), updated_at (server clock, for sync pulls); unique per (routine, friend), so sharing again reopens the same row as a new invite. See [Shared routines](#shared-routines)
+  - `partner_sessions` – id, workout_a_id, workout_b_id (each unique), created_at: two partners' workouts of the same session. See [Training partners](#training-partners)
 
 ## Exercise library
 
@@ -203,12 +204,12 @@ Badges for milestones (`apps/web/src/data/achievements.ts`, UI in `apps/web/src/
 Small social layer for the few people who use the app (`apps/api/src/social.ts`, `apps/web/src/data/social.ts`, `apps/web/src/friends/`, schemas in `packages/shared/src/social.ts`).
 
 - **Requests by email:** `POST /api/friends/requests`. The answer is the same whether or not the email has an account, so it can't be used to find out who uses Liftlog. If the other person already asked you, you become friends at once. Incoming requests can be accepted or declined; your own pending ones can be cancelled; friends can be removed
-- **Friends see a summary, never workouts.** The owner's app computes a `ProfileSummary` from the same numbers as its own profile (`buildSummary()`): week start, weekly goal, workouts this week, streak, workouts this month and in total, last workout (date and a label: routine name or main muscle groups, never weights or times), achievement count and recent unlocks, and, if `share_records` is on, the heaviest set on up to 5 most-trained lifts. It is published with `PUT /api/profile/summary` after a sync, only when it changed, one publish at a time so an older publish can't land last with stale settings
+- **Friends see a summary, never workouts** (the one exception, which both have to agree to, is [training partners](#training-partners)). The owner's app computes a `ProfileSummary` from the same numbers as its own profile (`buildSummary()`): week start, weekly goal, workouts this week, streak, workouts this month and in total, last workout (date and a label: routine name or main muscle groups, never weights or times), achievement count and recent unlocks, and, if `share_records` is on, the heaviest set on up to 5 most-trained lifts. It is published with `PUT /api/profile/summary` after a sync, only when it changed, one publish at a time so an older publish can't land last with stale settings
 - **Privacy settings** (Settings → Friends & privacy, stored in `profiles`): `share_profile` (off = friends see no summary) and `share_records`. The API applies them when serving the list, so turning one off hides data immediately even before a new summary is published. Settings changes apply locally first and are saved to the account (`PUT /api/profile/settings`), retried on the next sync if offline; local unsaved changes win, and a device's first sync uploads its existing local goal instead of overwriting it with the default
 - **Stale summaries** are rolled forward to the viewer's current week (`summaryAsOf()`): a summary from last week keeps its streak only if that week's goal was met; older ones show a streak of 0
 - **High-fives:** one tap on a friend's streak or latest workout (`kind` + `ref`), at most once each (unique index). Received ones are shown once on the Friends page and then marked seen
 - **Friends page** (`/friends`): received high-fives, requests, friends sorted by streak (with this week's progress), sent requests, and an add form. A friend's page (`/friends/<userId>`) shows streak, this month / all time, latest workout, records and achievements
-- **Bandwidth:** `GET /api/friends` is fetched when a friends page opens and when the app starts or returns to the foreground at most every 5 minutes; the tab dot uses the cheap `GET /api/friends/badge` (counts only) on the same triggers. No polling. The last list is cached per user in `localStorage` so the pages work while the free API wakes up
+- **Bandwidth:** `GET /api/friends` is fetched when a friends page opens and when the app starts or returns to the foreground at most every 5 minutes; the tab dot uses the cheap `GET /api/friends/badge` (counts, plus the names of training partners) on the same triggers. No polling. The last list is cached per user in `localStorage` so the pages work while the free API wakes up
 
 ### Shared routines
 
@@ -220,6 +221,20 @@ A user can share a routine with friends, who *subscribe* to it rather than getti
 - **Ending:** the owner removes a friend in the share sheet (`DELETE /api/routine-shares/:id`), the friend unsubscribes (same endpoint), or the friendship ends (all their shares end). The ended share reaches both sides through sync; the friend's app then deletes that routine's rows locally. Workouts already done from it stay, and history keeps showing the routine name from the share (`routineNameFor()`)
 - **MCP:** `list_routines` includes routines shared with the user, after their own, with `sharedBy` and `readOnly: true`; `update_routine` refuses them. There is no share tool; sharing happens in the app
 - **Owner's view:** the share sheet shows who follows the routine and who hasn't answered yet, from the shares in Dexie (`routineShares`, written by sync pulls and the API answers). Sharing, accepting and ending need a connection
+
+### Training partners
+
+Two friends who train together can become *training partners* (issue #82; `apps/api/src/partners.ts`, `apps/web/src/data/partners.ts`, `workout/PartnerChip.tsx`, `PartnerSession.tsx`, `usePartnerLastSets.ts`, schemas in `packages/shared/src/partner.ts`).
+
+- **Both agree:** *Ask Anna* on a friend's page (`POST /api/friends/:userId/partner`) sends a request with a push; the friend accepts (same endpoint) or declines on the Friends page or the asker's page. Both places say what is shared before the answer. Either can stop at any time (`DELETE`), and removing the friend ends it too. Every partner endpoint checks the partnership on each call, so access stops at once. Independent of `share_profile` and `share_records`
+- **Shared:** sets (weight, reps, time, distance) and total lifted. **Never shared:** notes, RPE, body weight and workout times
+- **Tagging:** a *With…* chip in the start sheet, the active workout and the workout detail page, only for users with a partner and never preselected. Each person tags their own workout (`partner_user_id`, synced like the rest of the row, works offline). Partners are cached in `localStorage`. The name is a snapshot, so history keeps "with Anna" after a partnership ends
+- **Linking:** two finished workouts are one session when each tags the other person and they started within 3 hours; the closest start wins. Checked in `POST /api/sync/push` for finished, tagged workouts (`linkWorkouts()`), after the rows are saved, and a failure never fails the push. A `partner_sessions` row counts only while both workouts exist and still tag each other
+- **Combined total:** the finish page and workout detail ask `GET /api/partners/session?workoutId=` once the workout has synced and show "Together you lifted 12.4 t" (kg below a tonne), nothing when neither lifted any weight. If only the partner tagged the session, the answer is a suggestion instead: "Anna trained with you", *Add*. Never a comparison between the two
+- **Push:** inserting the `partner_sessions` row claims one push to the person whose workout was there first ("You and Tim lifted 12.4 t together", friend notifications). None when the workout started more than 24 hours ago, so tagging old workouts is silent
+- **Partner's last sets:** exercise cards show "Anna last time: 3 × 8 @ 60 kg" (`formatSets()`): the working sets from that person's latest finished workout with the exercise; in a heavy or light workout only the same variant (none counts as heavy). Whose: the tagged partner, or without a tag the partner the routine is shared with. `GET /api/partners/:userId/last-sets` is called when the workout opens and when an exercise is added, for exercises not asked about yet, and kept in `meta` for that workout. It is never live; offline there is no line
+- **Friend's page:** shows the number of workouts together
+- **MCP:** `list_workouts` and `get_workout` include `with: "Anna"`; the partner's sets aren't available
 
 ## Notifications
 

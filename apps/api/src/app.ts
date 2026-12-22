@@ -16,6 +16,7 @@ import type { Mailer } from "./mailer";
 import { createSyncRoutes } from "./sync";
 import { createRoutineShareRoutes, toExercise } from "./routine-shares";
 import { avatarHash, createAvatarRoutes } from "./avatars";
+import { createPartnerRoutes } from "./partners";
 import { createJobRoutes, createNotificationRoutes } from "./notifications";
 import { noPush, type Push } from "./push";
 
@@ -128,12 +129,13 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   });
 
   app.route("/", createAvatarRoutes(db));
-  app.route("/sync", createSyncRoutes(db));
+  app.route("/sync", createSyncRoutes(db, push));
   app.route("/connected-apps", createConnectedAppsRoutes(db));
   app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));
   app.route("/profile", createProfileRoutes(db));
   app.route("/friends", createFriendRoutes(db, push));
   app.route("/routine-shares", createRoutineShareRoutes(db, push));
+  app.route("/partners", createPartnerRoutes(db));
   app.route("/notifications", createNotificationRoutes(db, push));
 
   // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.

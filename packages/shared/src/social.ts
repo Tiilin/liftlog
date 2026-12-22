@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { avatarHashSchema } from "./avatar";
+import { PARTNER_STATES, partnerSchema } from "./partner";
 import { routineShareSchema } from "./routine-share";
 
 /** Local calendar date, e.g. "2026-12-14". */
@@ -75,6 +76,10 @@ export const friendSchema = z.object({
   givenHighFives: z.array(z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string() })),
   /** Profile picture version, see `avatarUrl()`. Null = initials. Optional for lists cached before it existed. */
   avatarHash: avatarHashSchema.nullable().optional(),
+  /** Training partners (issue #82). Optional for lists cached before it existed. */
+  partner: z.enum(PARTNER_STATES).optional(),
+  /** Linked workouts with this partner. Only while they are partners. */
+  workoutsTogether: z.number().int().nonnegative().optional(),
 });
 export type Friend = z.infer<typeof friendSchema>;
 
@@ -105,7 +110,14 @@ export const friendsResponseSchema = z.object({
 });
 export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 
-export const friendsBadgeResponseSchema = z.object({ incoming: z.number().int(), highFives: z.number().int(), routineInvites: z.number().int().optional() });
+export const friendsBadgeResponseSchema = z.object({
+  incoming: z.number().int(),
+  highFives: z.number().int(),
+  routineInvites: z.number().int().optional(),
+  partnerRequests: z.number().int().optional(),
+  /** Who the user can tag on a workout; sent here so the app knows without loading the friends list. */
+  partners: z.array(partnerSchema).optional(),
+});
 
 export const addFriendRequestSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
 export const highFiveRequestSchema = z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string().min(1).max(64) });

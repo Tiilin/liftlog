@@ -11,7 +11,7 @@ import { ExerciseThumb } from "../library/ExerciseImage";
 import { ExerciseControls, RestChip } from "./ExerciseControls";
 import { navigate } from "../router";
 import { SheetSelect } from "../sheet";
-import { LinkIcon, TrashIcon, UnlinkIcon } from "../icons";
+import { HandshakeIcon, LinkIcon, TrashIcon, UnlinkIcon } from "../icons";
 import { gridCols, SetRow } from "./SetRow";
 
 export function ExerciseBlock({
@@ -20,12 +20,15 @@ export function ExerciseBlock({
   superset,
   linkedToNext = false,
   hasNext = false,
+  partnerLine,
 }: {
   we: WorkoutExercise;
   showRpe: boolean;
   superset?: SupersetPosition;
   linkedToNext?: boolean;
   hasNext?: boolean;
+  /** "Anna last time: 3 × 8 @ 60 kg" (training partners, issue #82). */
+  partnerLine?: string;
 }) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
@@ -99,6 +102,12 @@ export function ExerciseBlock({
       <ExerciseControls name={exercise?.name ?? "Exercise"} notes={we.notes ?? ""} onNotesCommit={(v) => void updateExerciseNotes(db, we.id, v)} className="mb-2">
         <RestChip name={exercise?.name ?? "Exercise"} seconds={rest} onChange={(sec) => void setWorkoutRest(db, we, sec ?? 0)} />
       </ExerciseControls>
+      {partnerLine && (
+        <p aria-label="Training partner's last sets" className="mb-2 flex items-start gap-1.5 px-1 text-sm text-muted">
+          <span className="mt-0.5 shrink-0"><HandshakeIcon size={16} strokeWidth={2} /></span>
+          <span className="tabular-nums">{partnerLine}</span>
+        </p>
+      )}
       {superset?.group && !superset.last && <p className="mb-2 text-xs text-muted">Rest after the last exercise in the superset</p>}
 
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">

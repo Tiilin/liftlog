@@ -1,4 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
+import type { ReactNode } from "react";
 import { achievementLook } from "../data/achievements";
 import { markAchievementsSeen } from "../data/achievements-seen";
 import { db } from "../data/db";
@@ -10,12 +11,13 @@ import { CircleCheckIcon, TrophyIcon } from "../icons";
 import { MuscleMap } from "../MuscleMap";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
+import { PartnerSession } from "./PartnerSession";
 
 /** Full-screen "workout complete" page, shown once right after Finish (Rewards on) until Done. */
-export function FinishPage() {
+export function FinishPage({ userId }: { userId: string }) {
   const summary = useLiveQuery(() => getFinishSummary(db), []);
   if (!summary || summary.ready === false) return null;
-  return <FinishPageView summary={summary} onDone={() => void done(summary)} />;
+  return <FinishPageView summary={summary} onDone={() => void done(summary)} partner={<PartnerSession workoutId={summary.workoutId} userId={userId} className="mt-3" />} />;
 }
 
 async function done(summary: FinishSummary) {
@@ -24,7 +26,7 @@ async function done(summary: FinishSummary) {
   await dismissFinishSummary(db);
 }
 
-export function FinishPageView({ summary, onDone }: { summary: FinishSummary; onDone: () => void }) {
+export function FinishPageView({ summary, onDone, partner }: { summary: FinishSummary; onDone: () => void; partner?: ReactNode }) {
   const volume = summary.volumeKg ?? 0;
   const tier = workoutVolumeTier(volume);
   const compare = comparisonLine(summary);
@@ -83,6 +85,8 @@ export function FinishPageView({ summary, onDone }: { summary: FinishSummary; on
             </div>
           </div>
         )}
+
+        {partner}
 
         {(summary.prs.length > 0 || summary.beat.length > 0) && (
           <section aria-label="Records and progress" className="mt-3 rounded-2xl bg-surface p-4">

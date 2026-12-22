@@ -113,6 +113,13 @@
       "when": 1797709210440,
       "tag": "0015_routine_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797958384404,
+      "tag": "0016_training_partners",
+      "breakpoints": true
     }
   ]
 }
