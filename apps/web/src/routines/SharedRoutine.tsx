@@ -22,7 +22,7 @@ export function SharedRoutine({ full, share, userId }: { full: RoutineFull; shar
   const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [full, view]);
   const overrides = useTrackingOverrides(db, userId);
   const [error, setError] = useState<string | null>(null);
-  const back = () => (history.length > 1 ? history.back() : navigate("/", { replace: true }));
+  const back = () => (history.length > 1 ? history.back() : navigate("/profile", { replace: true }));
 
   async function unsubscribe() {
     const ok = await confirmDialog({
@@ -34,7 +34,7 @@ export function SharedRoutine({ full, share, userId }: { full: RoutineFull; shar
     if (!ok) return;
     try {
       await endShare(db, userId, share.id);
-      navigate("/", { replace: true });
+      navigate("/profile", { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

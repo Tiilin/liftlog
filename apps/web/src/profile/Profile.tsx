@@ -11,6 +11,7 @@ import { recentWorkouts } from "../data/workouts";
 import { WorkoutCard } from "../history/WorkoutCard";
 import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, PencilIcon, ScaleIcon } from "../icons";
 import { navigate } from "../router";
+import { RoutinesSection } from "../routines/RoutinesSection";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { WeeklyChart, type WeeklyMetric } from "./WeeklyChart";
 import { promptDialog } from "../dialog";
@@ -94,6 +95,8 @@ export function Profile({ userId, email, name }: { userId: string; email: string
           </button>
         ))}
       </div>
+
+      <RoutinesSection userId={userId} />
 
       <section aria-label="Dashboard">
         <h2 className="mb-3 text-xl font-bold">Dashboard</h2>

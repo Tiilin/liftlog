@@ -58,7 +58,7 @@ export function ExerciseDetail({
 
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-      <div className="flex items-center justify-between">
+      <div className="flex min-h-9 items-center justify-between pr-12">
         <BackButton onClick={back} label={onBack ? "Back" : "Exercises"} />
         {/* Custom exercises are private to their owner, so a link would only say "not found". */}
         {!exercise.isCustom && <ShareButton id={exercise.id} name={exercise.name} />}

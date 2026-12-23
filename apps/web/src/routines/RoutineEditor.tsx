@@ -73,7 +73,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
       exercises: d.exercises.map((e) => (e.exerciseId === exerciseId ? { ...e, heavy, light: suggestLightTargets(heavy), lightAuto: true } : e)),
     }));
   };
-  const back = () => (history.length > 1 ? history.back() : navigate("/", { replace: true }));
+  const back = () => (history.length > 1 ? history.back() : navigate("/profile", { replace: true }));
 
   const set = (patch: Partial<RoutineDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setExercise = (i: number, patch: Partial<RoutineDraft["exercises"][number]>) =>
@@ -123,7 +123,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
       await setTracking(db, userId, exerciseId, t === exercise.trackingType ? null : t);
     }
     requestSync();
-    if (isCopy) navigate("/", { replace: true });
+    if (isCopy) navigate("/profile", { replace: true });
     else back();
   }
 
@@ -131,7 +131,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
     if (!draft.id || !(await confirmDialog({ title: "Delete this routine?", message: "Past workouts are kept.", confirmLabel: "Delete routine", destructive: true }))) return;
     await deleteRoutine(db, draft.id);
     requestSync();
-    navigate("/", { replace: true });
+    navigate("/profile", { replace: true });
   }
 
   const week = isoWeek(new Date());
@@ -139,7 +139,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between pr-14">
         <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Cancel</button>
         <button onClick={save} disabled={draft.exercises.length === 0} className="rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-40">
           Save

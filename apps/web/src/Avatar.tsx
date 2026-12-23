@@ -1,7 +1,7 @@
 import { avatarUrl } from "@liftlog/shared";
 import { useState } from "react";
 
-const SIZES = { md: "h-11 w-11 text-lg", lg: "h-20 w-20 text-3xl" } as const;
+const SIZES = { sm: "h-9 w-9 text-base", md: "h-11 w-11 text-lg", lg: "h-20 w-20 text-3xl" } as const;
 
 /** Profile picture, or the first letter of the name when there is none (or it fails to load). */
 export function Avatar({ name, userId, hash, size = "md" }: { name: string; userId?: string; hash?: string | null; size?: keyof typeof SIZES }) {
