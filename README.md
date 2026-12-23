@@ -73,7 +73,7 @@ Badges for milestones such as workout counts, streaks and total weight lifted, e
 
 **Training partners:** if you train with a friend, ask them to be training partners. Once you both say yes, pick each other with the *With…* chip on a workout. Exercise cards then show what your partner did last time ("Sam last time: 4 × 5 @ 72.5 kg"), and when both of you have finished, the finish page adds it up: "Together you lifted 12.4 t". Notes, RPE and body weight stay private, and either of you can stop at any time.
 
-Only want one phone out? If your partner allows it on your page under Friends, turn on *Log Sam's sets too*: every set gets a second line for their weight and reps, filled in with what they did last time. When you finish, the workout lands in their history too, as their own.
+Only want one phone out? If your partner allows it on your page under Friends, turn on *Log Sam's sets too*: every set gets a second line for their weight and reps, filled in with what they did last time. When you finish, the workout lands in their history too, as their own. If they had already logged it themselves, they choose which one to keep.
 
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">

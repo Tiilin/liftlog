@@ -233,3 +233,37 @@ test("a partner has to allow it first, and each side sets it for their own accou
   await expect(allow).toBeChecked();
   expect(server.mayLogForMe).toBe(true);
 });
+
+test("choose which workout to keep when both logged it", async ({ page }) => {
+  const server = await partnerServer(page, "partners");
+  const answers: unknown[] = [];
+  let open = true;
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [], incoming: [], outgoing: [], highFives: [], partnerConflicts: open ? [{ id: "00000000-0000-4000-8000-0000000000aa", fromName: "Anna", startedAt: "2026-12-20T10:00:00.000Z", mine: { exercises: 1, sets: 1 }, theirs: { exercises: 2, sets: 6 } }] : [] } }),
+  );
+  await page.route("**/api/partners/session*", (r) => r.fulfill({ json: { linked: null, suggestion: null, conflictWith: "Anna" } }));
+  await page.route("**/api/partners/conflicts/*", (r) => {
+    answers.push(r.request().postDataJSON());
+    open = false;
+    return r.fulfill({ json: { ok: true } });
+  });
+  expect(server.state).toBe("partners");
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "10"]], { keepFinishPage: true });
+  const twice = page.getByRole("dialog", { name: "Workout complete" }).getByRole("region", { name: "Logged twice" });
+  await expect(twice).toContainText("Anna logged this workout for you too", { timeout: 15_000 });
+  await twice.getByRole("button", { name: "Choose" }).click();
+
+  const choice = page.getByRole("region", { name: "Workouts to choose between" });
+  await expect(choice).toContainText("1 exercise, 1 set");
+  await expect(choice).toContainText("2 exercises, 6 sets");
+  // Replacing your own is confirmed first; backing out answers nothing.
+  await choice.getByRole("button", { name: "Use Anna's" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Your own workout (1 exercise, 1 set) will be deleted");
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  expect(answers).toEqual([]);
+  await choice.getByRole("button", { name: "Keep both" }).click();
+  await expect(choice).toHaveCount(0);
+  expect(answers).toEqual([{ keep: "both" }]);
+});

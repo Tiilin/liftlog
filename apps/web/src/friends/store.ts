@@ -82,7 +82,7 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
       received: [...fresh, ...state.received],
       stale: false,
       loading: false,
-      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + data.friends.filter((f) => f.partner === "received").length,
+      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + data.friends.filter((f) => f.partner === "received").length + (data.partnerConflicts?.length ?? 0),
       partners: keepPartners(
         userId,
         data.friends.filter((f) => f.partner === "partners").map((f) => ({ userId: f.userId, name: f.name, canLog: !!f.mayLogForThem })).sort((a, b) => a.name.localeCompare(b.name)),
@@ -99,7 +99,7 @@ export async function refreshBadge(userId: string) {
   try {
     const b = await api.get("/api/friends/badge", friendsBadgeResponseSchema);
     set({
-      badge: b.incoming + b.highFives + (b.routineInvites ?? 0) + (b.partnerRequests ?? 0),
+      badge: b.incoming + b.highFives + (b.routineInvites ?? 0) + (b.partnerRequests ?? 0) + (b.partnerConflicts ?? 0),
       // Missing from an API older than this app.
       ...(b.partners ? { partners: keepPartners(userId, b.partners) } : {}),
     });

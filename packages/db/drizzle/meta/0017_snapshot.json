@@ -1,5 +1,5 @@
 {
-  "id": "ef673928-998c-474f-8922-c062ad99bb1e",
+  "id": "b20e5b93-97dd-4f71-8bb6-6171b7cd5166",
   "prevId": "0cf71203-cc24-4bae-84af-2c078c476d8f",
   "version": "7",
   "dialect": "postgresql",
@@ -922,9 +922,33 @@
           "primaryKey": true,
           "notNull": true
         },
+        "partner_id": {
+          "name": "partner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "partner_workout_id": {
           "name": "partner_workout_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "conflict_workout_id": {
+          "name": "conflict_workout_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asked_at": {
+          "name": "asked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -936,7 +960,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "partner_logged_workouts_partner_idx": {
+          "name": "partner_logged_workouts_partner_idx",
+          "columns": [
+            {
+              "expression": "partner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "partner_logged_workouts_workout_id_workouts_id_fk": {
           "name": "partner_logged_workouts_workout_id_workouts_id_fk",
@@ -951,12 +991,38 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "partner_logged_workouts_partner_id_user_id_fk": {
+          "name": "partner_logged_workouts_partner_id_user_id_fk",
+          "tableFrom": "partner_logged_workouts",
+          "tableTo": "user",
+          "columnsFrom": [
+            "partner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "partner_logged_workouts_partner_workout_id_workouts_id_fk": {
           "name": "partner_logged_workouts_partner_workout_id_workouts_id_fk",
           "tableFrom": "partner_logged_workouts",
           "tableTo": "workouts",
           "columnsFrom": [
             "partner_workout_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "partner_logged_workouts_conflict_workout_id_workouts_id_fk": {
+          "name": "partner_logged_workouts_conflict_workout_id_workouts_id_fk",
+          "tableFrom": "partner_logged_workouts",
+          "tableTo": "workouts",
+          "columnsFrom": [
+            "conflict_workout_id"
           ],
           "columnsTo": [
             "id"

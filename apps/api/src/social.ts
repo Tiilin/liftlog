@@ -14,7 +14,7 @@ import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-o
 import { Hono } from "hono";
 import type { AnyDb } from "./auth";
 import { noPush, type Push } from "./push";
-import { loadPartners, workoutsTogether } from "./partners";
+import { loadConflicts, loadPartners, workoutsTogether } from "./partners";
 import { displayName, endSharesBetween, loadShares, pendingInvitesFor } from "./routine-shares";
 
 const { user, profiles, friendships, highFives, userAvatars } = schema;
@@ -152,6 +152,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         outgoing: pending.filter((p) => p.requesterId === me).map(request),
         highFives: received.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), kind: r.kind, createdAt: r.createdAt.toISOString() })),
         routineInvites,
+        partnerConflicts: await loadConflicts(db, me),
       }),
     );
   });
@@ -175,7 +176,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         ),
       );
     const partners = await loadPartners(db, me);
-    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0, partnerRequests: pr?.n ?? 0, partners }));
+    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0, partnerRequests: pr?.n ?? 0, partnerConflicts: (await loadConflicts(db, me)).length, partners }));
   });
 
   /**

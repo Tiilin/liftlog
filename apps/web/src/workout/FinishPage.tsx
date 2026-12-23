@@ -17,7 +17,7 @@ import { PartnerSession } from "./PartnerSession";
 export function FinishPage({ userId }: { userId: string }) {
   const summary = useLiveQuery(() => getFinishSummary(db), []);
   if (!summary || summary.ready === false) return null;
-  return <FinishPageView summary={summary} onDone={() => void done(summary)} partner={<PartnerSession workoutId={summary.workoutId} userId={userId} className="mt-3" />} />;
+  return <FinishPageView summary={summary} onDone={() => void done(summary)} partner={<PartnerSession workoutId={summary.workoutId} userId={userId} className="mt-3" onLeave={() => done(summary)} />} />;
 }
 
 async function done(summary: FinishSummary) {

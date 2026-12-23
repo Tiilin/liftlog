@@ -477,10 +477,21 @@ export const partnerLoggedWorkouts = pgTable("partner_logged_workouts", {
   workoutId: uuid("workout_id")
     .primaryKey()
     .references(() => workouts.id, { onDelete: "cascade" }),
-  /** The workout created for the partner. Null when none was: no permission, nothing logged, or they logged their own. */
+  /** Who it was logged for: the partner tagged when the server dealt with it. */
+  partnerId: text("partner_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** The workout created for the partner. Null when none was (yet): no permission, nothing logged, or the question below is open. */
   partnerWorkoutId: uuid("partner_workout_id").references(() => workouts.id, { onDelete: "set null" }),
+  /**
+   * The partner has a workout of their own from the same time, so they choose which to keep:
+   * `answer` is one of PARTNER_CONFLICT_ANSWERS, null until then. Without `askedAt` there was no conflict.
+   */
+  conflictWorkoutId: uuid("conflict_workout_id").references(() => workouts.id, { onDelete: "set null" }),
+  askedAt: timestamp("asked_at", { withTimezone: true }),
+  answer: text("answer"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index("partner_logged_workouts_partner_idx").on(t.partnerId)]);
 
 /** Per-user choices for an exercise, e.g. logging a plank with weight. Synced like workouts. */
 export const exercisePrefs = pgTable(

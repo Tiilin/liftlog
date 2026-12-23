@@ -11,6 +11,7 @@ import {
   TRACKING_TYPES,
   VARIANTS,
   type Partner,
+  type PartnerConflictAnswer,
   type PartnerSessionResponse,
   type PartnerSet,
   type TrackingType,
@@ -155,6 +156,9 @@ export async function lastSetsLines(db: LiftlogDB, workout: Workout, partner: Pa
   }
   return out;
 }
+
+export const answerPartnerConflict = (workoutId: string, keep: PartnerConflictAnswer, fetchFn?: Fetch): Promise<void> =>
+  createApi(fetchFn).send("POST", `/api/partners/conflicts/${workoutId}`, { keep });
 
 export const getPartnerSession = (workoutId: string, fetchFn?: Fetch): Promise<PartnerSessionResponse> =>
   createApi(fetchFn).get(`/api/partners/session?workoutId=${workoutId}`, partnerSessionResponseSchema);

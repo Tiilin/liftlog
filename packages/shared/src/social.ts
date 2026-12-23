@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { avatarHashSchema } from "./avatar";
-import { PARTNER_STATES, trainingPartnerSchema } from "./partner";
+import { PARTNER_STATES, partnerConflictSchema, trainingPartnerSchema } from "./partner";
 import { routineShareSchema } from "./routine-share";
 
 /** Local calendar date, e.g. "2026-12-14". */
@@ -110,6 +110,8 @@ export const friendsResponseSchema = z.object({
   highFives: z.array(receivedHighFiveSchema),
   /** Routines friends want to share with you, waiting for Accept or Decline (issue #81). Optional for cached lists. */
   routineInvites: z.array(routineShareSchema).optional(),
+  /** Sessions logged both by the user and by a partner for them, waiting for a choice (issue #111). Optional for cached lists. */
+  partnerConflicts: z.array(partnerConflictSchema).optional(),
 });
 export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 
@@ -118,6 +120,7 @@ export const friendsBadgeResponseSchema = z.object({
   highFives: z.number().int(),
   routineInvites: z.number().int().optional(),
   partnerRequests: z.number().int().optional(),
+  partnerConflicts: z.number().int().optional(),
   /** Who the user can tag on a workout; sent here so the app knows without loading the friends list. */
   partners: z.array(trainingPartnerSchema).optional(),
 });

@@ -54,6 +54,8 @@ export const partnerSessionResponseSchema = z.object({
   linked: partnerSchema.extend({ volumeKg: z.number().nonnegative() }).nullable(),
   /** A partner tagged the user on a workout at the same time, and this workout has no partner yet. */
   suggestion: partnerSchema.nullable(),
+  /** This partner logged the session for the user too, who has yet to choose which workout to keep (issue #111). */
+  conflictWith: z.string().optional(),
 });
 export type PartnerSessionResponse = z.infer<typeof partnerSessionResponseSchema>;
 
@@ -87,4 +89,35 @@ export function partnerSetValues(set: PartnerSetSource, tracking: TrackingType):
     durationSeconds: set.durationSeconds,
     distanceM: set.distanceM,
   };
+}
+
+/**
+ * A partner logged a workout for the user, who also has one of their own from the same time (issue
+ * #111). The app never decides which counts: the user keeps their own, the partner's version, or both.
+ */
+export const PARTNER_CONFLICT_ANSWERS = ["mine", "theirs", "both"] as const;
+export type PartnerConflictAnswer = (typeof PARTNER_CONFLICT_ANSWERS)[number];
+export const partnerConflictAnswerSchema = z.object({ keep: z.enum(PARTNER_CONFLICT_ANSWERS) });
+
+const conflictSideSchema = z.object({ exercises: z.number().int(), sets: z.number().int() });
+export const partnerConflictSchema = z.object({
+  id: z.uuid(),
+  fromName: z.string(),
+  startedAt: z.iso.datetime(),
+  /** The user's own workout. Null when they have deleted it since. */
+  mine: conflictSideSchema.nullable(),
+  theirs: conflictSideSchema,
+});
+export type PartnerConflict = z.infer<typeof partnerConflictSchema>;
+
+interface Session {
+  startedAt: Date;
+  finishedAt: Date | null;
+  partnerUserId: string | null;
+}
+/** Whether a workout of the partner's own may be the session `logged` was logged for: same time, or tagged with that person around then. */
+export function isPartnerConflict(own: Session, logged: Session & { userId: string }): boolean {
+  if (!own.finishedAt || !logged.finishedAt) return false;
+  if (own.startedAt < logged.finishedAt && own.finishedAt > logged.startedAt) return true;
+  return own.partnerUserId === logged.userId && Math.abs(own.startedAt.getTime() - logged.startedAt.getTime()) <= PARTNER_SESSION_WINDOW_MS;
 }
