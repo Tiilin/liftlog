@@ -21,7 +21,7 @@
   color-scheme: dark;
   /* Sits a little into the home indicator's area, like the native bar. */
   --tab-bar-bottom: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.8rem));
-  --glass: rgb(44 48 56 / 0.55);
+  --glass: rgb(44 48 56 / 0.45);
   --glass-solid: #2a2e36;
   --glass-edge: rgb(255 255 255 / 0.16);
   --glass-shine: rgb(255 255 255 / 0.22);
@@ -45,7 +45,7 @@
   --color-warn: #b45309;
   --color-good: #059669;
   --color-note: #92400e;
-  --glass: rgb(255 255 255 / 0.55);
+  --glass: rgb(255 255 255 / 0.45);
   --glass-solid: #ffffff;
   --glass-edge: rgb(255 255 255 / 0.8);
   --glass-shine: #ffffff;
@@ -161,7 +161,7 @@ body {
 .tab-bar-fade {
   position: fixed; inset-inline: 0; bottom: 0; height: calc(var(--tab-bar-bottom) + 5.5rem);
   pointer-events: none;
-  background: linear-gradient(to top, color-mix(in srgb, var(--color-bg) 85%, transparent), transparent);
+  background: linear-gradient(to top, color-mix(in srgb, var(--color-bg) 65%, transparent), transparent);
 }
 @media (prefers-reduced-transparency: reduce) {
   .tab-bar { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
