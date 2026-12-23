@@ -1,4 +1,4 @@
-import { summaryAsOf, type Friend, type PartnerInvite, type RoutineShare } from "@liftlog/shared";
+import { type PartnerInvite, type RoutineShare } from "@liftlog/shared";
 import { apiErrorText } from "../data/api";
 import { db } from "../data/db";
 import { acceptShare, declineShare } from "../data/routine-shares";
@@ -9,12 +9,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { navigate } from "../router";
 import { Avatar } from "../Avatar";
 import { Button } from "../ui";
-import { currentWeekKey, formatAmount, relativeDay } from "./format";
+import { formatAmount } from "./format";
+import { FriendsFeed } from "./FriendsFeed";
+import { WeekTogether } from "./WeekTogether";
+import { Sheet } from "../sheet";
 import { friendsAction, loadFriends, sendFriendRequest, useFriendsState } from "./store";
-import { BadgeArt } from "../badge-art";
 import { HandFistIcon, HandshakeIcon } from "../icons";
 
-/** Friends tab: high-fives you got, requests, your friends' streaks, and adding someone. */
+/** Friends tab: high-fives you got, requests, everyone's week, what friends have been up to, and adding someone. */
 export function FriendsPage({ userId }: { userId: string }) {
   const { data, stale, received: fives } = useFriendsState(userId);
 
@@ -22,7 +24,7 @@ export function FriendsPage({ userId }: { userId: string }) {
     void loadFriends(userId);
   }, [userId]);
 
-  const week = currentWeekKey();
+  const [adding, setAdding] = useState(false);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
@@ -76,7 +78,7 @@ export function FriendsPage({ userId }: { userId: string }) {
               <p className="mt-1 text-sm text-muted">Add friends to see each other's streaks and personal records, and send a high-five when someone's on a roll.</p>
             </div>
           ) : (
-            data.friends.map((f) => <FriendRow key={f.userId} f={f} week={week} />)
+            <WeekTogether userId={userId} friends={data.friends} onAdd={() => setAdding(true)} />
           )}
         </section>
       )}
@@ -95,7 +97,14 @@ export function FriendsPage({ userId }: { userId: string }) {
         </section>
       )}
 
-      <AddFriend userId={userId} />
+      {data && data.friends.length > 0 && <FriendsFeed userId={userId} friends={data.friends} items={data.feed ?? []} />}
+
+      {data?.friends.length === 0 && <AddFriend userId={userId} />}
+      {adding && (
+        <Sheet label="Add a friend" onClose={() => setAdding(false)}>
+          <AddFriend userId={userId} />
+        </Sheet>
+      )}
     </main>
   );
 }
@@ -193,31 +202,6 @@ function WorkoutInvites({ userId, invites }: { userId: string; invites: PartnerI
       ))}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </section>
-  );
-}
-
-function FriendRow({ f, week }: { f: Friend; week: string }) {
-  const s = f.summary;
-  const now = s ? summaryAsOf(s, week) : null;
-  return (
-    <button onClick={() => navigate(`/friends/${f.userId}`)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left active:bg-surface-2">
-      <Avatar name={f.name} userId={f.userId} hash={f.avatarHash} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{f.name}</span>
-        <span className="block truncate text-sm text-muted">
-          {s?.lastWorkout ? `${s.lastWorkout.label}${f.lastWorkoutWith ? ` with ${f.lastWorkoutWith}` : ""} · ${relativeDay(s.lastWorkout.day)}` : s ? "No workouts yet" : "Not sharing"}
-        </span>
-      </span>
-      {s && now && (
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="flex items-center gap-1 text-lg font-bold tabular-nums" aria-label={`${now.streak} week streak`}>
-            {now.streak > 0 && <BadgeArt art="flame" className="h-5 w-5" />}
-            {now.streak}
-          </span>
-          <GoalDots done={now.thisWeek} goal={s.weeklyGoal} />
-        </span>
-      )}
-    </button>
   );
 }
 

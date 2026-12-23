@@ -99,6 +99,27 @@ export const receivedHighFiveSchema = z.object({
 });
 export type ReceivedHighFive = z.infer<typeof receivedHighFiveSchema>;
 
+/**
+ * One thing a friend did, for the feed on the Friends page. Workouts carry what was trained and for
+ * how long, never weights or reps. Records only from friends who share theirs.
+ */
+export const feedItemSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("workout"),
+    id: z.uuid(),
+    userId: z.string(),
+    day,
+    label: z.string().max(80),
+    minutes: z.number().int().nonnegative(),
+    exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80) })),
+    /** Who they trained with: a name, or "you". */
+    trainedWith: z.string().optional(),
+  }),
+  z.object({ kind: z.literal("achievement"), id: z.string(), userId: z.string(), day, achievementId: z.string(), title: z.string().max(40) }),
+  z.object({ kind: z.literal("record"), id: z.string(), userId: z.string(), day, exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive() }),
+]);
+export type FeedItem = z.infer<typeof feedItemSchema>;
+
 export const friendsResponseSchema = z.object({
   friends: z.array(friendSchema),
   incoming: z.array(friendRequestSchema),
@@ -109,6 +130,8 @@ export const friendsResponseSchema = z.object({
   routineInvites: z.array(routineShareSchema).optional(),
   /** Workouts friends tagged the user on, waiting for an answer (issue #116). Optional for cached lists. */
   workoutInvites: z.array(partnerInviteSchema).optional(),
+  /** What friends did in the last two weeks, newest first. Optional for cached lists. */
+  feed: z.array(feedItemSchema).optional(),
 });
 export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 
