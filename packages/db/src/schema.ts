@@ -240,12 +240,12 @@ export const workouts = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     notes: text("notes"),
     /**
-     * The training partner the user tagged on this workout (issue #82), with their name then. No
-     * foreign key: a stale id must never fail a sync push. Only acted on while the two are partners.
+     * The friend the user tagged on this workout (issue #82), with their name then. No
+     * foreign key: a stale id must never fail a sync push. Only acted on while the two are friends.
      */
     partnerUserId: text("partner_user_id"),
     partnerName: text("partner_name"),
-    /** The user logged the partner's sets too (issue #111): on sync the partner gets a workout of their own. */
+    /** The user logged the partner's sets too on this phone (issue #111). */
     logForPartner: boolean("log_for_partner"),
     ...timestamps,
     ...synced,
@@ -294,7 +294,7 @@ export const workoutSets = pgTable(
     distanceM: real("distance_m"),
     rpe: real("rpe"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
-    /** The training partner's weight and reps on this set, when the user logs for both (issue #111). */
+    /** The tagged friend's weight and reps on this set, when the user logs for both (issue #111). */
     partnerWeightKg: real("partner_weight_kg"),
     partnerReps: integer("partner_reps"),
     ...timestamps,
@@ -376,7 +376,7 @@ export const friendships = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Null while pending. */
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
-    /** Training partners (issue #82): who asked, and when the other accepted. Both null = not partners. */
+    /** No longer used since issue #116 (friends can train together without asking); dropped in issue #117. */
     partnerRequestedBy: text("partner_requested_by"),
     partnerAcceptedAt: timestamp("partner_accepted_at", { withTimezone: true }),
     /**
@@ -448,7 +448,7 @@ export const routineShares = pgTable(
 );
 
 /**
- * Two training partners' workouts of the same session (issue #82). Server-only. Inserting the row
+ * Two friends' workouts of the same session (issue #82). Server-only. Inserting the row
  * claims the one push about it. It counts only while both workouts exist and tag each other.
  */
 export const partnerSessions = pgTable(
@@ -468,27 +468,25 @@ export const partnerSessions = pgTable(
 );
 
 /**
- * Workouts logged for a training partner too (issue #111), once the server has dealt with them.
- * Server-only. The row claims the job, so a repeated push never creates a second workout and one the
- * partner deleted doesn't come back.
+ * The question to a friend tagged on a workout: add it to your own history? (issue #116.) Server-only.
+ * One row per workout, so nobody is asked twice, and a workout they deleted isn't offered again.
  */
 export const partnerLoggedWorkouts = pgTable("partner_logged_workouts", {
-  /** The workout of the user who logged for both. */
+  /** The workout of the user who tagged the friend. */
   workoutId: uuid("workout_id")
     .primaryKey()
     .references(() => workouts.id, { onDelete: "cascade" }),
-  /** Who it was logged for: the partner tagged when the server dealt with it. */
+  /** Who is asked. */
   partnerId: text("partner_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-  /** The workout created for the partner. Null when none was (yet): no permission, nothing logged, or the question below is open. */
+  /** No longer used since issue #116, except that rows with a value need no answer. Dropped in issue #117. */
   partnerWorkoutId: uuid("partner_workout_id").references(() => workouts.id, { onDelete: "set null" }),
-  /**
-   * The partner has a workout of their own from the same time, so they choose which to keep:
-   * `answer` is one of PARTNER_CONFLICT_ANSWERS, null until then. Without `askedAt` there was no conflict.
-   */
+  /** No longer used since issue #116; dropped in issue #117. */
   conflictWorkoutId: uuid("conflict_workout_id").references(() => workouts.id, { onDelete: "set null" }),
+  /** Null only for workouts handled before issue #116; those are never asked about. */
   askedAt: timestamp("asked_at", { withTimezone: true }),
+  /** One of PARTNER_INVITE_ANSWERS; null while the question is open. */
   answer: text("answer"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("partner_logged_workouts_partner_idx").on(t.partnerId)]);

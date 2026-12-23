@@ -18,12 +18,12 @@ import { WorkoutVolumeBadge } from "./WorkoutVolumeBadge";
 import { workoutVolume } from "../data/workout-badges";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { confirmDialog } from "../dialog";
-import { useTrainingPartners } from "../friends/store";
+import { useFriendsToTag } from "../friends/store";
 import { PartnerChip } from "../workout/PartnerChip";
 import { PartnerSession } from "../workout/PartnerSession";
 
 export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
-  const partners = useTrainingPartners(userId);
+  const partners = useFriendsToTag(userId);
   const detail = useLiveQuery(async () => (await workoutDetail(db, id)) ?? null, [id]);
   const overrides = useLiveQuery(async () => {
     const w = await db.workouts.get(id);
@@ -110,8 +110,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
 }
 
 /**
- * A push can open a workout a training partner just logged, before it has synced to this phone
- * (issue #111). Ask for a sync once and give it a moment; the page shows the workout when it lands.
+ * A push can open a workout before it has synced to this phone. Ask for a sync once and give it a moment; the page shows the workout when it lands.
  */
 function MissingWorkout() {
   const [waiting, setWaiting] = useState(true);

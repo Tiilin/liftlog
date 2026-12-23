@@ -5,19 +5,19 @@ import { db } from "../data/db";
 import { getPartnerSession, setWorkoutPartner, syncedFinishedWorkout } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { loggedVolume } from "../data/workout-badges";
-import { useTrainingPartners } from "../friends/store";
+import { useFriendsToTag } from "../friends/store";
 import { HandshakeIcon } from "../icons";
 import { navigate } from "../router";
 
 /**
- * "Together you lifted 12.4 t" for a workout linked with a training partner's, or an offer to add
- * the partner who tagged you (issue #82). Asks the API once the workout has synced; shows nothing
+ * "Together you lifted 12.4 t" for a workout linked with a friend's, or an offer to add
+ * the friend who tagged you (issue #82). Asks the API once the workout has synced; shows nothing
  * offline, or until the partner's workout has arrived.
  */
 export function PartnerSession({ workoutId, userId, className = "", onLeave }: { workoutId: string; userId: string; className?: string; onLeave?: () => Promise<void> }) {
   const workout = useLiveQuery(() => syncedFinishedWorkout(db, workoutId), [workoutId]);
   const volume = useLiveQuery(() => loggedVolume(db, workoutId), [workoutId]);
-  const partners = useTrainingPartners(userId);
+  const partners = useFriendsToTag(userId);
   const [answer, setAnswer] = useState<{ version: string; session: PartnerSessionResponse } | null>(null);
   const version = workout && partners.length > 0 ? `${workout.id} ${workout.updatedAt}` : null;
 

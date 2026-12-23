@@ -33,7 +33,7 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   });
   await page.route("**/api/profile/settings", (r) => r.fulfill({ json: { weeklyGoal: 3, shareProfile: true, shareRecords: true } }));
   await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
-  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam", canLog: true }] } : {}) } }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam" }] } : {}) } }));
   if (opts.partner) await partnerApi(page, library);
   await page.route("**/api/friends", (r) => r.fulfill({ json: friends }));
   await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
@@ -49,7 +49,7 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
 }
 
-/** Sam is a training partner: made-up last sets and total for a workout done together. */
+/** Training with Sam: made-up sets and total from a workout done together. */
 async function partnerApi(page: Page, library: Awaited<ReturnType<typeof loadLibrary>>) {
   const sam: Record<string, [number, number][]> = {
     "Barbell_Bench_Press_-_Medium_Grip": [[72.5, 5], [72.5, 5], [72.5, 5], [72.5, 5]],
@@ -66,6 +66,22 @@ async function partnerApi(page: Page, library: Awaited<ReturnType<typeof loadLib
       },
     }),
   );
+  const bench = library.find((e) => e.slug === "Barbell_Bench_Press_-_Medium_Grip")!;
+  const row = library.find((e) => e.slug === "Bent_Over_Barbell_Row")!;
+  const completedAt = "2026-12-17T07:10:00.000Z";
+  const suggested = (e: typeof bench, sets: [number, number][]) => ({
+    exerciseId: e.id, name: e.name, tracking: "weight_reps", supersetGroup: null,
+    sets: sets.map(([weightKg, reps]) => ({ setType: "normal", weightKg, reps, durationSeconds: null, distanceM: null, completedAt })),
+  });
+  await page.route("**/api/partners/invites/*", (r) =>
+    r.fulfill({
+      json: {
+        id: "00000000-0000-4000-8000-0000000f0003", fromName: "Sam", from: { userId: "f1", name: "Sam" }, startedAt: "2026-12-17T07:00:00.000Z", finishedAt: "2026-12-17T08:00:00.000Z",
+        variant: null, routineId: null, theirs: { exercises: 2, sets: 7 }, mine: null,
+        exercises: [suggested(bench, [[72.5, 5], [72.5, 5], [72.5, 5], [72.5, 5]]), suggested(row, [[65, 8], [65, 8], [65, 8]])],
+      },
+    }),
+  );
   await page.route("**/api/partners/session*", (r) => r.fulfill({ json: { linked: { userId: "f1", name: "Sam", volumeKg: 4870 }, suggestion: null } }));
 }
 
@@ -76,7 +92,7 @@ const friends = {
     { userId: "f1", name: "Sam", avatarHash: AVATAR_HASH, updatedAt: "2026-12-17T07:00:00.000Z", givenHighFives: [], summary: {
       weekStart: "2026-12-14", weeklyGoal: 4, thisWeek: 3, streak: 9, workoutsThisMonth: 11, totalWorkouts: 164,
       lastWorkout: { id: "00000000-0000-4000-8000-0000000f0001", day: "2026-12-17", label: "Push" },
-      achievements: { unlocked: 18, total: 40, recent: [] }, records: [] } },
+      achievements: { unlocked: 18, total: 40, recent: [] }, records: [] }, workoutsTogether: 6, lastWorkoutWith: "Robin" },
     { userId: "f2", name: "Robin", avatarHash: AVATAR_HASH, updatedAt: "2026-12-16T19:00:00.000Z", givenHighFives: [], summary: {
       weekStart: "2026-12-14", weeklyGoal: 3, thisWeek: 1, streak: 4, workoutsThisMonth: 6, totalWorkouts: 58,
       lastWorkout: { id: "00000000-0000-4000-8000-0000000f0002", day: "2026-12-16", label: "Legs" },
@@ -200,16 +216,16 @@ test("sharing a routine with friends", async ({ page }) => {
   await shot(page, "share-routine");
 });
 
-test("training with a partner", async ({ page }) => {
+test("training together", async ({ page }) => {
   await open(page, "/", { partner: true });
   await page.getByRole("button", { name: /^Upper, suggested/ }).click();
-  await page.getByLabel("Training partner", { exact: true }).click();
-  await page.getByRole("dialog", { name: "Training partner" }).getByRole("menuitemradio", { name: "Sam" }).click();
+  await page.getByLabel("Training with", { exact: true }).click();
+  await page.getByRole("dialog", { name: "Training with" }).getByRole("menuitemradio", { name: "Sam" }).click();
   await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
   await page.getByText("Sam last time").first().waitFor();
   await page.clock.fastForward("04:12");
   await settle(page);
-  await shot(page, "training-partner");
+  await shot(page, "train-together");
 
   await page.getByRole("switch", { name: "Log Sam's sets too" }).click();
   const bench = page.getByRole("table", { name: /Bench Press.* sets/ }).first();
@@ -217,7 +233,13 @@ test("training with a partner", async ({ page }) => {
   await bench.getByRole("button", { name: "Complete set 1" }).click();
   await bench.getByRole("button", { name: "Complete set 2" }).click();
   await settle(page);
-  await shot(page, "log-for-partner");
+  await shot(page, "log-for-friend");
+
+  await page.getByRole("timer", { name: "Rest timer" }).getByRole("button", { name: "Skip" }).click();
+  await page.goto("/friends/workouts/00000000-0000-4000-8000-0000000f0003");
+  await page.getByRole("button", { name: "Add to my history" }).waitFor();
+  await settle(page);
+  await shot(page, "review-workout");
 });
 
 test("exercise library and progress", async ({ page }) => {

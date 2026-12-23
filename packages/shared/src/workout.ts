@@ -15,7 +15,7 @@ export const workoutSchema = z.object({
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
   notes: z.string().nullable(),
-  /** Training partner tagged on this workout, and their name then (issue #82). Missing from older apps. */
+  /** The friend tagged on this workout, and their name then (issue #82). Missing from older apps. */
   partnerUserId: z.string().nullish(),
   partnerName: z.string().nullish(),
   /** The user logs the partner's sets on this phone too (issue #111). Missing from older apps. */
@@ -46,7 +46,7 @@ export const workoutSetSchema = z.object({
   distanceM: z.number().nonnegative().nullable(),
   rpe: z.number().min(1).max(10).nullable(),
   completedAt: z.iso.datetime().nullable(),
-  /** The training partner's weight and reps on this set, when the user logs for both (issue #111). */
+  /** The tagged friend's weight and reps on this set, when the user logs for both (issue #111). */
   partnerWeightKg: z.number().nonnegative().nullish(),
   partnerReps: z.number().int().nonnegative().nullish(),
   ...syncFields,

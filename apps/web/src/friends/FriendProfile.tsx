@@ -5,13 +5,12 @@ import { navigate } from "../router";
 import { formatKg } from "../workout/format";
 import { Avatar } from "../Avatar";
 import { GoalDots } from "./FriendsPage";
-import { currentWeekKey, PARTNER_SHARING, relativeDay } from "./format";
+import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
 import { BadgeArt, BadgeMedal } from "../badge-art";
 import { achievementLook } from "../data/achievements";
 import { MoonIcon, HandFistIcon, HandshakeIcon } from "../icons";
-import { alertDialog, confirmDialog } from "../dialog";
-import { Button, SWITCH } from "../ui";
+import { confirmDialog } from "../dialog";
 
 /** A friend's shared profile, with high-fives for their streak and latest workout. */
 export function FriendProfile({ userId, friendId }: { userId: string; friendId: string }) {
@@ -57,7 +56,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
         </div>
       </header>
 
-      <TrainTogether userId={userId} f={f} />
+      <TrainTogether f={f} />
 
       {!s || !now ? (
         <p className="rounded-2xl bg-surface p-6 text-center text-muted">{f.name} isn't sharing their progress right now.</p>
@@ -94,7 +93,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-muted">Latest workout</p>
                 <p className="truncate font-semibold">{s.lastWorkout.label}</p>
-                <p className="text-sm text-muted first-letter:uppercase">{relativeDay(s.lastWorkout.day)}</p>
+                <p className="text-sm text-muted first-letter:uppercase">{[relativeDay(s.lastWorkout.day), f.lastWorkoutWith && `with ${f.lastWorkoutWith}`].filter(Boolean).join(" · ")}</p>
               </div>
               <HighFiveButton
                 sent={sent("workout", s.lastWorkout.id)}
@@ -154,61 +153,18 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
   );
 }
 
-/** Training partners (issue #82): ask, answer, or stop. */
-function TrainTogether({ userId, f }: { userId: string; f: Friend }) {
-  const [busy, setBusy] = useState(false);
-  const state = f.partner ?? "none";
-  async function send(method: "POST" | "DELETE", path = "partner") {
-    setBusy(true);
-    if (!(await friendsAction(userId, `/${f.userId}/${path}`, method))) {
-      void alertDialog({ title: "Couldn't reach the server", message: "Check your connection and try again." });
-    }
-    setBusy(false);
-  }
-  async function stop() {
-    if (await confirmDialog({ title: `Stop training with ${f.name}?`, message: "You'll both stop seeing each other's sets. Your own workouts stay as they are.", confirmLabel: "Stop", destructive: true })) await send("DELETE");
-  }
-  const together = f.workoutsTogether ?? 0;
+/** Workouts done with this friend, or how to log the first one (issue #116). */
+function TrainTogether({ f }: { f: Friend }) {
+  const n = f.workoutsTogether ?? 0;
   return (
-    <section aria-label="Train together" className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
-      <div className="flex items-center gap-3">
-        <span className="shrink-0 text-accent"><HandshakeIcon size={28} strokeWidth={1.75} /></span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">{state === "partners" ? "Training partners" : "Train together"}</p>
-          {state === "partners" && (
-            <p className="text-sm text-muted">{together > 0 ? `${together} ${together === 1 ? "workout" : "workouts"} together` : `Pick ${f.name} on your next workout together.`}</p>
-          )}
-          {state === "sent" && <p className="text-sm text-muted">Waiting for {f.name} to answer</p>}
-          {state === "received" && <p className="text-sm text-muted">{f.name} wants to be training partners</p>}
-        </div>
-        {state === "sent" && <button disabled={busy} onClick={() => void send("DELETE")} className="shrink-0 text-sm font-semibold text-muted">Cancel</button>}
-        {state === "partners" && <button disabled={busy} onClick={() => void stop()} className="shrink-0 text-sm font-semibold text-muted">Stop</button>}
+    <section aria-label="Train together" className="flex items-center gap-3 rounded-2xl bg-surface p-4">
+      <span className="shrink-0 text-accent"><HandshakeIcon size={28} strokeWidth={1.75} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{n > 0 ? `${n} ${n === 1 ? "workout" : "workouts"} together` : "Train together"}</p>
+        <p className="text-sm text-muted">
+          {n > 0 ? "You see each other's sets from these, and only these." : `Pick ${f.name} under “With…” on a workout, and ${f.name} can add it too.`}
+        </p>
       </div>
-      {state === "partners" && f.mayLogForMe !== undefined && (
-        <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="partner-logging" className="min-w-0">
-              <span className="block font-medium">Let {f.name} log workouts for me</span>
-              <span className="block text-sm text-muted">{f.name} can enter both your sets on one phone. The workout is added to your history, and you can change or delete it.</span>
-            </label>
-            <input id="partner-logging" type="checkbox" role="switch" disabled={busy} checked={f.mayLogForMe} onChange={(e) => void send(e.target.checked ? "POST" : "DELETE", "partner/logging")} className={SWITCH} />
-          </div>
-          <p className="text-sm text-muted">
-            {f.mayLogForThem
-              ? `You can log workouts for ${f.name}: pick ${f.name} on a workout and turn on “Log ${f.name}'s sets too”.`
-              : `To log ${f.name}'s sets on your phone, ask ${f.name} to turn this on for you.`}
-          </p>
-        </div>
-      )}
-      {(state === "none" || state === "received") && (
-        <>
-          <p className="text-sm text-muted">{PARTNER_SHARING}</p>
-          <div className="flex gap-2">
-            <Button disabled={busy} onClick={() => void send("POST")} className="!py-2.5">{state === "none" ? `Ask ${f.name}` : "Accept"}</Button>
-            {state === "received" && <Button disabled={busy} variant="secondary" onClick={() => void send("DELETE")} className="!py-2.5">Decline</Button>}
-          </div>
-        </>
-      )}
     </section>
   );
 }

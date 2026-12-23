@@ -14,6 +14,5 @@ export function relativeDay(day: string, now = new Date()): string {
 
 export const currentWeekKey = (now = new Date()) => localDayKey(weekStart(now));
 
-/** What two training partners share, said before either of them agrees. */
-export const PARTNER_SHARING =
-  "You'll see each other's sets from last time, with weights and reps, and the total you lift together. Notes, RPE and body weight stay private.";
+/** "5 exercises, 14 sets" */
+export const formatAmount = (n: { exercises: number; sets: number }) => `${n.exercises} ${n.exercises === 1 ? "exercise" : "exercises"}, ${n.sets} ${n.sets === 1 ? "set" : "sets"}`;

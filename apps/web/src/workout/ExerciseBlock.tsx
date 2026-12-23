@@ -1,7 +1,6 @@
-import { partnerFields, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
+import { partnerFields, partnerPrefill, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
-import { partnerPrefill } from "../data/partners";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
@@ -29,9 +28,9 @@ export function ExerciseBlock({
   superset?: SupersetPosition;
   linkedToNext?: boolean;
   hasNext?: boolean;
-  /** "Anna last time: 3 × 8 @ 60 kg" (training partners, issue #82). */
+  /** "Anna last time: 3 × 8 @ 60 kg" (training together, issue #82). */
   partnerLine?: string;
-  /** Log this partner's sets too, with their last working sets if known (issue #111). */
+  /** Log this friend's sets too, with their sets from last time together if there is one (issue #111). */
   logFor?: { name: string; last: PartnerSet[] | undefined };
 }) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
@@ -62,7 +61,7 @@ export function ExerciseBlock({
   ].filter(Boolean) as string[];
 
   // Time and distance are the same for both, so those exercises have no second line.
-  const partnerSets = logFor && partnerFields(tracking).length ? partnerPrefill(sets, logFor.last) : undefined;
+  const partnerSets = logFor && partnerFields(tracking).length ? partnerPrefill(sets, logFor.last, previous) : undefined;
 
   // Number normal sets 1, 2, 3… (warm-ups etc. show a letter instead).
   let n = 0;
@@ -110,7 +109,7 @@ export function ExerciseBlock({
         <RestChip name={exercise?.name ?? "Exercise"} seconds={rest} onChange={(sec) => void setWorkoutRest(db, we, sec ?? 0)} />
       </ExerciseControls>
       {partnerLine && !partnerSets && (
-        <p aria-label="Training partner's last sets" className="mb-2 flex items-start gap-1.5 px-1 text-sm text-muted">
+        <p aria-label="Friend's last sets" className="mb-2 flex items-start gap-1.5 px-1 text-sm text-muted">
           <span className="mt-0.5 shrink-0"><HandshakeIcon size={16} strokeWidth={2} /></span>
           <span className="tabular-nums">{partnerLine}</span>
         </p>
