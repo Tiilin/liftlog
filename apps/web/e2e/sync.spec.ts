@@ -25,7 +25,7 @@ test("a workout logged on one device appears on another after sync", async ({ br
   // Old history arriving by sync is not celebrated on the new device.
   await expect(laptop.getByRole("dialog", { name: "Achievement unlocked" })).toHaveCount(0);
   await laptop.getByRole("main").getByRole("button", { name: /1 exercise/ }).click();
-  await expect(laptop.getByText("105 kg × 3")).toBeVisible();
+  await expect(laptop.getByRole("region", { name: "Exercises" })).toContainText("2 sets 3–5 reps 100–105 kg");
 });
 
 test("changes made offline sync when back online", async ({ page, context }) => {

@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import type { TargetSet } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import {
@@ -99,6 +100,29 @@ describe("routines", () => {
     const heavy2 = await startRoutineWorkout(db, U, id, "heavy", clock);
     const prev = await previousForWorkout(db, heavy2, SQUAT);
     expect(prev.map((s) => s.weightKg)).toEqual([102.5, 102.5, 102.5, 102.5, 102.5]);
+  });
+
+  it("starts with the planned sets and lines last time's up with them by type", async () => {
+    const set = (over: Partial<TargetSet>): TargetSet => ({ setType: "normal", reps: 5, repsMax: null, weightKg: 100, durationSeconds: null, distanceM: null, ...over });
+    const d = draft();
+    const id = await saveRoutine(db, U, d, clock);
+    const before = await startRoutineWorkout(db, U, id, "heavy", clock);
+    await completeAll(before.id, 95, 5);
+
+    // A warm-up is added to the plan afterwards, and two sets are dropped.
+    const edited = toDraft((await getRoutineFull(db, id))!);
+    edited.exercises[0]!.heavy = { sets: null, reps: null, weightKg: null, list: [set({ setType: "warmup", reps: 8, weightKg: 50 }), set({}), set({}), set({ setType: "dropset", weightKg: 80 })] };
+    await saveRoutine(db, U, edited, clock);
+    const saved = (await getRoutineFull(db, id))!;
+    expect(saved.exercises[0]!.targets.heavy).toMatchObject({ targetSets: 3, targetReps: 5, targetWeightKg: 100 });
+    expect(toDraft(saved).exercises[0]!.heavy.list).toHaveLength(4);
+
+    const w = await startRoutineWorkout(db, U, id, "heavy", clock);
+    const [we] = await listWorkoutExercises(db, w.id);
+    expect((await listSets(db, we!.id)).map((s) => s.setType)).toEqual(["warmup", "normal", "normal", "dropset"]);
+    // The warm-up wasn't done last time, so it shows the plan, never last time's working weight.
+    const prev = await previousForWorkout(db, w, SQUAT);
+    expect(prev.slice(0, 4).map((s) => s.weightKg)).toEqual([50, 95, 95, 95]);
   });
 
   it("uses ISO week parity for weekly alternation", async () => {

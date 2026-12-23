@@ -1,0 +1,1 @@
+ALTER TABLE "routine_exercise_targets" ADD COLUMN "sets" jsonb;

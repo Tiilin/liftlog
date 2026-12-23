@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES } from "@liftlog/shared";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, type TargetSet } from "@liftlog/shared";
 
 // ---------------------------------------------------------------------------
 // Auth tables (Better Auth core + passkey plugin). Keys are the field names
@@ -221,6 +221,8 @@ export const routineExerciseTargets = pgTable(
     /** For timed exercises (plank) and cardio. */
     targetDurationSeconds: integer("target_duration_seconds"),
     targetDistanceM: real("target_distance_m"),
+    /** The plan set by set, when the sets differ (warm-ups, rep ranges, pyramids). Null = every set as above. */
+    sets: jsonb("sets").$type<TargetSet[]>(),
     ...timestamps,
     ...synced,
   },

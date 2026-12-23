@@ -18,6 +18,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
 - **Finish page:** finishing a workout opens a full-screen recap: a headline such as *Weekly goal reached* or *2 new PRs*, time, total lifted and sets, what you lifted compared with a real object (about a hippo, say), how much more than last time on the same routine and day, the weekly goal ring filling up, and any badge you just unlocked. It only ever shows what went well
+- **Past workouts at a glance:** each exercise in a finished workout is one line (4 sets, 8 reps, 72.5 kg); tap it for every set
 - **Muscle map:** a front and back figure on the finish page and on every past workout shows which muscles you trained, main ones in full colour and the ones that helped in a lighter tint
 - **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings → Workouts). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
 - **Plate calculator** on barbell lifts draws the bar with the plates for each side, colour-coded by size, and lets you pick your bar and the plates your gym has right in the sheet (turn it off in Settings if you don't need it)
@@ -34,13 +35,15 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Routines with heavy and light days
 
-Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps; carries keep the distance with a lighter load), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Each exercise in a routine can have its own rest time and log type (weight & reps, reps, time, distance & time or weight & distance), set from chips on the exercise. Routines also support notes and supersets.
+Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps; carries keep the distance with a lighter load), an exercise can be used on both days or just one, and the start sheet shows which variant is up next, with every exercise's sets, reps and weight spelled out.
+
+Plan each exercise set by set: warm-ups, drop sets, pyramids and rep ranges such as 8 to 12. Exercises are reordered by dragging and can have their own rest time and log type (weight & reps, reps, time, distance & time or weight & distance). Routines also support notes and supersets.
 
 Share a routine with friends from the routine editor. They get an invite behind the bell on the Friends page (and a push notification), can look through the exercises first, and once they accept, the routine shows up in their list marked "Shared by" you, with your targets. They follow it rather than get a copy: when you change the routine, their app gets the change. They can't edit it, but they can save their own copy or unsubscribe, and you can stop sharing with someone at any time.
 
 <p align="center">
   <img src="docs/screenshots/start-routine.png" width="250" alt="Starting the Upper routine with Heavy suggested for week 51">
-  <img src="docs/screenshots/routine-editor.png" width="250" alt="Routine editor with heavy and light targets per exercise">
+  <img src="docs/screenshots/routine-editor.png" width="250" alt="Routine editor: a table of sets with kg and reps per exercise, and tabs for the heavy and light day">
   <img src="docs/screenshots/share-routine.png" width="250" alt="Sharing the Lower routine: Sam follows it, Robin can be invited">
 </p>
 
@@ -111,7 +114,7 @@ Follows the system theme, or pick light or dark in Settings → Appearance.
 
 <p align="center">
   <img src="docs/screenshots/profile-dark.png" width="250" alt="Profile in dark theme">
-  <img src="docs/screenshots/workout-detail-dark.png" width="250" alt="Workout detail with muscle map in dark theme">
+  <img src="docs/screenshots/workout-detail-dark.png" width="250" alt="Workout detail in dark theme: exercises with sets, reps and weight in words, one opened to its sets">
 </p>
 
 ### And more

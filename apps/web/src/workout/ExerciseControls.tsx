@@ -1,15 +1,13 @@
-import { TRACKING_TYPES, type TrackingType } from "@liftlog/shared";
 import { useState, type ReactNode } from "react";
 import { REST_CHOICES } from "../data/rest";
-import { TRACKING_LABEL } from "../data/tracking";
-import { LogTypeIcon, NoteIcon, TimerIcon } from "../icons";
+import { NoteIcon, TimerIcon } from "../icons";
 import { choices as sheetChoices, SheetSelect } from "../sheet";
 import { NoteField } from "../ui";
 import { formatClock } from "./format";
 
 /**
- * The row of controls under an exercise's name (workout and routine editor): rest timer,
- * log type and a note, so they are one tap away instead of in the ⋯ menu.
+ * The row of controls under an exercise's name (workout and routine editor): rest timer
+ * and a note, so they are one tap away instead of in the ⋯ menu.
  */
 
 const chip = "relative inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-sm font-medium text-fg active:bg-border";
@@ -44,21 +42,6 @@ export function RestChip({
     >
       <TimerIcon />
       <span>Rest: {seconds == null ? (defaultLabel ?? "") : restText(seconds)}</span>
-    </SheetSelect>
-  );
-}
-
-export function LogAsChip({ name, value, onChange }: { name: string; value: TrackingType; onChange: (t: TrackingType) => void }) {
-  return (
-    <SheetSelect
-      label={`${name} log as`}
-      title="Log as"
-      sections={[{ items: sheetChoices(TRACKING_TYPES, value, (t) => TRACKING_LABEL[t]) }]}
-      onSelect={onChange}
-      className={chip}
-    >
-      <LogTypeIcon />
-      <span>{TRACKING_LABEL[value]}</span>
     </SheetSelect>
   );
 }

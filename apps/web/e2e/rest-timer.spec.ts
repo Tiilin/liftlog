@@ -91,9 +91,10 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   await expect(page.getByText("Rest: Default", { exact: true })).toBeVisible();
   await choose(page, "Barbell Squat rest timer", "0:45");
   await expect(page.getByText("Rest: 0:45", { exact: true })).toBeVisible();
-  // Log as reps: the target row changes to sets × reps (no weight).
-  await choose(page, "Barbell Squat log as", "Reps");
-  await expect(page.getByLabel("Target weight in kg")).toHaveCount(0);
+  // Log as reps: the sets lose their weight.
+  await choose(page, "Barbell Squat options", "Reps");
+  await expect(page.getByLabel("Barbell Squat set 1: reps")).toBeVisible();
+  await expect(page.getByLabel("Barbell Squat set 1: weight in kg")).toHaveCount(0);
   await page.getByRole("button", { name: "Save" }).click();
 
   // The editor keeps both after saving.
@@ -101,7 +102,8 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   const start = page.getByRole("dialog", { name: "Start Core" });
   await start.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByText("Rest: 0:45", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Barbell Squat log as")).toHaveText("Reps");
+  await expect(page.getByLabel("Barbell Squat set 1: reps")).toBeVisible();
+  await expect(page.getByLabel("Barbell Squat set 1: weight in kg")).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Core" }).click();

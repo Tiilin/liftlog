@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ALTERNATIONS, VARIANTS, WEEK_PARITIES, type Alternation, type Variant, type WeekParity } from "./enums";
+import { ALTERNATIONS, SET_TYPES, VARIANTS, WEEK_PARITIES, type Alternation, type Variant, type WeekParity } from "./enums";
 
 const syncFields = {
   userId: z.string(),
@@ -34,6 +34,19 @@ export const routineExerciseSchema = z.object({
 });
 export type RoutineExercise = z.infer<typeof routineExerciseSchema>;
 
+export const MAX_PLANNED_SETS = 50;
+
+/** One planned set. `repsMax` makes `reps` the low end of a rep range. */
+export const targetSetSchema = z.object({
+  setType: z.enum(SET_TYPES),
+  reps: z.number().int().positive().nullable(),
+  repsMax: z.number().int().positive().nullable(),
+  weightKg: z.number().nonnegative().nullable(),
+  durationSeconds: z.number().int().positive().nullable(),
+  distanceM: z.number().nonnegative().nullable(),
+});
+export type TargetSet = z.infer<typeof targetSetSchema>;
+
 export const routineExerciseTargetSchema = z.object({
   id: z.uuid(),
   routineExerciseId: z.uuid(),
@@ -44,6 +57,8 @@ export const routineExerciseTargetSchema = z.object({
   /** Timed exercises and cardio. Absent on rows written before these existed. */
   targetDurationSeconds: z.number().int().positive().nullable().default(null),
   targetDistanceM: z.number().nonnegative().nullable().default(null),
+  /** The plan set by set, when the sets differ. Null (absent on older rows): every set has the targets above. */
+  sets: z.array(targetSetSchema).max(MAX_PLANNED_SETS).nullable().default(null),
   ...syncFields,
 });
 export type RoutineExerciseTarget = z.infer<typeof routineExerciseTargetSchema>;
@@ -99,4 +114,51 @@ export function suggestLightTargets(heavy: {
   // A weighted distance (carries, sled) gets lighter over the same distance; cardio gets shorter.
   const distanceM = heavy.distanceM == null ? null : heavy.weightKg != null ? heavy.distanceM : Math.round((heavy.distanceM * 0.75) / 100) * 100;
   return { sets: heavy.sets, reps, weightKg, durationSeconds, distanceM };
+}
+
+/** A target as edited: totals, plus the plan set by set (`list`) when there is one. */
+export interface TargetValues {
+  sets: number | null;
+  reps?: number | null;
+  weightKg?: number | null;
+  durationSeconds?: number | null;
+  distanceM?: number | null;
+  list?: TargetSet[] | null;
+}
+
+/** The sets a target asks for: its list, or that many equal sets. */
+export function expandTarget(t: TargetValues): TargetSet[] {
+  if (t.list?.length) return t.list;
+  const set: TargetSet = { setType: "normal", reps: t.reps ?? null, repsMax: null, weightKg: t.weightKg ?? null, durationSeconds: t.durationSeconds ?? null, distanceM: t.distanceM ?? null };
+  return Array.from({ length: t.sets ?? 1 }, () => ({ ...set }));
+}
+
+/**
+ * A set list as a target. The totals (number of working sets, values of the first) are what clients
+ * without the list go by; when they say it all, the list is left out.
+ */
+export function targetFromSets(list: readonly TargetSet[]) {
+  const working = list.filter((s) => s.setType !== "warmup");
+  const first = working[0] ?? list[0];
+  const totals = {
+    sets: working.length || list.length || null,
+    reps: first?.reps ?? null,
+    weightKg: first?.weightKg ?? null,
+    durationSeconds: first?.durationSeconds ?? null,
+    distanceM: first?.distanceM ?? null,
+  };
+  const even = list.every((s) => s.setType === "normal" && s.repsMax === null && s.reps === first?.reps && s.weightKg === first.weightKg && s.durationSeconds === first.durationSeconds && s.distanceM === first.distanceM);
+  return { ...totals, list: even ? null : [...list] };
+}
+
+/** `suggestLightTargets()`, set by set when heavy is planned that way. */
+export function suggestLight(heavy: TargetValues) {
+  if (!heavy.list?.length) return { ...suggestLightTargets({ ...heavy, reps: heavy.reps ?? null, weightKg: heavy.weightKg ?? null }), list: null };
+  return targetFromSets(
+    heavy.list.map((s) => {
+      const { reps, weightKg, durationSeconds, distanceM } = suggestLightTargets({ ...s, sets: 1 });
+      const { reps: repsMax } = suggestLightTargets({ ...s, reps: s.repsMax, sets: 1 });
+      return { setType: s.setType, reps, repsMax, weightKg, durationSeconds, distanceM };
+    }),
+  );
 }

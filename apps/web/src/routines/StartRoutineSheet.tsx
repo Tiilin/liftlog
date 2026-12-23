@@ -2,11 +2,9 @@ import { isoWeek, type Partner, type Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
-import { exercisesForVariant, lastVariant, startRoutineWorkout, type RoutineFull } from "../data/routines";
-import { effectiveTracking, formatTarget, useTrackingOverrides } from "../data/tracking";
-import { ChevronRight } from "../icons";
+import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, type RoutineFull } from "../data/routines";
+import { effectiveTracking, useTrackingOverrides } from "../data/tracking";
 import { ExerciseDetail } from "../library/ExerciseDetail";
-import { ExerciseThumb } from "../library/ExerciseImage";
 import { Button } from "../ui";
 import { createPortal } from "react-dom";
 import { Sheet } from "../sheet";
@@ -14,6 +12,8 @@ import { setWorkoutPartner } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { useFriendsToTag } from "../friends/store";
 import { PartnerPicker } from "../workout/PartnerPicker";
+import { formatWorkoutDuration } from "../workout/format";
+import { ExerciseLines } from "./ExerciseLines";
 
 /** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
 export function StartRoutineSheet({
@@ -45,7 +45,17 @@ export function StartRoutineSheet({
   const partners = useFriendsToTag(userId);
   /** Exercise shown on top of the sheet; Back returns to the routine. */
   const [info, setInfo] = useState<string | null>(null);
-  const last = useLiveQuery(() => lastVariant(db, routine.id), [routine.id]);
+  const done = useLiveQuery(() => finishedRoutineWorkouts(db, routine.id), [routine.id]);
+  const last = done?.[0]?.variant;
+  const day: Variant = routine.variantsEnabled ? variant : "heavy";
+  const setCount = exercises.reduce((n, e) => n + (e.targets[day] ? plannedSets(e.targets[day]).length : 0), 0);
+  /** The last time this day was done, for how long it takes. */
+  const lastDone = done?.find((w) => !routine.variantsEnabled || w.variant === variant);
+  const facts = [
+    `${exercises.length} ${exercises.length === 1 ? "exercise" : "exercises"}`,
+    `${setCount} ${setCount === 1 ? "set" : "sets"}`,
+    ...(lastDone?.finishedAt ? [`${formatWorkoutDuration(Date.parse(lastDone.finishedAt) - Date.parse(lastDone.startedAt))} last time`] : []),
+  ].join(" · ");
   const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [routine.id, variant, full]);
   const overrides = useTrackingOverrides(db, userId);
 
@@ -60,13 +70,14 @@ export function StartRoutineSheet({
 
   return (
     <Sheet label={`Start ${routine.name}`} onClose={onClose}>
-      <div className="px-1 pb-1">
+      <div className="px-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-xl font-bold">{routine.name}</h2>
-            {sharedBy && <p className="text-sm text-muted">Shared by {sharedBy}</p>}
+            <h2 className="text-2xl font-bold">{routine.name}</h2>
+            {sharedBy && <p className="text-sm font-medium text-accent">Shared by {sharedBy}</p>}
+            <p className="mt-0.5 text-sm text-muted">{facts}</p>
           </div>
-          <button onClick={onEdit} className="text-sm font-semibold text-accent">{sharedBy ? "Details" : "Edit"}</button>
+          <button onClick={onEdit} className="shrink-0 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{sharedBy ? "Details" : "Edit"}</button>
         </div>
 
         {routine.variantsEnabled && (
@@ -89,61 +100,46 @@ export function StartRoutineSheet({
           </>
         )}
 
-        <ul className="mt-4 flex max-h-64 flex-col gap-2 overflow-y-auto">
-          {exercises.map((e, i) => {
-            const t = e.targets[routine.variantsEnabled ? variant : "heavy"];
-            const target = t
-              ? formatTarget(
-                  { sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg, durationSeconds: t.targetDurationSeconds, distanceM: t.targetDistanceM },
-                  effectiveTracking(names?.[i] ?? undefined, overrides),
-                )
-              : "";
-            return (
-              <li key={e.re.id}>
-                <button
-                  onClick={() => setInfo(e.re.exerciseId)}
-                  className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-xl px-2 py-1 text-left text-sm active:bg-surface-2"
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <ExerciseThumb path={names?.[i]?.imagePaths[0]} name={names?.[i]?.name} className="h-9 w-9" />
-                    <span className="truncate">{names?.[i]?.name ?? "…"}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1 tabular-nums text-muted">
-                    {target}
-                    <ChevronRight />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-
-        {partners.length > 0 && (
-          <PartnerPicker
-            partners={partners}
-            value={partner}
-            logging={logging}
-            onChange={(p, both) => {
-              setPartner(p);
-              setLogging(both);
-            }}
-            className="mt-4"
+        {routine.notes && <p className="mt-4 whitespace-pre-line px-1 text-sm text-note">{routine.notes}</p>}
+        <div className="mt-4">
+          <ExerciseLines
+            raised
+            entries={exercises}
+            variant={day}
+            exerciseAt={(i) => names?.[i] ?? undefined}
+            trackingOf={(e) => effectiveTracking(e, overrides)}
+            onOpen={setInfo}
           />
-        )}
+        </div>
 
-        <Button
-          className="mt-5"
-          onClick={async () => {
-            const workout = await startRoutineWorkout(db, userId, routine.id, variant);
-            if (partner) {
-              await setWorkoutPartner(db, workout.id, partner, { logForPartner: logging });
-              requestSync();
-            }
-            onStarted();
-          }}
-        >
-          Start {routine.variantsEnabled ? (variant === "heavy" ? "heavy" : "light") : ""} workout
-        </Button>
+        {/* Always in reach, however long the routine is. */}
+        <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
+          {partners.length > 0 && (
+            <PartnerPicker
+              partners={partners}
+              value={partner}
+              logging={logging}
+              onChange={(p, both) => {
+                setPartner(p);
+                setLogging(both);
+              }}
+              className="mb-3"
+            />
+          )}
+  
+          <Button
+            onClick={async () => {
+              const workout = await startRoutineWorkout(db, userId, routine.id, variant);
+              if (partner) {
+                await setWorkoutPartner(db, workout.id, partner, { logForPartner: logging });
+                requestSync();
+              }
+              onStarted();
+            }}
+          >
+            Start {routine.variantsEnabled ? (variant === "heavy" ? "heavy" : "light") : ""} workout
+          </Button>
+        </div>
       </div>
       {info &&
         createPortal(

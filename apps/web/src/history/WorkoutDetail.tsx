@@ -1,4 +1,3 @@
-import { supersetPositions } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
@@ -6,17 +5,16 @@ import { workoutDetail } from "../data/history";
 import { trainedMuscles } from "../data/muscles";
 import { setWorkoutPartner, taggedPartner } from "../data/partners";
 import { requestSync } from "../data/sync";
-import { effectiveTracking, trackingOverrides } from "../data/tracking";
+import { trackingOverrides } from "../data/tracking";
 import { discardWorkout } from "../data/workouts";
 import { ChevronLeft } from "../icons";
 import { MuscleMap } from "../MuscleMap";
 import { navigate } from "../router";
 import { Button } from "../ui";
 import { formatWorkoutDuration } from "../workout/format";
-import { formatSet } from "./format-set";
+import { LoggedExercises } from "./LoggedExercises";
 import { WorkoutVolumeBadge } from "./WorkoutVolumeBadge";
 import { workoutVolume } from "../data/workout-badges";
-import { ExerciseThumb } from "../library/ExerciseImage";
 import { confirmDialog } from "../dialog";
 import { AddedWorkout } from "../friends/Confirmed";
 import { useFriendsToTag } from "../friends/store";
@@ -44,7 +42,6 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   const partner = taggedPartner(workout);
   const volume = workoutVolume(exercises.flatMap((e) => e.sets));
   const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
-  const positions = supersetPositions(exercises.map((e) => e.we.supersetGroup));
 
   async function remove() {
     if (!(await confirmDialog({ title: "Delete this workout?", message: "This can't be undone.", confirmLabel: "Delete workout", destructive: true }))) return;
@@ -83,26 +80,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
       <PartnerSession workoutId={workout.id} userId={userId} className="mt-3" />
       <WorkoutVolumeBadge volumeKg={volume} />
       <MuscleMap muscles={trainedMuscles(exercises)} className="mt-4" />
-      <ul className="mt-4 flex flex-col gap-3">
-        {exercises.map(({ we, exercise, sets }, i) => (
-          <li key={we.id} className={`rounded-2xl bg-surface p-4 ${positions[i]?.group ? "border-l-4 border-violet-500" : ""}`}>
-            {positions[i]?.first && <p className="text-xs font-semibold uppercase tracking-wide text-violet-400">Superset {positions[i]!.letter}</p>}
-            <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="flex items-center gap-3 text-left">
-              <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-10 w-10" />
-              <span className="font-semibold text-accent">{exercise?.name ?? "Exercise"}</span>
-            </button>
-            {we.notes && <p className="mt-1 whitespace-pre-line text-sm text-note">{we.notes}</p>}
-            <ol className="mt-2 flex flex-col gap-1 text-sm">
-              {sets.map((s, i) => (
-                <li key={s.id} className="flex gap-3">
-                  <span className="w-5 text-muted">{i + 1}</span>
-                  <span className="tabular-nums">{formatSet(s, effectiveTracking(exercise, overrides))}</span>
-                </li>
-              ))}
-            </ol>
-          </li>
-        ))}
-      </ul>
+      <LoggedExercises exercises={exercises} overrides={overrides} />
       <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
         Save as routine
       </Button>

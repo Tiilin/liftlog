@@ -114,7 +114,7 @@ describe("sync round trip", () => {
   const rows: { [K in keyof SyncChanges]: SyncChanges[K][number] } = {
     routines: { id: id(1), name: "Full row", notes: "n", variantsEnabled: true, alternation: "weekly", heavyWeekParity: "odd", ...ts },
     routineExercises: { id: id(2), routineId: id(1), exerciseId: SQUAT_ID, position: 0, restSeconds: 90, notes: "n", supersetGroup: 1, variant: "heavy", ...ts },
-    routineExerciseTargets: { id: id(3), routineExerciseId: id(2), variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: 30, targetDistanceM: 20, ...ts },
+    routineExerciseTargets: { id: id(3), routineExerciseId: id(2), variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: 30, targetDistanceM: 20, sets: [{ setType: "warmup", reps: 8, repsMax: 12, weightKg: 50, durationSeconds: null, distanceM: null }], ...ts },
     workouts: { id: id(4), routineId: id(1), variant: "heavy", startedAt: "2026-12-18T08:00:00.000Z", finishedAt: "2026-12-18T09:00:00.000Z", notes: "n", partnerUserId: "someone", partnerName: "Anna", logForPartner: true, ...ts },
     workoutExercises: { id: id(5), workoutId: id(4), exerciseId: SQUAT_ID, position: 0, notes: "n", supersetGroup: 1, ...ts },
     workoutSets: { id: id(6), workoutExerciseId: id(5), position: 0, setType: "failure", weightKg: 100, reps: 5, durationSeconds: 30, distanceM: 20, rpe: 9.5, completedAt: "2026-12-18T08:10:00.000Z", partnerWeightKg: 40, partnerReps: 12, ...ts },

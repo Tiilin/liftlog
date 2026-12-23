@@ -1,4 +1,4 @@
-import { effectiveTracking, formatKg, formatMeters, type ExercisePref, type TrackingType } from "@liftlog/shared";
+import { effectiveTracking, formatClock, formatKg, type ExercisePref, type TargetSet, type TrackingType } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { LiftlogDB } from "./db";
 import type { TargetDraft } from "./routines";
@@ -68,30 +68,34 @@ export function defaultTarget(t: TrackingType): TargetDraft {
   }
 }
 
-const time = (s: number) => (s >= 60 ? (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${s / 60} min`) : `${s} s`);
-const km = (m: number) => `${Math.round(m / 100) / 10} km`;
-const kg = (v: number) => `${formatKg(v)} kg`;
-const m = formatMeters;
+/** "8", "8–12", "" – the span of a value over the sets. */
+function span(values: (number | null)[], format: (v: number) => string): string {
+  const v = values.filter((x): x is number => x != null);
+  if (!v.length) return "";
+  const [lo, hi] = [Math.min(...v), Math.max(...v)];
+  return lo === hi ? format(lo) : `${format(lo)}–${format(hi)}`;
+}
 
-/** "3 × 8 · 60 kg", "3 × 45 s", "20 min · 8 km" – empty when nothing is set. */
-export function formatTarget(t: Partial<TargetDraft> | undefined, tracking: TrackingType): string {
-  if (!t) return "";
-  const sets = t.sets ?? null;
-  const prefix = (inner: string) => (sets && sets > 1 ? `${sets} × ${inner}` : inner);
-  switch (tracking) {
-    case "duration":
-      return t.durationSeconds ? prefix(time(t.durationSeconds)) : sets ? `${sets} × ?` : "";
-    case "distance_duration": {
-      const parts = [t.durationSeconds ? time(t.durationSeconds) : null, t.distanceM ? km(t.distanceM) : null].filter(Boolean).join(" · ");
-      return parts ? prefix(parts) : sets ? `${sets} × ?` : "";
-    }
-    case "weight_distance": {
-      const parts = [t.distanceM ? m(t.distanceM) : null, t.weightKg != null ? kg(t.weightKg) : null].filter(Boolean).join(" · ");
-      return parts ? prefix(parts) : sets ? `${sets} × ?` : "";
-    }
-    case "reps_only":
-      return sets || t.reps ? `${sets ?? "?"} × ${t.reps ?? "?"}` : "";
-    default:
-      return sets || t.reps ? `${sets ?? "?"} × ${t.reps ?? "?"}${t.weightKg != null ? ` · ${kg(t.weightKg)}` : ""}` : "";
-  }
+/** A plan in words, as number and unit: 3 sets, 8–12 reps, 60 kg. Warm-ups are counted apart. */
+export function describeSets(list: readonly TargetSet[], tracking: TrackingType): { value: string; unit: string }[] {
+  const working = list.filter((s) => s.setType !== "warmup");
+  const warmups = list.length - working.length;
+  const used = working.length ? working : list;
+  const reps = span(used.flatMap((s) => [s.reps, s.repsMax]), String);
+  const weight = span(used.map((s) => s.weightKg), formatKg);
+  const seconds = used.map((s) => s.durationSeconds);
+  const clocked = seconds.some((s) => s != null && s >= 60);
+  const inMinutes = seconds.every((s) => s == null || (s >= 60 && s % 60 === 0));
+  const duration = inMinutes ? span(seconds.map((s) => (s == null ? null : s / 60)), String) : span(seconds, clocked ? formatClock : String);
+  const timeUnit = clocked ? "min" : "s";
+  const distance = used.map((s) => s.distanceM);
+  const parts: { value: string; unit: string }[] = [];
+  if (working.length) parts.push({ value: String(working.length), unit: working.length === 1 ? "set" : "sets" });
+  if (tracking === "weight_reps" || tracking === "reps_only") parts.push({ value: reps, unit: reps === "1" ? "rep" : "reps" });
+  if (tracking === "duration" || tracking === "distance_duration") parts.push({ value: duration, unit: timeUnit });
+  if (tracking === "distance_duration") parts.push({ value: span(distance.map((d) => (d == null ? null : d / 1000)), formatKg), unit: "km" });
+  if (tracking === "weight_distance") parts.push({ value: span(distance, formatKg), unit: "m" });
+  if (tracking === "weight_reps" || tracking === "weight_distance") parts.push({ value: weight, unit: "kg" });
+  if (warmups) parts.push({ value: `+${warmups}`, unit: "warm-up" });
+  return parts.filter((p) => p.value !== "");
 }

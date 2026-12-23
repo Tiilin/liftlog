@@ -61,7 +61,7 @@ const iso = (d: Date) => d.toISOString();
 const sync = (d: Date) => ({ userId: "demo", createdAt: iso(d), updatedAt: iso(d), deletedAt: null });
 const round = (kg: number) => Math.round(kg / 2.5) * 2.5;
 
-type Plan = { slug: string; sets: number; reps: number; kg: number; step: number; rest?: number; only?: "heavy" | "light"; superset?: number; notes?: string };
+type Plan = { slug: string; sets: number; reps: number; kg: number; step: number; rest?: number; only?: "heavy" | "light"; superset?: number; notes?: string; warmups?: number; repsMax?: number };
 
 const ROUTINES: { name: string; notes: string | null; days: number[]; hour: number; plan: Plan[] }[] = [
   {
@@ -69,11 +69,11 @@ const ROUTINES: { name: string; notes: string | null; days: number[]; hour: numb
     notes: "Push the main lifts on heavy weeks, chase reps on light weeks.",
     days: [1], hour: 7,
     plan: [
-      { slug: "Barbell_Bench_Press_-_Medium_Grip", sets: 4, reps: 5, kg: 80, step: 1.25, rest: 180, notes: "Pause the first rep." },
+      { slug: "Barbell_Bench_Press_-_Medium_Grip", sets: 4, reps: 5, kg: 80, step: 1.25, rest: 180, notes: "Pause the first rep.", warmups: 1 },
       { slug: "Bent_Over_Barbell_Row", sets: 4, reps: 6, kg: 70, step: 1.25, rest: 150 },
       { slug: "Standing_Military_Press", sets: 3, reps: 6, kg: 47.5, step: 0.6, rest: 150 },
       { slug: "Wide-Grip_Lat_Pulldown", sets: 3, reps: 10, kg: 60, step: 1, rest: 90, only: "light" },
-      { slug: "Dumbbell_Bicep_Curl", sets: 3, reps: 10, kg: 14, step: 0.3, rest: 60, superset: 1 },
+      { slug: "Dumbbell_Bicep_Curl", sets: 3, reps: 10, kg: 14, step: 0.3, rest: 60, superset: 1, repsMax: 12 },
       { slug: "Triceps_Pushdown", sets: 3, reps: 12, kg: 25, step: 0.5, rest: 60, superset: 1 },
     ],
   },
@@ -84,7 +84,7 @@ const ROUTINES: { name: string; notes: string | null; days: number[]; hour: numb
     plan: [
       { slug: "Barbell_Squat", sets: 5, reps: 5, kg: 105, step: 2, rest: 180 },
       { slug: "Romanian_Deadlift", sets: 3, reps: 8, kg: 90, step: 1.5, rest: 150 },
-      { slug: "Leg_Press", sets: 3, reps: 10, kg: 160, step: 2.5, rest: 120, only: "light" },
+      { slug: "Leg_Press", sets: 3, reps: 10, kg: 160, step: 2.5, rest: 120, only: "light", repsMax: 12 },
       { slug: "Lying_Leg_Curls", sets: 3, reps: 10, kg: 40, step: 0.5, rest: 90 },
       { slug: "Standing_Calf_Raises", sets: 4, reps: 12, kg: 60, step: 1, rest: 60 },
     ],
@@ -138,9 +138,17 @@ export function buildDemoRows(library: Exercise[]) {
       });
       const plank = p.slug === "Plank";
       const heavyKg = p.kg ? round(p.kg + p.step * 14) : null;
+      // Set by set for the exercises with warm-ups or a rep range.
+      const plan = (kg: number | null, reps: number, repsMax: number | null) => {
+        if (!p.warmups && !p.repsMax) return null;
+        const set = { setType: "normal", reps, repsMax, weightKg: kg, durationSeconds: null, distanceM: null };
+        const warmup = { ...set, setType: "warmup", reps: 8, repsMax: null, weightKg: kg && round(kg * 0.5) };
+        return [...Array.from({ length: p.warmups ?? 0 }, () => warmup), ...Array.from({ length: p.sets }, () => set)];
+      };
+      const lightReps = (reps: number) => Math.max(reps + 3, Math.round(reps * 1.6));
       rows.routineExerciseTargets!.push(
-        { id: id(), routineExerciseId: reId, variant: "heavy", targetSets: p.sets, targetReps: plank ? null : p.reps, targetWeightKg: heavyKg, targetDurationSeconds: plank ? 60 : null, targetDistanceM: null, ...sync(created) },
-        { id: id(), routineExerciseId: reId, variant: "light", targetSets: p.sets, targetReps: plank ? null : Math.max(p.reps + 3, Math.round(p.reps * 1.6)), targetWeightKg: heavyKg == null ? null : round(heavyKg * 0.75), targetDurationSeconds: plank ? 45 : null, targetDistanceM: null, ...sync(created) },
+        { id: id(), routineExerciseId: reId, variant: "heavy", targetSets: p.sets, targetReps: plank ? null : p.reps, targetWeightKg: heavyKg, targetDurationSeconds: plank ? 60 : null, targetDistanceM: null, sets: plan(heavyKg, p.reps, p.repsMax ?? null), ...sync(created) },
+        { id: id(), routineExerciseId: reId, variant: "light", targetSets: p.sets, targetReps: plank ? null : lightReps(p.reps), targetWeightKg: heavyKg == null ? null : round(heavyKg * 0.75), targetDurationSeconds: plank ? 45 : null, targetDistanceM: null, sets: plan(heavyKg == null ? null : round(heavyKg * 0.75), lightReps(p.reps), p.repsMax ? lightReps(p.repsMax) : null), ...sync(created) },
       );
     });
   }

@@ -156,7 +156,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       )}
       <RestTimerBar />
       <Celebration userId={userId} />
-      <TabBar path={path} userId={userId} />
+      {/* The editor has unsaved changes, and Cancel and Save of its own. */}
+      {!routineMatch && <TabBar path={path} userId={userId} />}
     </>
   );
 }

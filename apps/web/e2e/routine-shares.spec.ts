@@ -114,7 +114,7 @@ test("accept a friend's routine, see it read-only, save a copy and unsubscribe",
   await invites.getByRole("button", { name: "Look at Anna's legs from Anna" }).click();
   await expect(preview).toContainText("Warm up first");
   await expect(preview.getByRole("listitem")).toContainText("Barbell Squat");
-  await expect(preview.getByRole("listitem")).toContainText("4 × 6 · 80 kg");
+  await expect(preview.getByRole("listitem")).toContainText("4 sets 6 reps 80 kg");
   await page.keyboard.press("Escape");
   await expect(preview).toHaveCount(0);
   await invites.getByRole("button", { name: "Look at Anna's legs from Anna" }).click();
@@ -129,7 +129,7 @@ test("accept a friend's routine, see it read-only, save a copy and unsubscribe",
   await card.click();
   const start = page.getByRole("dialog", { name: "Start Anna's legs" });
   await expect(start).toContainText("Shared by Anna");
-  await expect(start).toContainText("4 × 6 · 80 kg");
+  await expect(start).toContainText("4 sets 6 reps 80 kg");
   await start.getByRole("button", { name: "Details" }).click();
 
   // Read-only: no editor, but a copy and unsubscribe.
@@ -149,5 +149,5 @@ test("accept a friend's routine, see it read-only, save a copy and unsubscribe",
   await expect(page.getByRole("button", { name: /^My legs/ })).toBeVisible();
   // The copy is the user's own routine, with Anna's targets.
   await page.getByRole("button", { name: /^My legs/ }).click();
-  await expect(page.getByRole("dialog", { name: "Start My legs" })).toContainText("4 × 6 · 80 kg");
+  await expect(page.getByRole("dialog", { name: "Start My legs" })).toContainText("4 sets 6 reps 80 kg");
 });

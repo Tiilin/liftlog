@@ -237,6 +237,20 @@ describe("mcp", () => {
     });
   });
 
+  it("plans sets one by one (warm-ups, rep ranges) and reads them back the way they are written", async () => {
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const setList = [
+      { type: "warmup", reps: 8, weightKg: 50 },
+      { type: "normal", reps: 5, repsMax: 8, weightKg: 100 },
+      { type: "normal", reps: 5, repsMax: 8, weightKg: 100 },
+    ];
+    const created = text(
+      await client.callTool({ name: "create_routine", arguments: { name: "Planned", variantsEnabled: true, exercises: [{ exerciseId: SQUAT_ID, heavy: { sets: 3, setList } }] } }),
+    );
+    expect(created.exercises[0].heavy).toEqual({ sets: 2, reps: 5, weightKg: 100, setList });
+    expect(created.exercises[0].light.setList[1]).toEqual({ type: "normal", reps: 8, repsMax: 13, weightKg: 75 });
+  });
+
   it("creates weight & distance targets (carries): light days go lighter over the same distance", async () => {
     const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
     const created = text(

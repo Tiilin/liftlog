@@ -12,7 +12,7 @@ import { PlateSheet } from "./PlateSheet";
 import { TrashIcon, TrophyIcon } from "../icons";
 import { choices as sheetChoices, SheetSelect } from "../sheet";
 
-const TYPE_LABEL: Record<SetType, string> = { normal: "Normal set", warmup: "Warm-up", dropset: "Drop set", failure: "Failure" };
+export const TYPE_LABEL: Record<SetType, string> = { normal: "Normal set", warmup: "Warm-up", dropset: "Drop set", failure: "Failure" };
 export const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
 export const TYPE_COLOR: Record<SetType, string> = {
   normal: "text-fg",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, openRoutines, signedIn } from "./helpers";
+import { autoConfirm, choose, openRoutines, signedIn } from "./helpers";
 
 test("the finish page compares with the last workout of the same routine", async ({ page }) => {
   await autoConfirm(page);
@@ -13,9 +13,9 @@ test("the finish page compares with the last workout of the same routine", async
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  await page.getByLabel("Target sets").fill("1");
-  await page.getByLabel("Target reps").fill("5");
-  await page.getByLabel("Target weight in kg").fill("100");
+  for (const set of [3, 2]) await choose(page, `Barbell Squat set ${set} type`, "Remove set");
+  await page.getByLabel("Barbell Squat set 1: reps").fill("5");
+  await page.getByLabel("Barbell Squat set 1: weight in kg").fill("100");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Legs", exact: true })).toBeVisible();
 

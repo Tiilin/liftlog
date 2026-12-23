@@ -206,7 +206,7 @@ test("check a workout a friend logged for you, change it and add it", async ({ p
 
   // It opens as your own workout and syncs like any other.
   await expect(page.getByRole("status").filter({ hasText: "Added to your history" })).toContainText("Your workout with Anna");
-  await expect(page.getByText("42.5 kg × 8")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Exercises" }).getByText("42.5 kg")).toBeVisible();
   await expect(page.getByLabel("Training with", { exact: true })).toHaveText("With Anna");
   expect(server.answers).toEqual([{ keep: "theirs" }]);
   await expect.poll(() => rowsOf(server, "workouts").find((w) => (w as unknown as { partnerUserId: string }).partnerUserId === "u2")).toMatchObject({ startedAt: "2026-12-20T10:00:00.000Z", partnerName: "Anna" });

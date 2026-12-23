@@ -15,16 +15,16 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
   await page.getByRole("button", { name: /^Plank/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
   // Starts as 3 × 45 s, with a time field instead of reps/kg.
-  await expect(page.getByLabel("Target sets")).toHaveValue("3");
-  await expect(page.getByLabel("Target time")).toHaveValue("0:45");
-  await expect(page.getByLabel("Target reps")).toHaveCount(0);
-  await page.getByLabel("Target sets").fill("2");
-  await page.getByLabel("Target time").fill("0:30");
-  await page.getByLabel("Target time").blur();
+  await expect(page.getByLabel(/^Plank set \d: time/)).toHaveCount(3);
+  await expect(page.getByLabel(/^Plank set 3: time/)).toHaveValue("0:45");
+  await expect(page.getByLabel(/^Plank set \d: reps/)).toHaveCount(0);
+  await choose(page, "Plank set 3 type", "Remove set");
+  await page.getByLabel(/^Plank set 1: time/).fill("0:30");
+  await page.getByLabel(/^Plank set 1: time/).blur();
   await page.getByRole("button", { name: "Save" }).click();
 
   await page.getByRole("button", { name: /^Core/ }).click();
-  await expect(page.getByRole("dialog", { name: "Start Core" })).toContainText("2 × 30 s");
+  await expect(page.getByRole("dialog", { name: "Start Core" })).toContainText("2 sets 30 s");
   await page.getByRole("dialog", { name: "Start Core" }).getByRole("button", { name: /Start .*workout/ }).click();
 
   const table = page.getByRole("table", { name: "Plank sets" });
@@ -144,10 +144,10 @@ test("weight & distance: carry targets in metres, logged as kg × m, with a dist
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  await expect(page.getByLabel("Target distance in metres")).toHaveValue("20");
-  await page.getByLabel("Target weight in kg").fill("70");
-  await page.getByLabel("Target weight in kg").blur();
+  await expect(page.getByLabel("Barbell Squat set 1: distance in metres")).toHaveValue("20");
+  await page.getByLabel("Barbell Squat set 1: weight in kg").fill("70");
+  await page.getByLabel("Barbell Squat set 1: weight in kg").blur();
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: /^Carries/ }).click();
-  await expect(page.getByRole("dialog", { name: "Start Carries" })).toContainText("3 × 20 m · 70 kg");
+  await expect(page.getByRole("dialog", { name: "Start Carries" })).toContainText("3 sets 20 m 70 kg");
 });
