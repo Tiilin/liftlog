@@ -79,6 +79,8 @@ export function Profile({ userId, email, name }: { userId: string; email: string
 
       {facts && <WeeklyGoal done={thisWeek} goal={goal} streak={streak} />}
 
+      <RoutinesSection userId={userId} />
+
       <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">
         {facts && <WeeklyChart key={metric} buckets={buckets} metric={metric} />}
       </section>
@@ -95,8 +97,6 @@ export function Profile({ userId, email, name }: { userId: string; email: string
           </button>
         ))}
       </div>
-
-      <RoutinesSection userId={userId} />
 
       <section aria-label="Dashboard">
         <h2 className="mb-3 text-xl font-bold">Dashboard</h2>
