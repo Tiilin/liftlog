@@ -308,6 +308,17 @@ Settings → Appearance: System / Light / Dark (`apps/web/src/theme.ts`).
 - **Menus and pickers are app-styled bottom sheets, never a native `<select>`** (issue #79; on iOS a select opens the system picker or context menu, which looks out of place). `apps/web/src/sheet.tsx`: `SheetSelect` is the trigger button plus its sheet, `MenuSheet` the grouped rows (optional icon, current choice checked and announced as `menuitemradio`, destructive rows red), `Sheet` the base panel with grab handle; it is portalled to `<body>`, slides up, and closes on backdrop tap, Escape, a choice, or a swipe down (issue #100: the panel follows the finger and closes past 96 px or a fast flick, else snaps back; starts from the handle or from content scrolled to the top, ignores inputs and sideways scrolls). Every bottom sheet in the app uses `Sheet`, so all of them swipe. e2e tests pick with `choose(scope, label, option)` from `e2e/helpers.ts`
 - **No native `confirm` / `alert` / `prompt` either** (issue #98): `apps/web/src/dialog.tsx` has promise-based `confirmDialog` (title, message, confirm label, `destructive` = red button), `alertDialog` and `promptDialog`, shown as an `alertdialog` sheet by `<DialogHost />` in `main.tsx`; one at a time, backdrop tap or Escape cancels. ESLint (`no-alert`, and a rule against JSX `<select>`) enforces both in `apps/web/src`. e2e tests that need to accept them call `autoConfirm(page)`
 
+## Mock app
+
+A clickable copy of the app with made-up data, published as a private Claude artifact so a change to looks or flows can be tried on a phone before it is merged (issue #118). It is the real app from `apps/web/src`, not a redrawn one, so a build shows exactly what its branch looks like. `pnpm --filter @liftlog/web build:mock` writes `apps/web/dist-mock/` (`index.html`, `app.js`, `app.css`, `demo.json`); nothing from it is in the production build.
+
+- **What is swapped** (`apps/web/vite.mock.config.ts`, `apps/web/mock/`): `/api` is answered in the browser by `fake-api.ts`; `router.ts` keeps the path in the history entry, because an artifact's URL can't change (so app code reads the path and query only through `src/router.ts`); `shared.ts` loads pictures from `demo.json`, because artifacts block other hosts. There is no service worker
+- **Data:** a made-up user with 14 weeks of training up to today (`demo-data.ts`), two friends, a friend request and a routine invite. The full public exercise library is included, but photos only for the exercises in the demo routines and the yoga drawings; others show initials. Never real users or the licensed Flaticon images
+- **State:** what is logged stays in that browser until *Reset demo data* or a new build. The purple *Mock* tab at the screen edge (not part of the app) has the reset, light/dark and the branch and commit shown. It turns red and names the call when the app asks for something `fake-api.ts` doesn't answer
+- **Shared with the README screenshots:** they use the same demo data and fake API, with a fixed date
+- **What it can't show:** sign-in and passkeys, sync between devices, push, installing, offline start, sharing and downloads, changing the profile picture, and the exact Home Screen layout (safe areas, tab bar position)
+- **Test:** `e2e/mock.spec.ts` builds it and uses it in a sandboxed frame with an artifact-like content security policy
+
 ## Backlog
 
 Planned work lives in GitHub issues, not in this file.

@@ -22,6 +22,7 @@ pnpm typecheck
 pnpm lint
 pnpm test             # vitest
 pnpm test:e2e         # playwright
+pnpm --filter @liftlog/web build:mock   # clickable mock of the app, for a Claude artifact
 pnpm db:generate      # drizzle-kit generate
 pnpm db:migrate       # apply migrations to $DATABASE_URL
 pnpm db:seed          # import free-exercise-db
@@ -39,6 +40,15 @@ Playwright notes:
 - Pick from sheets with the `choose()` helper and accept app dialogs with `autoConfirm(page)` (`apps/web/e2e/helpers.ts`)
 
 A PR that adds a major feature or visibly changes the UI also updates `README.md` in the same PR: describe the feature, and add or update its screenshots in `apps/web/screenshots/readme.spec.ts` (fake demo data only, never real users), then regenerate them with `pnpm --filter @liftlog/web screenshots` and commit the changed files in `docs/screenshots/`.
+
+## Mock app (try a change before building it for real)
+
+When Timothy wants to see or iterate on looks or a flow, show it in the mock first (`SPEC.md` → Mock app):
+
+- Change the real UI in `apps/web/src` on your branch, with hard-coded or fake data where the API doesn't exist yet (`apps/web/mock/fake-api.ts`). Commit, so the label names the right commit, then run `build:mock`
+- Publish the four files in `apps/web/dist-mock/` as a **new private artifact for the proposal**, titled after it, and update that same artifact in later rounds. Never publish a proposal over the permanent *Liftlog mock* artifact, which shows `main`; rebuild that one from `main` when asked
+- After approval, finish the same branch (API, tests, docs) and open the PR. If the idea is dropped, drop the branch
+- A new or changed `/api` endpoint gets an answer in `fake-api.ts` in the same PR, or the mock shows it as missing
 
 ## Conventions
 

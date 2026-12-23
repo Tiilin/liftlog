@@ -155,13 +155,17 @@ pnpm test:e2e          # Playwright, all API calls mocked; iPhone project plus a
 
 ### Updating the screenshots
 
-The screenshots above are captured by Playwright from the real app with made-up demo data (`apps/web/screenshots/demo-data.ts`) and the API mocked, on an iPhone 15 viewport:
+The screenshots above are captured by Playwright from the real app with made-up demo data and a fake API (`apps/web/mock/`), on an iPhone 15 viewport:
 
 ```sh
 pnpm --filter @liftlog/web screenshots
 ```
 
 They are written to `docs/screenshots/`.
+
+### The mock app
+
+`pnpm --filter @liftlog/web build:mock` builds the real app on the same fake API into `apps/web/dist-mock/`: a clickable preview with made-up data that needs no server. It is used to try changes before they are built for real (see `SPEC.md`).
 
 ## Credits
 
