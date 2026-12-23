@@ -22,6 +22,29 @@ const feed = [
   { kind: "record", id: "r1", userId: ANNA, day: "2026-12-10", ...SQUAT, weightKg: 140, reps: 3 },
 ];
 
+test("the high-five button says Sent at the tap and goes back if it didn't get through", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T12:00:00") });
+  await signedIn(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [] }], incoming: [], outgoing: [], highFives: [], feed } }),
+  );
+  await page.route(`**/api/friends/${ANNA}/high-fives`, async (r) => {
+    await answered;
+    await r.fulfill({ status: 500, json: { error: "no" } });
+  });
+  await page.goto("/friends");
+  const button = page.getByRole("button", { name: "High-five Anna's workout" });
+  await button.click();
+  await expect(button).toBeDisabled();
+  await expect(button.getByText("Sent")).toHaveCSS("opacity", "1");
+  await expect(button.getByText("High-five")).toHaveCSS("opacity", "0");
+  answer();
+  await expect(button).toBeEnabled();
+  await expect(button.getByText("High-five")).toHaveCSS("opacity", "1");
+});
+
 test("friends: everyone's week, the feed, a high-five, a friend's page and adding someone", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-16T12:00:00") });
   await signedIn(page);

@@ -1,21 +1,21 @@
 import { summaryAsOf, type Friend, type HighFiveKind } from "@liftlog/shared";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { formatKg } from "../workout/format";
 import { Avatar } from "../Avatar";
 import { GoalDots } from "./FriendsPage";
+import { HighFiveButton } from "./HighFiveButton";
 import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
 import { BadgeArt, BadgeMedal } from "../badge-art";
 import { achievementLook } from "../data/achievements";
-import { MoonIcon, HandFistIcon, HandshakeIcon } from "../icons";
+import { MoonIcon, HandshakeIcon } from "../icons";
 import { confirmDialog } from "../dialog";
 
 /** A friend's shared profile, with high-fives for their streak and latest workout. */
 export function FriendProfile({ userId, friendId }: { userId: string; friendId: string }) {
   const { data } = useFriendsState(userId);
-  const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => {
     if (!data) void loadFriends(userId);
   }, [data, userId]);
@@ -35,11 +35,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
   const week = currentWeekKey();
   const now = s ? summaryAsOf(s, week) : null;
   const sent = (kind: HighFiveKind, ref: string) => f.givenHighFives.some((g) => g.kind === kind && g.ref === ref);
-  async function five(kind: HighFiveKind, ref: string) {
-    setBusy(kind);
-    await friendsAction(userId, `/${f!.userId}/high-fives`, "POST", { kind, ref });
-    setBusy(null);
-  }
+  const five = (kind: HighFiveKind, ref: string) => friendsAction(userId, `/${f.userId}/high-fives`, "POST", { kind, ref });
   async function remove() {
     if (!(await confirmDialog({ title: `Remove ${f!.name} from your friends?`, message: "You'll both stop seeing each other's progress.", confirmLabel: "Remove friend", destructive: true }))) return;
     if (await friendsAction(userId, `/${f!.userId}`, "DELETE")) navigate("/friends");
@@ -73,7 +69,7 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
               </p>
             </div>
             {now.streak > 0 && (
-              <HighFiveButton sent={sent("streak", week)} busy={busy === "streak"} onClick={() => five("streak", week)} label={`High-five ${f.name}'s streak`} />
+              <HighFiveButton stacked sent={sent("streak", week)} onSend={() => five("streak", week)} label={`High-five ${f.name}'s streak`} />
             )}
           </section>
 
@@ -96,9 +92,9 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
                 <p className="text-sm text-muted first-letter:uppercase">{[relativeDay(s.lastWorkout.day), f.lastWorkoutWith && `with ${f.lastWorkoutWith}`].filter(Boolean).join(" · ")}</p>
               </div>
               <HighFiveButton
+                stacked
                 sent={sent("workout", s.lastWorkout.id)}
-                busy={busy === "workout"}
-                onClick={() => five("workout", s.lastWorkout!.id)}
+                onSend={() => five("workout", s.lastWorkout!.id)}
                 label={`High-five ${f.name}'s workout`}
               />
             </section>
@@ -166,19 +162,5 @@ function TrainTogether({ f }: { f: Friend }) {
         </p>
       </div>
     </section>
-  );
-}
-
-function HighFiveButton({ sent, busy, onClick, label }: { sent: boolean; busy: boolean; onClick: () => void; label: string }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={sent || busy}
-      aria-label={sent ? `${label} – sent` : label}
-      className={`flex shrink-0 flex-col items-center rounded-2xl px-3 py-2 text-xs font-semibold ${sent ? "bg-surface-2 text-muted" : "bg-accent text-white active:bg-accent-strong"}`}
-    >
-      <span className={sent ? "" : "transition active:scale-125"}><HandFistIcon /></span>
-      {sent ? "Sent" : "High-five"}
-    </button>
   );
 }

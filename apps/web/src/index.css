@@ -132,6 +132,24 @@ body {
   .confirmed-card, .confirmed-check, .confirmed-fold { animation: none; }
 }
 
+/* High-five (friends/HighFiveButton.tsx): gives under the finger, then the hand turns into a check and the text into "Sent". */
+.five { transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.3s ease-out, color 0.3s ease-out; }
+.five:active { transform: scale(0.94); transition-duration: 0.08s, 0.3s, 0.3s; }
+.five-swap { display: grid; place-items: center; }
+.five-swap > * { grid-area: 1 / 1; transition: opacity 0.12s ease-out, transform 0.12s ease-out; }
+.five-after { opacity: 0; transform: translateY(4px); }
+.five[data-done] .five-after { opacity: 1; transform: none; transition-duration: 0.2s; transition-delay: 0.1s; }
+.five[data-done] .five-before { opacity: 0; transform: scale(0.8); }
+.five-check > path { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; transition: stroke-dashoffset 0.3s ease-out 0.1s; }
+/* "Sent" is the shorter word: on one line, bring it and the check together in the middle. */
+.five-line .five-check { transform: translateX(0.85em); }
+.five-line .five-after { margin-right: 0.8em; }
+.five[data-done] .five-check > path { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .five, .five-swap > *, .five-check > path { transition: none; }
+  .five:active { transform: none; }
+}
+
 /* Bottom sheets (sheet.tsx): the backdrop fades in and the panel slides up. */
 @keyframes sheet-fade { from { opacity: 0; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }

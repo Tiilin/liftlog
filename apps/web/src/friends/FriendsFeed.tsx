@@ -6,10 +6,11 @@ import { BadgeMedal } from "../badge-art";
 import { achievementLook } from "../data/achievements";
 import { formatKg } from "../data/body-weight";
 import { db } from "../data/db";
-import { HandFistIcon, TrophyIcon } from "../icons";
+import { TrophyIcon } from "../icons";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { navigate } from "../router";
 import { relativeDay } from "./format";
+import { HighFiveButton } from "./HighFiveButton";
 import { friendsAction } from "./store";
 
 /** What friends have been up to, newest first and grouped by day: workouts, new achievements and records. */
@@ -36,16 +37,11 @@ const SHORT = 3;
 
 function WorkoutItem({ f, item, userId }: { f: Friend; item: Extract<FeedItem, { kind: "workout" }>; userId: string }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const known = useLiveQuery(() => db.exercises.bulkGet(item.exercises.map((e) => e.exerciseId)), [item.id]);
   const sent = f.givenHighFives.some((g) => g.kind === "workout" && g.ref === item.id);
   const n = item.exercises.length;
   const rows = open || n <= SHORT + 1 ? item.exercises : item.exercises.slice(0, SHORT);
-  async function five() {
-    setBusy(true);
-    await friendsAction(userId, `/${f.userId}/high-fives`, "POST", { kind: "workout", ref: item.id });
-    setBusy(false);
-  }
+  const five = () => friendsAction(userId, `/${f.userId}/high-fives`, "POST", { kind: "workout", ref: item.id });
   return (
     <article aria-label={`${f.name}: ${item.label}`} className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
       <button onClick={() => navigate(`/friends/${f.userId}`)} className="flex items-center gap-3 text-left">
@@ -77,15 +73,7 @@ function WorkoutItem({ f, item, userId }: { f: Friend; item: Extract<FeedItem, {
         ) : (
           <span />
         )}
-        <button
-          onClick={() => void five()}
-          disabled={sent || busy}
-          aria-label={`High-five ${f.name}'s workout${sent ? " – sent" : ""}`}
-          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ${sent ? "bg-surface-2 text-muted" : "bg-accent/15 text-accent active:bg-accent/30"}`}
-        >
-          <HandFistIcon size={18} />
-          {sent ? "Sent" : "High-five"}
-        </button>
+        <HighFiveButton sent={sent} onSend={five} label={`High-five ${f.name}'s workout`} />
       </div>
     </article>
   );
