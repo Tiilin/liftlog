@@ -183,11 +183,11 @@ Hevy-style profile page. Everything is derived on the phone from finished local 
 
 A radar chart and a list on the Statistics page (issue #113, `profile/MuscleDistribution.tsx`): working sets in the chosen period for six body parts, shoulders, chest, core, legs, back and arms.
 
-- **Counting** lives once in `bodyPartSets()` (`packages/shared/src/muscles.ts`), used by the page and by the MCP `training_summary` (`workingSetsPerMuscleGroup`). A set counts as 1 for a body part with a primary muscle of its exercise, and as half (`SECONDARY_SET`) for one with only secondary muscles, so a bench press set gives chest 1 and shoulders and arms 0.5 each. It counts at most once per body part: a lunge is one leg set, not four. Warm-ups never count
+- **Counting** lives once in `bodyPartSets()` (`packages/shared/src/muscles.ts`), used by the page, *Your week* and the MCP `training_summary` (`workingSetsPerMuscleGroup`). A set counts as 1 for a body part with a primary muscle of its exercise, and as half (`SECONDARY_SET`) for one with only secondary muscles, so a bench press set gives chest 1 and shoulders and arms 0.5 each. It counts at most once per body part: a lunge is one leg set, not four. Warm-ups never count
 - `BODY_PART_OF` maps each of the 17 muscles to a body part (neck and traps count as back). It is typed by `MuscleGroup`, so a new muscle without one fails typecheck
 - **Compared with** the period of the same length just before (dashed outline, and the change per row). Left out until the history reaches back to the start of that period, since half a period would look like a drop (`bodyPartStats()` in `data/profile-stats.ts`)
 - Tapping a body part, in the chart or the list, opens its muscles (primary and secondary, which can add up to more than the total) and the four exercises with the most sets. Bars show primary and secondary sets in the muscle map's two tints. The chart is decorative for screen readers: its labels and the list carry the numbers
-- *Your week*, a friend's last workout and `workingSetsPerPrimaryMuscle` in the MCP still count primary muscles only, per muscle
+- A friend's last workout and `workingSetsPerPrimaryMuscle` in the MCP still count primary muscles only, per muscle
 
 ## Personal records
 
@@ -202,8 +202,9 @@ One definition for the whole app, in `apps/web/src/data/records.ts` (issue #96):
 
 `/week` (`apps/web/src/profile/WeekPage.tsx`, `data/week-summary.ts`): a recap of one Monday–Sunday week, opened by the Friday summary push and from *Your week* on the Profile's weekly goal card. Derived on the phone from finished local workouts; no API.
 
-- Headline with the number of workouts, then a subline: goal reached (with the streak when ≥ 2 weeks), else the number of new PRs, else "Every session counts". An empty week is "A fresh week ahead" with *Start a workout* (current week) or "A rest week" (earlier weeks). Same no-shame rules as the notifications: an unmet goal or a streak at risk is never mentioned
-- Totals (time, volume, reps), new [personal records](#personal-records) (one line per exercise with its best set and the gain over the whole week, a heavier weight before other metrics; the subline counts one per exercise and workout, like the Friday push), badges unlocked that week, top muscles by working sets, and the week's workouts (cards link to the detail page)
+- Headline with the number of workouts, then a subline: goal reached (with the streak when ≥ 2 weeks), else nothing when there are new PRs (their card has the count), else "Every session counts". The same card marks the days with a workout, Monday to Sunday, and has the totals (time, volume, reps). An empty week is "A fresh week ahead" with *Start a workout* (current week) or "A rest week" (earlier weeks). Same no-shame rules as the notifications: an unmet goal or a streak at risk is never mentioned
+- Then new [personal records](#personal-records) (one per exercise with its best set and the gain over the whole week, a heavier weight before other metrics; more than four show three and *Show all*). The heading counts exercises, while the Friday push counts one per exercise and workout, so the push can say a higher number
+- Then badges unlocked that week, the week's workouts (rows link to the detail page), and working sets per body part, counted as in the [muscle distribution](#muscle-distribution)
 - Arrows browse earlier weeks (kept in component state, not the URL)
 
 ## Achievements

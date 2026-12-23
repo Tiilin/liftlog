@@ -27,6 +27,7 @@ describe("personal records", () => {
   it.each<[string, Parameters<typeof record>, [string, string] | null]>([
     ["heavier", [{ weightKg: 100, reps: 5 }, [{ weightKg: 110, reps: 3 }], "weight_reps"], ["110 kg × 3", "+10 kg"]],
     ["more reps at the same weight", [{ weightKg: 100, reps: 5 }, [{ weightKg: 100, reps: 8 }], "weight_reps"], ["100 kg × 8", "+10 kg est. 1RM"]],
+    ["an estimate with one decimal", [{ weightKg: 20, reps: 20 }, [{ weightKg: 20, reps: 25 }], "weight_reps"], ["20 kg × 25", "+3.3 kg est. 1RM"]],
     ["only a bigger set", [{ weightKg: 100, reps: 1 }, [{ weightKg: 50, reps: 8 }], "weight_reps"], ["50 kg × 8", "+300 kg best set"]],
     ["reps", [{ reps: 10 }, [{ reps: 11 }], "reps_only"], ["11 reps", "+1 rep"]],
     ["time", [{ durationSeconds: 60 }, [{ durationSeconds: 90 }], "duration"], ["1:30", "+0:30"]],

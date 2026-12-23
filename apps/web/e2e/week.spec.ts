@@ -18,13 +18,14 @@ test("your week: workouts, totals and new PRs, reached from Profile; earlier wee
 
   const highlight = page.getByRole("region", { name: "Highlight" });
   await expect(highlight.getByRole("heading")).toHaveText("2 workouts this week");
-  await expect(highlight).toContainText("1 new personal record");
+  await expect(highlight.getByRole("listitem", { name: /, trained$/ })).toHaveCount(1);
   await expect(page.getByLabel("Totals")).toContainText("830 kg");
   const prs = page.getByRole("region", { name: "Personal records" });
+  await expect(prs.getByRole("heading")).toHaveText("1 new personal record");
   await expect(prs).toContainText("Barbell Squat");
   await expect(prs).toContainText("110 kg × 3");
   await expect(prs).toContainText("+10 kg");
-  await expect(page.getByRole("region", { name: "Muscles trained" })).toContainText("Quadriceps");
+  await expect(page.getByRole("region", { name: "Muscles trained" })).toContainText("Legs2");
   await expect(page.getByRole("region", { name: "Workouts" }).getByRole("button")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Next week" })).toBeDisabled();
 
