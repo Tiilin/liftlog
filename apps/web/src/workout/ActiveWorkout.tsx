@@ -10,7 +10,6 @@ import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data
 import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { useFriendsToTag } from "../friends/store";
-import { ProfileButton } from "../ProfileButton";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
@@ -68,19 +67,16 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   return (
     <main className="mx-auto max-w-md pb-48">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-bg/95 px-4 py-3 backdrop-blur">
-        <div className="min-w-0">
+        <div>
           <h1 className="flex items-center gap-2 text-lg font-bold">
             <span className="truncate">{routine?.name ?? "Workout"}</span>
             {workout.variant && <VariantBadge variant={workout.variant} />}
           </h1>
           <p className="text-sm tabular-nums text-muted" aria-label="Elapsed time">{formatElapsed(now - Date.parse(workout.startedAt))}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-4 pl-3">
-          <button onClick={finish} className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-white active:bg-emerald-600">
-            Finish
-          </button>
-          <ProfileButton />
-        </div>
+        <button onClick={finish} className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-white active:bg-emerald-600">
+          Finish
+        </button>
       </header>
 
       <div className="flex flex-col gap-3 px-3 pt-3">

@@ -1,13 +1,14 @@
 import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
-import { ChevronDown, SearchIcon } from "../icons";
+import { ChevronDown, ChevronLeft, SearchIcon } from "../icons";
 import { SheetSelect } from "../sheet";
 import { navigate } from "../router";
 import { CategoryChips, useSessionCategory } from "./CategoryChips";
 import { ExerciseThumb } from "./ExerciseImage";
 import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "./filter";
+import { takeSearchFocus } from "./focus-search";
 import { PregnancyNote } from "./PregnancyNote";
 
 const PAGE = 50;
@@ -18,6 +19,11 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
   const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
   const [storedCategory, setCategory] = useSessionCategory("library");
   const [limit, setLimit] = useState(PAGE);
+  const searchInput = useRef<HTMLInputElement>(null);
+  // Before paint, so the phone still counts it as part of the tap and opens the keyboard.
+  useLayoutEffect(() => {
+    if (takeSearchFocus()) searchInput.current?.focus();
+  }, []);
 
   const options = useMemo(() => facets(all ?? []), [all]);
   // Ignore a remembered category the library no longer has, so the list can't get stuck empty.
@@ -46,13 +52,19 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
 
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-      <h1 className="mb-3 text-2xl font-bold">Exercises</h1>
+      <header className="mb-3 flex items-center gap-1">
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/"))} className="-ml-2 flex items-center text-accent" aria-label="Back">
+          <ChevronLeft />
+        </button>
+        <h1 className="text-2xl font-bold">Exercises</h1>
+      </header>
 
       <div className="sticky top-0 z-10 -mx-4 bg-bg px-4 pb-3 pt-1">
         <label className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 text-muted focus-within:ring-2 focus-within:ring-accent">
           <SearchIcon />
           <span className="sr-only">Search exercises</span>
           <input
+            ref={searchInput}
             type="search"
             placeholder="Search exercise"
             value={filter.query}

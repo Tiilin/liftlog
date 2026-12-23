@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
 import { useFriendsBadge } from "./friends/store";
-import { DumbbellIcon, ListIcon, UsersIcon } from "./icons";
+import { DumbbellIcon, UserIcon, UsersIcon } from "./icons";
 import { navigate } from "./router";
 
 const tabs: { path: string; label: string; icon: ReactNode }[] = [
   { path: "/", label: "Workout", icon: <DumbbellIcon /> },
-  { path: "/exercises", label: "Exercises", icon: <ListIcon /> },
   { path: "/friends", label: "Friends", icon: <UsersIcon /> },
+  { path: "/profile", label: "Profile", icon: <UserIcon /> },
 ];
 
 export function TabBar({ path, userId }: { path: string; userId: string }) {
   const badge = useFriendsBadge(userId);
-  const active = (p: string) => (p === "/" ? path === "/" : path.startsWith(p));
+  // History, workouts and settings are reached from the profile, so they keep that tab lit.
+  const profilePaths = ["/profile", "/settings", "/statistics", "/calendar", "/achievements", "/import", "/history", "/workouts", "/week", "/my-exercises"];
+  // So do the exercise catalogue and routines for the Workout tab.
+  const workoutPaths = ["/exercises", "/routines"];
+  const active = (p: string) =>
+    p === "/" ? path === "/" || workoutPaths.some((x) => path.startsWith(x)) : p === "/profile" ? profilePaths.some((x) => path.startsWith(x)) : path.startsWith(p);
   return (
     <nav
       aria-label="Main"

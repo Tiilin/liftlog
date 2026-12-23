@@ -21,8 +21,7 @@ import { FriendsPage } from "./friends/FriendsPage";
 import { ReviewWorkout } from "./friends/ReviewWorkout";
 import { BodyWeightPage } from "./profile/BodyWeightPage";
 import { CalendarPage } from "./profile/CalendarPage";
-import { MeProvider, ProfileCorner } from "./ProfileButton";
-import { displayName, Profile } from "./profile/Profile";
+import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
 import { WeekPage } from "./profile/WeekPage";
 import { Settings } from "./Settings";
@@ -103,12 +102,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const reviewId = path.match(/^\/friends\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
-  // The active workout has the portrait in its own sticky header, so "/" places it itself.
-  const corner = path !== "/" && !path.startsWith("/profile");
-
   return (
-    <MeProvider userId={userId} name={displayName(name, email)}>
-      {corner && <ProfileCorner />}
+    <>
       {detail ? (
         <ExerciseDetail id={detail} userId={userId} syncing={syncing} />
       ) : routineMatch ? (
@@ -156,6 +151,6 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       <RestTimerBar />
       <Celebration userId={userId} />
       <TabBar path={path} userId={userId} />
-    </MeProvider>
+    </>
   );
 }
