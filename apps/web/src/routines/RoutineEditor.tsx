@@ -7,7 +7,7 @@ import { requestSync } from "../data/sync";
 import { defaultTarget, effectiveTracking, setTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
 import { ChevronRight, ShareIcon } from "../icons";
 import { navigate } from "../router";
-import { Button, NoteField } from "../ui";
+import { Button, NoteField, StatusBarFill } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { confirmDialog } from "../dialog";
 import { copyDraft, incomingShare } from "../data/routine-shares";
@@ -134,7 +134,8 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28">
-      <header className="sticky top-0 z-20 -mx-4 border-b border-border bg-bg/95 px-4 backdrop-blur">
+      <StatusBarFill />
+      <header className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 border-b border-border bg-bg/95 px-4 backdrop-blur">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center py-2.5">
           <button onClick={back} className="justify-self-start py-2 pr-3 text-accent">Cancel</button>
           <h1 className="font-semibold">{draft.id ? "Edit routine" : "New routine"}</h1>

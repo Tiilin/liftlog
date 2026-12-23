@@ -39,3 +39,15 @@ test("exercise search stays below the status bar when the library is scrolled", 
   await search.click();
   await expect(search).toBeFocused();
 });
+
+test("Save and Cancel stay below the status bar when the routine editor is scrolled", async ({ page }) => {
+  await withStatusBar(page);
+  await signedIn(page);
+  await page.goto("/routines");
+  await page.getByRole("button", { name: "+ New routine" }).click();
+  await expect(page.getByRole("heading", { name: "New routine" })).toBeVisible();
+  await expectStuckBelowStatusBar(page, page.locator("main > header"));
+
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("button", { name: "+ New routine" })).toBeVisible();
+});
