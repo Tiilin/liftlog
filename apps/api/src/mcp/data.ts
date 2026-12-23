@@ -2,6 +2,7 @@ import { schema } from "@liftlog/db";
 import {
   ALTERNATIONS,
   VARIANTS,
+  bodyPartSets,
   buildRoutineRows,
   buildWorkoutRows,
   effectiveTracking,
@@ -149,7 +150,7 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
 
   const overrides = await trackingOverrides(db, userId);
   const rawWes = await db
-    .select({ we: workoutExercises, name: exercises.name, libraryTracking: exercises.trackingType, muscles: exercises.primaryMuscles })
+    .select({ we: workoutExercises, name: exercises.name, libraryTracking: exercises.trackingType, muscles: exercises.primaryMuscles, secondaryMuscles: exercises.secondaryMuscles })
     .from(workoutExercises)
     .innerJoin(exercises, eq(exercises.id, workoutExercises.exerciseId))
     .where(and(inArray(workoutExercises.workoutId, ws.map((x) => x.w.id)), isNull(workoutExercises.deletedAt)))
@@ -304,6 +305,7 @@ async function bodyWeightTrend(db: AnyDb, userId: string, input: z.infer<typeof 
 export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<typeof dateRangeInput>) {
   const ws = await loadWorkouts(db, userId, input);
   const setsByMuscle: Record<string, number> = {};
+  const trained: Parameters<typeof bodyPartSets>[0][number][] = [];
   const byExercise: Record<string, { sessions: number; workingSets: number; volumeKg: number }> = {};
   const weeks = new Set<string>();
   let workingSets = 0;
@@ -316,6 +318,7 @@ export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<
       workingSets += working.length;
       volume += workoutVolume(e.sets);
       for (const m of e.muscles) setsByMuscle[m] = (setsByMuscle[m] ?? 0) + working.length;
+      trained.push({ name: e.name, primaryMuscles: e.muscles, secondaryMuscles: e.secondaryMuscles, sets: working.length });
       const b = (byExercise[e.name] ??= { sessions: 0, workingSets: 0, volumeKg: 0 });
       b.sessions += 1;
       b.workingSets += working.length;
@@ -332,6 +335,7 @@ export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<
     workingSets,
     volumeKg: Math.round(volume),
     workingSetsPerPrimaryMuscle: Object.fromEntries(Object.entries(setsByMuscle).sort((a, b) => b[1] - a[1])),
+    workingSetsPerMuscleGroup: Object.fromEntries(Object.entries(bodyPartSets(trained)).map(([part, s]) => [part, s.total])),
     exercises: Object.entries(byExercise)
       .sort((a, b) => b[1].workingSets - a[1].workingSets)
       .map(([name, v]) => ({ name, ...v, volumeKg: Math.round(v.volumeKg) })),

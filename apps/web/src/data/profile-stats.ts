@@ -1,4 +1,4 @@
-import { isWorkingSet, setVolume, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { bodyPartSets, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 import { loadFinishedHistory } from "./history";
 import { bestsFrom, exerciseRecord, raiseBests, type Bests, type ExerciseRecord } from "./records";
@@ -13,6 +13,8 @@ export interface WorkoutFacts {
   reps: number;
   /** Working (non warm-up) sets per primary muscle. */
   muscleSets: Record<string, number>;
+  /** Working sets per exercise block, for the ones with a known exercise. */
+  exerciseSets: { exercise: Exercise; sets: number }[];
   /** Heaviest completed working set per exercise (kg, at least one rep). */
   bestKgByExercise: Record<string, number>;
   /** Reps done at that heaviest weight (the most, if several sets tie). */
@@ -35,6 +37,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     let volumeKg = 0;
     let reps = 0;
     const muscleSets: Record<string, number> = {};
+    const exerciseSets: WorkoutFacts["exerciseSets"] = [];
     const bestKgByExercise: Record<string, number> = {};
     const bestRepsByExercise: Record<string, number> = {};
     // An exercise can appear twice in one workout; its sets count together.
@@ -42,6 +45,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     for (const we of byWorkout.get(workout.id)!) {
       const ex = exercises.get(we.exerciseId);
       const sets = setsByWorkoutExercise.get(we.id)!.filter(isWorkingSet);
+      if (ex && sets.length) exerciseSets.push({ exercise: ex, sets: sets.length });
       setsByExercise.set(we.exerciseId, [...(setsByExercise.get(we.exerciseId) ?? []), ...sets]);
       for (const s of sets) {
         volumeKg += setVolume(s) ?? 0;
@@ -64,7 +68,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
       bests.set(id, raiseBests(before, bestsFrom([{ sets }], tracking)));
     }
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, bestKgByExercise, bestRepsByExercise, records });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, bestKgByExercise, bestRepsByExercise, records });
   }
   return out.reverse();
 }
@@ -139,6 +143,26 @@ export function muscleDistribution(facts: WorkoutFacts[], since: Date): [string,
     for (const [m, n] of Object.entries(f.muscleSets)) total[m] = (total[m] ?? 0) + n;
   }
   return Object.entries(total).sort((a, b) => b[1] - a[1]);
+}
+
+export interface BodyPartStats {
+  current: Record<BodyPart, BodyPartSets>;
+  /** The period of the same length just before; null when the history doesn't reach back to its start. */
+  previous: Record<BodyPart, BodyPartSets> | null;
+}
+
+/** Working sets per body part over the last `days` days, next to the days before them. */
+export function bodyPartStats(facts: WorkoutFacts[], now: number, days: number): BodyPartStats {
+  const between = (from: number, to: number) =>
+    bodyPartSets(
+      facts
+        .filter((f) => Date.parse(f.workout.startedAt) >= from && Date.parse(f.workout.startedAt) < to)
+        .flatMap((f) => f.exerciseSets.map(({ exercise, sets }) => ({ ...exercise, sets }))),
+    );
+  const since = now - days * 86400000;
+  const before = since - days * 86400000;
+  const covered = facts.some((f) => Date.parse(f.workout.startedAt) <= before);
+  return { current: between(since, Infinity), previous: covered ? between(before, since) : null };
 }
 
 /** yyyy-mm-dd (local) → workouts that day. */
