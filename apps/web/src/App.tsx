@@ -25,7 +25,7 @@ import { Statistics } from "./profile/Statistics";
 import { WeekPage } from "./profile/WeekPage";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
-import { usePath } from "./router";
+import { currentSearch, usePath } from "./router";
 import { TabBar } from "./TabBar";
 import { Workout } from "./Workout";
 import { RestTimerBar } from "./workout/RestTimerBar";
@@ -107,11 +107,11 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : routineMatch ? (
         <RoutineEditor
           // A new page per URL: going from a friend's routine to "Save as my own copy" must not reuse its loaded state.
-          key={path + location.search}
+          key={path + currentSearch()}
           id={routineMatch === "new" ? null : routineMatch}
           userId={userId}
-          fromWorkoutId={routineMatch === "new" ? new URLSearchParams(location.search).get("from") : null}
-          copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
+          fromWorkoutId={routineMatch === "new" ? new URLSearchParams(currentSearch()).get("from") : null}
+          copyFromId={routineMatch === "new" ? new URLSearchParams(currentSearch()).get("copy") : null}
         />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} userId={userId} />

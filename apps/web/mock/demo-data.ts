@@ -1,69 +1,18 @@
-import { createHash } from "node:crypto";
-import { inferTrackingType, type Exercise } from "@liftlog/shared";
-import { toYogaRows } from "../../../packages/db/src/exercise-import";
-import { isPregnancyFriendly } from "../../../packages/db/src/pregnancy";
+import type { Exercise } from "@liftlog/shared";
 
 /**
- * Fake demo data for the README screenshots: a made-up user ("Alex") training three times a
- * week for 14 weeks on an Upper / Lower / Full body plan with heavy and light weeks.
+ * Fake demo data for the mock app and the README screenshots: a made-up user ("Alex") training
+ * three times a week for 14 weeks on an Upper / Lower / Full body plan with heavy and light weeks.
  * Nothing here comes from a real account.
  */
 
-export const NOW = new Date("2026-12-17T18:40:00+01:00");
-export const FREE_EXERCISE_DB = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main";
-
-/** Same UUIDv5 namespace as `packages/db/src/uuid.ts`, so ids match the real library. */
-const EXERCISE_NAMESPACE = "6f1c9a52-3d6e-4b8a-9c2f-1e0b7d4a5c38";
-function uuidV5(name: string): string {
-  const ns = Buffer.from(EXERCISE_NAMESPACE.replace(/-/g, ""), "hex");
-  const b = createHash("sha1").update(ns).update(name, "utf8").digest().subarray(0, 16);
-  b[6] = (b[6]! & 0x0f) | 0x50;
-  b[8] = (b[8]! & 0x3f) | 0x80;
-  const h = b.toString("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
-type RawExercise = {
-  id: string; name: string; primaryMuscles: string[]; secondaryMuscles: string[]; equipment: string | null;
-  category: string; level: string | null; force: string | null; mechanic: string | null; instructions: string[]; images: string[];
-};
-
-/** The real library (free-exercise-db plus yoga poses), mapped like the seed script does. */
-export async function loadLibrary(): Promise<Exercise[]> {
-  const raw = (await (await fetch(`${FREE_EXERCISE_DB}/dist/exercises.json`)).json()) as RawExercise[];
-  const yoga = toYogaRows().map((r) => ({ ...r, updatedAt: "2026-12-01T00:00:00.000Z", deletedAt: null })) as Exercise[];
-  const library = raw.map((r) => ({
-    id: uuidV5(r.id),
-    slug: r.id,
-    name: r.name,
-    primaryMuscles: r.primaryMuscles,
-    secondaryMuscles: r.secondaryMuscles,
-    equipment: r.equipment ?? null,
-    category: r.category,
-    level: r.level ?? null,
-    force: r.force ?? null,
-    mechanic: r.mechanic ?? null,
-    instructions: r.instructions,
-    imagePaths: r.images,
-    trackingType: inferTrackingType({ name: r.name, category: r.category, equipment: r.equipment ?? null }),
-    pregnancyFriendly: isPregnancyFriendly(r.id),
-    isCustom: false,
-    ownerId: null,
-    updatedAt: "2026-12-01T00:00:00.000Z",
-    deletedAt: null,
-  })) as Exercise[];
-  return [...library, ...yoga];
-}
-
-let seq = 0;
-const id = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
 const iso = (d: Date) => d.toISOString();
 const sync = (d: Date) => ({ userId: "demo", createdAt: iso(d), updatedAt: iso(d), deletedAt: null });
 const round = (kg: number) => Math.round(kg / 2.5) * 2.5;
 
 type Plan = { slug: string; sets: number; reps: number; kg: number; step: number; rest?: number; only?: "heavy" | "light"; superset?: number; notes?: string };
 
-const ROUTINES: { name: string; notes: string | null; days: number[]; hour: number; plan: Plan[] }[] = [
+export const ROUTINES: { name: string; notes: string | null; days: number[]; hour: number; plan: Plan[] }[] = [
   {
     name: "Upper",
     notes: "Push the main lifts on heavy weeks, chase reps on light weeks.",
@@ -112,15 +61,27 @@ function isoWeekEven(d: Date) {
   return Math.ceil(((t.getTime() - y.getTime()) / 86400000 + 1) / 7) % 2 === 0;
 }
 
-/** Sync rows (same shape the API returns from /api/sync/pull) for routines and finished workouts. */
-export function buildDemoRows(library: Exercise[]) {
+/** Monday 00:00 of the week `d` is in, local time. */
+export function mondayOf(d: Date): Date {
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  return m;
+}
+
+/** Sync rows (same shape the API returns from /api/sync/pull) for routines and finished workouts, up to `now`. */
+export function buildDemoRows(library: Exercise[], now: Date) {
+  let seq = 0;
+  const id = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
   const bySlug = new Map(library.map((e) => [e.slug, e]));
   const ex = (slug: string) => {
     const e = bySlug.get(slug);
     if (!e) throw new Error(`Unknown exercise ${slug}`);
     return e;
   };
-  const created = new Date("2026-09-01T12:00:00Z");
+  const firstMonday = mondayOf(now);
+  firstMonday.setDate(firstMonday.getDate() - 13 * 7);
+  const created = new Date(firstMonday);
+  created.setDate(created.getDate() - 13);
   const rows: Record<string, Record<string, unknown>[]> = {
     routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [],
   };
@@ -145,15 +106,14 @@ export function buildDemoRows(library: Exercise[]) {
     });
   }
 
-  // 14 weeks of training ending this week (Monday 2026-09-14 onwards).
-  const firstMonday = new Date(2026, 8, 14);
+  // 14 weeks of training ending this week.
   for (let week = 0; week < 14; week++) {
     for (const r of ROUTINES) {
       for (const dow of r.days) {
         const start = new Date(firstMonday);
         start.setDate(start.getDate() + week * 7 + (dow - 1));
         start.setHours(r.hour, week % 3 === 0 ? 5 : 20, 0, 0);
-        if (start >= NOW) continue;
+        if (start >= now) continue;
         if (week === 6 && r.name === "Full body") continue; // a missed session, for realism
         const variant = isoWeekEven(start) ? "light" : "heavy";
         const duration = (r.plan.length * 10 + (variant === "heavy" ? 12 : 4) + (week % 4)) * 60_000;
@@ -187,7 +147,7 @@ export function buildDemoRows(library: Exercise[]) {
   }
   // Morning weigh-ins every few days for ~4 months, drifting down about 3 kg with day-to-day noise.
   for (let daysAgo = 120; daysAgo >= 0; daysAgo -= daysAgo % 7 === 0 ? 3 : 4) {
-    const at = new Date(NOW);
+    const at = new Date(now);
     at.setDate(at.getDate() - daysAgo);
     at.setHours(7, 10, 0, 0);
     const kg = Math.round((81.8 + daysAgo * 0.025 + Math.sin(daysAgo * 1.7) * 0.4) * 10) / 10;

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f1115" />
+    <title>Liftlog mock</title>
+    <meta name="claude:search" content="Clickable mock of a workout tracker app for the phone, running on made-up data. Start a routine, log sets with a rest timer, and look through the exercise library, friends, statistics, achievements and settings. Nothing is saved to a real account. Also known as a prototype or preview build." />
+    <script>
+      // Set light/dark before first paint (mirrors applyTheme in src/theme.ts).
+      try {
+        var c = localStorage.getItem("liftlog.theme");
+        if (c === "light" || (c !== "dark" && matchMedia("(prefers-color-scheme: light)").matches)) document.documentElement.classList.add("light");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"><p style="margin-top: 40vh; text-align: center; font: 16px system-ui, sans-serif; color: gray">Loading…</p></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
