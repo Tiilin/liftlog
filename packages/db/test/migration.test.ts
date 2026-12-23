@@ -31,6 +31,17 @@ const sample = [
   },
 ];
 
+/** A copy of the migrations up to (not including) `tag`, to test one on a database that has data. */
+function migrationsBefore(tag: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "liftlog-mig-"));
+  cpSync(MIGRATIONS_FOLDER, dir, { recursive: true });
+  const journalPath = join(dir, "meta/_journal.json");
+  const journal = JSON.parse(readFileSync(journalPath, "utf8"));
+  journal.entries = journal.entries.filter((e: { tag: string }) => e.tag < tag);
+  writeFileSync(journalPath, JSON.stringify(journal));
+  return dir;
+}
+
 describe("migrations", () => {
   it("apply cleanly and support idempotent seeding", async () => {
     const db = drizzle(new PGlite(), { schema });
@@ -178,14 +189,8 @@ describe("migrations", () => {
   it("0014 adds weight_distance on an existing database and moves carries to it", async () => {
     // Migrate up to 0013 first, as prod is: a type created earlier can't use a value
     // added in the same transaction, which a fresh database would never show.
-    const before = mkdtempSync(join(tmpdir(), "liftlog-mig-"));
-    cpSync(MIGRATIONS_FOLDER, before, { recursive: true });
-    const journalPath = join(before, "meta/_journal.json");
-    const journal = JSON.parse(readFileSync(journalPath, "utf8"));
-    journal.entries = journal.entries.filter((e: { tag: string }) => e.tag < "0014");
-    writeFileSync(journalPath, JSON.stringify(journal));
     const db = drizzle(new PGlite(), { schema });
-    await migrate(db, { migrationsFolder: before });
+    await migrate(db, { migrationsFolder: migrationsBefore("0014") });
 
     const record = (id: string, name: string, category: string) => ({ ...sample[0]!, id, name, category, equipment: "other", images: [] });
     const rows = toExerciseRows([record("Farmers_Walk", "Farmer's Walk", "strongman"), record("Prowler_Sprint", "Prowler Sprint", "cardio"), record("Sled_Row", "Sled Row", "strongman")]);
@@ -221,5 +226,27 @@ describe("migrations", () => {
     await db.insert(schema.exercises).values({ ...rows[2]!, id, slug: "x", isCustom: true, ownerId: "u1", trackingType: undefined });
     const [x] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, id));
     expect(x?.trackingType).toBe("weight_reps");
+  }, 30_000);
+
+  it("0018 answers the questions of workouts the server created before issue #116", async () => {
+    const pg = new PGlite();
+    const db = drizzle(pg, { schema });
+    await migrate(db, { migrationsFolder: migrationsBefore("0018") });
+    await db.insert(schema.user).values([
+      { id: "u1", name: "Tim", email: "t@x.se" },
+      { id: "u2", name: "Anna", email: "a@x.se" },
+    ]);
+    const [created, open, answered, copy] = Array.from({ length: 4 }, () => crypto.randomUUID()) as [string, string, string, string];
+    await db.insert(schema.workouts).values([created, open, answered, copy].map((id) => ({ id, userId: id === copy ? "u2" : "u1", name: "Legs", startedAt: new Date() })));
+    await pg.query(
+      `INSERT INTO partner_logged_workouts (workout_id, partner_id, partner_workout_id, asked_at, answer)
+       VALUES ($1, 'u2', $4, NULL, NULL), ($2, 'u2', NULL, now(), NULL), ($3, 'u2', $4, now(), 'both')`,
+      [created, open, answered, copy],
+    );
+
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    const rows = await db.select().from(schema.partnerLoggedWorkouts);
+    expect(new Map(rows.map((r) => [r.workoutId, r.answer]))).toEqual(new Map([[created, "theirs"], [open, null], [answered, "both"]]));
   }, 30_000);
 });

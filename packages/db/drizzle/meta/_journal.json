@@ -127,6 +127,13 @@
       "when": 1798033614682,
       "tag": "0017_log_for_partner",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798039825505,
+      "tag": "0018_answer_old_partner_rows",
+      "breakpoints": true
     }
   ]
 }
