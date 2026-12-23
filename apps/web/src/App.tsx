@@ -17,6 +17,7 @@ import { AchievementsPage } from "./achievements/AchievementsPage";
 import { Celebration } from "./achievements/Celebration";
 import { ImportHevy } from "./import/ImportHevy";
 import { FriendProfile } from "./friends/FriendProfile";
+import { FriendsNotifications } from "./friends/FriendsNotifications";
 import { FriendsPage } from "./friends/FriendsPage";
 import { ReviewWorkout } from "./friends/ReviewWorkout";
 import { BodyWeightPage } from "./profile/BodyWeightPage";
@@ -134,6 +135,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Statistics userId={userId} />
       ) : reviewId ? (
         <ReviewWorkout key={path + location.search} userId={userId} workoutId={reviewId} keepBoth={new URLSearchParams(location.search).get("keep") === "both"} />
+      ) : path === "/friends/notifications" ? (
+        <FriendsNotifications userId={userId} />
       ) : path.startsWith("/friends/") ? (
         <FriendProfile userId={userId} friendId={decodeURIComponent(path.slice("/friends/".length))} />
       ) : path.startsWith("/friends") ? (

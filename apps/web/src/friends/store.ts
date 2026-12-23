@@ -11,7 +11,7 @@ import { api, type Method } from "../data/api";
 
 interface State {
   data: FriendsResponse | null;
-  /** High-fives received while the app was open, newest first; already marked seen on the server. */
+  /** High-fives received while the app was open, newest first. Marked seen when the notifications open. */
   received: FriendsResponse["highFives"];
   stale: boolean;
   loading: boolean;
@@ -76,13 +76,12 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
       /* ignore */
     }
     const fresh = data.highFives.filter((h) => !state.received.some((r) => r.id === h.id));
-    if (fresh.length) void api.send("POST", "/api/friends/high-fives/seen").catch(() => undefined);
     set({
       data,
       received: [...fresh, ...state.received],
       stale: false,
       loading: false,
-      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + (data.workoutInvites?.length ?? 0),
+      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + (data.workoutInvites?.length ?? 0) + data.highFives.length,
       partners: keepPartners(
         userId,
         data.friends.map((f) => ({ userId: f.userId, name: f.name })).sort((a, b) => a.name.localeCompare(b.name)),
@@ -92,6 +91,14 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
     set({ stale: true, loading: false });
     if (attempt < RETRY_MS.length) setTimeout(() => void loadFriends(userId, attempt + 1), RETRY_MS[attempt]);
   }
+}
+
+/** The high-fives have been shown. They stay on the page until the app restarts, but no longer count as new. */
+export function markHighFivesSeen() {
+  const unseen = state.data?.highFives.length ?? 0;
+  if (!state.data || !unseen) return;
+  set({ data: { ...state.data, highFives: [] }, badge: Math.max(0, state.badge - unseen) });
+  void api.send("POST", "/api/friends/high-fives/seen").catch(() => undefined);
 }
 
 export async function refreshBadge(userId: string) {

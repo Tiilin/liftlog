@@ -416,7 +416,7 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
 
     it("asks which to keep", async () => {
       const { own, t } = await clash();
-      expect(pushed).toMatchObject([{ userId: annaId, payload: { body: "You have one of your own from that time. Tap to choose which to keep.", url: "/friends" } }]);
+      expect(pushed).toMatchObject([{ userId: annaId, payload: { body: "You have one of your own from that time. Tap to choose which to keep.", url: "/friends/notifications" } }]);
       expect(await invites()).toMatchObject([{ id: t, mine: { exercises: 1, sets: 4 }, theirs: { exercises: 1, sets: 1 } }]);
       expect(await session(anna, own)).toMatchObject({ conflictWith: "tim" });
       expect((await alive()).map((w) => w.id)).toEqual([own]);

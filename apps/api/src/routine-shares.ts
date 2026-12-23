@@ -1,10 +1,13 @@
 import { schema } from "@liftlog/db";
-import { routineSharesResponseSchema, shareRoutineRequestSchema, type Exercise, type RoutineShare } from "@liftlog/shared";
+import { routineSharePreviewSchema, routineSharesResponseSchema, shareRoutineRequestSchema, type Exercise, type RoutineShare } from "@liftlog/shared";
 import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
+import { z } from "zod";
 import type { AnyDb } from "./auth";
 import { noPush, type Push } from "./push";
+import { fromDb } from "./rows";
 
 /**
  * Routine sharing (issue #81, SPEC: Friends → Shared routines). The owner shares a routine with
@@ -167,11 +170,45 @@ export function createRoutineShareRoutes(db: AnyDb, push: Push = noPush) {
     const name = displayName(c.get("name"), c.get("email"));
     for (const { friendId } of invited) {
       notifyLater(
-        push.notify(friendId, "friends", { title: `${name} shared a routine with you`, body: `${routine.name}. Tap to add it to your routines.`, url: "/friends", tag: "routine-share" }),
+        push.notify(friendId, "friends", { title: `${name} shared a routine with you`, body: `${routine.name}. Tap to look at it.`, url: "/friends/notifications", tag: "routine-share" }),
       );
     }
     const shares = await loadShares(db, eq(routineShares.routineId, routine.id));
     return c.json(routineSharesResponseSchema.parse({ shares }), 201);
+  });
+
+  /** What a pending invite holds, so the friend can look before answering. Accepted routines come through sync instead. */
+  app.get("/:id/preview", compress(), async (c) => {
+    const id = z.uuid().safeParse(c.req.param("id"));
+    if (!id.success) return c.json({ error: "not found" }, 404);
+    const [found] = await db
+      .select({ routine: routines })
+      .from(routineShares)
+      .innerJoin(routines, and(eq(routines.id, routineShares.routineId), eq(routines.userId, routineShares.ownerId), isNull(routines.deletedAt)))
+      .where(and(eq(routineShares.id, id.data), pendingInvitesFor(c.get("userId"))));
+    if (!found) return c.json({ error: "This routine isn't shared with you any more." }, 404);
+    const { routine } = found;
+    const rows = await db
+      .select({ re: routineExercises, exercise: exercises })
+      .from(routineExercises)
+      .innerJoin(exercises, eq(exercises.id, routineExercises.exerciseId))
+      .where(and(eq(routineExercises.routineId, routine.id), eq(routineExercises.userId, routine.userId), isNull(routineExercises.deletedAt)))
+      .orderBy(routineExercises.position);
+    const targets = rows.length
+      ? await db
+          .select()
+          .from(routineExerciseTargets)
+          .where(and(inArray(routineExerciseTargets.routineExerciseId, rows.map((r) => r.re.id)), eq(routineExerciseTargets.userId, routine.userId), isNull(routineExerciseTargets.deletedAt)))
+      : [];
+    const own = new Map(rows.filter((r) => r.exercise.ownerId !== null).map((r) => [r.exercise.id, toExercise(r.exercise)]));
+    return c.json(
+      routineSharePreviewSchema.parse({
+        routine: fromDb(routine),
+        routineExercises: rows.map((r) => fromDb(r.re)),
+        routineExerciseTargets: targets.map(fromDb),
+        exercises: [...own.values()],
+      }),
+    );
   });
 
   /** Accept an invite: the routine starts syncing to the friend's devices. */

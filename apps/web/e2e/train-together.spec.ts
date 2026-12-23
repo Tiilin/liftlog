@@ -97,7 +97,6 @@ test("friends see who a workout was with", async ({ page }) => {
   await annasServer(page);
   await page.goto("/friends");
   const row = page.getByRole("region", { name: "Your friends" }).getByRole("button", { name: /Anna/ });
-  await expect(row).toContainText("Legs with Bo");
   await row.click();
   await expect(page.getByRole("region", { name: "Latest workout" })).toContainText("with Bo");
   await expect(page.getByRole("region", { name: "Train together" })).toContainText("1 workout together");
@@ -191,7 +190,7 @@ test("check a workout a friend logged for you, change it and add it", async ({ p
   // Something of your own to compare with.
   await logSquatWorkout(page, [["50", "12"]]);
   server.invite = true;
-  await page.goto("/friends");
+  await page.goto("/friends/notifications");
   const invite = page.getByRole("region", { name: "Workouts together" });
   await expect(invite).toContainText("Anna logged your workout together");
   await expect(invite).toContainText("1 exercise, 2 sets");
@@ -206,6 +205,7 @@ test("check a workout a friend logged for you, change it and add it", async ({ p
   await page.getByRole("button", { name: "Add to my history" }).click();
 
   // It opens as your own workout and syncs like any other.
+  await expect(page.getByRole("status").filter({ hasText: "Added to your history" })).toContainText("Your workout with Anna");
   await expect(page.getByText("42.5 kg × 8")).toBeVisible();
   await expect(page.getByLabel("Training with", { exact: true })).toHaveText("With Anna");
   expect(server.answers).toEqual([{ keep: "theirs" }]);
@@ -216,7 +216,7 @@ test("say no to a workout, or choose between it and your own", async ({ page }) 
   await autoConfirm(page);
   const server = await annasServer(page);
   server.invite = true;
-  await page.goto("/friends");
+  await page.goto("/friends/notifications");
   const invite = page.getByRole("region", { name: "Workouts together" });
   await invite.getByRole("button", { name: "No thanks" }).click();
   await expect(invite).toHaveCount(0);

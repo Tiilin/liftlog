@@ -53,11 +53,24 @@ describe("sharing", () => {
     expect(s.achievements.recent[0]).toMatchObject({ day: "2026-12-14" });
     expect(s.achievements.recent[0]).not.toHaveProperty("icon"); // friends look the art up by id
     expect(s.achievements.unlocked).toBeGreaterThan(0);
-    expect(s.records).toEqual([{ exerciseId: SQUAT, name: "Barbell Squat", weightKg: 110, reps: 4, day: "2026-12-14" }]);
+    expect(s.records).toEqual([{ exerciseId: SQUAT, name: "Barbell Squat", weightKg: 110, reps: 4, day: "2026-12-14", improved: true }]);
+    // For the feed: what was trained and how long, without a single number from the sets.
+    expect(s.recentWorkouts).toHaveLength(2);
+    expect(s.recentWorkouts![0]).toEqual({ id: s.lastWorkout!.id, day: "2026-12-14", label: "Quadriceps", minutes: 0, exercises: [{ exerciseId: SQUAT, name: "Barbell Squat" }] });
+    const later = await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: true }, new Date(t + 15 * 86_400_000));
+    expect(later.recentWorkouts).toEqual([]);
+    expect(later.lastWorkout).toEqual(s.lastWorkout);
     expect(JSON.stringify(s)).not.toMatch(/T\d\d:\d\d/); // no clock times leak
 
     const noRecords = await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: false }, new Date(t));
     expect(noRecords.records).toBeUndefined();
+  });
+
+  it("a first time with an exercise is a record to show, but not news", async () => {
+    await logSquat([[100, 5]]);
+    const s = await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: true }, new Date(t));
+    expect(s.records).toMatchObject([{ weightKg: 100 }]);
+    expect(s.records![0]).not.toHaveProperty("improved");
   });
 
   it("adds this week's totals for the owner's Friday summary: volume, time and PRs", async () => {

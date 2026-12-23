@@ -36,7 +36,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps; carries keep the distance with a lighter load), an exercise can be used on both days or just one, and the start sheet shows which variant is up next. Each exercise in a routine can have its own rest time and log type (weight & reps, reps, time, distance & time or weight & distance), set from chips on the exercise. Routines also support notes and supersets.
 
-Share a routine with friends from the routine editor. They get an invite on the Friends page (and a push notification), and once they accept, the routine shows up in their list marked "Shared by" you, with your targets. They follow it rather than get a copy: when you change the routine, their app gets the change. They can't edit it, but they can save their own copy or unsubscribe, and you can stop sharing with someone at any time.
+Share a routine with friends from the routine editor. They get an invite behind the bell on the Friends page (and a push notification), can look through the exercises first, and once they accept, the routine shows up in their list marked "Shared by" you, with your targets. They follow it rather than get a copy: when you change the routine, their app gets the change. They can't edit it, but they can save their own copy or unsubscribe, and you can stop sharing with someone at any time.
 
 <p align="center">
   <img src="docs/screenshots/start-routine.png" width="250" alt="Starting the Upper routine with Heavy suggested for week 51">
@@ -70,7 +70,7 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 ### Achievements and friends
 
-Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
+Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away. Friends see which exercises you did and for how long, never your weights and reps (except personal records, which you can leave out).
 
 **Training together:** pick a friend with the *With…* chip on a workout. When you finish, they're asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
 
@@ -78,7 +78,8 @@ Only want one phone out? Turn on *Log Sam's sets too*: every set gets a second l
 
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">
-  <img src="docs/screenshots/friends.png" width="250" alt="Friends list with streaks">
+  <img src="docs/screenshots/friends.png" width="250" alt="Friends page with everyone's weekly ring and a feed of friends' workouts">
+  <img src="docs/screenshots/friends-notifications.png" width="250" alt="Notifications with a friend request, a shared routine and a high-five">
   <img src="docs/screenshots/train-together.png" width="250" alt="Workout tagged With Sam, with Sam's sets from last time together on the bench press card">
   <img src="docs/screenshots/log-for-friend.png" width="250" alt="Bench press sets with a second line for Sam's weight and reps">
   <img src="docs/screenshots/review-workout.png" width="250" alt="Checking the sets of a workout Sam logged before adding it to your history">

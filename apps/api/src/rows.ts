@@ -27,3 +27,13 @@ export function toDbRow(table: PgTable, row: object): Record<string, unknown> {
   for (const [k, v] of Object.entries(row)) out[k] = dates.has(k) && typeof v === "string" ? new Date(v) : v;
   return out;
 }
+
+/** A row of a synced table as the app gets it: dates as ISO strings, without the server's own `syncedAt`. */
+export const fromDb = (row: Record<string, unknown>) => {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === "syncedAt") continue;
+    out[k] = v instanceof Date ? v.toISOString() : v;
+  }
+  return out;
+};

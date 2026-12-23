@@ -14,6 +14,7 @@ import { navigate } from "../router";
 import { Button } from "../ui";
 import { formatPrevious } from "../workout/format";
 import { NumberCell, TYPE_BADGE, TYPE_COLOR, valueFields } from "../workout/SetRow";
+import { confirmAdded } from "./Confirmed";
 import { formatAmount } from "./format";
 import { loadFriends } from "./store";
 
@@ -59,6 +60,7 @@ export function ReviewWorkout({ userId, workoutId, keepBoth }: { userId: string;
       const id = await addInvitedWorkout(db, userId, invite!, { keep: keepBoth ? "both" : "theirs" });
       requestSync();
       void loadFriends(userId);
+      confirmAdded(id, from.name);
       navigate(`/workouts/${id}`, { replace: true });
     } catch (e) {
       setError(apiErrorText(e, "Couldn't save the workout.", "Couldn't reach the server. Try again in a moment."));

@@ -119,6 +119,19 @@ body {
   .reward-pop, .reward-pr { animation: none; }
 }
 
+/* An accepted notification (friends/Confirmed.tsx): the check draws itself, then the card folds away. */
+@keyframes confirmed-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes confirmed-in { from { background: var(--color-surface); } }
+@keyframes confirmed-fold { to { grid-template-rows: 0fr; margin-bottom: calc(-1 * var(--list-gap)); opacity: 0; } }
+.confirmed-card { background: color-mix(in srgb, var(--color-good) 18%, var(--color-surface)); animation: confirmed-in 0.3s ease-out both; }
+.confirmed-check { stroke-dasharray: 1; animation: confirmed-check 0.35s ease-out 0.2s both; }
+.confirmed-fold { --list-gap: 0.5rem; display: grid; grid-template-rows: 1fr; animation: confirmed-fold 0.35s ease-in 2.05s forwards; }
+.confirmed-section { --list-gap: 1.25rem; }
+.confirmed-alone { --list-gap: 0rem; }
+@media (prefers-reduced-motion: reduce) {
+  .confirmed-card, .confirmed-check, .confirmed-fold { animation: none; }
+}
+
 /* Bottom sheets (sheet.tsx): the backdrop fades in and the panel slides up. */
 @keyframes sheet-fade { from { opacity: 0; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }

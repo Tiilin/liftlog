@@ -11,7 +11,9 @@ import {
 } from "@liftlog/shared";
 import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import type { AnyDb } from "./auth";
+import { buildFeed } from "./feed";
 import { noPush, type Push } from "./push";
 import { countInvites, loadFriends, loadInvites, trainedWith, workoutsTogether } from "./partners";
 import { displayName, endSharesBetween, loadShares, pendingInvitesFor } from "./routine-shares";
@@ -75,7 +77,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     return rows.map((r) => (r.a === me ? r.b : r.a));
   }
 
-  app.get("/", async (c) => {
+  app.get("/", compress(), async (c) => {
     const me = c.get("userId");
     const ids = await friendIds(me);
     const people = ids.length
@@ -116,16 +118,24 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
 
     const routineInvites = await loadShares(db, pendingInvitesFor(me));
     const together = ids.length ? await workoutsTogether(db, me) : new Map<string, number>();
-    const lastWorkouts = people.flatMap((p) => (p.shareProfile !== false && (p.summary as ProfileSummary | null)?.lastWorkout?.id) || []);
-    const lastWith = await trainedWith(db, lastWorkouts, me);
+    /** What each friend shares right now, by their current switches. */
+    const shared = new Map(
+      people.flatMap((p) => {
+        if (p.shareProfile === false || !p.summary) return [];
+        const s = p.summary as ProfileSummary;
+        return [[p.id, p.shareRecords === false ? { ...s, records: undefined } : s] as const];
+      }),
+    );
+    const workoutIds = [...shared.values()].flatMap((s) => [...(s.lastWorkout ? [s.lastWorkout.id] : []), ...(s.recentWorkouts ?? []).map((w) => w.id)]);
+    const withWhom = await trainedWith(db, [...new Set(workoutIds)], me);
 
     return c.json(
       friendsResponseSchema.parse({
         friends: people
           .map((p) => {
-            const shared = p.shareProfile !== false && p.summary ? (p.summary as ProfileSummary) : null;
-            // `week` (volume, time) is only for the owner's own Friday summary, never for friends.
-            const summary = shared ? { ...shared, week: undefined, records: p.shareRecords === false ? undefined : shared.records } : null;
+            const s = shared.get(p.id);
+            // `week` (volume, time) is only for the owner's own Friday summary, never for friends. Workouts are in the feed.
+            const summary = s ? { ...s, week: undefined, recentWorkouts: undefined } : null;
             return {
               userId: p.id,
               name: displayName(p.name, p.email),
@@ -134,7 +144,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
               givenHighFives: given.filter((g) => g.to === p.id).map((g) => ({ kind: g.kind, ref: g.ref })),
               avatarHash: p.avatarHash,
               workoutsTogether: together.get(p.id) ?? 0,
-              lastWorkoutWith: summary?.lastWorkout ? lastWith.get(summary.lastWorkout.id) : undefined,
+              lastWorkoutWith: summary?.lastWorkout ? withWhom.get(summary.lastWorkout.id) : undefined,
             };
           })
           .sort((a, b) => (b.summary?.streak ?? -1) - (a.summary?.streak ?? -1) || a.name.localeCompare(b.name)),
@@ -143,6 +153,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         highFives: received.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), kind: r.kind, createdAt: r.createdAt.toISOString() })),
         routineInvites,
         workoutInvites: await loadInvites(db, me),
+        feed: buildFeed(people.map((p) => ({ userId: p.id, summary: shared.get(p.id) ?? null })), withWhom),
       }),
     );
   });
@@ -171,7 +182,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
       const [existing] = await db.select().from(friendships).where(pairWith(me, other.id));
       if (!existing) {
         await db.insert(friendships).values({ requesterId: me, addresseeId: other.id });
-        notifyLater(push.notify(other.id, "friends", { title: `${name} wants to be friends on Liftlog`, body: "Tap to see the request", url: "/friends", tag: "friend-request" }));
+        notifyLater(push.notify(other.id, "friends", { title: `${name} wants to be friends on Liftlog`, body: "Tap to see the request", url: "/friends/notifications", tag: "friend-request" }));
       } else if (!existing.acceptedAt && existing.addresseeId === me) {
         await db.update(friendships).set({ acceptedAt: new Date() }).where(eq(friendships.id, existing.id));
         notifyLater(push.notify(other.id, "friends", accepted(name)));

@@ -87,6 +87,9 @@ async function friendServer(page: Page, store: ReturnType<typeof createSyncStore
     state.accepted = true;
     return r.fulfill({ json: { shares: [current()] } });
   });
+  await page.route("**/api/routine-shares/*/preview", (r) =>
+    r.fulfill({ json: { routine: sharedRows.routines[0], routineExercises: sharedRows.routineExercises, routineExerciseTargets: sharedRows.routineExerciseTargets, exercises: [] } }),
+  );
   await page.route("**/api/routine-shares/*", (r) => {
     if (r.request().method() !== "DELETE") return r.fallback();
     state.ended = true;
@@ -100,12 +103,23 @@ test("accept a friend's routine, see it read-only, save a copy and unsubscribe",
   const store = createSyncStore();
   await signedIn(page, store);
   await friendServer(page, store);
-  await page.goto("/friends");
+  await page.goto("/friends/notifications");
 
   const invites = page.getByRole("region", { name: "Shared routines" });
   await expect(invites).toContainText("Anna's legs");
   await expect(invites).toContainText("From Anna");
-  await invites.getByRole("button", { name: "Accept Anna's legs" }).click();
+  await expect(invites.getByRole("button", { name: "Accept Anna's legs" })).toBeVisible();
+  // Look before answering: closing the sheet leaves the invite.
+  const preview = page.getByRole("dialog", { name: "Anna's legs, shared by Anna" });
+  await invites.getByRole("button", { name: "Look at Anna's legs from Anna" }).click();
+  await expect(preview).toContainText("Warm up first");
+  await expect(preview.getByRole("listitem")).toContainText("Barbell Squat");
+  await expect(preview.getByRole("listitem")).toContainText("4 × 6 · 80 kg");
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await invites.getByRole("button", { name: "Look at Anna's legs from Anna" }).click();
+  await preview.getByRole("button", { name: "Accept" }).click();
+  await expect(invites.getByRole("status")).toContainText("Anna's legs is added");
   await expect(invites).toHaveCount(0);
 
   // The routine syncs in and is listed after your own, marked as shared.

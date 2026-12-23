@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { exerciseSchema } from "./exercise";
+import { routineExerciseSchema, routineExerciseTargetSchema, routineSchema } from "./routine";
 
 /**
  * A routine shared with a friend (issue #81). The friend subscribes to the owner's routine:
@@ -36,3 +38,13 @@ export type ShareRoutineRequest = z.infer<typeof shareRoutineRequestSchema>;
 
 export const routineSharesResponseSchema = z.object({ shares: z.array(routineShareSchema) });
 export type RoutineSharesResponse = z.infer<typeof routineSharesResponseSchema>;
+
+/** GET /api/routine-shares/:id/preview: what a pending share holds, for the friend to look through before answering. */
+export const routineSharePreviewSchema = z.object({
+  routine: routineSchema,
+  routineExercises: z.array(routineExerciseSchema),
+  routineExerciseTargets: z.array(routineExerciseTargetSchema),
+  /** The owner's own exercises in the routine; library exercises are already on the device. */
+  exercises: z.array(exerciseSchema),
+});
+export type RoutineSharePreview = z.infer<typeof routineSharePreviewSchema>;

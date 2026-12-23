@@ -6,6 +6,18 @@ import { routineShareSchema } from "./routine-share";
 /** Local calendar date, e.g. "2026-12-14". */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+/** How far back the feed on the Friends page goes. */
+export const FEED_DAYS = 14;
+
+/** A workout as friends see it: what was trained and for how long, never weights, reps or the time of day. */
+const sharedWorkoutSchema = z.object({
+  id: z.uuid(),
+  day,
+  label: z.string().max(80),
+  minutes: z.number().int().nonnegative(),
+  exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80) })).max(40),
+});
+
 /**
  * What a user shares with friends. Computed on the owner's phone (same numbers as their
  * own profile) and published after sync; friends never read the underlying workouts.
@@ -27,6 +39,8 @@ export const profileSummarySchema = z.object({
       label: z.string().max(80),
     })
     .nullable(),
+  /** The last `FEED_DAYS` days, newest first, for the feed. Optional: older apps don't publish it. */
+  recentWorkouts: z.array(sharedWorkoutSchema).max(30).optional(),
   achievements: z.object({
     unlocked: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
@@ -38,7 +52,7 @@ export const profileSummarySchema = z.object({
   }),
   /** Heaviest set on the user's most-trained lifts; only present when they share personal records. */
   records: z
-    .array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive(), day }))
+    .array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive(), day, /** Beat an earlier one, so it's news and not just the first time. */ improved: z.boolean().optional() }))
     .max(5)
     .optional(),
   /**
@@ -99,6 +113,22 @@ export const receivedHighFiveSchema = z.object({
 });
 export type ReceivedHighFive = z.infer<typeof receivedHighFiveSchema>;
 
+/**
+ * One thing a friend did, for the feed on the Friends page. Workouts carry what was trained and for
+ * how long, never weights or reps. Records only from friends who share theirs.
+ */
+export const feedItemSchema = z.discriminatedUnion("kind", [
+  sharedWorkoutSchema.extend({
+    kind: z.literal("workout"),
+    userId: z.string(),
+    /** Who they trained with: a name, or "you". */
+    trainedWith: z.string().optional(),
+  }),
+  z.object({ kind: z.literal("achievement"), id: z.string(), userId: z.string(), day, achievementId: z.string(), title: z.string().max(40) }),
+  z.object({ kind: z.literal("record"), id: z.string(), userId: z.string(), day, exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive() }),
+]);
+export type FeedItem = z.infer<typeof feedItemSchema>;
+
 export const friendsResponseSchema = z.object({
   friends: z.array(friendSchema),
   incoming: z.array(friendRequestSchema),
@@ -109,6 +139,8 @@ export const friendsResponseSchema = z.object({
   routineInvites: z.array(routineShareSchema).optional(),
   /** Workouts friends tagged the user on, waiting for an answer (issue #116). Optional for cached lists. */
   workoutInvites: z.array(partnerInviteSchema).optional(),
+  /** What friends did in the last two weeks, newest first. Optional for cached lists. */
+  feed: z.array(feedItemSchema).optional(),
 });
 export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 

@@ -254,7 +254,7 @@ function SharingSettings({ userId }: { userId: string }) {
   const change = (patch: Parameters<typeof updateSettings>[1]) => changeSettings(userId, patch);
   return (
     <Card className="flex flex-col gap-4">
-      <Row id="share-profile" title="Share with friends" text="Streak, weekly goal, workout count, badges and your last workout's day and name. Never sets, notes or times.">
+      <Row id="share-profile" title="Share with friends" text="Streak, weekly goal, badges, and your workouts: day, name, exercises and how long. Never weights, reps or notes.">
         <input id="share-profile" type="checkbox" role="switch" checked={sharing.shareProfile} onChange={(e) => void change({ shareProfile: e.target.checked })} className={SWITCH} />
       </Row>
       <Row id="share-records" title="Include personal records" text="Your heaviest set on the three lifts you train most.">

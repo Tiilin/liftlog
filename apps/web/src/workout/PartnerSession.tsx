@@ -51,7 +51,7 @@ export function PartnerSession({ workoutId, userId, className = "", onLeave }: {
           <span className="block font-semibold">{session.conflictWith} logged this workout for you too</span>
           <span className="block text-sm text-muted">Choose which one to keep.</span>
         </p>
-        <button onClick={() => void Promise.resolve(onLeave?.()).then(() => navigate("/friends"))} className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">
+        <button onClick={() => void Promise.resolve(onLeave?.()).then(() => navigate("/friends/notifications"))} className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">
           Choose
         </button>
       </section>
