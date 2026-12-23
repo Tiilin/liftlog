@@ -1,43 +1,47 @@
 import { schema } from "@liftlog/db";
 import {
+  buildWorkoutRows,
   effectiveTracking,
   formatTogether,
   lastSetsQuerySchema,
   lastSetsResponseSchema,
   PARTNER_SESSION_WINDOW_MS,
   partnerSessionResponseSchema,
+  partnerSetValues,
   workoutVolume,
   type Partner,
+  type TrainingPartner,
   type Variant,
 } from "@liftlog/shared";
-import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AnyDb } from "./auth";
 import type { Push } from "./push";
-import { displayName } from "./routine-shares";
+import { displayName, sharedWith } from "./routine-shares";
+import { toDbRow } from "./rows";
 
 /**
  * Training partners (issue #82, SPEC: Friends → Training partners). Partners see each other's last
  * sets and total lifted; every read here checks that the partnership is open right now.
  */
 
-const { exercisePrefs, exercises, friendships, partnerSessions, user, workouts, workoutExercises, workoutSets } = schema;
+const { exercisePrefs, exercises, friendships, partnerLoggedWorkouts, partnerSessions, routines, user, workouts, workoutExercises, workoutSets } = schema;
 type Vars = { Variables: { userId: string; email: string; name: string } };
 type WorkoutRow = typeof workouts.$inferSelect;
 
 /** A linked session tagged long after the fact (e.g. an old workout edited) isn't news: no push. */
 const PUSH_MAX_AGE_MS = 24 * 3600_000;
 
-/** The user's training partners (both agreed, still friends), by name. */
-export async function loadPartners(db: AnyDb, me: string): Promise<Partner[]> {
+/** The user's training partners (both agreed, still friends), by name, and whether each lets the user log for them. */
+export async function loadPartners(db: AnyDb, me: string): Promise<Required<TrainingPartner>[]> {
   const rows = await db
-    .select({ id: user.id, name: user.name, email: user.email })
+    .select({ id: user.id, name: user.name, email: user.email, requesterId: friendships.requesterId, requesterMayLogAt: friendships.requesterMayLogAt, addresseeMayLogAt: friendships.addresseeMayLogAt })
     .from(friendships)
     .innerJoin(user, and(ne(user.id, me), or(eq(user.id, friendships.requesterId), eq(user.id, friendships.addresseeId))))
     .where(and(isNotNull(friendships.acceptedAt), isNotNull(friendships.partnerAcceptedAt), or(eq(friendships.requesterId, me), eq(friendships.addresseeId, me))));
-  return rows.map((r) => ({ userId: r.id, name: displayName(r.name, r.email) })).sort((a, b) => a.name.localeCompare(b.name));
+  return rows.map((r) => ({ userId: r.id, name: displayName(r.name, r.email), canLog: (r.requesterId === me ? r.requesterMayLogAt : r.addresseeMayLogAt) !== null })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const wa = alias(workouts, "partner_workout_a");
@@ -146,6 +150,112 @@ export async function linkWorkouts(db: AnyDb, push: Push, me: Partner, workoutId
   }
 }
 
+/** The user's own "Log as" per exercise, so a plank they log by time reads as time. Newest row wins. */
+async function trackingOverrides(db: AnyDb, userId: string, exerciseIds: string[]) {
+  const prefs = await db
+    .select()
+    .from(exercisePrefs)
+    .where(and(eq(exercisePrefs.userId, userId), isNull(exercisePrefs.deletedAt), inArray(exercisePrefs.exerciseId, exerciseIds)))
+    .orderBy(asc(exercisePrefs.updatedAt));
+  return new Map(prefs.map((p) => [p.exerciseId, p.trackingType]));
+}
+
+/**
+ * After a complete sync push: workouts where the user logged their partner's sets too (issue #111)
+ * become a workout of the partner's own, linked with the user's. The only place the server writes
+ * to someone else's account, so the partner's permission is checked here, at that moment. Each
+ * workout is dealt with once: later edits don't follow, and without permission nothing is saved up.
+ */
+export async function createPartnerWorkouts(db: AnyDb, push: Push, me: Partner, now = new Date()): Promise<void> {
+  const handled = db.select({ one: sql`1` }).from(partnerLoggedWorkouts).where(eq(partnerLoggedWorkouts.workoutId, workouts.id));
+  const pending = await db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.userId, me.userId), eq(workouts.logForPartner, true), isNotNull(workouts.partnerUserId), isNotNull(workouts.finishedAt), isNull(workouts.deletedAt), notExists(handled)));
+  if (!pending.length) return;
+  const partners = await loadPartners(db, me.userId);
+  for (const w of pending) {
+    const partner = partners.find((p) => p.userId === w.partnerUserId && p.canLog);
+    const createdId = await db.transaction((tx) => createPartnerWorkout(tx, me, w, partner, now));
+    if (!createdId || now.getTime() - w.startedAt.getTime() > PUSH_MAX_AGE_MS) continue;
+    void push
+      .notify(partner!.userId, "friends", { title: `${me.name} logged your workout together`, body: "It's in your history. Tap to see it.", url: `/workouts/${createdId}`, tag: "partner-session" })
+      .catch((err: unknown) => console.warn("push failed", err));
+  }
+}
+
+/** Claims the job and writes the partner's workout. Returns its id, or null when there is nothing to create. */
+async function createPartnerWorkout(tx: AnyDb, me: Partner, w: WorkoutRow, partner: Partner | undefined, now: Date): Promise<string | null> {
+  const claimed = await tx.insert(partnerLoggedWorkouts).values({ workoutId: w.id }).onConflictDoNothing().returning({ id: partnerLoggedWorkouts.workoutId });
+  if (!claimed.length || !partner) return null;
+  // They logged this session themselves (or are doing so): theirs stands.
+  const start = w.startedAt.getTime();
+  const [own] = await tx
+    .select({ id: workouts.id })
+    .from(workouts)
+    .where(
+      and(
+        eq(workouts.userId, partner.userId),
+        isNull(workouts.deletedAt),
+        gte(workouts.startedAt, new Date(start - PARTNER_SESSION_WINDOW_MS)),
+        lte(workouts.startedAt, new Date(start + PARTNER_SESSION_WINDOW_MS)),
+      ),
+    )
+    .limit(1);
+  if (own) return null;
+
+  const wes = await tx
+    .select({ we: workoutExercises, trackingType: exercises.trackingType })
+    .from(workoutExercises)
+    .innerJoin(exercises, eq(exercises.id, workoutExercises.exerciseId))
+    .where(and(eq(workoutExercises.workoutId, w.id), isNull(workoutExercises.deletedAt)))
+    .orderBy(asc(workoutExercises.position));
+  if (!wes.length) return null;
+  const sets = await tx
+    .select()
+    .from(workoutSets)
+    .where(and(inArray(workoutSets.workoutExerciseId, wes.map((x) => x.we.id)), isNull(workoutSets.deletedAt), isNotNull(workoutSets.completedAt)))
+    .orderBy(asc(workoutSets.position));
+  // How the user logged each exercise decides which fields were entered for the partner.
+  const overrides = await trackingOverrides(tx, me.userId, wes.map((x) => x.we.exerciseId));
+  const logged = wes
+    .map(({ we, trackingType }) => ({
+      exerciseId: we.exerciseId,
+      supersetGroup: we.supersetGroup,
+      sets: sets
+        .filter((s) => s.workoutExerciseId === we.id)
+        .flatMap((s) => {
+          const values = partnerSetValues(s, effectiveTracking({ id: we.exerciseId, trackingType }, overrides));
+          return values ? [{ ...values, setType: s.setType, completedAt: s.completedAt!.toISOString() }] : [];
+        }),
+    }))
+    .filter((e) => e.sets.length);
+  if (!logged.length) return null;
+
+  // Only a routine the partner can open: their own, or one shared with them.
+  const [routine] = w.routineId
+    ? await tx
+        .select({ id: routines.id })
+        .from(routines)
+        .where(and(eq(routines.id, w.routineId), or(eq(routines.userId, partner.userId), sharedWith(partner.userId, routines.id, routines.userId))))
+    : [];
+  const rows = buildWorkoutRows(
+    { routineId: routine?.id ?? null, variant: w.variant, startedAt: w.startedAt.toISOString(), finishedAt: w.finishedAt!.toISOString(), exercises: logged },
+    { userId: partner.userId, now: now.toISOString(), newId: () => crypto.randomUUID() },
+  );
+  const stamped = (table: Parameters<typeof toDbRow>[0], row: object) => ({ ...toDbRow(table, row), syncedAt: sql`clock_timestamp()` });
+  const theirs = rows.workout.id;
+  await tx.insert(workouts).values({ ...stamped(workouts, rows.workout), partnerUserId: me.userId, partnerName: me.name } as never);
+  await tx.insert(workoutExercises).values(rows.workoutExercises.map((r) => stamped(workoutExercises, r)) as never);
+  await tx.insert(workoutSets).values(rows.workoutSets.map((r) => stamped(workoutSets, r)) as never);
+  await tx.update(partnerLoggedWorkouts).set({ partnerWorkoutId: theirs }).where(eq(partnerLoggedWorkouts.workoutId, w.id));
+  // Linked right away, so linkWorkouts() doesn't send a second push about the same session.
+  await tx.delete(partnerSessions).where(or(eq(partnerSessions.workoutAId, w.id), eq(partnerSessions.workoutBId, w.id)));
+  const [a, b] = me.userId < partner.userId ? [w.id, theirs] : [theirs, w.id];
+  await tx.insert(partnerSessions).values({ workoutAId: a, workoutBId: b });
+  return theirs;
+}
+
 /** Working sets from the user's latest finished workout with each exercise, optionally of one variant (none counts as heavy). */
 export async function lastSets(db: AnyDb, userId: string, exerciseIds: string[], variant?: Variant) {
   const working = and(ne(workoutSets.setType, "warmup"), isNotNull(workoutSets.completedAt), isNull(workoutSets.deletedAt));
@@ -168,16 +278,10 @@ export async function lastSets(db: AnyDb, userId: string, exerciseIds: string[],
     )
     .orderBy(workoutExercises.exerciseId, desc(workouts.startedAt), desc(workoutExercises.position));
   if (!latest.length) return [];
-  const [sets, prefs] = await Promise.all([
+  const [sets, overrides] = await Promise.all([
     db.select().from(workoutSets).where(and(inArray(workoutSets.workoutExerciseId, latest.map((l) => l.id)), working)).orderBy(asc(workoutSets.position)),
-    // Their own "Log as", so a plank they log by time reads as time. Newest row wins.
-    db
-      .select()
-      .from(exercisePrefs)
-      .where(and(eq(exercisePrefs.userId, userId), isNull(exercisePrefs.deletedAt), inArray(exercisePrefs.exerciseId, exerciseIds)))
-      .orderBy(asc(exercisePrefs.updatedAt)),
+    trackingOverrides(db, userId, exerciseIds),
   ]);
-  const overrides = new Map(prefs.map((p) => [p.exerciseId, p.trackingType]));
   return latest.map((l) => ({
     exerciseId: l.exerciseId,
     tracking: effectiveTracking({ id: l.exerciseId, trackingType: l.trackingType }, overrides),

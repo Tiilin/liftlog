@@ -1,6 +1,7 @@
-import { TRACKING_TYPES, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
+import { partnerFields, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
+import { partnerPrefill } from "../data/partners";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
@@ -21,6 +22,7 @@ export function ExerciseBlock({
   linkedToNext = false,
   hasNext = false,
   partnerLine,
+  logFor,
 }: {
   we: WorkoutExercise;
   showRpe: boolean;
@@ -29,6 +31,8 @@ export function ExerciseBlock({
   hasNext?: boolean;
   /** "Anna last time: 3 × 8 @ 60 kg" (training partners, issue #82). */
   partnerLine?: string;
+  /** Log this partner's sets too, with their last working sets if known (issue #111). */
+  logFor?: { name: string; last: PartnerSet[] | undefined };
 }) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
@@ -56,6 +60,9 @@ export function ExerciseBlock({
     (tracking === "duration" || tracking === "distance_duration") && "Time",
     showRpe && "RPE",
   ].filter(Boolean) as string[];
+
+  // Time and distance are the same for both, so those exercises have no second line.
+  const partnerSets = logFor && partnerFields(tracking).length ? partnerPrefill(sets, logFor.last) : undefined;
 
   // Number normal sets 1, 2, 3… (warm-ups etc. show a letter instead).
   let n = 0;
@@ -102,7 +109,7 @@ export function ExerciseBlock({
       <ExerciseControls name={exercise?.name ?? "Exercise"} notes={we.notes ?? ""} onNotesCommit={(v) => void updateExerciseNotes(db, we.id, v)} className="mb-2">
         <RestChip name={exercise?.name ?? "Exercise"} seconds={rest} onChange={(sec) => void setWorkoutRest(db, we, sec ?? 0)} />
       </ExerciseControls>
-      {partnerLine && (
+      {partnerLine && !partnerSets && (
         <p aria-label="Training partner's last sets" className="mb-2 flex items-start gap-1.5 px-1 text-sm text-muted">
           <span className="mt-0.5 shrink-0"><HandshakeIcon size={16} strokeWidth={2} /></span>
           <span className="tabular-nums">{partnerLine}</span>
@@ -118,7 +125,7 @@ export function ExerciseBlock({
           <span className="text-right">✓</span>
         </div>
         {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} />
+          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} partner={partnerSets && { name: logFor!.name, prefill: partnerSets.get(s.id)! }} />
         ))}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">

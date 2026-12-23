@@ -11,10 +11,7 @@ import {
   saveNotificationSettings,
 } from "./data/notifications";
 import { blockedNotificationsHelp } from "./device";
-import { Button, Card } from "./ui";
-
-const SWITCH =
-  "h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40";
+import { Button, Card, SWITCH } from "./ui";
 
 const TYPES: { type: NotificationType; title: string; text: string }[] = [
   { type: "friends", title: "Friend requests", text: "When someone wants to be friends, or says yes to you." },

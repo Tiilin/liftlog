@@ -39,7 +39,11 @@ const changesShape = Object.fromEntries(
 export const syncChangesSchema = z.object(changesShape);
 export type SyncChanges = z.infer<typeof syncChangesSchema>;
 
-export const syncPushRequestSchema = z.object({ changes: syncChangesSchema });
+export const syncPushRequestSchema = z.object({
+  changes: syncChangesSchema,
+  /** More of the same push follows, so a workout in it may still miss its sets. */
+  more: z.boolean().optional(),
+});
 export type SyncPushRequest = z.infer<typeof syncPushRequestSchema>;
 
 export const syncPushResponseSchema = z.object({

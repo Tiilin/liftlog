@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
-import { setWorkoutPartner, taggedPartner } from "../data/partners";
+import { countMissingPartnerSets, setWorkoutPartner, taggedPartner } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { finishPageFacts } from "../data/finish-page";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
@@ -15,7 +15,7 @@ import { Button } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
 import { formatElapsed } from "./format";
-import { PartnerChip } from "./PartnerChip";
+import { PartnerPicker } from "./PartnerPicker";
 import { usePartnerLastSets } from "./usePartnerLastSets";
 import { useWakeLock } from "./useWakeLock";
 import { alertDialog, confirmDialog } from "../dialog";
@@ -41,7 +41,12 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
 
   async function finish() {
     const incomplete = await countIncompleteSets(db, workout.id);
-    if (incomplete > 0 && !(await confirmDialog({ title: "Finish anyway?", message: `${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed.`, confirmLabel: "Finish workout" }))) return;
+    const missing = partner && workout.logForPartner ? await countMissingPartnerSets(db, workout) : 0;
+    const warnings = [
+      incomplete > 0 && `${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed.`,
+      missing > 0 && `${missing} ${missing === 1 ? "set has" : "sets have"} nothing entered for ${partner!.name} and won't be in ${partner!.name}'s workout.`,
+    ].filter(Boolean);
+    if (warnings.length && !(await confirmDialog({ title: "Finish anyway?", message: warnings.join(" "), confirmLabel: "Finish workout" }))) return;
     await clearTimer(db);
     // Rewards are judged against history, so compute them before this workout joins it.
     const rewards = rewardsOn ? await workoutRewards(db, workout) : null;
@@ -81,7 +86,12 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
 
       <div className="flex flex-col gap-3 px-3 pt-3">
         {(partners.length > 0 || partner) && (
-          <PartnerChip partners={partners} value={partner} onChange={(p) => void setWorkoutPartner(db, workout.id, p)} />
+          <PartnerPicker
+            partners={partners}
+            value={partner}
+            logging={!!workout.logForPartner}
+            onChange={(p, logForPartner) => void setWorkoutPartner(db, workout.id, p, { logForPartner })}
+          />
         )}
         {exercises?.length === 0 && (
           <p className="py-6 text-center text-muted">Add your first exercise to get started.</p>
@@ -97,7 +107,8 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
             superset={positions[i]}
             linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)}
             hasNext={i < exercises.length - 1}
-            partnerLine={partnerSets?.get(we.exerciseId)}
+            partnerLine={partnerSets?.lines.get(we.exerciseId)}
+            logFor={partner && workout.logForPartner ? { name: partner.name, last: partnerSets?.sets.get(we.exerciseId) } : undefined}
           />
         ))}
         <Button onClick={() => setPicking(true)}>+ Add exercises</Button>

@@ -33,7 +33,7 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   });
   await page.route("**/api/profile/settings", (r) => r.fulfill({ json: { weeklyGoal: 3, shareProfile: true, shareRecords: true } }));
   await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
-  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam" }] } : {}) } }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam", canLog: true }] } : {}) } }));
   if (opts.partner) await partnerApi(page, library);
   await page.route("**/api/friends", (r) => r.fulfill({ json: friends }));
   await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
@@ -210,6 +210,14 @@ test("training with a partner", async ({ page }) => {
   await page.clock.fastForward("04:12");
   await settle(page);
   await shot(page, "training-partner");
+
+  await page.getByRole("switch", { name: "Log Sam's sets too" }).click();
+  const bench = page.getByRole("table", { name: /Bench Press.* sets/ }).first();
+  await bench.getByLabel("Sam's reps").nth(1).fill("6");
+  await bench.getByRole("button", { name: "Complete set 1" }).click();
+  await bench.getByRole("button", { name: "Complete set 2" }).click();
+  await settle(page);
+  await shot(page, "log-for-partner");
 });
 
 test("exercise library and progress", async ({ page }) => {

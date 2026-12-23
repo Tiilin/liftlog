@@ -11,7 +11,7 @@ import { BadgeArt, BadgeMedal } from "../badge-art";
 import { achievementLook } from "../data/achievements";
 import { MoonIcon, HandFistIcon, HandshakeIcon } from "../icons";
 import { alertDialog, confirmDialog } from "../dialog";
-import { Button } from "../ui";
+import { Button, SWITCH } from "../ui";
 
 /** A friend's shared profile, with high-fives for their streak and latest workout. */
 export function FriendProfile({ userId, friendId }: { userId: string; friendId: string }) {
@@ -158,9 +158,9 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
 function TrainTogether({ userId, f }: { userId: string; f: Friend }) {
   const [busy, setBusy] = useState(false);
   const state = f.partner ?? "none";
-  async function send(method: "POST" | "DELETE") {
+  async function send(method: "POST" | "DELETE", path = "partner") {
     setBusy(true);
-    if (!(await friendsAction(userId, `/${f.userId}/partner`, method))) {
+    if (!(await friendsAction(userId, `/${f.userId}/${path}`, method))) {
       void alertDialog({ title: "Couldn't reach the server", message: "Check your connection and try again." });
     }
     setBusy(false);
@@ -184,6 +184,22 @@ function TrainTogether({ userId, f }: { userId: string; f: Friend }) {
         {state === "sent" && <button disabled={busy} onClick={() => void send("DELETE")} className="shrink-0 text-sm font-semibold text-muted">Cancel</button>}
         {state === "partners" && <button disabled={busy} onClick={() => void stop()} className="shrink-0 text-sm font-semibold text-muted">Stop</button>}
       </div>
+      {state === "partners" && f.mayLogForMe !== undefined && (
+        <div className="flex flex-col gap-3 border-t border-border pt-3">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="partner-logging" className="min-w-0">
+              <span className="block font-medium">Let {f.name} log workouts for me</span>
+              <span className="block text-sm text-muted">{f.name} can enter both your sets on one phone. The workout is added to your history, and you can change or delete it.</span>
+            </label>
+            <input id="partner-logging" type="checkbox" role="switch" disabled={busy} checked={f.mayLogForMe} onChange={(e) => void send(e.target.checked ? "POST" : "DELETE", "partner/logging")} className={SWITCH} />
+          </div>
+          <p className="text-sm text-muted">
+            {f.mayLogForThem
+              ? `You can log workouts for ${f.name}: pick ${f.name} on a workout and turn on “Log ${f.name}'s sets too”.`
+              : `To log ${f.name}'s sets on your phone, ask ${f.name} to turn this on for you.`}
+          </p>
+        </div>
+      )}
       {(state === "none" || state === "received") && (
         <>
           <p className="text-sm text-muted">{PARTNER_SHARING}</p>

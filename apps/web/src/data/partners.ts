@@ -1,20 +1,28 @@
 import {
+  formatKg,
   formatSets,
   LAST_SETS_MAX_EXERCISES,
+  partnerFields,
   lastSetsResponseSchema,
   partnerSessionResponseSchema,
   partnerSetSchema,
+  partnerSetValues,
   routineShareState,
   TRACKING_TYPES,
   VARIANTS,
   type Partner,
   type PartnerSessionResponse,
+  type PartnerSet,
+  type TrackingType,
   type Workout,
+  type WorkoutSet,
 } from "@liftlog/shared";
 import { z } from "zod";
 import { createApi, type Fetch } from "./api";
 import type { LiftlogDB } from "./db";
-import { json, localSetting } from "./local-setting";
+import { bool, json, localSetting } from "./local-setting";
+import { effectiveTracking, trackingOverrides } from "./tracking";
+import { listSets, listWorkoutExercises } from "./workouts";
 
 /**
  * Training partners in the user's own workouts (issue #82, SPEC: Friends → Training partners).
@@ -27,8 +35,68 @@ type Clock = () => Date;
 export const taggedPartner = (w: Pick<Workout, "partnerUserId" | "partnerName">): Partner | null =>
   w.partnerUserId ? { userId: w.partnerUserId, name: w.partnerName ?? "partner" } : null;
 
-export async function setWorkoutPartner(db: LiftlogDB, workoutId: string, partner: Partner | null, clock: Clock = () => new Date()) {
-  await db.workouts.update(workoutId, { partnerUserId: partner?.userId ?? null, partnerName: partner?.name ?? null, updatedAt: clock().toISOString() });
+/** Tag a partner. `logForPartner` turns logging for both on or off; left out, it stays as it is for the same partner. */
+export async function setWorkoutPartner(db: LiftlogDB, workoutId: string, partner: Partner | null, { logForPartner, clock = () => new Date() }: { logForPartner?: boolean; clock?: Clock } = {}) {
+  const updatedAt = clock().toISOString();
+  const w = await db.workouts.get(workoutId);
+  const same = !!partner && w?.partnerUserId === partner.userId;
+  if (!same && w?.partnerUserId) {
+    // Numbers entered for one person must never end up with the next.
+    for (const we of await listWorkoutExercises(db, workoutId)) {
+      for (const s of await listSets(db, we.id)) {
+        if (s.partnerWeightKg != null || s.partnerReps != null) await db.workoutSets.update(s.id, { partnerWeightKg: null, partnerReps: null, updatedAt });
+      }
+    }
+  }
+  await db.workouts.update(workoutId, {
+    partnerUserId: partner?.userId ?? null,
+    partnerName: partner?.name ?? null,
+    logForPartner: partner ? (logForPartner ?? (same ? (w?.logForPartner ?? null) : null)) : null,
+    updatedAt,
+  });
+}
+
+/** Whether the user logged for both last time, so the switch starts where they left it. */
+export const logForBoth = localSetting("partner.logForBoth", false, bool);
+
+export type PartnerValues = { partnerWeightKg: number | null; partnerReps: number | null };
+
+/**
+ * What the partner's empty fields stand for, per set id: their values from last time for the same
+ * working set, otherwise what they did on the set before it in this workout (warm-ups follow warm-ups).
+ */
+export function partnerPrefill(sets: readonly WorkoutSet[], last: readonly PartnerSet[] | undefined): Map<string, PartnerValues> {
+  const out = new Map<string, PartnerValues>();
+  const before: { warmup?: PartnerValues; working?: PartnerValues } = {};
+  let n = 0;
+  for (const s of sets) {
+    const kind = s.setType === "warmup" ? "warmup" : "working";
+    const then = kind === "working" ? last?.[n++] : undefined;
+    const fill = then ? { partnerWeightKg: then.weightKg, partnerReps: then.reps } : (before[kind] ?? { partnerWeightKg: null, partnerReps: null });
+    out.set(s.id, fill);
+    before[kind] = { partnerWeightKg: s.partnerWeightKg ?? fill.partnerWeightKg, partnerReps: s.partnerReps ?? fill.partnerReps };
+  }
+  return out;
+}
+
+/** "30 kg × 10" for the values behind a partner's empty fields, by how the user logs the exercise. */
+export function formatPartnerValues(v: PartnerValues | undefined, tracking: TrackingType): string {
+  if (!v) return "";
+  const fields = partnerFields(tracking);
+  const kg = fields.includes("partnerWeightKg") && v.partnerWeightKg != null ? `${formatKg(v.partnerWeightKg)} kg` : "";
+  const reps = fields.includes("partnerReps") && v.partnerReps != null ? (kg ? `× ${v.partnerReps}` : `${v.partnerReps} reps`) : "";
+  return [kg, reps].filter(Boolean).join(" ");
+}
+
+/** Completed sets with nothing entered for the partner; they won't be in the partner's workout. */
+export async function countMissingPartnerSets(db: LiftlogDB, workout: Workout): Promise<number> {
+  const overrides = await trackingOverrides(db, workout.userId);
+  let n = 0;
+  for (const we of await listWorkoutExercises(db, workout.id)) {
+    const tracking = effectiveTracking(await db.exercises.get(we.exerciseId), overrides);
+    n += (await listSets(db, we.id)).filter((s) => s.completedAt && !partnerSetValues(s, tracking)).length;
+  }
+  return n;
 }
 
 /**
@@ -72,6 +140,11 @@ export async function fetchLastSets(db: LiftlogDB, workout: Workout, partnerId: 
     const exercises = { ...(await cached(db, workout, partnerId)), ...Object.fromEntries(missing.map((id) => [id, found.get(id) ?? null])) };
     await lastSets.set({ workoutId: workout.id, partnerId, variant: workout.variant, exercises }, db);
   });
+}
+
+/** The partner's last working sets per exercise id, as far as they are on this phone. */
+export async function lastSetsByExercise(db: LiftlogDB, workout: Workout, partner: Partner): Promise<Map<string, PartnerSet[]>> {
+  return new Map(Object.entries(await cached(db, workout, partner.userId)).flatMap(([id, e]) => (e ? [[id, e.sets] as const] : [])));
 }
 
 /** "Anna last time: 3 × 8 @ 60 kg" per exercise id. */

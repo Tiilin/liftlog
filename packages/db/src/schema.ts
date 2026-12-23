@@ -245,6 +245,8 @@ export const workouts = pgTable(
      */
     partnerUserId: text("partner_user_id"),
     partnerName: text("partner_name"),
+    /** The user logged the partner's sets too (issue #111): on sync the partner gets a workout of their own. */
+    logForPartner: boolean("log_for_partner"),
     ...timestamps,
     ...synced,
   },
@@ -292,6 +294,9 @@ export const workoutSets = pgTable(
     distanceM: real("distance_m"),
     rpe: real("rpe"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** The training partner's weight and reps on this set, when the user logs for both (issue #111). */
+    partnerWeightKg: real("partner_weight_kg"),
+    partnerReps: integer("partner_reps"),
     ...timestamps,
     ...synced,
   },
@@ -374,6 +379,12 @@ export const friendships = pgTable(
     /** Training partners (issue #82): who asked, and when the other accepted. Both null = not partners. */
     partnerRequestedBy: text("partner_requested_by"),
     partnerAcceptedAt: timestamp("partner_accepted_at", { withTimezone: true }),
+    /**
+     * Permission to log workouts in the other person's account (issue #111), one per direction and
+     * given by the person whose account it is. Cleared when the partnership ends.
+     */
+    requesterMayLogAt: timestamp("requester_may_log_at", { withTimezone: true }),
+    addresseeMayLogAt: timestamp("addressee_may_log_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -455,6 +466,21 @@ export const partnerSessions = pgTable(
   },
   (t) => [uniqueIndex("partner_sessions_a_idx").on(t.workoutAId), uniqueIndex("partner_sessions_b_idx").on(t.workoutBId)],
 );
+
+/**
+ * Workouts logged for a training partner too (issue #111), once the server has dealt with them.
+ * Server-only. The row claims the job, so a repeated push never creates a second workout and one the
+ * partner deleted doesn't come back.
+ */
+export const partnerLoggedWorkouts = pgTable("partner_logged_workouts", {
+  /** The workout of the user who logged for both. */
+  workoutId: uuid("workout_id")
+    .primaryKey()
+    .references(() => workouts.id, { onDelete: "cascade" }),
+  /** The workout created for the partner. Null when none was: no permission, nothing logged, or they logged their own. */
+  partnerWorkoutId: uuid("partner_workout_id").references(() => workouts.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** Per-user choices for an exercise, e.g. logging a plank with weight. Synced like workouts. */
 export const exercisePrefs = pgTable(
