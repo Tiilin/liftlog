@@ -66,7 +66,7 @@ test("with Rewards off, new achievements get the popup instead", async ({ page }
   await signedIn(page);
   await page.goto("/settings/workouts");
   await page.getByRole("switch", { name: /Rewards/ }).click();
-  await page.goto("/");
+  // No full page load here: it could drop the setting before it is saved. The helper opens Workout in the app.
   await logSquatWorkout(page, [["100", "10"]], { keepFinishPage: true });
   const party = page.getByRole("dialog", { name: "Achievement unlocked" });
   await expect(party).toContainText("First rep");
