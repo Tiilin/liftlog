@@ -7,6 +7,7 @@ import { formatMetric } from "../history/format-set";
 import { SearchIcon } from "../icons";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { navigate } from "../router";
+import { StatusBarFill } from "../ui";
 import { PageHeader } from "./PageHeader";
 
 const SORTS: { id: MyExercisesSort; label: string }[] = [
@@ -46,7 +47,8 @@ export function MyExercises({ userId }: { userId: string }) {
         </div>
       ) : (
         <>
-          <div className="sticky top-0 z-10 -mx-4 mt-3 bg-bg px-4 pb-3 pt-1">
+          <StatusBarFill />
+          <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 mt-3 bg-bg px-4 pb-3 pt-1">
             <label className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 text-muted focus-within:ring-2 focus-within:ring-accent">
               <SearchIcon />
               <span className="sr-only">Search my exercises</span>

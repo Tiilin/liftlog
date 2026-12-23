@@ -5,6 +5,7 @@ import { db } from "../data/db";
 import { ChevronDown, ChevronLeft, SearchIcon } from "../icons";
 import { SheetSelect } from "../sheet";
 import { navigate } from "../router";
+import { StatusBarFill } from "../ui";
 import { CategoryChips, useSessionCategory } from "./CategoryChips";
 import { ExerciseThumb } from "./ExerciseImage";
 import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "./filter";
@@ -53,7 +54,8 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
         <h1 className="text-2xl font-bold">Exercises</h1>
       </header>
 
-      <div className="sticky top-0 z-10 -mx-4 bg-bg px-4 pb-3 pt-1">
+      <StatusBarFill />
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 bg-bg px-4 pb-3 pt-1">
         <label className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 text-muted focus-within:ring-2 focus-within:ring-accent">
           <SearchIcon />
           <span className="sr-only">Search exercises</span>
