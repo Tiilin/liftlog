@@ -84,3 +84,12 @@ export function NoteField({
     />
   );
 }
+
+/**
+ * Covers the strip behind the iPhone status bar in the installed app, where the page scrolls under
+ * the clock and battery. Pair it with a bar that sticks at `top-[env(safe-area-inset-top)]`: at
+ * `top-0` the bar would slide under the status bar and its buttons could not be tapped.
+ */
+export function StatusBarFill() {
+  return <div aria-hidden="true" className="fixed inset-x-0 top-0 z-20 h-[env(safe-area-inset-top)] bg-bg" />;
+}

@@ -11,7 +11,7 @@ import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { useFriendsToTag } from "../friends/store";
 import { VariantBadge } from "../routines/VariantBadge";
-import { Button } from "../ui";
+import { Button, StatusBarFill } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
 import { formatElapsed } from "./format";
@@ -66,7 +66,8 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
 
   return (
     <main className="mx-auto max-w-md pb-48">
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-bg/95 px-4 py-3 backdrop-blur">
+      <StatusBarFill />
+      <header className="sticky top-[env(safe-area-inset-top)] z-20 flex items-center justify-between border-b border-border bg-bg/95 px-4 py-3 backdrop-blur">
         <div>
           <h1 className="flex items-center gap-2 text-lg font-bold">
             <span className="truncate">{routine?.name ?? "Workout"}</span>
