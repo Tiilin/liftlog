@@ -73,6 +73,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
         <PartnerChip
           partners={partners}
           value={partner}
+          finished
           onChange={(p) => void setWorkoutPartner(db, workout.id, p).then(requestSync)}
           className="mt-3"
         />

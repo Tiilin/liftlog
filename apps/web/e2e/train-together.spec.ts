@@ -207,7 +207,7 @@ test("check a workout a friend logged for you, change it and add it", async ({ p
   // It opens as your own workout and syncs like any other.
   await expect(page.getByRole("status").filter({ hasText: "Added to your history" })).toContainText("Your workout with Anna");
   await expect(page.getByRole("region", { name: "Exercises" }).getByText("42.5 kg")).toBeVisible();
-  await expect(page.getByLabel("Training with", { exact: true })).toHaveText("With Anna");
+  await expect(page.getByLabel("Trained with", { exact: true })).toHaveText("With Anna");
   expect(server.answers).toEqual([{ keep: "theirs" }]);
   await expect.poll(() => rowsOf(server, "workouts").find((w) => (w as unknown as { partnerUserId: string }).partnerUserId === "u2")).toMatchObject({ startedAt: "2026-12-20T10:00:00.000Z", partnerName: "Anna" });
 });
@@ -237,4 +237,19 @@ test("say no to a workout, or choose between it and your own", async ({ page }) 
   await page.getByRole("button", { name: "Add to my history" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("December 20");
   expect(server.answers).toEqual([{ keep: "mine" }, { keep: "both" }]);
+});
+
+test("a finished workout asks about a friend in the past tense", async ({ page }) => {
+  await annasServer(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "10"]]);
+  await page.getByRole("region", { name: "Recent workouts" }).getByRole("button").first().click();
+
+  const chip = page.getByLabel("Trained with", { exact: true });
+  await expect(chip).toHaveText("Did you work out with a friend?");
+  await chip.click();
+  const sheet = page.getByRole("dialog", { name: "Trained with" });
+  await expect(sheet).toContainText("Who did you work out with?");
+  await sheet.getByRole("menuitemradio", { name: "Anna" }).click();
+  await expect(chip).toHaveText("With Anna");
 });
