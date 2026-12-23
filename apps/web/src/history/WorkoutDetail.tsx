@@ -18,6 +18,7 @@ import { WorkoutVolumeBadge } from "./WorkoutVolumeBadge";
 import { workoutVolume } from "../data/workout-badges";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { confirmDialog } from "../dialog";
+import { AddedWorkout } from "../friends/Confirmed";
 import { useFriendsToTag } from "../friends/store";
 import { PartnerChip } from "../workout/PartnerChip";
 import { PartnerSession } from "../workout/PartnerSession";
@@ -58,6 +59,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
       <h1 className="mt-2 text-2xl font-bold">
         {new Date(workout.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
       </h1>
+      <AddedWorkout workoutId={workout.id} />
       <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
         {[
           ["Duration", workout.finishedAt ? formatWorkoutDuration(Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) : "–"],

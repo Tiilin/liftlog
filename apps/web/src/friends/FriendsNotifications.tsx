@@ -1,5 +1,5 @@
-import { type PartnerInvite, type RoutineShare } from "@liftlog/shared";
-import { useEffect, useState } from "react";
+import { type FriendsResponse, type PartnerInvite, type RoutineShare } from "@liftlog/shared";
+import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "../Avatar";
 import { apiErrorText } from "../data/api";
 import { db } from "../data/db";
@@ -11,6 +11,7 @@ import { BellIcon, HandFistIcon } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { Button } from "../ui";
+import { Confirmed, useAccepted } from "./Confirmed";
 import { formatAmount } from "./format";
 import { friendsAction, loadFriends, markHighFivesSeen, useFriendsState } from "./store";
 
@@ -25,35 +26,18 @@ export function FriendsNotifications({ userId }: { userId: string }) {
     markHighFivesSeen();
   }, [fives]);
 
-  const empty = data && !fives.length && !data.incoming.length && !data.outgoing.length && !data.workoutInvites?.length && !data.routineInvites?.length;
+  const requests = useAccepted(data?.incoming ?? []);
+  const routines = useAccepted(data?.routineInvites ?? []);
+  const empty = data && !fives.length && !requests.shown.length && !data.outgoing.length && !data.workoutInvites?.length && !routines.shown.length;
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
       <PageHeader title="Notifications" />
       {data && (data.workoutInvites?.length ?? 0) > 0 && <WorkoutInvites userId={userId} invites={data.workoutInvites!} />}
 
-      {data && data.incoming.length > 0 && (
-        <section aria-label="Friend requests" className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">Requests</h2>
-          {data.incoming.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-              <Avatar name={r.name} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{r.name}</p>
-                <p className="truncate text-sm text-muted">{r.email}</p>
-              </div>
-              <button onClick={() => void friendsAction(userId, `/requests/${r.id}/accept`, "POST")} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">
-                Accept
-              </button>
-              <button onClick={() => void friendsAction(userId, `/requests/${r.id}`, "DELETE")} aria-label={`Decline ${r.name}`} className="px-1 text-sm font-semibold text-muted">
-                Decline
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
+      <FriendRequests userId={userId} answers={requests} />
 
-      {data && (data.routineInvites?.length ?? 0) > 0 && <RoutineInvites userId={userId} invites={data.routineInvites!} />}
+      <RoutineInvites userId={userId} answers={routines} />
 
       {fives.length > 0 && (
         <section aria-label="High-fives" className="flex flex-col gap-2">
@@ -94,43 +78,99 @@ export function FriendsNotifications({ userId }: { userId: string }) {
   );
 }
 
+/** People who want to be friends. */
+function FriendRequests({ userId, answers }: { userId: string; answers: ReturnType<typeof useAccepted<FriendsResponse["incoming"][number]>> }) {
+  const { shown, accept, remove, isBusy, isDone, allDone } = answers;
+  const [error, setError] = useState(false);
+  if (!shown.length) return null;
+  const answer = async (action: Promise<boolean>) => {
+    setError(false);
+    const ok = await action;
+    setError(!ok);
+    return ok;
+  };
+  return (
+    <Section title="Requests" label="Friend requests" folding={allDone}>
+      {shown.map((r) =>
+        isDone(r.id) ? (
+          <Confirmed key={r.id} id={r.id} title={`You and ${r.name} are friends`} detail={`${r.name} is on your Friends page now`} onGone={remove} />
+        ) : (
+          <div key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
+            <Avatar name={r.name} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{r.name}</p>
+              <p className="truncate text-sm text-muted">{r.email}</p>
+            </div>
+            <button disabled={isBusy(r.id)} onClick={() => void accept(r, () => answer(friendsAction(userId, `/requests/${r.id}/accept`, "POST")))} aria-label={`Accept ${r.name}`} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              Accept
+            </button>
+            <button disabled={isBusy(r.id)} onClick={() => void answer(friendsAction(userId, `/requests/${r.id}`, "DELETE"))} aria-label={`Decline ${r.name}`} className="px-1 text-sm font-semibold text-muted disabled:opacity-50">
+              Decline
+            </button>
+          </div>
+        ),
+      )}
+      {error && <p role="alert" className="text-sm text-danger">Couldn't reach the server. Try again in a moment.</p>}
+    </Section>
+  );
+}
+
+/** A titled list. It folds away together with its last confirmation. */
+function Section({ title, label, folding, children }: { title: string; label: string; folding: boolean; children: ReactNode }) {
+  return (
+    <section aria-label={label} className={folding ? "confirmed-fold confirmed-section" : undefined}>
+      <div className="flex min-h-0 flex-col gap-2 overflow-hidden">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 /** Routines friends want to share (issue #81). Accepting adds it to your routines on the next sync. */
-function RoutineInvites({ userId, invites }: { userId: string; invites: RoutineShare[] }) {
+function RoutineInvites({ userId, answers }: { userId: string; answers: ReturnType<typeof useAccepted<RoutineShare>> }) {
+  const { shown, accept, remove, isDone, allDone } = answers;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  async function answer(id: string, accept: boolean) {
+  async function answer(id: string, yes: boolean): Promise<boolean> {
     setBusy(id);
     setError(null);
     try {
-      await (accept ? acceptShare : declineShare)(db, userId, id);
-      if (accept) requestSync();
+      await (yes ? acceptShare : declineShare)(db, userId, id);
+      if (yes) requestSync();
       await loadFriends(userId);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setBusy(null);
     }
   }
+  if (!shown.length) return null;
   return (
-    <section aria-label="Shared routines" className="flex flex-col gap-2">
-      <h2 className="text-lg font-bold">Shared routines</h2>
-      {invites.map((r) => (
-        <div key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-          <Avatar name={r.ownerName} userId={r.ownerId} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{r.routineName}</p>
-            <p className="truncate text-sm text-muted">From {r.ownerName}</p>
+    <Section title="Shared routines" label="Shared routines" folding={allDone}>
+      {shown.map((r) =>
+        isDone(r.id) ? (
+          <Confirmed key={r.id} id={r.id} title={`${r.routineName} is added`} detail="You'll find it under Routines" onGone={remove} />
+        ) : (
+          <div key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
+            <Avatar name={r.ownerName} userId={r.ownerId} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{r.routineName}</p>
+              <p className="truncate text-sm text-muted">From {r.ownerName}</p>
+            </div>
+            <button disabled={busy !== null} onClick={() => void accept(r, () => answer(r.id, true))} aria-label={`Accept ${r.routineName}`} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              Accept
+            </button>
+            <button disabled={busy !== null} onClick={() => void answer(r.id, false)} aria-label={`Decline ${r.routineName}`} className="px-1 text-sm font-semibold text-muted disabled:opacity-50">
+              Decline
+            </button>
           </div>
-          <button disabled={busy !== null} onClick={() => void answer(r.id, true)} aria-label={`Accept ${r.routineName}`} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            Accept
-          </button>
-          <button disabled={busy !== null} onClick={() => void answer(r.id, false)} aria-label={`Decline ${r.routineName}`} className="px-1 text-sm font-semibold text-muted disabled:opacity-50">
-            Decline
-          </button>
-        </div>
-      ))}
+        ),
+      )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    </section>
+    </Section>
   );
 }
 
