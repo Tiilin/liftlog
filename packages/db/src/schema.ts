@@ -376,15 +376,6 @@ export const friendships = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Null while pending. */
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
-    /** No longer used since issue #116 (friends can train together without asking); dropped in issue #117. */
-    partnerRequestedBy: text("partner_requested_by"),
-    partnerAcceptedAt: timestamp("partner_accepted_at", { withTimezone: true }),
-    /**
-     * Permission to log workouts in the other person's account (issue #111), one per direction and
-     * given by the person whose account it is. Cleared when the partnership ends.
-     */
-    requesterMayLogAt: timestamp("requester_may_log_at", { withTimezone: true }),
-    addresseeMayLogAt: timestamp("addressee_may_log_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -480,10 +471,6 @@ export const partnerLoggedWorkouts = pgTable("partner_logged_workouts", {
   partnerId: text("partner_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-  /** No longer used since issue #116, except that rows with a value need no answer. Dropped in issue #117. */
-  partnerWorkoutId: uuid("partner_workout_id").references(() => workouts.id, { onDelete: "set null" }),
-  /** No longer used since issue #116; dropped in issue #117. */
-  conflictWorkoutId: uuid("conflict_workout_id").references(() => workouts.id, { onDelete: "set null" }),
   /** Null only for workouts handled before issue #116; those are never asked about. */
   askedAt: timestamp("asked_at", { withTimezone: true }),
   /** One of PARTNER_INVITE_ANSWERS; null while the question is open. */

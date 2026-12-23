@@ -383,12 +383,9 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
     expect(pushed).toEqual([]);
   });
 
-  it("leaves out workouts the server created before issue #116", async () => {
-    const own = await log(anna, { start: "2026-12-01T12:00:00Z", sets: [[40, 10]] });
+  it("leaves out workouts handled before issue #116", async () => {
     const t = await send(tims([{ kg: 30, reps: 10 }]));
-    await ctx.db.update(schema.partnerLoggedWorkouts).set({ partnerWorkoutId: own });
-    expect(await invites()).toEqual([]);
-    await ctx.db.update(schema.partnerLoggedWorkouts).set({ partnerWorkoutId: null, askedAt: null });
+    await ctx.db.update(schema.partnerLoggedWorkouts).set({ askedAt: null });
     expect(await invites()).toEqual([]);
     expect(await detail(t)).toBe(404);
   });

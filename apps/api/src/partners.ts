@@ -198,7 +198,7 @@ export async function askPartners(db: AnyDb, push: Push, me: Partner, now = new 
     const friendId = w.partnerUserId!;
     // Not a friend (any more): nobody to ask. The tag may even be a stale id.
     if (!friends.has(friendId) || !logged.has(w.id)) continue;
-    const question = { partnerId: friendId, partnerWorkoutId: null, conflictWorkoutId: null, askedAt: now, answer: (await linkedWorkout(db, w.id)) ? ("mine" satisfies PartnerInviteAnswer) : null };
+    const question = { partnerId: friendId, askedAt: now, answer: (await linkedWorkout(db, w.id)) ? ("mine" satisfies PartnerInviteAnswer) : null };
     const claimed = await db
       .insert(partnerLoggedWorkouts)
       .values({ workoutId: w.id, ...question })
@@ -297,8 +297,6 @@ async function openInvites(db: AnyDb, me: string, workoutId?: string): Promise<{
         eq(partnerLoggedWorkouts.partnerId, me),
         isNotNull(partnerLoggedWorkouts.askedAt),
         isNull(partnerLoggedWorkouts.answer),
-        // Before issue #116 the server created the workout itself; those need no answer.
-        isNull(partnerLoggedWorkouts.partnerWorkoutId),
         // The friend may have deleted the workout or changed the tag since.
         eq(workouts.partnerUserId, me),
         isNotNull(workouts.finishedAt),

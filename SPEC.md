@@ -69,12 +69,12 @@ All user-owned tables have `user_id` from day one, including child tables (routi
   - `invites` – id, email (lowercase, unique), invited_by, created_at, revoked_at
   - `profiles` – user_id (PK), weekly_goal (1–7, default 3), share_profile, share_records, summary (jsonb `ProfileSummary`), summary_updated_at, updated_at, notify_friends / notify_nudges / notify_summary (default false), time_zone (IANA), last_nudge_day, last_summary_week
   - `push_subscriptions` – id, user_id, endpoint (unique), p256dh, auth, created_at, updated_at, deleted_at (set when the push service answers 404/410 or the device turns notifications off)
-  - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), partner_requested_by / partner_accepted_at / requester_may_log_at / addressee_may_log_at (unused since issue #116, dropped in #117), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
+  - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
   - `user_avatars` – user_id (PK), content_type (`image/webp` | `image/jpeg`), data (bytea), hash (first 16 hex of its SHA-256), updated_at. One row per user with a picture; removing the picture deletes the row (the image itself has no history worth keeping)
   - `high_fives` – id, from_user_id, to_user_id, kind (`streak` | `workout`), ref (week start or workout id), created_at, seen_at; unique per (from, to, kind, ref)
   - `routine_shares` – id, routine_id, owner_id, friend_id, created_at, accepted_at (null while pending), ended_at (declined, revoked, unsubscribed or unfriended), updated_at (server clock, for sync pulls); unique per (routine, friend), so sharing again reopens the same row as a new invite. See [Shared routines](#shared-routines)
   - `partner_sessions` – id, workout_a_id, workout_b_id (each unique), created_at: two friends' workouts of the same session. See [Training together](#training-together)
-  - `partner_logged_workouts` – workout_id (PK), partner_id (the tagged friend), asked_at, answer (`mine` | `theirs` | `both`, null while open), partner_workout_id / conflict_workout_id (unused since issue #116, dropped in #117), created_at: the question to a tagged friend whether to add the workout. See [Training together](#training-together)
+  - `partner_logged_workouts` – workout_id (PK), partner_id (the tagged friend), asked_at, answer (`mine` | `theirs` | `both`, null while open), created_at: the question to a tagged friend whether to add the workout. See [Training together](#training-together)
 
 ## Exercise library
 
