@@ -1,4 +1,4 @@
-import { friendsBadgeResponseSchema, friendsResponseSchema, partnerSchema, type FriendsResponse, type Partner } from "@liftlog/shared";
+import { friendsBadgeResponseSchema, friendsResponseSchema, trainingPartnerSchema, type FriendsResponse, type TrainingPartner } from "@liftlog/shared";
 import { useEffect, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { api, type Method } from "../data/api";
@@ -17,7 +17,7 @@ interface State {
   loading: boolean;
   badge: number;
   /** Training partners (issue #82), cached so a workout can be tagged offline. */
-  partners: Partner[];
+  partners: TrainingPartner[];
 }
 
 let state: State = { data: null, received: [], stale: false, loading: false, badge: 0, partners: [] };
@@ -31,16 +31,16 @@ const cacheKey = (u: string) => `liftlog.friends.${u}`;
 const partnersKey = (u: string) => `liftlog.partners.${u}`;
 const RETRY_MS = [3_000, 10_000, 30_000];
 
-function readPartners(userId: string): Partner[] {
+function readPartners(userId: string): TrainingPartner[] {
   try {
-    return z.array(partnerSchema).parse(JSON.parse(localStorage.getItem(partnersKey(userId)) ?? "[]"));
+    return z.array(trainingPartnerSchema).parse(JSON.parse(localStorage.getItem(partnersKey(userId)) ?? "[]"));
   } catch {
     return [];
   }
 }
 
 /** Keeps the same array while nothing changed, so effects that depend on it don't run again. */
-function keepPartners(userId: string, partners: Partner[]): Partner[] {
+function keepPartners(userId: string, partners: TrainingPartner[]): TrainingPartner[] {
   const text = JSON.stringify(partners);
   if (text === JSON.stringify(state.partners)) return state.partners;
   try {
@@ -82,10 +82,10 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
       received: [...fresh, ...state.received],
       stale: false,
       loading: false,
-      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + data.friends.filter((f) => f.partner === "received").length,
+      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + data.friends.filter((f) => f.partner === "received").length + (data.partnerConflicts?.length ?? 0),
       partners: keepPartners(
         userId,
-        data.friends.filter((f) => f.partner === "partners").map(({ userId, name }) => ({ userId, name })).sort((a, b) => a.name.localeCompare(b.name)),
+        data.friends.filter((f) => f.partner === "partners").map((f) => ({ userId: f.userId, name: f.name, canLog: !!f.mayLogForThem })).sort((a, b) => a.name.localeCompare(b.name)),
       ),
     });
   } catch {
@@ -99,7 +99,7 @@ export async function refreshBadge(userId: string) {
   try {
     const b = await api.get("/api/friends/badge", friendsBadgeResponseSchema);
     set({
-      badge: b.incoming + b.highFives + (b.routineInvites ?? 0) + (b.partnerRequests ?? 0),
+      badge: b.incoming + b.highFives + (b.routineInvites ?? 0) + (b.partnerRequests ?? 0) + (b.partnerConflicts ?? 0),
       // Missing from an API older than this app.
       ...(b.partners ? { partners: keepPartners(userId, b.partners) } : {}),
     });
@@ -134,7 +134,7 @@ export function useFriendsState(userId: string): State {
 }
 
 /** The user's training partners, as last heard from the server. */
-export const useTrainingPartners = (userId: string): Partner[] => useFriendsState(userId).partners;
+export const useTrainingPartners = (userId: string): TrainingPartner[] => useFriendsState(userId).partners;
 
 /** Tab dot: checks on app start and when the app comes back (≥5 min apart). */
 export function useFriendsBadge(userId: string): number {

@@ -1,7 +1,9 @@
-import { summaryAsOf, type Friend, type RoutineShare } from "@liftlog/shared";
+import { summaryAsOf, type Friend, type PartnerConflict, type PartnerConflictAnswer, type RoutineShare } from "@liftlog/shared";
 import { apiErrorText } from "../data/api";
 import { db } from "../data/db";
 import { acceptShare, declineShare } from "../data/routine-shares";
+import { answerPartnerConflict } from "../data/partners";
+import { confirmDialog } from "../dialog";
 import { requestSync } from "../data/sync";
 import { useEffect, useState, type FormEvent } from "react";
 import { navigate } from "../router";
@@ -39,6 +41,8 @@ export function FriendsPage({ userId }: { userId: string }) {
           ))}
         </section>
       )}
+
+      {data && (data.partnerConflicts?.length ?? 0) > 0 && <PartnerConflicts userId={userId} conflicts={data.partnerConflicts!} />}
 
       {data && data.incoming.length > 0 && (
         <section aria-label="Friend requests" className="flex flex-col gap-2">
@@ -166,6 +170,61 @@ function PartnerRequests({ userId, friends }: { userId: string; friends: Friend[
         </div>
       ))}
       {error && <p role="alert" className="text-sm text-danger">Couldn't reach the server. Try again in a moment.</p>}
+    </section>
+  );
+}
+
+const amount = (n: { exercises: number; sets: number }) => `${n.exercises} ${n.exercises === 1 ? "exercise" : "exercises"}, ${n.sets} ${n.sets === 1 ? "set" : "sets"}`;
+
+/** A partner logged a session the user also logged (issue #111): the user chooses, the app never does. */
+function PartnerConflicts({ userId, conflicts }: { userId: string; conflicts: PartnerConflict[] }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function answer(c: PartnerConflict, keep: PartnerConflictAnswer) {
+    if (keep === "theirs" && c.mine && !(await confirmDialog({ title: `Use ${c.fromName}'s version?`, message: `Your own workout (${amount(c.mine)}) will be deleted, with its notes.`, confirmLabel: `Use ${c.fromName}'s`, destructive: true }))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await answerPartnerConflict(c.id, keep);
+      requestSync();
+    } catch (e) {
+      setError(apiErrorText(e, "Couldn't save your choice.", "Couldn't reach the server. Try again in a moment."));
+    }
+    await loadFriends(userId);
+    setBusy(false);
+  }
+  return (
+    <section aria-label="Workouts to choose between" className="flex flex-col gap-2">
+      {conflicts.map((c) => (
+        <div key={c.id} className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+          <div>
+            <p className="font-semibold">{c.fromName} logged your workout together</p>
+            <p className="text-sm text-muted">
+              {new Date(c.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}.{" "}
+              {c.mine ? "You also have one of your own from that time. Which do you want to keep?" : "You deleted your own from that time. Add this one?"}
+            </p>
+          </div>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+            {c.mine && (
+              <>
+                <dt className="font-medium">Yours</dt>
+                <dd className="text-muted">{amount(c.mine)}</dd>
+              </>
+            )}
+            <dt className="font-medium">{c.fromName}'s</dt>
+            <dd className="text-muted">{amount(c.theirs)}</dd>
+          </dl>
+          <div className="flex flex-col gap-2">
+            {(c.mine
+              ? ([["mine", "Keep mine"], ["theirs", `Use ${c.fromName}'s`], ["both", "Keep both"]] as const)
+              : ([["theirs", "Add to my history"], ["mine", "No thanks"]] as const)
+            ).map(([keep, label]) => (
+              <Button key={keep} variant="secondary" disabled={busy} onClick={() => void answer(c, keep)} className="!py-2.5">{label}</Button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </section>
   );
 }

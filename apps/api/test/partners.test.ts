@@ -275,3 +275,251 @@ describe("partner's last sets", () => {
     expect((await ctx.app.request("/api/partners/session?workoutId=------------------------------------", { headers: { cookie: tim } })).status).toBe(400);
   });
 });
+
+describe("logging for both on one phone (issue #111)", () => {
+  beforeEach(becomePartners);
+  const allow = (cookie: string, other: string, method = "POST") => ctx.app.request(`/api/friends/${other}/partner/logging`, req(cookie, method));
+  const pullOf = async (cookie: string) => syncPullResponseSchema.parse(await (await ctx.app.request("/api/sync/pull", { headers: { cookie } })).json());
+  const recent = () => new Date(Date.now() - 3600_000).toISOString();
+
+  type Theirs = { kg?: number | null; reps?: number | null; type?: SetType; done?: boolean; seconds?: number };
+  /** Tim's workout with 100 kg × 5 sets, and what was entered for the partner on each. */
+  function both(theirs: Theirs[], o: { start?: string; with?: string; id?: string; exerciseId?: string; routineId?: string; rev?: number; on?: boolean } = {}): SyncChanges {
+    const id = o.id ?? uuid();
+    const at = o.start ?? recent();
+    const updatedAt = new Date(Date.parse(at) + 3000_000 + (o.rev ?? 0) * 1000).toISOString();
+    const ts = { userId: "x", createdAt: at, updatedAt, deletedAt: null };
+    const we = uuid();
+    return {
+      ...empty(),
+      workouts: [{ id, routineId: o.routineId ?? null, variant: "heavy", startedAt: at, finishedAt: updatedAt, notes: "secret", partnerUserId: o.with ?? annaId, partnerName: "Anna", logForPartner: o.on ?? true, ...ts }],
+      workoutExercises: [{ id: we, workoutId: id, exerciseId: o.exerciseId ?? SQUAT_ID, position: 0, notes: "secret", supersetGroup: null, ...ts }],
+      workoutSets: theirs.map((t, position) => ({
+        id: uuid(), workoutExerciseId: we, position, setType: t.type ?? "normal", weightKg: 100, reps: 5, durationSeconds: t.seconds ?? null, distanceM: null, rpe: 9,
+        completedAt: t.done === false ? null : at, partnerWeightKg: t.kg ?? null, partnerReps: t.reps ?? null, ...ts,
+      })),
+    };
+  }
+  async function send(changes: SyncChanges, more?: boolean) {
+    const res = await ctx.app.request("/api/sync/push", req(tim, "POST", { changes, more }));
+    expect(res.status).toBe(200);
+    await settle();
+    return changes.workouts[0]?.id ?? "";
+  }
+
+  it("needs a permission only the account's owner can give, per direction, and ends with the partnership", async () => {
+    const seen = async (cookie: string) => {
+      const f = (await friends(cookie)).friends.find((x) => x.partner === "partners")!;
+      return [f.mayLogForMe, f.mayLogForThem];
+    };
+    expect(await seen(tim)).toEqual([false, false]);
+    expect((await allow(anna, timId)).status).toBe(200);
+    await allow(anna, timId);
+    await settle();
+    expect(pushed).toMatchObject([{ userId: timId, payload: { title: "You can log workouts for anna" } }]);
+    expect(await seen(tim)).toEqual([false, true]);
+    expect(await seen(anna)).toEqual([true, false]);
+    expect((await badge(tim)).partners).toEqual([{ userId: annaId, name: "anna", canLog: true }]);
+    expect((await badge(anna)).partners).toEqual([{ userId: timId, name: "tim", canLog: false }]);
+    // The other direction (the friendship's requester gives it).
+    await allow(tim, annaId);
+    expect(await seen(anna)).toEqual([true, true]);
+    await allow(tim, annaId, "DELETE");
+    expect(await seen(anna)).toEqual([true, false]);
+
+    expect((await allow(bo, timId)).status).toBe(403);
+    await partner(tim, annaId, "DELETE");
+    expect((await allow(anna, timId)).status).toBe(403);
+    await becomePartners();
+    expect(await seen(tim)).toEqual([false, false]);
+  });
+
+  it("gives the partner a workout of their own with their numbers, linked, with one push", async () => {
+    await allow(anna, timId);
+    await settle();
+    pushed.length = 0;
+    const t = await send(both([{ kg: 20, reps: 12, type: "warmup" }, { kg: 30, reps: 10 }, { kg: 32.5, reps: 8 }, {}, { kg: 50, reps: 1, done: false }]));
+    const got = (await pullOf(anna)).changes;
+    expect(got.workouts).toHaveLength(1);
+    const w = got.workouts[0]!;
+    const source = (await pullOf(tim)).changes.workouts.find((x) => x.id === t)!;
+    expect(w).toMatchObject({ userId: annaId, variant: "heavy", startedAt: source.startedAt, finishedAt: source.finishedAt, notes: null, partnerUserId: timId, partnerName: "tim", logForPartner: null });
+    expect(got.workoutExercises).toMatchObject([{ workoutId: w.id, userId: annaId, exerciseId: SQUAT_ID, position: 0, notes: null }]);
+    expect(got.workoutSets.sort((a, b) => a.position - b.position).map((s) => [s.setType, s.weightKg, s.reps, s.rpe, s.userId])).toEqual([
+      ["warmup", 20, 12, null, annaId],
+      ["normal", 30, 10, null, annaId],
+      ["normal", 32.5, 8, null, annaId],
+    ]);
+    expect(await session(tim, t)).toMatchObject({ linked: { userId: annaId, volumeKg: 560 } });
+    expect(await session(anna, w.id)).toMatchObject({ linked: { userId: timId, volumeKg: 1500 } });
+    expect(pushed).toEqual([{ userId: annaId, payload: { title: "tim logged your workout together", body: "It's in your history. Tap to see it.", url: `/workouts/${w.id}`, tag: "partner-session" } }]);
+  });
+
+  it("happens once: later edits don't follow, and a workout the partner deleted stays deleted", async () => {
+    await allow(anna, timId);
+    const changes = both([{ kg: 30, reps: 10 }]);
+    const t = await send(changes);
+    await send(changes);
+    const w = (await pullOf(anna)).changes.workouts;
+    expect(w).toHaveLength(1);
+    await ctx.app.request("/api/sync/push", req(anna, "POST", { changes: { ...empty(), workouts: [{ ...w[0]!, updatedAt: new Date(Date.now() + 1000).toISOString(), deletedAt: new Date().toISOString() }] } }));
+    await send({ ...changes, workouts: [{ ...changes.workouts[0]!, updatedAt: new Date(Date.now() + 2000).toISOString() }] });
+    expect((await pullOf(anna)).changes.workouts.filter((x) => !x.deletedAt)).toEqual([]);
+    expect((await session(tim, t)).linked).toBeNull();
+  });
+
+  it("writes nothing without permission, and doesn't save it up for later", async () => {
+    const changes = both([{ kg: 30, reps: 10 }]);
+    await send(changes);
+    await send(both([{ kg: 30, reps: 10 }], { with: boId }));
+    await allow(anna, timId);
+    await send(changes);
+    expect((await pullOf(anna)).changes.workouts).toEqual([]);
+    expect((await pullOf(bo)).changes.workouts).toEqual([]);
+    // Withdrawn again.
+    await allow(anna, timId, "DELETE");
+    await send(both([{ kg: 30, reps: 10 }]));
+    expect((await pullOf(anna)).changes.workouts).toEqual([]);
+    // With permission but the switch off: only a tag.
+    await allow(anna, timId);
+    await send(both([{ kg: 30, reps: 10 }], { on: false }));
+    expect((await pullOf(anna)).changes.workouts).toEqual([]);
+  });
+
+  describe("when the partner has a workout of their own from the same time", () => {
+    const answer = (cookie: string, id: string, keep: string) => ctx.app.request(`/api/partners/conflicts/${id}`, req(cookie, "POST", { keep }));
+    const alive = async () => (await pullOf(anna)).changes.workouts.filter((w) => !w.deletedAt);
+    const min = (iso: string, m: number) => new Date(Date.parse(iso) + m * 60_000).toISOString();
+    /** Anna's own (4 sets, tagged unless told otherwise) first, then Tim's for her. Tim's lasts 50 min, Anna's an hour. */
+    async function clash(offset = -30, tag: string | null = timId) {
+      await allow(anna, timId);
+      await settle();
+      pushed.length = 0;
+      const start = recent();
+      const own = await log(anna, { start: min(start, offset), with: tag, sets: [[40, 10], [40, 10], [40, 10], [40, 10]] });
+      const t = await send(both([{ kg: 30, reps: 10 }], { start }));
+      return { own, t };
+    }
+
+    it("asks, with one push, and changes nothing until answered", async () => {
+      const { own, t } = await clash();
+      expect((await alive()).map((w) => w.id)).toEqual([own]);
+      expect(pushed).toEqual([{ userId: annaId, payload: { title: "tim logged your workout together", body: "You have one of your own from that time. Tap to choose which to keep.", url: "/friends", tag: "partner-conflict" } }]);
+      const { partnerConflicts } = await friends(anna);
+      expect(partnerConflicts).toEqual([{ id: t, fromName: "tim", startedAt: expect.any(String), mine: { exercises: 1, sets: 4 }, theirs: { exercises: 1, sets: 1 } }]);
+      expect(await badge(anna)).toMatchObject({ partnerConflicts: 1 });
+      expect(await session(anna, own)).toMatchObject({ conflictWith: "tim" });
+      // Only for her to see and answer.
+      expect((await friends(tim)).partnerConflicts).toEqual([]);
+      expect((await answer(tim, t, "theirs")).status).toBe(404);
+      expect((await answer(anna, t, "nope")).status).toBe(400);
+    });
+
+    it("keep mine: theirs is never added, and the two workouts belong together", async () => {
+      const { own, t } = await clash();
+      expect((await answer(anna, t, "mine")).status).toBe(200);
+      expect((await alive()).map((w) => w.id)).toEqual([own]);
+      expect((await session(tim, t)).linked).toMatchObject({ volumeKg: 1600 });
+      expect((await friends(anna)).partnerConflicts).toEqual([]);
+      expect((await answer(anna, t, "both")).status).toBe(404);
+      expect(pushed).toHaveLength(1);
+    });
+
+    it("use theirs: replaces her own", async () => {
+      const { own, t } = await clash();
+      await answer(anna, t, "theirs");
+      const left = await alive();
+      expect(left).toHaveLength(1);
+      expect(left[0]!.id).not.toBe(own);
+      const { changes } = await pullOf(anna);
+      expect(changes.workoutSets.filter((s) => !s.deletedAt)).toMatchObject([{ weightKg: 30, reps: 10 }]);
+      expect((await session(tim, t)).linked).toMatchObject({ volumeKg: 300 });
+    });
+
+    it("keep both", async () => {
+      const { t } = await clash();
+      await answer(anna, t, "both");
+      expect(await alive()).toHaveLength(2);
+      expect(await badge(anna)).toMatchObject({ partnerConflicts: 0 });
+    });
+
+    it("asks the same when her own arrives after Tim's", async () => {
+      await allow(anna, timId);
+      const start = recent();
+      const t = await send(both([{ kg: 30, reps: 10 }], { start }));
+      const [copy] = await alive();
+      expect((await friends(anna)).partnerConflicts).toEqual([]);
+      const own = await log(anna, { start: min(start, 5), with: timId, sets: [[40, 10]] });
+      expect(await alive()).toHaveLength(2);
+      expect((await friends(anna)).partnerConflicts).toHaveLength(1);
+      expect(await session(anna, copy!.id)).toMatchObject({ conflictWith: "tim" });
+      await answer(anna, t, "mine");
+      expect((await alive()).map((w) => w.id)).toEqual([own]);
+      expect((await session(tim, t)).linked).toMatchObject({ volumeKg: 400 });
+    });
+
+    it("doesn't ask about another workout the same day: earlier and untagged is added as usual", async () => {
+      const { own } = await clash(-90, null);
+      expect((await friends(anna)).partnerConflicts).toEqual([]);
+      expect((await alive()).map((w) => w.id)).toContain(own);
+      expect(await alive()).toHaveLength(2);
+    });
+
+    it("offers theirs when she deleted her own, and drops the question when Tim deletes his or they stop", async () => {
+      const { own, t } = await clash();
+      const mine = (await alive())[0]!;
+      const deletedAt = new Date(Date.now() + 1000).toISOString();
+      await ctx.app.request("/api/sync/push", req(anna, "POST", { changes: { ...empty(), workouts: [{ ...mine, id: own, updatedAt: deletedAt, deletedAt }] } }));
+      expect((await friends(anna)).partnerConflicts).toMatchObject([{ id: t, mine: null }]);
+      await answer(anna, t, "theirs");
+      expect(await alive()).toHaveLength(1);
+
+      await ctx.db.delete(schema.workouts);
+      const again = await clash();
+      const w = (await pullOf(tim)).changes.workouts.find((x) => x.id === again.t)!;
+      await partner(anna, timId, "DELETE");
+      expect((await friends(anna)).partnerConflicts).toEqual([]);
+      await becomePartners();
+      expect((await friends(anna)).partnerConflicts).toHaveLength(1);
+      await ctx.app.request("/api/sync/push", req(tim, "POST", { changes: { ...empty(), workouts: [{ ...w, updatedAt: deletedAt, deletedAt }] } }));
+      expect((await friends(anna)).partnerConflicts).toEqual([]);
+    });
+  });
+
+  it("creates nothing when nothing was entered for them", async () => {
+    await allow(anna, timId);
+    await send(both([{}, {}]));
+    expect((await pullOf(anna)).changes.workouts).toEqual([]);
+  });
+
+  it("waits for the last part of a push sent in several", async () => {
+    await allow(anna, timId);
+    const c = both([{ kg: 30, reps: 10 }]);
+    await send({ ...empty(), workouts: c.workouts }, true);
+    expect((await pullOf(anna)).changes.workouts).toEqual([]);
+    await send({ ...c, workouts: [] });
+    const got = (await pullOf(anna)).changes;
+    expect([got.workouts.length, got.workoutSets.length]).toEqual([1, 1]);
+  });
+
+  it("copies time as it is, follows the user's own Log as, and keeps the routine only if the partner has it", async () => {
+    await allow(anna, timId);
+    const at = "2026-12-01T00:00:00.000Z";
+    const ts = { userId: "x", createdAt: at, updatedAt: at, deletedAt: null };
+    const routine = uuid();
+    const pref = { id: uuid(), exerciseId: SQUAT_ID, trackingType: "duration" as const, ...ts };
+    const timed = both([{ seconds: 45 }], { routineId: routine });
+    await send({ ...timed, routines: [{ id: routine, name: "Legs", notes: null, variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", ...ts }], exercisePrefs: [pref] });
+    const got = (await pullOf(anna)).changes;
+    expect(got.workouts).toMatchObject([{ routineId: null }]);
+    expect(got.workoutSets).toMatchObject([{ durationSeconds: 45, weightKg: null, reps: null }]);
+    await ctx.db.delete(schema.exercisePrefs);
+
+    // Shared and accepted: the partner's workout belongs to the routine too.
+    const invited = (await (await ctx.app.request("/api/routine-shares", req(tim, "POST", { routineId: routine, friendIds: [annaId] }))).json()) as { shares: { id: string }[] };
+    await ctx.app.request(`/api/routine-shares/${invited.shares[0]!.id}/accept`, req(anna, "POST"));
+    await ctx.db.delete(schema.workouts);
+    await send(both([{ kg: 30, reps: 10 }], { routineId: routine }));
+    expect((await pullOf(anna)).changes.workouts).toMatchObject([{ routineId: routine }]);
+  });
+});

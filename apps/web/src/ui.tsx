@@ -1,5 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
+/** Class names for `<input type="checkbox" role="switch">`. */
+export const SWITCH =
+  "h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 transition before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:shadow before:transition checked:bg-emerald-500 checked:before:translate-x-[1.375rem] disabled:opacity-40";
+
 export function Button({
   variant = "primary",
   className = "",

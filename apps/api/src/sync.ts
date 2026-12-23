@@ -15,7 +15,7 @@ import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AnyDb } from "./auth";
 import { toDbRow } from "./rows";
-import { linkWorkouts } from "./partners";
+import { askAboutOwnWorkouts, createPartnerWorkouts, linkWorkouts } from "./partners";
 import { noPush, type Push } from "./push";
 import { displayName, loadShares, sharedExercises, sharedWith } from "./routine-shares";
 
@@ -131,10 +131,15 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
         skipped += rows.length - written.length;
       }
     });
+    const me = { userId, name: displayName(c.get("name"), c.get("email")) };
+    // Workouts logged for a training partner too become the partner's own (issue #111). Tried again on the next push if it fails.
+    if (!body.data.more) await createPartnerWorkouts(db, push, me).catch((err: unknown) => console.warn("creating partner workouts failed", err));
+    const finished = body.data.changes.workouts.filter((w) => w.finishedAt && !w.deletedAt).map((w) => w.id);
+    if (finished.length) await askAboutOwnWorkouts(db, userId, finished).catch((err: unknown) => console.warn("checking partner workouts failed", err));
     // Finished workouts with a training partner may now match the partner's (issue #82). Never fails the push.
     const tagged = body.data.changes.workouts.filter((w) => w.partnerUserId && w.finishedAt && !w.deletedAt).map((w) => w.id);
     if (tagged.length) {
-      await linkWorkouts(db, push, { userId, name: displayName(c.get("name"), c.get("email")) }, tagged).catch((err: unknown) => console.warn("linking partner workouts failed", err));
+      await linkWorkouts(db, push, me, tagged).catch((err: unknown) => console.warn("linking partner workouts failed", err));
     }
     return c.json(syncPushResponseSchema.parse({ applied, skipped, tables: [...SYNC_TABLES] }));
   });

@@ -74,7 +74,7 @@ export async function addSet(db: LiftlogDB, workoutExercise: WorkoutExercise, cl
   await db.workoutSets.add(newSet(workoutExercise.userId, workoutExercise.id, position, now));
 }
 
-export type SetPatch = Partial<Pick<WorkoutSet, "setType" | "weightKg" | "reps" | "durationSeconds" | "distanceM" | "rpe" | "completedAt">>;
+export type SetPatch = Partial<Pick<WorkoutSet, "setType" | "weightKg" | "reps" | "durationSeconds" | "distanceM" | "rpe" | "completedAt" | "partnerWeightKg" | "partnerReps">>;
 
 export async function updateSet(db: LiftlogDB, setId: string, patch: SetPatch, clock: Clock = () => new Date()) {
   await db.workoutSets.update(setId, { ...patch, updatedAt: iso(clock) });
@@ -83,12 +83,15 @@ export async function updateSet(db: LiftlogDB, setId: string, patch: SetPatch, c
 /**
  * Toggle a set's completion. When completing a set with empty fields, take the
  * values from the matching previous set (Hevy behaviour: tap ✓ to repeat last time).
+ * `partner` is given when the user logs for a training partner too (issue #111): what to take for
+ * their empty fields.
  */
 export async function toggleSetComplete(
   db: LiftlogDB,
   set: WorkoutSet,
   previous: WorkoutSet | undefined,
   clock: Clock = () => new Date(),
+  partner?: Pick<WorkoutSet, "partnerWeightKg" | "partnerReps">,
 ) {
   // Re-read: an input may have just committed a value on blur.
   set = (await db.workoutSets.get(set.id)) ?? set;
@@ -105,6 +108,7 @@ export async function toggleSetComplete(
       reps: fill("reps"),
       durationSeconds: fill("durationSeconds"),
       distanceM: fill("distanceM"),
+      ...(partner ? { partnerWeightKg: set.partnerWeightKg ?? partner.partnerWeightKg ?? null, partnerReps: set.partnerReps ?? partner.partnerReps ?? null } : {}),
       completedAt: iso(clock),
     },
     clock,

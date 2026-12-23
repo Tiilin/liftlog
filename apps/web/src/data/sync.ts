@@ -82,7 +82,7 @@ export async function push(db: LiftlogDB, userId: string, fetchFn: FetchLike): P
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ changes }),
+      body: JSON.stringify({ changes, ...(i + PUSH_BATCH < queue.length ? { more: true } : {}) }),
     });
     if (!res.ok) throw new Error(`Push failed: ${res.status}`);
     const ack = syncPushResponseSchema.parse(await res.json());

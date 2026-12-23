@@ -1,6 +1,7 @@
-import { SET_TYPES, type SetType, type TrackingType, type WorkoutSet } from "@liftlog/shared";
+import { partnerFields, SET_TYPES, type SetType, type TrackingType, type WorkoutSet } from "@liftlog/shared";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
+import { formatPartnerValues, type PartnerValues } from "../data/partners";
 import { startRest } from "../data/rest";
 import { finishSetTimer, startSetTimer, timerDisplay, useSetTimer } from "../data/set-timer";
 import { deleteSet, toggleSetComplete, updateSet, type SetPatch } from "../data/workouts";
@@ -39,6 +40,8 @@ export function SetRow(props: {
   barbell?: boolean;
   /** Beat-last-time or PR reward for this set (already filtered by the Rewards setting). */
   reward?: Reward;
+  /** Logging for a training partner too: a second line with their own weight and reps (issue #111). */
+  partner?: { name: string; prefill: PartnerValues };
 }) {
   const { set, previous, tracking, showRpe } = props;
   const done = set.completedAt !== null;
@@ -70,7 +73,7 @@ export function SetRow(props: {
 
   async function completeAndRest() {
     justCompleted.current = true;
-    await toggleSetComplete(db, set, previous);
+    await toggleSetComplete(db, set, previous, undefined, props.partner?.prefill);
     if (props.restAfter !== false) await startRest(db, { id: set.workoutExerciseId, workoutId: props.workoutId, exerciseId: props.exerciseId });
   }
   async function finishTimer(ranOut: boolean) {
@@ -109,10 +112,10 @@ export function SetRow(props: {
     fields.push({ id: "rpe", aria: "RPE", value: set.rpe == null ? "" : String(set.rpe), placeholder: "", mode: "decimal", commit: (s) => { const v = parseDecimal(s); return { rpe: v == null ? null : Math.min(10, Math.max(1, Math.round(v * 2) / 2)) }; } });
   }
 
-  return (
+  const row = (
     <div
       role="row"
-      className={`grid items-center gap-2 rounded-lg px-1 py-1 ${done ? "bg-emerald-500/15" : ""}`}
+      className={`grid items-center gap-2 rounded-lg px-1 py-1 ${done && !props.partner ? "bg-emerald-500/15" : ""}`}
       style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}
     >
       <SheetSelect
@@ -186,6 +189,35 @@ export function SetRow(props: {
         ✓
       </button>
       {platesOpen && plateWeight != null && <PlateSheet weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
+    </div>
+  );
+  if (!props.partner) return row;
+  const { name, prefill } = props.partner;
+  const theirs = partnerFields(tracking);
+  /** On a set already completed without anything for them, the first number entered brings the other one along. */
+  const patchTheirs = (p: Partial<PartnerValues>) => {
+    const first = done && set.partnerWeightKg == null && set.partnerReps == null && Object.values(p).some((v) => v != null);
+    return patch(first ? { ...prefill, ...p } : p);
+  };
+  // A completed set shows only what was entered: an empty field there means nothing is logged for them.
+  const hint = (v: string) => (done ? "" : v);
+  return (
+    <div role="rowgroup" aria-label={`Set ${props.label}`} className={`rounded-lg ${done ? "bg-emerald-500/15" : ""}`}>
+      {row}
+      <div role="row" aria-label={`${name}, set ${props.label}`} className="grid items-center gap-2 px-1 pb-1.5" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
+        <span />
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-sm font-semibold text-accent">{name}</span>
+          <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>
+        </span>
+        {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
+        {theirs.includes("partnerWeightKg") && (
+          <NumberCell aria={`${name}'s weight in kg`} value={formatKg(set.partnerWeightKg ?? null)} placeholder={hint(formatKg(prefill.partnerWeightKg))} mode="decimal" onCommit={(s) => patchTheirs({ partnerWeightKg: parseDecimal(s) })} />
+        )}
+        {theirs.includes("partnerReps") && (
+          <NumberCell aria={`${name}'s reps`} value={set.partnerReps == null ? "" : String(set.partnerReps)} placeholder={hint(prefill.partnerReps == null ? "" : String(prefill.partnerReps))} mode="numeric" onCommit={(s) => patchTheirs({ partnerReps: parseInteger(s) })} />
+        )}
+      </div>
     </div>
   );
 }

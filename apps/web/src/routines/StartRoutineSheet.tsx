@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { Sheet } from "../sheet";
 import { setWorkoutPartner } from "../data/partners";
 import { useTrainingPartners } from "../friends/store";
-import { PartnerChip } from "../workout/PartnerChip";
+import { PartnerPicker } from "../workout/PartnerPicker";
 
 /** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
 export function StartRoutineSheet({
@@ -37,6 +37,7 @@ export function StartRoutineSheet({
   const exercises = exercisesForVariant(full, variant);
   /** Never preselected: tagging someone is always a choice. */
   const [partner, setPartner] = useState<Partner | null>(null);
+  const [logging, setLogging] = useState(false);
   const partners = useTrainingPartners(userId);
   /** Exercise shown on top of the sheet; Back returns to the routine. */
   const [info, setInfo] = useState<string | null>(null);
@@ -113,13 +114,24 @@ export function StartRoutineSheet({
           })}
         </ul>
 
-        {partners.length > 0 && <PartnerChip partners={partners} value={partner} onChange={setPartner} className="mt-4" />}
+        {partners.length > 0 && (
+          <PartnerPicker
+            partners={partners}
+            value={partner}
+            logging={logging}
+            onChange={(p, both) => {
+              setPartner(p);
+              setLogging(both);
+            }}
+            className="mt-4"
+          />
+        )}
 
         <Button
           className="mt-5"
           onClick={async () => {
             const workout = await startRoutineWorkout(db, userId, routine.id, variant);
-            if (partner) await setWorkoutPartner(db, workout.id, partner);
+            if (partner) await setWorkoutPartner(db, workout.id, partner, { logForPartner: logging });
             onClose();
           }}
         >

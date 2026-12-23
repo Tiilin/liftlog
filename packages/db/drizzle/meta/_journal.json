@@ -120,6 +120,13 @@
       "when": 1797958384404,
       "tag": "0016_training_partners",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798033614682,
+      "tag": "0017_log_for_partner",
+      "breakpoints": true
     }
   ]
 }

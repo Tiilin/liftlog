@@ -14,7 +14,7 @@ import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-o
 import { Hono } from "hono";
 import type { AnyDb } from "./auth";
 import { noPush, type Push } from "./push";
-import { loadPartners, workoutsTogether } from "./partners";
+import { loadConflicts, loadPartners, workoutsTogether } from "./partners";
 import { displayName, endSharesBetween, loadShares, pendingInvitesFor } from "./routine-shares";
 
 const { user, profiles, friendships, highFives, userAvatars } = schema;
@@ -117,10 +117,16 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
 
     const routineInvites = await loadShares(db, pendingInvitesFor(me));
     const partnerRows = await db
-      .select({ a: friendships.requesterId, b: friendships.addresseeId, by: friendships.partnerRequestedBy, at: friendships.partnerAcceptedAt })
+      .select({ a: friendships.requesterId, b: friendships.addresseeId, by: friendships.partnerRequestedBy, at: friendships.partnerAcceptedAt, aMayLog: friendships.requesterMayLogAt, bMayLog: friendships.addresseeMayLogAt })
       .from(friendships)
       .where(and(isNotNull(friendships.acceptedAt), isNotNull(friendships.partnerRequestedBy), or(eq(friendships.requesterId, me), eq(friendships.addresseeId, me))));
     const partnerStates = new Map(partnerRows.map((r): [string, PartnerState] => [r.a === me ? r.b : r.a, r.at ? "partners" : r.by === me ? "sent" : "received"]));
+    const logging = new Map(
+      partnerRows.map((r) => {
+        const [mine, theirs] = r.a === me ? [r.aMayLog, r.bMayLog] : [r.bMayLog, r.aMayLog];
+        return [r.a === me ? r.b : r.a, { mayLogForMe: theirs !== null, mayLogForThem: mine !== null }];
+      }),
+    );
     const together = [...partnerStates.values()].includes("partners") ? await workoutsTogether(db, me) : new Map<string, number>();
 
     return c.json(
@@ -138,7 +144,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
               givenHighFives: given.filter((g) => g.to === p.id).map((g) => ({ kind: g.kind, ref: g.ref })),
               avatarHash: p.avatarHash,
               partner: partnerStates.get(p.id) ?? "none",
-              ...(partnerStates.get(p.id) === "partners" ? { workoutsTogether: together.get(p.id) ?? 0 } : {}),
+              ...(partnerStates.get(p.id) === "partners" ? { workoutsTogether: together.get(p.id) ?? 0, ...logging.get(p.id) } : {}),
             };
           })
           .sort((a, b) => (b.summary?.streak ?? -1) - (a.summary?.streak ?? -1) || a.name.localeCompare(b.name)),
@@ -146,6 +152,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         outgoing: pending.filter((p) => p.requesterId === me).map(request),
         highFives: received.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), kind: r.kind, createdAt: r.createdAt.toISOString() })),
         routineInvites,
+        partnerConflicts: await loadConflicts(db, me),
       }),
     );
   });
@@ -169,7 +176,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         ),
       );
     const partners = await loadPartners(db, me);
-    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0, partnerRequests: pr?.n ?? 0, partners }));
+    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0, partnerRequests: pr?.n ?? 0, partnerConflicts: (await loadConflicts(db, me)).length, partners }));
   });
 
   /**
@@ -261,8 +268,36 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
   app.delete("/:userId/partner", async (c) => {
     await db
       .update(friendships)
-      .set({ partnerRequestedBy: null, partnerAcceptedAt: null })
+      .set({ partnerRequestedBy: null, partnerAcceptedAt: null, requesterMayLogAt: null, addresseeMayLogAt: null })
       .where(pairWith(c.get("userId"), c.req.param("userId")));
+    return c.json({ ok: true });
+  });
+
+  /**
+   * Let a training partner log workouts for you (issue #111), or take that back. Always set by the
+   * person whose account it is about, one direction at a time.
+   */
+  const setMayLog = async (me: string, other: string, at: Date | null) => {
+    const partners = and(pairWith(me, other), isNotNull(friendships.acceptedAt), isNotNull(friendships.partnerAcceptedAt));
+    const [row] = await db.select().from(friendships).where(partners);
+    if (!row) return null;
+    const key = row.requesterId === other ? "requesterMayLogAt" : "addresseeMayLogAt";
+    // `partners` again: the partnership may have ended since the read.
+    const changed = await db.update(friendships).set({ [key]: at }).where(and(partners, at ? isNull(friendships[key]) : isNotNull(friendships[key]))).returning({ id: friendships.id });
+    return changed.length > 0;
+  };
+
+  app.post("/:userId/partner/logging", async (c) => {
+    const other = c.req.param("userId");
+    const changed = await setMayLog(c.get("userId"), other, new Date());
+    if (changed === null) return c.json({ error: "You aren't training partners" }, 403);
+    const name = displayName(c.get("name"), c.get("email"));
+    if (changed) notifyLater(push.notify(other, "friends", { title: `You can log workouts for ${name}`, body: `Turn on "Log ${name}'s sets too" the next time you train together.`, url: `/friends/${c.get("userId")}`, tag: "partner-logging" }));
+    return c.json({ ok: true });
+  });
+
+  app.delete("/:userId/partner/logging", async (c) => {
+    await setMayLog(c.get("userId"), c.req.param("userId"), null);
     return c.json({ ok: true });
   });
 

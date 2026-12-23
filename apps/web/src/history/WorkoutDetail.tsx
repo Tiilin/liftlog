@@ -1,5 +1,6 @@
 import { supersetPositions } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { workoutDetail } from "../data/history";
 import { trainedMuscles } from "../data/muscles";
@@ -34,7 +35,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     return (
       <main className="mx-auto max-w-md px-4 pt-4">
         <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
-        <p className="mt-8 text-center text-muted">Workout not found.</p>
+        <MissingWorkout key={id} />
       </main>
     );
   }
@@ -106,4 +107,18 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
       <Button variant="ghost" onClick={remove} className="text-danger">Delete workout</Button>
     </main>
   );
+}
+
+/**
+ * A push can open a workout a training partner just logged, before it has synced to this phone
+ * (issue #111). Ask for a sync once and give it a moment; the page shows the workout when it lands.
+ */
+function MissingWorkout() {
+  const [waiting, setWaiting] = useState(true);
+  useEffect(() => {
+    requestSync();
+    const t = setTimeout(() => setWaiting(false), 10_000);
+    return () => clearTimeout(t);
+  }, []);
+  return <p role="status" className="mt-8 text-center text-muted">{waiting ? "Loading workout…" : "Workout not found."}</p>;
 }
