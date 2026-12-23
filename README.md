@@ -92,7 +92,7 @@ Only want one phone out? Turn on *Log Sam's sets too*: every set gets a second l
 
 Once Liftlog is on the Home Screen, turn on notifications in Settings → Notifications and pick what you want: friend requests, a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
 
-Tapping the Friday summary opens **Your week** (also linked from the weekly goal on Profile): the week's workouts, time and volume, new personal records (the same ones that got a *New PR* badge while logging: weight, reps, time or distance), badges unlocked and muscles trained, with earlier weeks a swipe of the arrow away.
+Tapping the Friday summary opens **Your week** (also linked from the weekly goal on Profile): the week's workouts and training days, time and volume, new personal records (the same ones that got a *New PR* badge while logging: weight, reps, time or distance), badges unlocked and sets per muscle group, with earlier weeks a swipe of the arrow away.
 
 <p align="center">
   <img src="docs/screenshots/notifications.png" width="250" alt="Notification settings with friend requests, streak reminders and Friday summary">

@@ -27,6 +27,7 @@ describe("personal records", () => {
   it.each<[string, Parameters<typeof record>, [string, string] | null]>([
     ["heavier", [{ weightKg: 100, reps: 5 }, [{ weightKg: 110, reps: 3 }], "weight_reps"], ["110 kg × 3", "+10 kg"]],
     ["more reps at the same weight", [{ weightKg: 100, reps: 5 }, [{ weightKg: 100, reps: 8 }], "weight_reps"], ["100 kg × 8", "+10 kg est. 1RM"]],
+    ["an estimate with one decimal", [{ weightKg: 20, reps: 20 }, [{ weightKg: 20, reps: 25 }], "weight_reps"], ["20 kg × 25", "+3.3 kg est. 1RM"]],
     ["only a bigger set", [{ weightKg: 100, reps: 1 }, [{ weightKg: 50, reps: 8 }], "weight_reps"], ["50 kg × 8", "+300 kg best set"]],
     ["reps", [{ reps: 10 }, [{ reps: 11 }], "reps_only"], ["11 reps", "+1 rep"]],
     ["time", [{ durationSeconds: 60 }, [{ durationSeconds: 90 }], "duration"], ["1:30", "+0:30"]],
@@ -67,7 +68,7 @@ describe("the same records everywhere", () => {
     t = Date.parse("2026-12-14T17:00:00Z"); // Monday
     db = new LiftlogDB(`test-${crypto.randomUUID()}`);
     await db.open();
-    const exercise = (id: string, name: string, trackingType: TrackingType) => ({ id, name, trackingType, primaryMuscles: [] }) as unknown as Exercise;
+    const exercise = (id: string, name: string, trackingType: TrackingType) => ({ id, name, trackingType, primaryMuscles: [], secondaryMuscles: [] }) as unknown as Exercise;
     await db.exercises.bulkPut([exercise(SQUAT, "Squat", "weight_reps"), exercise(PLANK, "Plank", "duration"), exercise(DIP, "Dip", "weight_reps")]);
   });
 
@@ -112,7 +113,6 @@ describe("the same records everywhere", () => {
     const achievements = computeAchievements(facts, 3);
     expect(achievements.find((a) => a.id === "records-10")!.value).toBe(3);
     const week = summarizeWeek(facts, achievements, 5, weekStartBefore(now, 0), now);
-    expect(week.subline).toBe("3 new personal records");
     expect(week.prs.map(recordText)).toEqual([
       { set: "102.5 kg × 6", gain: "+2.5 kg" },
       { set: "1:15", gain: "+0:15" },

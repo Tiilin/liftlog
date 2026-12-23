@@ -83,7 +83,8 @@ export function recordText({ values, tracking }: ExerciseRecord): { set: string;
   const v = values.find((x) => x.metric.id === "heaviest" || x.metric.id === "heaviestCarry") ?? values[0]!;
   const by = v.value - v.previous;
   const amount: Record<MetricDef["unit"], () => string> = {
-    kg: () => `${formatKg(by)} kg`,
+    // An estimate, so one decimal is plenty.
+    kg: () => `${v.metric.id === "e1rm" ? Math.max(0.1, Math.round(by * 10) / 10) : formatKg(by)} kg`,
     reps: () => `${by} ${by === 1 ? "rep" : "reps"}`,
     time: () => formatClock(by),
     m: () => formatMeters(by),

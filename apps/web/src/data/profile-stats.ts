@@ -135,16 +135,6 @@ export function weekStreak(facts: WorkoutFacts[], now: Date, goal = 1): number {
   return streak;
 }
 
-/** Working sets per primary muscle since `since`, largest first. */
-export function muscleDistribution(facts: WorkoutFacts[], since: Date): [string, number][] {
-  const total: Record<string, number> = {};
-  for (const f of facts) {
-    if (Date.parse(f.workout.startedAt) < since.getTime()) continue;
-    for (const [m, n] of Object.entries(f.muscleSets)) total[m] = (total[m] ?? 0) + n;
-  }
-  return Object.entries(total).sort((a, b) => b[1] - a[1]);
-}
-
 export interface BodyPartStats {
   current: Record<BodyPart, BodyPartSets>;
   /** The period of the same length just before; null when the history doesn't reach back to its start. */

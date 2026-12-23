@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DBCore } from "dexie";
 import { LiftlogDB } from "./db";
 import { makeExercise } from "../test-fixtures";
-import { bodyPartStats, muscleDistribution, weekStart, weekStreak, weeklyBuckets, workoutFacts, workoutsByDay, type WorkoutFacts } from "./profile-stats";
+import { bodyPartStats, weekStart, weekStreak, weeklyBuckets, workoutFacts, workoutsByDay, type WorkoutFacts } from "./profile-stats";
 import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
 const fact = (iso: string, durationMin = 60, volumeKg = 1000, reps = 50, muscleSets: Record<string, number> = { chest: 3 }): WorkoutFacts => ({
@@ -49,9 +49,8 @@ describe("profile stats", () => {
     expect(weekStreak(facts, now, 3)).toBe(0);
   });
 
-  it("sums muscles in a period and groups by day", () => {
+  it("groups workouts by day", () => {
     const facts = [fact("2026-12-17T10:00:00Z", 60, 0, 0, { chest: 3, triceps: 2 }), fact("2026-12-01T10:00:00Z", 60, 0, 0, { lats: 9 })];
-    expect(muscleDistribution(facts, new Date(2026, 11, 10))).toEqual([["chest", 3], ["triceps", 2]]);
     expect(workoutsByDay(facts).get("2026-12-17")?.length).toBe(1);
   });
 });
