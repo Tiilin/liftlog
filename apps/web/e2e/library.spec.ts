@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { choose, ex, signedIn } from "./helpers";
+import { choose, ex, openExercises, signedIn, startEmptyWorkout } from "./helpers";
 
 test("browse, search and filter the exercise library", async ({ page }) => {
   await signedIn(page);
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exercises" }).click();
+  await openExercises(page);
 
   await expect(page.getByText("4 exercises")).toBeVisible();
   await page.getByPlaceholder("Search exercise").fill("db bench");
@@ -86,7 +86,7 @@ test("the workout exercise picker has the same category filter", async ({ page }
   await signedIn(page);
   await withCategories(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   const picker = page.getByRole("dialog", { name: "Add exercises" });
   await picker.getByRole("group", { name: "Category" }).getByRole("button", { name: "Stretching" }).click();

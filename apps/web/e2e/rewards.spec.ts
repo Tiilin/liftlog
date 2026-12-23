@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 test("beat last time chip, live PR badge and the finish summary", async ({ page }) => {
   await autoConfirm(page);
@@ -7,7 +7,7 @@ test("beat last time chip, live PR badge and the finish summary", async ({ page 
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"], ["90", "5"]]);
 
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -59,7 +59,7 @@ test("beat last time chip, live PR badge and the finish summary", async ({ page 
   await expect(finish).toHaveCount(0);
   // Shown once: gone after a reload too.
   await page.reload();
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
   await expect(finish).toHaveCount(0);
 });
 
@@ -74,7 +74,7 @@ test("the Rewards setting turns chips and badges off", async ({ page }) => {
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"]]);
 
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -86,7 +86,7 @@ test("the Rewards setting turns chips and badges off", async ({ page }) => {
   await expect(table.getByRole("status")).toHaveCount(0);
   // No finish page either.
   await page.getByRole("button", { name: "Finish" }).click();
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
   await page.waitForTimeout(500);
   await expect(page.getByRole("dialog", { name: "Workout complete" })).toHaveCount(0);
 });

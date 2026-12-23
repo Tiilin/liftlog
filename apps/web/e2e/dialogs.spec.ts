@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 // Confirmations, alerts and prompts use the app's own sheet, not the native iOS alert (issue #98).
 test("discard, finish and rename use app-styled dialogs", { tag: "@android" }, async ({ page }) => {
@@ -10,7 +10,7 @@ test("discard, finish and rename use app-styled dialogs", { tag: "@android" }, a
   });
   await signedIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
 
   // Cancel keeps the workout; the destructive button discards it.
   await page.getByRole("button", { name: "Discard workout" }).click();
@@ -21,10 +21,10 @@ test("discard, finish and rename use app-styled dialogs", { tag: "@android" }, a
   await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
   await page.getByRole("button", { name: "Discard workout" }).click();
   await discard.getByRole("button", { name: "Discard workout" }).click();
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
 
   // Finishing an empty workout explains why nothing was saved.
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "Finish" }).click();
   const discarded = page.getByRole("alertdialog", { name: "Workout discarded" });
   await expect(discarded).toContainText("Nothing was logged");

@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, choose, logSquatWorkout, signedIn, startEmptyWorkout } from "./helpers";
 
 test("picker: filters, multi-select with check badges, details keep the selection, recent exercises", async ({ page }) => {
   await signedIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   const picker = page.getByRole("dialog", { name: "Add exercises" });
   await expect(picker.getByRole("heading", { name: "Add Exercise" })).toBeVisible();
@@ -40,7 +40,7 @@ test("picker shows recently used exercises first", async ({ page }) => {
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"]]);
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   const picker = page.getByRole("dialog", { name: "Add exercises" });
   await expect(picker.getByText("Recent Exercises")).toBeVisible();

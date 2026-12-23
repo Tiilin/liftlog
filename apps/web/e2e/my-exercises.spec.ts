@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, dismissCelebration, logSquatWorkout, signedIn, startButton } from "./helpers";
 
 test("profile → My exercises → exercise progress", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-03T17:00:00Z") });
@@ -14,7 +14,7 @@ test("profile → My exercises → exercise progress", async ({ page }) => {
   await page.getByRole("region", { name: "Dashboard" }).getByRole("button", { name: "Exercises" }).click();
   await expect(page.getByRole("heading", { name: "My exercises" })).toBeVisible();
   await page.getByRole("button", { name: "Start a workout" }).click();
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
 
   await logSquatWorkout(page, [["100", "5"], ["100", "5"]]);
   await page.clock.setSystemTime(new Date("2026-11-10T17:00:00Z"));

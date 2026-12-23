@@ -146,7 +146,12 @@ All user-owned tables have `user_id` from day one, including child tables (routi
      - Copy is positive only; a unit test checks it against the same shaming word list as the Friday summary
    - A single *Rewards* switch in Settings (on by default) turns chips, badges, sounds and the finish page off (new achievements then get the popup)
 
-The tab bar has four tabs: Workout (`/`), Exercises, Friends, Profile. Statistics, Calendar, Achievements, History, Import and Settings are pages under Profile (`apps/web/src/TabBar.tsx`, routing in `apps/web/src/App.tsx`).
+The tab bar has three tabs: Workout (`/`), Friends, Profile. Routines (`/routines`) and the exercise library (`/exercises`) are pages under Workout; Statistics, Calendar, Achievements, History, Import and Settings are pages under Profile. Their tab stays lit (`apps/web/src/TabBar.tsx`, routing in `apps/web/src/App.tsx`).
+
+- **Workout page** (`Workout.tsx`, issue #125): *Start workout*, links to Routines and Exercises, and recent workouts. While a workout is active the tab shows that instead, so the library is reached through *Add exercises*
+- **Start workout** (`workout/StartWorkout.tsx`): a sheet with *Empty workout*, your routines and friends' routines. Picking a routine opens `StartRoutineSheet`
+- **Routines page** (`routines/RoutinesPage.tsx`): the same lists, to start, edit or make routines. Both read them with `useRoutineList()`
+- **Tab bar** (issue #126): a floating glass capsule like the native one on iOS 26 (`.tab-bar` in `index.css`), with the page blurred behind it. The pill on the current tab slides to a tapped tab and can be dragged between tabs. Solid with reduced transparency, still with reduced motion. Safari has no CSS for the lens refraction of real Liquid Glass. `--tab-bar-bottom` is where it floats; anything placed above it (the rest timer) builds on that variable
 
 In the installed iPhone app every page is kept at least 1 px taller than the screen (`apps/web/src/ios-viewport.ts`, `--page-min-height` on `<body>`): on iOS 26, a page shorter than the screen (Friends, or any tab for a moment while it loads) makes WebKit shrink the viewport by about the top safe area, so the fixed tab bar jumps up and anything below that line is clipped. Pages that scroll never show it. A new page also starts scrolled to the top (`router.ts`).
 

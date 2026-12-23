@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, choose, dismissCelebration, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, choose, dismissCelebration, logSquatWorkout, openExercises, openRoutines, signedIn } from "./helpers";
 
 async function createLegs(page: Page, alternation: "weekly" | "per_session") {
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -34,7 +35,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   // Tapping an exercise shows its details; Back returns to the same sheet.
   await page.getByRole("dialog", { name: "Start Legs" }).getByRole("button", { name: /Barbell Squat/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Barbell Squat" })).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back" }).last().click();
   await expect(page.getByRole("radio", { name: /Heavy/ })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Start heavy workout" }).click();
   await expect(page.getByRole("heading", { name: /Legs.*Heavy/ })).toBeVisible();
@@ -46,6 +47,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await dismissCelebration(page);
 
   // Next: light suggested; previous shows light targets, not the heavy session.
+  await openRoutines(page);
   await page.getByRole("button", { name: "Legs, suggested light" }).click();
   await page.getByRole("button", { name: "Start light workout" }).click();
   await expect(page.getByRole("heading", { name: /Legs.*Light/ })).toBeVisible();
@@ -58,6 +60,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await dismissCelebration(page);
 
   // Heavy again: previous is the last heavy session. One tap switches to light.
+  await openRoutines(page);
   await page.getByRole("button", { name: "Legs, suggested heavy" }).click();
   await page.getByRole("radio", { name: /Light/ }).click();
   await expect(page.getByRole("button", { name: "Start light workout" })).toBeVisible();
@@ -71,7 +74,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await page.getByRole("region", { name: "Dashboard" }).getByRole("button", { name: "History" }).click();
   await expect(page.getByRole("main")).toContainText("Heavy");
   await expect(page.getByRole("main")).toContainText("Light");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exercises" }).click();
+  await openExercises(page);
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByRole("img", { name: /over 2 sessions/ })).toBeVisible();
@@ -107,7 +110,7 @@ test("save a logged workout as a routine", async ({ page }) => {
   await page.getByPlaceholder("e.g. Legs").fill("Squat day");
   await page.getByRole("button", { name: "Save" }).click();
 
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
+  await openRoutines(page);
   await page.getByRole("button", { name: /^Squat day/ }).click();
   await expect(page.getByRole("dialog", { name: "Start Squat day" })).toContainText("3 × 5 · 105 kg");
 });
@@ -115,6 +118,7 @@ test("save a logged workout as a routine", async ({ page }) => {
 test("an exercise can be used on heavy or light days only", async ({ page }) => {
   await signedIn(page);
   await page.goto("/");
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();

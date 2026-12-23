@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { signedIn, startEmptyWorkout } from "./helpers";
 
 async function startWith(page: import("@playwright/test").Page, search: string, name: RegExp) {
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -11,7 +11,7 @@ async function startWith(page: import("@playwright/test").Page, search: string, 
 test("plate calculator opens from a barbell set and follows the settings", async ({ page }) => {
   await signedIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await startWith(page, "squat", /Barbell Squat/);
 
   const sets = page.getByRole("table", { name: "Barbell Squat sets" });
@@ -79,7 +79,7 @@ test("turning the plate calculator off hides the plate button and its options", 
   await expect(page.getByRole("button", { name: "20 kg plate" })).toHaveCount(0);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await startWith(page, "squat", /Barbell Squat/);
   const sets = page.getByRole("table", { name: "Barbell Squat sets" });
   await sets.getByLabel("Weight in kg").first().fill("100");

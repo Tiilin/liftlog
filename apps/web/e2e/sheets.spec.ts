@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { choose, signedIn } from "./helpers";
+import { choose, signedIn, startEmptyWorkout } from "./helpers";
 
 // Menus open the app's own bottom sheet instead of the native iOS picker (issue #79).
 test("exercise and set menus open app-styled sheets", { tag: "@android" }, async ({ page }) => {
   await signedIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();

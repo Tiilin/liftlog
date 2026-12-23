@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, signedIn } from "./helpers";
+import { autoConfirm, openRoutines, signedIn } from "./helpers";
 
 test("the finish page compares with the last workout of the same routine", async ({ page }) => {
   await autoConfirm(page);
   await page.clock.install({ time: new Date("2026-12-16T17:00:00") });
   await signedIn(page);
   await page.goto("/");
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -16,9 +17,11 @@ test("the finish page compares with the last workout of the same routine", async
   await page.getByLabel("Target reps").fill("5");
   await page.getByLabel("Target weight in kg").fill("100");
   await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Legs", exact: true })).toBeVisible();
 
   const finish = page.getByRole("dialog", { name: "Workout complete" });
   async function doLegs(kg: string) {
+    await openRoutines(page);
     await page.getByRole("button", { name: "Legs", exact: true }).click();
     await page.getByRole("button", { name: "Start workout" }).click();
     const table = page.getByRole("table", { name: "Barbell Squat sets" });

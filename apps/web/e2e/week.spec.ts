@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn, startButton } from "./helpers";
 
 test("your week: workouts, totals and new PRs, reached from Profile; earlier weeks can be browsed", async ({ page }) => {
   await autoConfirm(page);
@@ -40,5 +40,5 @@ test("your week: an empty week is a warm invitation, never a reproach", async ({
   await page.goto("/week");
   await expect(page.getByRole("region", { name: "Highlight" }).getByRole("heading")).toHaveText("A fresh week ahead");
   await page.getByRole("button", { name: "Start a workout" }).click();
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
 });
