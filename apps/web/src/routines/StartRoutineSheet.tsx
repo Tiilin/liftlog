@@ -22,6 +22,7 @@ export function StartRoutineSheet({
   userId,
   onClose,
   onEdit,
+  onStarted = onClose,
   sharedBy,
 }: {
   full: RoutineFull;
@@ -29,6 +30,8 @@ export function StartRoutineSheet({
   userId: string;
   onClose: () => void;
   onEdit: () => void;
+  /** After the workout has started. Closes the sheet when left out. */
+  onStarted?: () => void;
   /** A friend's routine (read-only): "Edit" becomes "Details". */
   sharedBy?: string;
 }) {
@@ -136,7 +139,7 @@ export function StartRoutineSheet({
               await setWorkoutPartner(db, workout.id, partner, { logForPartner: logging });
               requestSync();
             }
-            onClose();
+            onStarted();
           }}
         >
           Start {routine.variantsEnabled ? (variant === "heavy" ? "heavy" : "light") : ""} workout

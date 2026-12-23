@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, signedIn } from "./helpers";
+import { autoConfirm, choose, openRoutines, signedIn } from "./helpers";
 
 test("routine notes, exercise notes and supersets carry into the workout", async ({ page }) => {
   await autoConfirm(page);
@@ -7,6 +7,7 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await page.goto("/");
 
   // Build a routine: two exercises in a superset, with notes.
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Push");
   await page.getByLabel("Routine notes").fill("Warm up: row 5 min");

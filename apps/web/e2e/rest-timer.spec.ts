@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, signedIn } from "./helpers";
+import { autoConfirm, choose, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
 
 test("rest timer starts on a completed set, adjusts, ends and is configurable", async ({ page }) => {
   await page.clock.install();
@@ -19,7 +19,7 @@ test("rest timer starts on a completed set, adjusts, ends and is configurable", 
   await expect(warning).toBeChecked();
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -56,7 +56,7 @@ test("rest timer survives a reload and shows across tabs", async ({ page }) => {
   await page.clock.install();
   await signedIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("plank");
   await page.getByRole("button", { name: /Plank/ }).click();
@@ -69,7 +69,7 @@ test("rest timer survives a reload and shows across tabs", async ({ page }) => {
   await page.clock.fastForward(30_000);
   await page.reload();
   await expect(timer).toContainText("1:30");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exercises" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Friends" }).click();
   await expect(timer).toBeVisible();
   await timer.getByRole("button", { name: "Skip" }).click();
   await expect(timer).toHaveCount(0);
@@ -80,6 +80,7 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   await signedIn(page);
   await page.goto("/");
 
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Core");
   await page.getByRole("button", { name: "+ Add exercises" }).click();

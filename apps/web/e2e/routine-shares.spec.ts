@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, createSyncStore, signedIn } from "./helpers";
+import { autoConfirm, createSyncStore, openRoutines, signedIn } from "./helpers";
 
 const ANNA = { userId: "u2", name: "Anna", summary: null, updatedAt: null, givenHighFives: [], avatarHash: null };
 const SQUAT = "00000000-0000-5000-8000-000000000003";
@@ -40,6 +40,7 @@ test("share a routine with a friend and stop sharing", async ({ page }) => {
   );
   await page.goto("/");
 
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -108,7 +109,7 @@ test("accept a friend's routine, see it read-only, save a copy and unsubscribe",
   await expect(invites).toHaveCount(0);
 
   // The routine syncs in and is listed after your own, marked as shared.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
+  await openRoutines(page);
   const card = page.getByRole("button", { name: /^Anna's legs/ });
   await expect(card).toContainText("Shared by Anna");
   await card.click();

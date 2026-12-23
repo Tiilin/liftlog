@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, createSyncStore, dismissCelebration, signedIn } from "./helpers";
+import { autoConfirm, choose, createSyncStore, dismissCelebration, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
 
 test("timed exercise: routine target in seconds, timer counts down and fills in the set", async ({ page }) => {
   await autoConfirm(page);
@@ -7,6 +7,7 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
   await signedIn(page);
   await page.goto("/");
 
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Core");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -66,7 +67,7 @@ test("'Log as' changes how an exercise is logged, everywhere, and syncs", async 
   const store = createSyncStore();
   await signedIn(page, store);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("plank");
   await page.getByRole("button", { name: /^Plank/ }).click();
@@ -98,7 +99,7 @@ test("weight & distance: carry targets in metres, logged as kg × m, with a dist
   await page.goto("/");
 
   // Log the squat as a carry, the way Farmer's Walk and sled work default to it.
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -122,7 +123,7 @@ test("weight & distance: carry targets in metres, logged as kg × m, with a dist
   await expect(page.getByLabel("Recent workouts")).not.toContainText(" kg");
 
   // Next time: previous shows kg × m, and going further at the same load is a PR.
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -136,6 +137,7 @@ test("weight & distance: carry targets in metres, logged as kg × m, with a dist
   await page.getByRole("button", { name: "Discard workout" }).click();
 
   // Routine targets: sets × metres @ kg.
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Carries");
   await page.getByRole("button", { name: "+ Add exercises" }).click();

@@ -72,7 +72,7 @@ test("re-importing a Liftlog export restores routine and heavy/light variant", a
   };
   store.rows.set(routine.id, { table: "routines", row: routine, syncedAt: Date.parse("2026-01-01T00:00:00Z") });
   await signedIn(page, store);
-  await page.goto("/");
+  await page.goto("/routines");
   await expect(page.getByRole("main")).toContainText("Push"); // pulled into Dexie
 
   const header = "title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe,routine_name,variant,tracking_type";

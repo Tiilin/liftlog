@@ -22,7 +22,8 @@ test("a new page starts at the top, and the tab bar stays at the bottom", { tag:
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Friends" }).click();
   await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
   const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
-  expect(Math.round(nav!.y + nav!.height)).toBe(600);
+  // The bar floats 12 px above the bottom.
+  expect(Math.round(nav!.y + nav!.height)).toBe(588);
 });
 
 test("iOS Home Screen app: short pages stay taller than the screen so the tab bar keeps its place", async ({ page }) => {
@@ -38,5 +39,6 @@ test("iOS Home Screen app: short pages stay taller than the screen so the tab ba
   await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(660);
   const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
-  expect(Math.round(nav!.y + nav!.height)).toBe(600);
+  // The bar floats 12 px above the bottom.
+  expect(Math.round(nav!.y + nav!.height)).toBe(588);
 });

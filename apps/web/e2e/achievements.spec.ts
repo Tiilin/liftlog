@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, logSquatWorkout, seenAchievementIds, signedIn } from "./helpers";
+import { autoConfirm, choose, logSquatWorkout, seenAchievementIds, signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 test("finishing a first workout celebrates once; profile and achievements page show progress", async ({ page }) => {
   await autoConfirm(page);
@@ -10,7 +10,7 @@ test("finishing a first workout celebrates once; profile and achievements page s
   await expect(page.getByRole("region", { name: "Achievements" })).toContainText("Finish your first workout");
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -94,7 +94,7 @@ test("no celebration for achievements earned before the feature was first opened
       }),
   );
   await page.reload();
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
   await page.waitForTimeout(800);
   await expect(page.getByRole("dialog", { name: "Achievement unlocked" })).toHaveCount(0);
 });

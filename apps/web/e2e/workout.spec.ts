@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, dismissCelebration, signedIn } from "./helpers";
+import { autoConfirm, dismissCelebration, signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 const squatSets = (page: Page) => page.getByRole("table", { name: "Barbell Squat sets" });
 
@@ -8,7 +8,7 @@ test("log a workout, then see previous values next time", { tag: "@android" }, a
   await signedIn(page);
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -31,11 +31,11 @@ test("log a workout, then see previous values next time", { tag: "@android" }, a
   await page.getByRole("button", { name: "Finish" }).click();
   await dismissCelebration(page);
 
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
   await expect(page.getByLabel("Recent workouts")).toContainText("1 exercise · 2 sets · 808 kg");
 
   // Next workout: two sets pre-created with previous values shown.
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -53,7 +53,7 @@ test("log a workout, then see previous values next time", { tag: "@android" }, a
   await page.reload();
   await expect(page.getByRole("button", { name: "Undo set 1" })).toBeVisible();
   await page.getByRole("button", { name: "Discard workout" }).click();
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
 });
 
 test("RPE column appears only when enabled", async ({ page }) => {
@@ -62,7 +62,7 @@ test("RPE column appears only when enabled", async ({ page }) => {
   await page.getByRole("switch", { name: /Track RPE/ }).click();
   await expect(page.getByRole("switch", { name: /Track RPE/ })).toBeChecked();
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("bench");
   await page.getByRole("button", { name: /Dumbbell Bench Press/ }).click();

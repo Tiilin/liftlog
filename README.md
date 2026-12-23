@@ -5,7 +5,7 @@ An offline-first workout tracker for the gym, built as a PWA for iPhone, and it 
 Liftlog is a hobby project for personal use and a few friends. It is not published to an app store or monetized.
 
 <p align="center">
-  <img src="docs/screenshots/workout.png" width="250" alt="Workout tab with routines and recent workouts">
+  <img src="docs/screenshots/workout.png" width="250" alt="Workout tab: Start workout, Routines, Exercises and recent workouts">
   <img src="docs/screenshots/logging.png" width="250" alt="Logging sets with personal record badges and a rest timer">
   <img src="docs/screenshots/progress.png" width="250" alt="Estimated one-rep max chart for Barbell Squat">
 </p>
@@ -14,7 +14,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Log a workout, even offline
 
-Start an empty workout or a routine and log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
+*Start workout* asks what to train: an empty workout, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
 - **Finish page:** finishing a workout opens a full-screen recap: a headline such as *Weekly goal reached* or *2 new PRs*, time, total lifted and sets, what you lifted compared with a real object (about a hippo, say), how much more than last time on the same routine and day, the weekly goal ring filling up, and any badge you just unlocked. It only ever shows what went well
@@ -24,6 +24,7 @@ Start an empty workout or a routine and log sets per exercise: weight × reps, r
 - **Menus that fit the app:** the ⋯ menu, set types, rest times, *Log as* and filters open the app's own bottom sheet, with the current choice checked, instead of the phone's system picker. Confirmations such as *Discard this workout?* use the same sheet instead of a system alert. Swipe a sheet down to close it
 
 <p align="center">
+  <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout or one of your routines">
   <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
   <img src="docs/screenshots/finish.png" width="250" alt="Finish page: Weekly goal reached, 52 min, 3,660 kg, 7 sets, about a hippo, two PRs and sets that beat last time">
   <img src="docs/screenshots/muscle-map.png" width="250" alt="Finish page scrolled to the muscle map: a front and back figure with the trained muscles coloured and named">

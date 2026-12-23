@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { signedIn, startEmptyWorkout } from "./helpers";
 
 /** Drags a finger from (x, y) down by `dy` px in `steps` moves over `ms` (Chromium touch events). */
 async function swipeDown(page: Page, x: number, y: number, dy: number, ms = 400, steps = 8) {
@@ -17,7 +17,7 @@ async function swipeDown(page: Page, x: number, y: number, dy: number, ms = 400,
 test("a bottom sheet closes on swipe down and snaps back on a short drag", { tag: "@android" }, async ({ page }) => {
   await signedIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();

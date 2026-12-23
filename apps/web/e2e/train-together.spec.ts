@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, choose, createSyncStore, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, choose, createSyncStore, logSquatWorkout, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
 
 const SQUAT = "00000000-0000-5000-8000-000000000003";
 const INVITE = "00000000-0000-4000-8000-0000000000aa";
@@ -64,7 +64,7 @@ test("tag a friend: their sets from last time together and a combined total", as
   await autoConfirm(page);
   const server = await annasServer(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await expect(page.getByLabel("Training with", { exact: true })).toHaveText("With…");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
@@ -117,6 +117,7 @@ test("add the friend who tagged you, from the finish page", async ({ page }) => 
 test("pick a friend when starting a routine, offline", async ({ page, context }) => {
   await annasServer(page);
   await page.goto("/");
+  await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -139,7 +140,7 @@ test("pick a friend when starting a routine, offline", async ({ page, context })
 test("without friends nothing about training together shows while logging", async ({ page }) => {
   const server = await annasServer(page, { friends: false });
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await expect(page.getByRole("button", { name: "+ Add exercises" })).toBeVisible();
   await expect(page.getByLabel("Training with", { exact: true })).toHaveCount(0);
   expect(server.lastSetsUrls).toEqual([]);
@@ -148,7 +149,7 @@ test("without friends nothing about training together shows while logging", asyn
 test("log both people's sets on one phone, starting from your own numbers the first time", async ({ page }) => {
   const server = await annasServer(page, { together: false });
   await page.goto("/");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await choose(page, "Training with", "Anna");
   const both = page.getByRole("switch", { name: "Log Anna's sets too" });
   await expect(both).not.toBeChecked();

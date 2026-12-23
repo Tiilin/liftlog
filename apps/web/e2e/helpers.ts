@@ -101,13 +101,37 @@ export async function signedIn(page: Page, syncStore = createSyncStore(), social
 }
 
 
+const openTab = (page: Page, name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("button", { name }).click();
+
+/** The Workout page's own button: there when no workout is in progress. */
+export const startButton = (page: Page) => page.getByRole("button", { name: "Start workout", exact: true });
+
+export async function startEmptyWorkout(page: Page) {
+  await startButton(page).click();
+  await page.getByRole("dialog", { name: "Start workout", exact: true }).getByRole("button", { name: /^Empty workout/ }).click();
+}
+
+/** Workout → Routines. */
+export async function openRoutines(page: Page) {
+  await openTab(page, "Workout");
+  await page.getByRole("main").getByRole("button", { name: "Routines", exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: "Routines" }).waitFor();
+}
+
+/** Workout → Exercises. */
+export async function openExercises(page: Page) {
+  await openTab(page, "Workout");
+  await page.getByRole("main").getByRole("button", { name: "Exercises", exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: "Exercises" }).waitFor();
+}
+
 /**
  * Log one finished workout of Barbell Squat with the given [kg, reps] sets via the UI. Closes the
  * finish page afterwards unless `keepFinishPage` is set.
  */
 export async function logSquatWorkout(page: Page, sets: [string, string][], { keepFinishPage = false } = {}) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
@@ -124,7 +148,7 @@ export async function logSquatWorkout(page: Page, sets: [string, string][], { ke
   const timer = page.getByRole("timer", { name: "Rest timer" });
   if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
   await page.getByRole("button", { name: "Finish" }).click();
-  await page.getByRole("button", { name: "Start empty workout" }).waitFor();
+  await startButton(page).waitFor();
   if (!keepFinishPage) await dismissCelebration(page);
 }
 

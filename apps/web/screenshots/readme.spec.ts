@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
+import { openRoutines } from "../e2e/helpers";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
 
 const OUT = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url));
@@ -124,6 +125,12 @@ test("workout tab and starting a heavy/light routine", async ({ page }) => {
   await open(page);
   await settle(page);
   await shot(page, "workout");
+  await page.getByRole("button", { name: "Start workout", exact: true }).click();
+  await page.getByRole("dialog", { name: "Start workout", exact: true }).getByRole("region", { name: "Your routines" }).waitFor();
+  await settle(page);
+  await shot(page, "start-workout");
+  await page.keyboard.press("Escape");
+  await openRoutines(page);
   await page.getByRole("button", { name: /^Upper, suggested/ }).click();
   await settle(page);
   await page.waitForTimeout(1000);
@@ -132,6 +139,7 @@ test("workout tab and starting a heavy/light routine", async ({ page }) => {
 
 test("logging a workout: rewards, rest timer and plate calculator", async ({ page }) => {
   await open(page);
+  await openRoutines(page);
   await page.getByRole("button", { name: /^Upper, suggested/ }).click();
   await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
   const bench = page.getByRole("table", { name: "Barbell Bench Press - Medium Grip sets" });
@@ -160,6 +168,7 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
 
 test("finish page after a workout", async ({ page }) => {
   await open(page);
+  await openRoutines(page);
   await page.getByRole("button", { name: /^Upper, suggested/ }).click();
   await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
   await page.getByRole("table", { name: "Barbell Bench Press - Medium Grip sets" }).waitFor();
@@ -192,6 +201,7 @@ test("finish page after a workout", async ({ page }) => {
 
 test("routine editor with heavy and light days", async ({ page }) => {
   await open(page);
+  await openRoutines(page);
   await page.getByRole("button", { name: /^Lower, suggested/ }).click();
   await page.getByRole("button", { name: "Edit" }).click();
   await settle(page);
@@ -208,6 +218,7 @@ test("sharing a routine with friends", async ({ page }) => {
       return [{ ...base, id: "00000000-0000-4000-8000-0000000a0001", friendId: "f1", friendName: "Sam", acceptedAt: "2026-12-10T19:00:00.000Z" }];
     },
   });
+  await openRoutines(page);
   await page.getByRole("button", { name: /^Lower, suggested/ }).click();
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("button", { name: "Share with friends" }).click();
@@ -218,6 +229,7 @@ test("sharing a routine with friends", async ({ page }) => {
 
 test("training together", async ({ page }) => {
   await open(page, "/", { partner: true });
+  await openRoutines(page);
   await page.getByRole("button", { name: /^Upper, suggested/ }).click();
   await page.getByLabel("Training with", { exact: true }).click();
   await page.getByRole("dialog", { name: "Training with" }).getByRole("menuitemradio", { name: "Sam" }).click();
