@@ -13,6 +13,7 @@ import { navigate } from "../router";
 import { Button } from "../ui";
 import { Confirmed, useAccepted } from "./Confirmed";
 import { formatAmount } from "./format";
+import { RoutinePreview } from "./RoutinePreview";
 import { friendsAction, loadFriends, markHighFivesSeen, useFriendsState } from "./store";
 
 /** Behind the bell on the Friends page: what waits for an answer first, then high-fives and requests you sent. */
@@ -132,6 +133,7 @@ function RoutineInvites({ userId, answers }: { userId: string; answers: ReturnTy
   const { shown, accept, remove, isDone, allDone } = answers;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<RoutineShare | null>(null);
   async function answer(id: string, yes: boolean): Promise<boolean> {
     setBusy(id);
     setError(null);
@@ -155,11 +157,14 @@ function RoutineInvites({ userId, answers }: { userId: string; answers: ReturnTy
           <Confirmed key={r.id} id={r.id} title={`${r.routineName} is added`} detail="You'll find it under Routines" onGone={remove} />
         ) : (
           <div key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-            <Avatar name={r.ownerName} userId={r.ownerId} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{r.routineName}</p>
-              <p className="truncate text-sm text-muted">From {r.ownerName}</p>
-            </div>
+            <button onClick={() => setOpen(r)} aria-label={`Look at ${r.routineName} from ${r.ownerName}`} className="-my-2 flex min-w-0 flex-1 items-center gap-3 py-2 text-left">
+              <Avatar name={r.ownerName} userId={r.ownerId} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{r.routineName}</span>
+                <span className="block truncate text-sm text-muted">From {r.ownerName}</span>
+                <span className="block text-sm font-semibold text-accent">See exercises</span>
+              </span>
+            </button>
             <button disabled={busy !== null} onClick={() => void accept(r, () => answer(r.id, true))} aria-label={`Accept ${r.routineName}`} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
               Accept
             </button>
@@ -170,6 +175,17 @@ function RoutineInvites({ userId, answers }: { userId: string; answers: ReturnTy
         ),
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {open && (
+        <RoutinePreview
+          userId={userId}
+          share={open}
+          onClose={() => setOpen(null)}
+          onAnswer={(yes) => {
+            setOpen(null);
+            void (yes ? accept(open, () => answer(open.id, true)) : answer(open.id, false));
+          }}
+        />
+      )}
     </Section>
   );
 }

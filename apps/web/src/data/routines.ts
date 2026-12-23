@@ -82,6 +82,15 @@ export async function getRoutineFull(db: LiftlogDB, routineId: string): Promise<
   return { routine, exercises };
 }
 
+/** A routine from loose rows that aren't in Dexie (a friend's routine that hasn't been accepted). */
+export function toRoutineFull(routine: Routine, routineExercises: RoutineExercise[], targets: RoutineExerciseTarget[]): RoutineFull {
+  const exercises = [...routineExercises].sort((a, b) => a.position - b.position);
+  return {
+    routine,
+    exercises: exercises.map((re) => ({ re, targets: Object.fromEntries(targets.filter((t) => t.routineExerciseId === re.id).map((t) => [t.variant, t])) })),
+  };
+}
+
 /**
  * The routine's exercises for one session: "both" exercises plus those scoped to `variant`,
  * in routine order. Routines without variants use every exercise. A superset is only kept

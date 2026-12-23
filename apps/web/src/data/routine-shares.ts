@@ -1,4 +1,4 @@
-import { routineShareState, routineSharesResponseSchema, type RoutineShare } from "@liftlog/shared";
+import { routineSharePreviewSchema, routineShareState, routineSharesResponseSchema, type RoutineShare } from "@liftlog/shared";
 import { ApiError, createApi, type Fetch, type Method } from "./api";
 import type { LiftlogDB } from "./db";
 import { getRoutineFull, toDraft, type RoutineDraft, type RoutineFull } from "./routines";
@@ -84,6 +84,8 @@ async function call(db: LiftlogDB, path: string, method: Method, body: unknown, 
 
 export const shareRoutine = (db: LiftlogDB, userId: string, routineId: string, friendIds: string[], fetchFn?: Fetch) =>
   call(db, "", "POST", { routineId, friendIds }, userId, fetchFn);
+/** What a friend wants to share, before accepting. Shown only, not stored. */
+export const previewShare = (shareId: string, fetchFn?: Fetch) => createApi(fetchFn).get(`/api/routine-shares/${shareId}/preview`, routineSharePreviewSchema);
 export const acceptShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn?: Fetch) => call(db, `/${shareId}/accept`, "POST", undefined, userId, fetchFn);
 export const declineShare = (db: LiftlogDB, userId: string, shareId: string, fetchFn?: Fetch) => call(db, `/${shareId}/decline`, "POST", undefined, userId, fetchFn);
 /** The owner revokes a share, or the friend unsubscribes (the routine leaves this device at once). */
