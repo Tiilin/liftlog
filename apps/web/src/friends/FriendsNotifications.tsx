@@ -33,7 +33,7 @@ export function FriendsNotifications({ userId }: { userId: string }) {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
-      <PageHeader title="Notifications" />
+      <PageHeader title="Notifications" parent="/friends" />
       {data && (data.workoutInvites?.length ?? 0) > 0 && <WorkoutInvites userId={userId} invites={data.workoutInvites!} />}
 
       <FriendRequests userId={userId} answers={requests} />

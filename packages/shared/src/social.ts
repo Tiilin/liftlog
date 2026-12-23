@@ -6,6 +6,18 @@ import { routineShareSchema } from "./routine-share";
 /** Local calendar date, e.g. "2026-12-14". */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+/** How far back the feed on the Friends page goes. */
+export const FEED_DAYS = 14;
+
+/** A workout as friends see it: what was trained and for how long, never weights, reps or the time of day. */
+const sharedWorkoutSchema = z.object({
+  id: z.uuid(),
+  day,
+  label: z.string().max(80),
+  minutes: z.number().int().nonnegative(),
+  exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80) })).max(40),
+});
+
 /**
  * What a user shares with friends. Computed on the owner's phone (same numbers as their
  * own profile) and published after sync; friends never read the underlying workouts.
@@ -27,6 +39,8 @@ export const profileSummarySchema = z.object({
       label: z.string().max(80),
     })
     .nullable(),
+  /** The last `FEED_DAYS` days, newest first, for the feed. Optional: older apps don't publish it. */
+  recentWorkouts: z.array(sharedWorkoutSchema).max(30).optional(),
   achievements: z.object({
     unlocked: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
@@ -38,7 +52,7 @@ export const profileSummarySchema = z.object({
   }),
   /** Heaviest set on the user's most-trained lifts; only present when they share personal records. */
   records: z
-    .array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive(), day }))
+    .array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive(), day, /** Beat an earlier one, so it's news and not just the first time. */ improved: z.boolean().optional() }))
     .max(5)
     .optional(),
   /**
@@ -104,14 +118,9 @@ export type ReceivedHighFive = z.infer<typeof receivedHighFiveSchema>;
  * how long, never weights or reps. Records only from friends who share theirs.
  */
 export const feedItemSchema = z.discriminatedUnion("kind", [
-  z.object({
+  sharedWorkoutSchema.extend({
     kind: z.literal("workout"),
-    id: z.uuid(),
     userId: z.string(),
-    day,
-    label: z.string().max(80),
-    minutes: z.number().int().nonnegative(),
-    exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80) })),
     /** Who they trained with: a name, or "you". */
     trainedWith: z.string().optional(),
   }),

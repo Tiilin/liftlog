@@ -10,7 +10,7 @@ mkdirSync(OUT, { recursive: true });
 const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
 
 /** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
-async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean } = {}) {
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean } = {}) {
   const library = await loadLibrary();
   const rows = buildDemoRows(library);
   const shares = opts.shares?.(rows) ?? [];
@@ -36,7 +36,7 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
   await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam" }] } : {}) } }));
   if (opts.partner) await partnerApi(page, library);
-  await page.route("**/api/friends", (r) => r.fulfill({ json: friends }));
+  await page.route("**/api/friends", (r) => r.fulfill({ json: friends(library, opts.notifications) }));
   await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
   await page.route("**/api/me", (r) => r.fulfill({ json: { id: user.id, email: user.email, name: user.name, isAdmin: false, avatarHash: AVATAR_HASH } }));
   // Made-up profile pictures (abstract shapes, no real people).
@@ -88,7 +88,7 @@ async function partnerApi(page: Page, library: Awaited<ReturnType<typeof loadLib
 
 const AVATAR_HASH = "0a1b2c3d4e5f6a7b";
 
-const friends = {
+const friends = (library: Awaited<ReturnType<typeof loadLibrary>>, notifications = false) => ({
   friends: [
     { userId: "f1", name: "Sam", avatarHash: AVATAR_HASH, updatedAt: "2026-12-17T07:00:00.000Z", givenHighFives: [], summary: {
       weekStart: "2026-12-14", weeklyGoal: 4, thisWeek: 3, streak: 9, workoutsThisMonth: 11, totalWorkouts: 164,
@@ -99,10 +99,30 @@ const friends = {
       lastWorkout: { id: "00000000-0000-4000-8000-0000000f0002", day: "2026-12-16", label: "Legs" },
       achievements: { unlocked: 9, total: 40, recent: [] }, records: [] } },
   ],
-  incoming: [],
+  incoming: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0001", name: "Kim", email: "kim@example.com", createdAt: "2026-12-17T06:00:00.000Z" }] : [],
   outgoing: [],
-  highFives: [],
+  highFives: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0002", fromName: "Sam", kind: "streak", createdAt: "2026-12-17T07:30:00.000Z" }] : [],
+  routineInvites: notifications ? [LEG_DAY] : [],
+  feed: feed(library),
+});
+
+const LEG_DAY = {
+  id: "00000000-0000-4000-8000-0000000a0002", routineId: "00000000-0000-4000-8000-0000000e0001", routineName: "Leg day", ownerId: "f2", ownerName: "Robin", friendId: user.id, friendName: user.name,
+  createdAt: "2026-12-16T19:00:00.000Z", acceptedAt: null, endedAt: null, updatedAt: "2026-12-16T19:00:00.000Z",
 };
+
+/** Two days of made-up news from Sam and Robin. */
+function feed(library: Awaited<ReturnType<typeof loadLibrary>>) {
+  const exercise = (slug: string) => {
+    const e = library.find((x) => x.slug === slug)!;
+    return { exerciseId: e.id, name: e.name };
+  };
+  return [
+    { kind: "workout", id: "00000000-0000-4000-8000-0000000f0001", userId: "f1", day: "2026-12-17", label: "Push", minutes: 58, trainedWith: "Robin", exercises: ["Barbell_Bench_Press_-_Medium_Grip", "Standing_Military_Press", "Incline_Dumbbell_Press", "Side_Lateral_Raise", "Triceps_Pushdown"].map(exercise) },
+    { kind: "workout", id: "00000000-0000-4000-8000-0000000f0002", userId: "f2", day: "2026-12-16", label: "Legs", minutes: 64, exercises: ["Barbell_Squat", "Romanian_Deadlift", "Leg_Press", "Standing_Calf_Raises"].map(exercise) },
+    { kind: "record", id: "r1", userId: "f2", day: "2026-12-16", ...exercise("Barbell_Squat"), weightKg: 95, reps: 5 },
+  ];
+}
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}${name}.png` });
 
@@ -304,6 +324,13 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await page.goto("/friends");
   await settle(page);
   await shot(page, "friends");
+});
+
+test("friends' notifications", async ({ page }) => {
+  await open(page, "/friends/notifications", { notifications: true });
+  await page.getByRole("button", { name: "Accept Leg day" }).waitFor();
+  await settle(page);
+  await shot(page, "friends-notifications");
 });
 
 test("dark theme", async ({ page }) => {

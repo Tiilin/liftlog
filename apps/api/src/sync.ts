@@ -18,6 +18,7 @@ import { toDbRow } from "./rows";
 import { askPartners, linkWorkouts } from "./partners";
 import { noPush, type Push } from "./push";
 import { displayName, loadShares, sharedExercises, sharedWith } from "./routine-shares";
+import { fromDb } from "./rows";
 
 /**
  * Sync API (SPEC: sync design).
@@ -42,15 +43,6 @@ const TABLES = {
 const CURSOR_OVERLAP_MS = 10_000;
 
 const toDb = (table: PgTable, row: Record<string, unknown>, userId: string) => ({ ...toDbRow(table, row), userId });
-
-const fromDb = (row: Record<string, unknown>) => {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) {
-    if (k === "syncedAt") continue;
-    out[k] = v instanceof Date ? v.toISOString() : v;
-  }
-  return out;
-};
 
 /**
  * Rows the user may pull from each table: their own, and for routine tables also the rows of

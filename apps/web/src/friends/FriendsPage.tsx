@@ -5,13 +5,12 @@ import { navigate } from "../router";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
 import { FriendsFeed } from "./FriendsFeed";
-import { loadFriends, sendFriendRequest, useFriendsBadge, useFriendsState } from "./store";
+import { loadFriends, sendFriendRequest, useFriendsState } from "./store";
 import { WeekTogether } from "./WeekTogether";
 
 /** Friends tab: everyone's week, what friends have been up to, and adding someone. Things to answer are behind the bell. */
 export function FriendsPage({ userId }: { userId: string }) {
-  const { data, stale } = useFriendsState(userId);
-  const news = useFriendsBadge(userId);
+  const { data, stale, badge: news } = useFriendsState(userId);
 
   useEffect(() => {
     void loadFriends(userId);

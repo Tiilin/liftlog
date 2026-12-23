@@ -71,7 +71,7 @@ describe("notifications", () => {
   it("friend requests and accepts push to the other person, if they want friend pushes", async () => {
     await ctx.app.request("/api/friends/requests", req(anna, "POST", { email: "tim@example.com" }));
     await settle();
-    expect(sent.map((s) => s.payload)).toEqual([{ title: "anna wants to be friends on Liftlog", body: "Tap to see the request", url: "/friends", tag: "friend-request" }]);
+    expect(sent.map((s) => s.payload)).toEqual([{ title: "anna wants to be friends on Liftlog", body: "Tap to see the request", url: "/friends/notifications", tag: "friend-request" }]);
 
     // Anna hasn't enabled notifications, so Tim accepting sends nothing to her.
     sent.length = 0;

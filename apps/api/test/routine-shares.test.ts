@@ -1,5 +1,5 @@
 import { schema } from "@liftlog/db";
-import { friendsBadgeResponseSchema, friendsResponseSchema, routineSharesResponseSchema, syncPullResponseSchema, type PushPayload, type SyncChanges } from "@liftlog/shared";
+import { friendsBadgeResponseSchema, friendsResponseSchema, routineSharePreviewSchema, routineSharesResponseSchema, syncPullResponseSchema, type PushPayload, type SyncChanges } from "@liftlog/shared";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { listRoutines, saveRoutine } from "../src/mcp/data";
@@ -89,7 +89,7 @@ describe("routine sharing", () => {
     expect(res.status).toBe(201);
     expect(routineSharesResponseSchema.parse(await res.json()).shares).toMatchObject([{ routineName: "Push day", ownerName: "tim", friendName: "anna", acceptedAt: null, endedAt: null }]);
     await settle();
-    expect(pushed).toEqual([{ userId: annaId, payload: { title: "tim shared a routine with you", body: "Push day. Tap to add it to your routines.", url: "/friends", tag: "routine-share" } }]);
+    expect(pushed).toEqual([{ userId: annaId, payload: { title: "tim shared a routine with you", body: "Push day. Tap to look at it.", url: "/friends/notifications", tag: "routine-share" } }]);
     // Sharing again doesn't re-invite or push again.
     await share(tim, [annaId]);
     await settle();
@@ -101,6 +101,21 @@ describe("routine sharing", () => {
     expect(before.changes.routines).toEqual([]);
     expect(before.shares).toMatchObject([{ routineName: "Push day", acceptedAt: null }]);
     expect(before.sharedExercises).toEqual([]);
+  });
+
+  it("the invited friend, and nobody else, can look at the routine before answering", async () => {
+    const id = (await friends(anna)).routineInvites![0]!.id;
+    const preview = (cookie: string, shareId = id) => ctx.app.request(`/api/routine-shares/${shareId}/preview`, { headers: { cookie } });
+    const p = routineSharePreviewSchema.parse(await (await preview(anna)).json());
+    expect(p.routine.name).toBe("Push day");
+    expect(p.routineExercises.map((e) => e.exerciseId)).toEqual([SQUAT_ID, CUSTOM]);
+    expect(p.routineExerciseTargets).toMatchObject([{ routineExerciseId: RE, targetSets: 3, targetWeightKg: 100 }]);
+    expect(p.exercises.map((e) => e.name)).toEqual(["Tim's press"]); // library exercises are on the device already
+    expect((await preview(tim)).status).toBe(404);
+    expect((await preview(bo)).status).toBe(404);
+    expect((await preview(anna, "nope")).status).toBe(404);
+    // Looking doesn't accept.
+    expect((await pull(anna)).changes.routines).toEqual([]);
   });
 
   it("after accepting, the routine and the owner's custom exercise sync to the friend and follow edits", async () => {

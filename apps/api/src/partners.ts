@@ -217,7 +217,7 @@ export async function askPartners(db: AnyDb, push: Push, me: Partner, now = new 
     void push
       .notify(friendId, "friends", {
         title: `${me.name} logged your workout together`,
-        ...(own ? { body: "You have one of your own from that time. Tap to choose which to keep.", url: "/friends" } : { body: "Tap to check your sets and add it to your history.", url: `/friends/workouts/${w.id}` }),
+        ...(own ? { body: "You have one of your own from that time. Tap to choose which to keep.", url: "/friends/notifications" } : { body: "Tap to check your sets and add it to your history.", url: `/friends/workouts/${w.id}` }),
         tag: "partner-invite",
       })
       .catch((err: unknown) => console.warn("push failed", err));

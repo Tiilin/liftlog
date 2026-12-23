@@ -1,4 +1,4 @@
-import { profileSettingsSchema, type ProfileSettings, type ProfileSummary } from "@liftlog/shared";
+import { FEED_DAYS, profileSettingsSchema, type ProfileSettings, type ProfileSummary } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createApi, type Fetch } from "./api";
 import { computeAchievements, recentlyUnlocked } from "./achievements";
@@ -101,11 +101,16 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
   const unlocked = recentlyUnlocked(achievements);
 
   const last = facts[0];
-  let lastLabel = last ? muscleLabel(last) : "";
-  if (last?.workout.routineId) {
-    const routine = await db.routines.get(last.workout.routineId);
-    if (routine && !routine.deletedAt) lastLabel = routine.name;
-  }
+  const since = now.getTime() - FEED_DAYS * 86_400_000;
+  const recent = facts.filter((f) => Date.parse(f.workout.startedAt) >= since).slice(0, 30);
+  const routines = await db.routines.bulkGet([...new Set([last, ...recent].flatMap((f) => f?.workout.routineId ?? []))]);
+  const routineNames = new Map(routines.flatMap((r) => (r && !r.deletedAt ? [[r.id, r.name] as const] : [])));
+  /** How friends see a workout: which one and when, by day only. */
+  const shown = (f: WorkoutFacts) => ({
+    id: f.workout.id,
+    day: localDayKey(new Date(f.workout.startedAt)),
+    label: (routineNames.get(f.workout.routineId ?? "") ?? muscleLabel(f)).slice(0, 80),
+  });
 
   const summary: ProfileSummary = {
     weekStart: localDayKey(monday),
@@ -114,7 +119,12 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     streak: weekStreak(facts, now, goal),
     workoutsThisMonth: facts.filter((f) => new Date(f.workout.startedAt) >= monthStart).length,
     totalWorkouts: facts.length,
-    lastWorkout: last ? { id: last.workout.id, day: localDayKey(new Date(last.workout.startedAt)), label: lastLabel.slice(0, 80) } : null,
+    lastWorkout: last ? shown(last) : null,
+    recentWorkouts: recent.map((f) => ({
+      ...shown(f),
+      minutes: Math.round(f.durationMin),
+      exercises: [...new Map(f.exerciseSets.map(({ exercise: e }) => [e.id, { exerciseId: e.id, name: e.name.slice(0, 80) }])).values()].slice(0, 40),
+    })),
     achievements: {
       unlocked: unlocked.length,
       total: achievements.length,
@@ -137,15 +147,15 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     const top = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => id);
     const records: NonNullable<ProfileSummary["records"]> = [];
     for (const id of top) {
-      let best: { kg: number; reps: number; at: string } | null = null;
+      let best: { kg: number; reps: number; at: string; improved: boolean } | null = null;
       for (const f of [...facts].reverse()) {
         const kg = f.bestKgByExercise[id];
         const reps = f.bestRepsByExercise[id] ?? 1;
         // Heavier wins; at the same weight, more reps is the better record.
-        if (kg != null && (!best || kg > best.kg || (kg === best.kg && reps > best.reps))) best = { kg, reps, at: f.workout.startedAt };
+        if (kg != null && (!best || kg > best.kg || (kg === best.kg && reps > best.reps))) best = { kg, reps, at: f.workout.startedAt, improved: best !== null };
       }
       const ex = await db.exercises.get(id);
-      if (best && ex) records.push({ exerciseId: id, name: ex.name.slice(0, 80), weightKg: best.kg, reps: Math.max(1, best.reps), day: localDayKey(new Date(best.at)) });
+      if (best && ex) records.push({ exerciseId: id, name: ex.name.slice(0, 80), weightKg: best.kg, reps: Math.max(1, best.reps), day: localDayKey(new Date(best.at)), ...(best.improved ? { improved: true } : {}) });
     }
     summary.records = records;
   }

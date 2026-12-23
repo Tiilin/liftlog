@@ -97,6 +97,32 @@ describe("friends", () => {
     expect(await badge(anna)).toEqual({ incoming: 0, highFives: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
   });
 
+  it("the feed has friends' last two weeks, without what they don't share", async () => {
+    const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    const squat = { exerciseId: "00000000-0000-4000-8000-0000000000bb", name: "Barbell Squat" };
+    const workout = (n: number, daysAgo: number) => ({ id: `00000000-0000-4000-8000-0000000000a${n}`, day: day(daysAgo), label: "Legs", minutes: 61, exercises: [squat] });
+    const summary: ProfileSummary = {
+      ...SUMMARY,
+      recentWorkouts: [workout(1, 1), workout(2, 5), workout(3, 20)],
+      achievements: { unlocked: 2, total: 30, recent: [{ id: "workouts-100", title: "Centurion", day: day(1) }, { id: "workouts-50", title: "Fifty", day: day(40) }] },
+      records: [{ ...squat, weightKg: 140, reps: 3, day: day(3), improved: true }, { ...squat, exerciseId: workout(9, 0).id, weightKg: 60, reps: 5, day: day(3) }],
+    };
+    expect((await ctx.app.request("/api/profile/summary", req(anna, "PUT", summary))).status).toBe(204);
+    const res = await friends(tim);
+    expect(res.feed!.map((i) => [i.kind, i.day])).toEqual([["workout", day(1)], ["achievement", day(1)], ["record", day(3)], ["workout", day(5)]]);
+    expect(res.feed![0]).toEqual({ kind: "workout", userId: res.friends.find((f) => f.name === "anna")!.userId, ...workout(1, 1) });
+    // Sent once, in the feed.
+    expect(res.friends.find((f) => f.name === "anna")!.summary!.recentWorkouts).toBeUndefined();
+
+    await ctx.app.request("/api/profile/settings", req(anna, "PUT", { weeklyGoal: 4, shareProfile: true, shareRecords: false }));
+    expect((await friends(tim)).feed!.map((i) => i.kind)).toEqual(["workout", "achievement", "workout"]);
+    await ctx.app.request("/api/profile/settings", req(anna, "PUT", { weeklyGoal: 4, shareProfile: false, shareRecords: true }));
+    expect((await friends(tim)).feed).toEqual([]);
+    await ctx.app.request("/api/profile/settings", req(anna, "PUT", { weeklyGoal: 4, shareProfile: true, shareRecords: true }));
+    // Strangers see nothing.
+    expect((await friends(bo)).feed).toEqual([]);
+  });
+
   it("removing a friend stops sharing both ways", async () => {
     const boId = (await friends(tim)).friends.find((f) => f.name === "bo")!.userId;
     await ctx.app.request(`/api/friends/${boId}`, req(tim, "DELETE"));

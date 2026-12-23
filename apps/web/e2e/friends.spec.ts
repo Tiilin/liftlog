@@ -14,51 +14,48 @@ const annaSummary = {
   records: [{ exerciseId: "00000000-0000-4000-8000-0000000000bb", name: "Barbell Squat", weightKg: 140, reps: 3, day: "2026-12-10" }],
 };
 
-test("friends: see a high-five, accept a request, view a friend and high-five their streak", async ({ page }) => {
+const SQUAT = { exerciseId: "00000000-0000-5000-8000-000000000003", name: "Barbell Squat" };
+const LEGS = "00000000-0000-4000-8000-0000000000aa";
+const feed = [
+  { kind: "workout", id: LEGS, userId: ANNA, day: "2026-12-15", label: "Legs", minutes: 58, trainedWith: "Bo", exercises: [SQUAT, ...["Leg press", "Leg curl", "Calf raise", "Plank"].map((name, i) => ({ exerciseId: `00000000-0000-4000-8000-0000000000c${i}`, name }))] },
+  { kind: "achievement", id: "a1", userId: ANNA, day: "2026-12-15", achievementId: "workouts-100", title: "Centurion" },
+  { kind: "record", id: "r1", userId: ANNA, day: "2026-12-10", ...SQUAT, weightKg: 140, reps: 3 },
+];
+
+test("friends: everyone's week, the feed, a high-five, a friend's page and adding someone", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-16T12:00:00") });
   await signedIn(page);
-  let accepted = false;
   const given: { kind: string; ref: string }[] = [];
-  const posts: string[] = [];
-  const friendsJson = () => ({
-    friends: [
-      { userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: given },
-      ...(accepted ? [{ userId: "user-bo", name: "Bo", summary: null, updatedAt: null, givenHighFives: [] }] : []),
-    ],
-    incoming: accepted ? [] : [{ id: "00000000-0000-4000-8000-000000000001", name: "Bo", email: "bo@example.com", createdAt: "2026-12-16T08:00:00.000Z" }],
-    outgoing: [],
-    highFives: posts.includes("seen") ? [] : [{ id: "00000000-0000-4000-8000-000000000002", fromName: "Anna", kind: "streak", createdAt: "2026-12-16T09:00:00.000Z" }],
-  });
   await page.route("**/api/friends/**", async (r) => {
     const url = r.request().url();
-    if (url.endsWith("/high-fives/seen")) posts.push("seen");
-    else if (url.endsWith("/accept")) accepted = true;
-    else if (url.endsWith(`/${ANNA}/high-fives`)) given.push(r.request().postDataJSON() as { kind: string; ref: string });
-    else if (url.endsWith("/requests")) posts.push("request");
+    if (url.endsWith(`/${ANNA}/high-fives`)) given.push(r.request().postDataJSON() as { kind: string; ref: string });
     await r.fulfill({ status: url.endsWith("/requests") ? 202 : 200, json: { ok: true } });
   });
   // Registered after the catch-all so these win.
-  await page.route("**/api/friends", (r) => r.fulfill({ json: friendsJson() }));
-  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 1, highFives: 1 } }));
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: given }], incoming: [], outgoing: [], highFives: [], feed } }),
+  );
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0 } }));
+  await page.goto("/friends");
 
-  await page.goto("/");
-  const tab = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /Friends/ });
-  await expect(tab.getByLabel("2 new")).toBeVisible();
-  await tab.click();
+  const people = page.getByRole("region", { name: "Your friends" });
+  await expect(people.getByRole("button", { name: "You: 0 of 3 workouts this week, 0 week streak" })).toBeVisible();
+  const anna = people.getByRole("button", { name: "Anna: 3 of 3 workouts this week, 5 week streak" });
+  await expect(anna).toBeVisible();
 
-  await expect(page.getByRole("region", { name: "High-fives" })).toContainText("Anna high-fived your streak");
-  await expect.poll(() => posts.includes("seen")).toBe(true);
+  const workout = page.getByRole("region", { name: "yesterday" }).getByRole("article", { name: "Anna: Legs" });
+  await expect(workout).toContainText("Anna with Bo");
+  await expect(workout).toContainText("58 min · 5 exercises");
+  await expect(workout.getByRole("listitem")).toHaveCount(3);
+  await workout.getByRole("button", { name: "2 more" }).click();
+  await expect(workout.getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("region", { name: "yesterday" })).toContainText("Anna earned a badge");
+  await expect(page.getByRole("button", { name: /Anna set a new record/ })).toContainText("Barbell Squat · 140 kg × 3");
+  await workout.getByRole("button", { name: "High-five Anna's workout" }).click();
+  await expect(workout.getByRole("button", { name: "High-five Anna's workout – sent" })).toBeDisabled();
+  expect(given).toEqual([{ kind: "workout", ref: LEGS }]);
 
-  const list = page.getByRole("region", { name: "Your friends" });
-  await expect(list).toContainText("Legs · yesterday");
-  await expect(list.getByLabel("5 week streak")).toBeVisible();
-
-  await page.getByRole("region", { name: "Friend requests" }).getByRole("button", { name: "Accept" }).click();
-  await expect(page.getByRole("region", { name: "Friend requests" })).toHaveCount(0);
-  await expect(list).toContainText("Not sharing");
-  await expect(tab.getByLabel(/new/)).toHaveCount(0);
-
-  await list.getByRole("button", { name: /Anna/ }).click();
+  await anna.click();
   await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Streak" })).toContainText("5 weeks");
   await expect(page.getByRole("region", { name: "Streak" })).toContainText("3/3 this week");
@@ -67,16 +64,70 @@ test("friends: see a high-five, accept a request, view a friend and high-five th
   // The summary still carries an old emoji icon: the badge art comes from the achievement id instead.
   await expect(page.getByRole("region", { name: "Achievements" }).locator('svg[data-art="medal-silver"]')).toBeVisible();
   await expect(page.getByRole("region", { name: "Achievements" })).not.toContainText("🥈");
-
   await page.getByRole("button", { name: "High-five Anna's streak" }).click();
   await expect(page.getByRole("button", { name: "High-five Anna's streak – sent" })).toBeDisabled();
-  expect(given).toEqual([{ kind: "streak", ref: "2026-12-14" }]);
-  await expect(page.getByRole("button", { name: "High-five Anna's workout" })).toBeEnabled();
+  expect(given[1]).toEqual({ kind: "streak", ref: "2026-12-14" });
+  await expect(page.getByRole("button", { name: "High-five Anna's workout – sent" })).toBeDisabled();
 
   await page.getByRole("button", { name: "Back" }).click();
-  await page.getByLabel("Friend's email").fill("cleo@example.com");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Add a friend" }).getByRole("status")).toContainText("If cleo@example.com uses Liftlog");
+  await page.getByRole("button", { name: "Add friend" }).click();
+  const add = page.getByRole("dialog", { name: "Add a friend" });
+  await add.getByLabel("Friend's email").fill("cleo@example.com");
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(add.getByRole("status")).toContainText("If cleo@example.com uses Liftlog");
+});
+
+test("the bell holds what waits for an answer, and confirms what you accept", async ({ page }) => {
+  await signedIn(page);
+  const server = { accepted: false, seen: false, fail: true };
+  const friend = (userId: string, name: string) => ({ userId, name, summary: null, updatedAt: null, givenHighFives: [] });
+  await page.route("**/api/friends/**", async (r) => {
+    const url = r.request().url();
+    if (url.endsWith("/high-fives/seen")) server.seen = true;
+    if (url.endsWith("/accept")) {
+      if (server.fail) return r.fulfill({ status: 500, json: { error: "x" } });
+      server.accepted = true;
+    }
+    await r.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({
+      json: {
+        friends: [friend(ANNA, "Anna"), ...(server.accepted ? [friend("user-bo", "Bo")] : [])],
+        incoming: server.accepted ? [] : [{ id: "00000000-0000-4000-8000-000000000001", name: "Bo", email: "bo@example.com", createdAt: "2026-12-16T08:00:00.000Z" }],
+        outgoing: [],
+        highFives: server.seen ? [] : [{ id: "00000000-0000-4000-8000-000000000002", fromName: "Anna", kind: "streak", createdAt: "2026-12-16T09:00:00.000Z" }],
+      },
+    }),
+  );
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: server.accepted ? 0 : 1, highFives: server.seen ? 0 : 1 } }));
+
+  await page.goto("/");
+  const tab = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /Friends/ });
+  await expect(tab.getByLabel("2 new")).toBeVisible();
+  await tab.click();
+  await expect(page.getByRole("region", { name: "Your friends" })).toContainText("Not sharing");
+  await expect(page.getByRole("region", { name: "Friend requests" })).toHaveCount(0);
+  expect(server.seen).toBe(false);
+  await page.getByRole("button", { name: "Notifications, 2 new" }).click();
+
+  // Opening the page is what marks high-fives as seen; they stay there to read.
+  await expect(page.getByRole("region", { name: "High-fives" })).toContainText("Anna high-fived your streak");
+  await expect.poll(() => server.seen).toBe(true);
+  await expect(tab.getByLabel("1 new")).toBeVisible();
+
+  const requests = page.getByRole("region", { name: "Friend requests" });
+  await requests.getByRole("button", { name: "Accept Bo" }).click();
+  await expect(requests.getByRole("alert")).toContainText("Couldn't reach the server");
+  server.fail = false;
+  await requests.getByRole("button", { name: "Accept Bo" }).click();
+  await expect(requests.getByRole("status")).toContainText("You and Bo are friends");
+  await expect(requests).toHaveCount(0); // folded away
+  await expect(tab.getByLabel(/new/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your friends" }).getByRole("button", { name: "Bo" })).toBeVisible();
 });
 
 test("an old summary doesn't show a streak that has lapsed", async ({ page }) => {
@@ -86,7 +137,7 @@ test("an old summary doesn't show a streak that has lapsed", async ({ page }) =>
     r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [] }], incoming: [], outgoing: [], highFives: [] } }),
   );
   await page.goto("/friends");
-  await expect(page.getByRole("region", { name: "Your friends" }).getByLabel("0 week streak")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your friends" }).getByRole("button", { name: /^Anna: 0 of 3 .* 0 week streak$/ })).toBeVisible();
 });
 
 test("your summary is published after a workout, and the sharing switches update it", async ({ page }) => {
