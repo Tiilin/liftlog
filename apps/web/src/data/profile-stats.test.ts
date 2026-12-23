@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import type { DBCore } from "dexie";
 import { LiftlogDB } from "./db";
-import { muscleDistribution, weekStart, weekStreak, weeklyBuckets, workoutFacts, workoutsByDay, type WorkoutFacts } from "./profile-stats";
+import { makeExercise } from "../test-fixtures";
+import { bodyPartStats, muscleDistribution, weekStart, weekStreak, weeklyBuckets, workoutFacts, workoutsByDay, type WorkoutFacts } from "./profile-stats";
 import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
 const fact = (iso: string, durationMin = 60, volumeKg = 1000, reps = 50, muscleSets: Record<string, number> = { chest: 3 }): WorkoutFacts => ({
@@ -11,6 +12,7 @@ const fact = (iso: string, durationMin = 60, volumeKg = 1000, reps = 50, muscleS
   volumeKg,
   reps,
   muscleSets,
+  exerciseSets: [],
   bestKgByExercise: {},
   bestRepsByExercise: {},
   records: [],
@@ -51,6 +53,23 @@ describe("profile stats", () => {
     const facts = [fact("2026-12-17T10:00:00Z", 60, 0, 0, { chest: 3, triceps: 2 }), fact("2026-12-01T10:00:00Z", 60, 0, 0, { lats: 9 })];
     expect(muscleDistribution(facts, new Date(2026, 11, 10))).toEqual([["chest", 3], ["triceps", 2]]);
     expect(workoutsByDay(facts).get("2026-12-17")?.length).toBe(1);
+  });
+});
+
+describe("bodyPartStats", () => {
+  const bench = makeExercise({ name: "Bench", primaryMuscles: ["chest"], secondaryMuscles: ["triceps"] });
+  const daysAgo = (d: number, sets: number) => ({ ...fact(new Date(now.getTime() - d * 86400000).toISOString()), exerciseSets: [{ exercise: bench, sets }] });
+
+  it("compares with the period of the same length before", () => {
+    const s = bodyPartStats([daysAgo(1, 3), daysAgo(6, 1), daysAgo(8, 2), daysAgo(20, 9)], now.getTime(), 7);
+    expect(s.current.chest.total).toBe(4);
+    expect(s.current.arms.total).toBe(2);
+    expect(s.previous?.chest.total).toBe(2);
+  });
+
+  it("has nothing to compare with until the history covers the whole period before", () => {
+    expect(bodyPartStats([daysAgo(1, 3), daysAgo(8, 2)], now.getTime(), 7).previous).toBeNull();
+    expect(bodyPartStats([], now.getTime(), 7).previous).toBeNull();
   });
 });
 

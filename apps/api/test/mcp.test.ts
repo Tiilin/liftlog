@@ -175,6 +175,9 @@ describe("mcp", () => {
     expect(pull.changes.workouts.find((w) => w.id === logged.workoutId)).toMatchObject({ notes: "Legs, logged afterwards", finishedAt: "2026-12-17T18:20:00.000Z" });
     expect(pull.changes.workoutSets.filter((st) => st.completedAt === "2026-12-17T18:20:00.000Z").map((st) => st.setType)).toEqual(["warmup", "normal", "normal"]);
 
+    const summary = text(await client.callTool({ name: "training_summary", arguments: { from: "2026-12-17", to: "2026-12-17" } }));
+    expect(summary.workingSetsPerMuscleGroup).toEqual({ shoulders: 0, chest: 0, core: 0, legs: 2, back: 0, arms: 0 });
+
     const again = await client.callTool({ name: "log_workout", arguments: { ...args, startedAt: "2026-12-17T18:30:40+01:00" } });
     expect(again.isError).toBe(true);
     const future = await client.callTool({ name: "log_workout", arguments: { ...args, startedAt: "2099-01-01T10:00:00Z" } });

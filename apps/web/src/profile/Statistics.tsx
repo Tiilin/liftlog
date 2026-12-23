@@ -1,9 +1,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
-import { muscleDistribution, workoutFacts } from "../data/profile-stats";
-import { titleCase } from "../library/filter";
+import { bodyPartStats, workoutFacts } from "../data/profile-stats";
 import { formatWeekly } from "./WeeklyChart";
+import { MuscleDistribution } from "./MuscleDistribution";
 import { PageHeader } from "./PageHeader";
 
 const PERIODS = [
@@ -12,15 +12,14 @@ const PERIODS = [
   { days: 90, label: "3 months" },
 ];
 
-/** Totals and working sets per muscle for a period. */
+/** Muscle distribution and totals for a period. */
 export function Statistics({ userId }: { userId: string }) {
   const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
   const [days, setDays] = useState(30);
   const [now] = useState(() => Date.now());
   const since = new Date(now - days * 86400000);
   const inPeriod = (facts ?? []).filter((f) => Date.parse(f.workout.startedAt) >= since.getTime());
-  const muscles = muscleDistribution(inPeriod, since);
-  const maxSets = Math.max(1, ...muscles.map(([, n]) => n));
+  const period = PERIODS.find((p) => p.days === days)!.label;
   const sum = (k: "durationMin" | "volumeKg" | "reps") => inPeriod.reduce((a, f) => a + f[k], 0);
 
   return (
@@ -40,6 +39,8 @@ export function Statistics({ userId }: { userId: string }) {
         ))}
       </div>
 
+      {facts && <MuscleDistribution stats={bodyPartStats(facts, now, days)} period={period} />}
+
       <dl aria-label="Totals" className="grid grid-cols-2 gap-3">
         {[
           ["Workouts", String(inPeriod.length)],
@@ -53,26 +54,6 @@ export function Statistics({ userId }: { userId: string }) {
           </div>
         ))}
       </dl>
-
-      <section aria-label="Sets per muscle" className="rounded-2xl bg-surface p-4">
-        <h2 className="mb-1 text-lg font-semibold">Sets per muscle</h2>
-        <p className="mb-3 text-sm text-muted">Working sets, counted for each exercise's primary muscles.</p>
-        {muscles.length === 0 ? (
-          <p className="py-4 text-center text-muted">No workouts in this period.</p>
-        ) : (
-          <ul className="flex flex-col gap-2.5">
-            {muscles.map(([m, n]) => (
-              <li key={m} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-3 text-sm">
-                <span className="truncate">{titleCase(m)}</span>
-                <span className="h-2.5 rounded-full bg-surface-2">
-                  <span className="block h-2.5 rounded-full bg-accent" style={{ width: `${(n / maxSets) * 100}%` }} />
-                </span>
-                <span className="text-right tabular-nums text-muted">{n}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </main>
   );
 }

@@ -28,8 +28,19 @@ test("profile shows stats, weekly chart, dashboard and recent workouts", async (
   await expect(page.getByRole("region", { name: "Workouts" })).toContainText("1 exercise · 2 sets");
 
   await page.getByRole("button", { name: "Statistics" }).click();
-  await expect(page.getByRole("region", { name: "Sets per muscle" })).toContainText("Quadriceps");
-  await page.getByRole("button", { name: "Back" }).click();
+  const distribution = page.getByRole("region", { name: "Muscle distribution" });
+  const groups = page.getByRole("region", { name: "Sets per muscle group" });
+  await expect(groups.getByRole("listitem").first()).toContainText("Legs2");
+  // The first workout has no earlier period to compare with.
+  await expect(distribution).not.toContainText("30 days before");
+  // Tapping a group in the chart opens it in the list, and the other way round.
+  await distribution.getByRole("button", { name: "Legs, 2 sets" }).click();
+  await expect(groups.getByRole("button", { name: /^Legs/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(groups).toContainText("Barbell Squat");
+  await groups.getByRole("button", { name: /^Legs/ }).click();
+  await expect(distribution.getByRole("button", { name: "Legs, 2 sets" })).toHaveAttribute("aria-pressed", "false");
+  await expect(groups).not.toContainText("Barbell Squat");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
 
   await page.getByRole("button", { name: "Calendar" }).click();
   await expect(page.getByRole("button", { name: /December 16, workout/ })).toBeVisible();
