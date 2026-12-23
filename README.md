@@ -57,13 +57,13 @@ Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-e
 
 ### Profile, statistics and calendar
 
-Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with working sets per muscle, and a calendar of training days. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. *Body weight* keeps a log of weigh-ins (today and your last weight are filled in, so logging is one tap) with a week, month or year chart, and syncs between your devices. Everything except the picture is computed on the phone from your own data.
+Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with a muscle distribution chart (six muscle groups against the period before, tap one for its muscles and exercises), and a calendar of training days. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. *Body weight* keeps a log of weigh-ins (today and your last weight are filled in, so logging is one tap) with a week, month or year chart, and syncs between your devices. Everything except the picture is computed on the phone from your own data.
 
 <p align="center">
   <img src="docs/screenshots/profile.png" width="250" alt="Profile with workouts, weekly goal, streak and weekly chart">
   <img src="docs/screenshots/my-exercises.png" width="250" alt="My exercises with sessions, last date and estimated 1RM per exercise">
   <img src="docs/screenshots/body-weight.png" width="250" alt="Body weight with the latest weigh-in, change over the last year and a weekly chart">
-  <img src="docs/screenshots/statistics.png" width="250" alt="Statistics for the last 30 days with sets per muscle">
+  <img src="docs/screenshots/statistics.png" width="250" alt="Statistics for the last 30 days with a radar chart of sets per muscle group">
   <img src="docs/screenshots/calendar.png" width="250" alt="Calendar with training days highlighted">
 </p>
 

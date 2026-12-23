@@ -26,6 +26,7 @@ function fact(start: Date, opts: Partial<Omit<WorkoutFacts, "workout">> & { minu
     volumeKg: opts.volumeKg ?? 0,
     reps: opts.reps ?? 0,
     muscleSets: {},
+    exerciseSets: [],
     bestKgByExercise: opts.bestKgByExercise ?? {},
     bestRepsByExercise: {},
     records: opts.records ?? [],

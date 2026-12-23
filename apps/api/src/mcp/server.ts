@@ -117,7 +117,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
     {
       title: "Training summary",
       description:
-        "Aggregate stats for a period: workouts per week, working sets per primary muscle, volume, most-trained exercises, heavy vs light days, and body weight change (first and last weigh-in).",
+        "Aggregate stats for a period: workouts per week, working sets per primary muscle and per muscle group (a secondary muscle counts as half a set there, as in the app), volume, most-trained exercises, heavy vs light days, and body weight change (first and last weigh-in).",
       inputSchema: dateRangeInput,
       annotations: read,
     },
