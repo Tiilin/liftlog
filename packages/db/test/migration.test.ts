@@ -4,7 +4,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq, isNull } from "drizzle-orm";
+import { eq, is, isNull } from "drizzle-orm";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "../src/migrate";
 import * as schema from "../src/schema";
@@ -248,5 +249,16 @@ describe("migrations", () => {
 
     const rows = await db.select().from(schema.partnerLoggedWorkouts);
     expect(new Map(rows.map((r) => [r.workoutId, r.answer]))).toEqual(new Map([[created, "theirs"], [open, null], [answered, "both"]]));
+  }, 30_000);
+
+  it("leaves the database with exactly the columns in schema.ts", async () => {
+    const pg = new PGlite();
+    await migrate(drizzle(pg, { schema }), { migrationsFolder: MIGRATIONS_FOLDER });
+    const { rows } = await pg.query<{ c: string }>(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns WHERE table_schema = 'public'`);
+    const expected = Object.values(schema)
+      .filter((t) => is(t, PgTable))
+      .map((t) => getTableConfig(t))
+      .flatMap((t) => t.columns.map((c) => `${t.name}.${c.name}`));
+    expect(rows.map((r) => r.c).sort()).toEqual(expected.sort());
   }, 30_000);
 });

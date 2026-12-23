@@ -134,6 +134,13 @@
       "when": 1798039825505,
       "tag": "0018_answer_old_partner_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798040057043,
+      "tag": "0019_drop_partner_columns",
+      "breakpoints": true
     }
   ]
 }
