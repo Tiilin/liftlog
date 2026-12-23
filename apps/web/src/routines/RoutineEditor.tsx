@@ -73,7 +73,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
       exercises: d.exercises.map((e) => (e.exerciseId === exerciseId ? { ...e, heavy, light: suggestLightTargets(heavy), lightAuto: true } : e)),
     }));
   };
-  const back = () => (history.length > 1 ? history.back() : navigate("/", { replace: true }));
+  const back = () => (history.length > 1 ? history.back() : navigate("/routines", { replace: true }));
 
   const set = (patch: Partial<RoutineDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setExercise = (i: number, patch: Partial<RoutineDraft["exercises"][number]>) =>
@@ -123,7 +123,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
       await setTracking(db, userId, exerciseId, t === exercise.trackingType ? null : t);
     }
     requestSync();
-    if (isCopy) navigate("/", { replace: true });
+    if (isCopy) navigate("/routines", { replace: true });
     else back();
   }
 
@@ -131,7 +131,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
     if (!draft.id || !(await confirmDialog({ title: "Delete this routine?", message: "Past workouts are kept.", confirmLabel: "Delete routine", destructive: true }))) return;
     await deleteRoutine(db, draft.id);
     requestSync();
-    navigate("/", { replace: true });
+    navigate("/routines", { replace: true });
   }
 
   const week = isoWeek(new Date());

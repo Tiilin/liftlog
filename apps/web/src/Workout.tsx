@@ -2,15 +2,14 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
-import { getActiveWorkout, recentWorkouts, startWorkout } from "./data/workouts";
+import { getActiveWorkout, recentWorkouts } from "./data/workouts";
 import { capitalized, deviceName, unlockName } from "./device";
 import { Button, Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
 import { FinishPage } from "./workout/FinishPage";
 import { WorkoutCard } from "./history/WorkoutCard";
-import { RoutinesSection } from "./routines/RoutinesSection";
-import { SearchIcon } from "./icons";
-import { focusSearchOnOpen } from "./library/focus-search";
+import { StartWorkout } from "./workout/StartWorkout";
+import { ClipboardIcon, SearchIcon } from "./icons";
 import { navigate } from "./router";
 
 export function Workout({ userId }: { userId: string }) {
@@ -42,20 +41,19 @@ export function Workout({ userId }: { userId: string }) {
       )}
       {message && <p role="status" className="text-sm text-muted">{message}</p>}
 
-      <Button onClick={() => startWorkout(db, userId)}>Start empty workout</Button>
+      <StartWorkout userId={userId} />
 
-      <button
-        onClick={() => {
-          focusSearchOnOpen();
-          navigate("/exercises");
-        }}
-        className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-3 text-left text-muted active:bg-border"
-      >
-        <SearchIcon />
-        Search exercises
-      </button>
-
-      <RoutinesSection userId={userId} />
+      <div className="grid grid-cols-2 gap-3">
+        {[
+          { label: "Routines", icon: <ClipboardIcon />, to: "/routines" },
+          { label: "Exercises", icon: <SearchIcon />, to: "/exercises" },
+        ].map((t) => (
+          <button key={t.to} onClick={() => navigate(t.to)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left font-semibold active:bg-surface-2">
+            {t.icon}
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       <section aria-label="Recent workouts" className="flex flex-col gap-2">
         <h2 className="mt-2 text-lg font-semibold">Recent</h2>

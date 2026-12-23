@@ -1,6 +1,6 @@
 import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
 import { ChevronDown, ChevronLeft, SearchIcon } from "../icons";
 import { SheetSelect } from "../sheet";
@@ -8,7 +8,6 @@ import { navigate } from "../router";
 import { CategoryChips, useSessionCategory } from "./CategoryChips";
 import { ExerciseThumb } from "./ExerciseImage";
 import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "./filter";
-import { takeSearchFocus } from "./focus-search";
 import { PregnancyNote } from "./PregnancyNote";
 
 const PAGE = 50;
@@ -19,11 +18,6 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
   const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
   const [storedCategory, setCategory] = useSessionCategory("library");
   const [limit, setLimit] = useState(PAGE);
-  const searchInput = useRef<HTMLInputElement>(null);
-  // Before paint, so the phone still counts it as part of the tap and opens the keyboard.
-  useLayoutEffect(() => {
-    if (takeSearchFocus()) searchInput.current?.focus();
-  }, []);
 
   const options = useMemo(() => facets(all ?? []), [all]);
   // Ignore a remembered category the library no longer has, so the list can't get stuck empty.
@@ -64,7 +58,6 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
           <SearchIcon />
           <span className="sr-only">Search exercises</span>
           <input
-            ref={searchInput}
             type="search"
             placeholder="Search exercise"
             value={filter.query}

@@ -26,6 +26,7 @@ import { Statistics } from "./profile/Statistics";
 import { WeekPage } from "./profile/WeekPage";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
+import { RoutinesPage } from "./routines/RoutinesPage";
 import { usePath } from "./router";
 import { TabBar } from "./TabBar";
 import { Workout } from "./Workout";
@@ -115,6 +116,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
           fromWorkoutId={routineMatch === "new" ? new URLSearchParams(location.search).get("from") : null}
           copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
         />
+      ) : path.startsWith("/routines") ? (
+        <RoutinesPage userId={userId} />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} userId={userId} />
       ) : path.startsWith("/history") ? (
