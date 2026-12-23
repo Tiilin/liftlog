@@ -18,6 +18,7 @@ import { Celebration } from "./achievements/Celebration";
 import { ImportHevy } from "./import/ImportHevy";
 import { FriendProfile } from "./friends/FriendProfile";
 import { FriendsPage } from "./friends/FriendsPage";
+import { ReviewWorkout } from "./friends/ReviewWorkout";
 import { BodyWeightPage } from "./profile/BodyWeightPage";
 import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
@@ -98,6 +99,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
 
   const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
   const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
+  const reviewId = path.match(/^\/friends\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
   return (
@@ -127,6 +129,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <WeekPage userId={userId} />
       ) : path.startsWith("/statistics") ? (
         <Statistics userId={userId} />
+      ) : reviewId ? (
+        <ReviewWorkout key={path + location.search} userId={userId} workoutId={reviewId} keepBoth={new URLSearchParams(location.search).get("keep") === "both"} />
       ) : path.startsWith("/friends/") ? (
         <FriendProfile userId={userId} friendId={decodeURIComponent(path.slice("/friends/".length))} />
       ) : path.startsWith("/friends") ? (

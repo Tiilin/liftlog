@@ -1,4 +1,4 @@
-import { isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, setVolume, toggleSupersetLink, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, setVolume, toggleSupersetLink, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 
 /**
@@ -83,15 +83,15 @@ export async function updateSet(db: LiftlogDB, setId: string, patch: SetPatch, c
 /**
  * Toggle a set's completion. When completing a set with empty fields, take the
  * values from the matching previous set (Hevy behaviour: tap ✓ to repeat last time).
- * `partner` is given when the user logs for a training partner too (issue #111): what to take for
- * their empty fields.
+ * `partner` is given when the user logs a friend's sets too (issue #111): what their empty fields
+ * stand for.
  */
 export async function toggleSetComplete(
   db: LiftlogDB,
   set: WorkoutSet,
   previous: WorkoutSet | undefined,
   clock: Clock = () => new Date(),
-  partner?: Pick<WorkoutSet, "partnerWeightKg" | "partnerReps">,
+  partner?: PartnerValues,
 ) {
   // Re-read: an input may have just committed a value on blur.
   set = (await db.workoutSets.get(set.id)) ?? set;
@@ -100,15 +100,18 @@ export async function toggleSetComplete(
     return;
   }
   const fill = <K extends keyof SetPatch>(k: K): SetPatch[K] => (set[k] ?? previous?.[k] ?? null) as SetPatch[K];
+  const weightKg = fill("weightKg") ?? null;
+  const reps = fill("reps") ?? null;
+  const theirs = partner?.same ? { partnerWeightKg: weightKg, partnerReps: reps } : partner;
   await updateSet(
     db,
     set.id,
     {
-      weightKg: fill("weightKg"),
-      reps: fill("reps"),
+      weightKg,
+      reps,
       durationSeconds: fill("durationSeconds"),
       distanceM: fill("distanceM"),
-      ...(partner ? { partnerWeightKg: set.partnerWeightKg ?? partner.partnerWeightKg ?? null, partnerReps: set.partnerReps ?? partner.partnerReps ?? null } : {}),
+      ...(theirs ? { partnerWeightKg: set.partnerWeightKg ?? theirs.partnerWeightKg, partnerReps: set.partnerReps ?? theirs.partnerReps } : {}),
       completedAt: iso(clock),
     },
     clock,

@@ -11,7 +11,8 @@ import { Button } from "../ui";
 import { createPortal } from "react-dom";
 import { Sheet } from "../sheet";
 import { setWorkoutPartner } from "../data/partners";
-import { useTrainingPartners } from "../friends/store";
+import { requestSync } from "../data/sync";
+import { useFriendsToTag } from "../friends/store";
 import { PartnerPicker } from "../workout/PartnerPicker";
 
 /** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
@@ -38,7 +39,7 @@ export function StartRoutineSheet({
   /** Never preselected: tagging someone is always a choice. */
   const [partner, setPartner] = useState<Partner | null>(null);
   const [logging, setLogging] = useState(false);
-  const partners = useTrainingPartners(userId);
+  const partners = useFriendsToTag(userId);
   /** Exercise shown on top of the sheet; Back returns to the routine. */
   const [info, setInfo] = useState<string | null>(null);
   const last = useLiveQuery(() => lastVariant(db, routine.id), [routine.id]);
@@ -131,7 +132,10 @@ export function StartRoutineSheet({
           className="mt-5"
           onClick={async () => {
             const workout = await startRoutineWorkout(db, userId, routine.id, variant);
-            if (partner) await setWorkoutPartner(db, workout.id, partner, { logForPartner: logging });
+            if (partner) {
+              await setWorkoutPartner(db, workout.id, partner, { logForPartner: logging });
+              requestSync();
+            }
             onClose();
           }}
         >
