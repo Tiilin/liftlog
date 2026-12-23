@@ -1,4 +1,4 @@
-import type { Workout, WorkoutSet } from "@liftlog/shared";
+import type { Exercise, Workout, WorkoutSet } from "@liftlog/shared";
 import { describe, expect, it } from "vitest";
 import type { AchievementState } from "./achievements";
 import type { WorkoutFacts } from "./profile-stats";
@@ -18,7 +18,7 @@ function fact(startedAt: string, best: Record<string, [number, number]>, beat: R
     volumeKg: 1000,
     reps: 30,
     muscleSets: { quadriceps: 5, chest: 3 },
-    exerciseSets: [],
+    exerciseSets: [{ exercise: { name: "Barbell Squat", primaryMuscles: ["quadriceps"], secondaryMuscles: ["glutes", "lower back"] } as unknown as Exercise, sets: 5 }],
     bestKgByExercise: Object.fromEntries(Object.entries(best).map(([k, [kg]]) => [k, kg])),
     bestRepsByExercise: Object.fromEntries(Object.entries(best).map(([k, [, reps]]) => [k, reps])),
     records: Object.entries(beat).map(([id, previousKg]) => exerciseRecord(id, [set(...best[id]!)], "weight_reps", { heaviest: previousKg })!),
@@ -56,7 +56,8 @@ describe("your week", () => {
       [BENCH, "82.5 kg × 4", "+2.5 kg"],
     ]);
     expect(w.isCurrent).toBe(true);
-    expect(w.muscles[0]).toEqual(["quadriceps", 15]);
+    expect(w.bodyParts.map((p) => [p.part, p.total])).toEqual([["legs", 15], ["back", 7.5]]);
+    expect(w.trainedDays).toEqual([true, false, true, true, false, false, false]);
   });
 
   it("celebrates a met goal and the streak behind it", () => {
@@ -66,7 +67,7 @@ describe("your week", () => {
 
   it("an unmet goal is never mentioned: the subline is about what was done", () => {
     const w = summarizeWeek(history, [], 5, THIS_WEEK, NOW);
-    expect(w).toMatchObject({ goalMet: false, streak: 0, subline: "3 new personal records" });
+    expect(w).toMatchObject({ goalMet: false, streak: 0, subline: null });
     const plain = summarizeWeek([fact(at(15), { [SQUAT]: [60, 5] })], [], 3, THIS_WEEK, NOW);
     expect(plain.subline).toBe("Every session counts. Nice work!");
   });
@@ -89,7 +90,7 @@ describe("your week", () => {
   it("never uses shaming words", () => {
     for (const goal of [1, 3, 7]) for (const offset of [0, 1, 2, 5]) {
       const w = summarizeWeek(history, [], goal, weekStartBefore(NOW, offset), NOW);
-      expect(`${w.headline} ${w.subline}`).not.toMatch(SHAME);
+      expect(`${w.headline} ${w.subline ?? ""}`).not.toMatch(SHAME);
     }
   });
 });

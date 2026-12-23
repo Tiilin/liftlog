@@ -67,7 +67,7 @@ describe("the same records everywhere", () => {
     t = Date.parse("2026-12-14T17:00:00Z"); // Monday
     db = new LiftlogDB(`test-${crypto.randomUUID()}`);
     await db.open();
-    const exercise = (id: string, name: string, trackingType: TrackingType) => ({ id, name, trackingType, primaryMuscles: [] }) as unknown as Exercise;
+    const exercise = (id: string, name: string, trackingType: TrackingType) => ({ id, name, trackingType, primaryMuscles: [], secondaryMuscles: [] }) as unknown as Exercise;
     await db.exercises.bulkPut([exercise(SQUAT, "Squat", "weight_reps"), exercise(PLANK, "Plank", "duration"), exercise(DIP, "Dip", "weight_reps")]);
   });
 
@@ -112,7 +112,6 @@ describe("the same records everywhere", () => {
     const achievements = computeAchievements(facts, 3);
     expect(achievements.find((a) => a.id === "records-10")!.value).toBe(3);
     const week = summarizeWeek(facts, achievements, 5, weekStartBefore(now, 0), now);
-    expect(week.subline).toBe("3 new personal records");
     expect(week.prs.map(recordText)).toEqual([
       { set: "102.5 kg × 6", gain: "+2.5 kg" },
       { set: "1:15", gain: "+0:15" },

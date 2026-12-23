@@ -1,5 +1,6 @@
+import { BODY_PARTS, bodyPartSets, type BodyPart, type BodyPartSets } from "@liftlog/shared";
 import type { AchievementState } from "./achievements";
-import { muscleDistribution, weekStart, weekStreak, type WorkoutFacts } from "./profile-stats";
+import { weekStart, weekStreak, type WorkoutFacts } from "./profile-stats";
 import { mergeRecords, type ExerciseRecord } from "./records";
 
 /**
@@ -18,17 +19,20 @@ export interface WeekSummary {
   minutes: number;
   volumeKg: number;
   reps: number;
-  /** The week's personal records, one entry per exercise (the subline counts one per exercise and workout). */
+  /** The week's personal records, one entry per exercise (the Friday push counts one per exercise and workout). */
   prs: ExerciseRecord[];
   goal: number;
   goalMet: boolean;
   /** Weeks in a row meeting the goal, up to this week; only set when this week's goal is met. */
   streak: number;
   badges: AchievementState[];
-  /** Top muscles by working sets. */
-  muscles: [string, number][];
+  /** Monday to Sunday: was there a workout that day? */
+  trainedDays: boolean[];
+  /** Working sets per body part, counted as on the Statistics page. Only the trained ones, largest first. */
+  bodyParts: (BodyPartSets & { part: BodyPart })[];
   headline: string;
-  subline: string;
+  /** Left out when there is nothing to add: the page lists the records itself. */
+  subline: string | null;
 }
 
 /** Monday of the week `offset` weeks before the one containing `now`. */
@@ -53,15 +57,15 @@ export function summarizeWeek(facts: readonly WorkoutFacts[], achievements: read
     const earlier = prs.get(r.exerciseId);
     prs.set(r.exerciseId, earlier ? mergeRecords(earlier, r) : r);
   }
-  const prCount = workouts.reduce((a, f) => a + f.records.length, 0);
 
+  const sets = bodyPartSets(workouts.flatMap((f) => f.exerciseSets.map(({ exercise, sets }) => ({ ...exercise, sets }))));
   const n = workouts.length;
   const goalMet = n >= goal;
   const streak = goalMet ? weekStreak([...facts], start, goal) : 0;
   const isCurrent = weekStart(now).getTime() === start.getTime();
 
   let headline: string;
-  let subline: string;
+  let subline: string | null;
   if (n === 0) {
     headline = isCurrent ? "A fresh week ahead" : "A rest week";
     subline = isCurrent ? "Whenever you're ready, your next session is waiting. You've got this." : "Rest is part of training too.";
@@ -71,8 +75,8 @@ export function summarizeWeek(facts: readonly WorkoutFacts[], achievements: read
       ? streak >= 2
         ? `Weekly goal reached – ${streak} weeks in a row`
         : "Weekly goal reached"
-      : prCount
-        ? `${prCount} new personal record${prCount === 1 ? "" : "s"}`
+      : prs.size
+        ? null
         : "Every session counts. Nice work!";
   }
 
@@ -89,7 +93,8 @@ export function summarizeWeek(facts: readonly WorkoutFacts[], achievements: read
     goalMet,
     streak,
     badges: achievements.filter((a) => a.unlockedAt && inWeek(a.unlockedAt)).sort((a, b) => a.unlockedAt!.localeCompare(b.unlockedAt!)),
-    muscles: muscleDistribution(workouts, start).slice(0, 5),
+    trainedDays: Array.from({ length: 7 }, (_, day) => workouts.some((f) => (new Date(f.workout.startedAt).getDay() + 6) % 7 === day)),
+    bodyParts: BODY_PARTS.map((part) => ({ part, ...sets[part] })).filter((p) => p.total > 0).sort((a, b) => b.total - a.total),
     headline,
     subline,
   };
