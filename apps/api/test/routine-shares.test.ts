@@ -33,7 +33,7 @@ const routineChanges = (name: string, updatedAt: string, weightKg = 100): SyncCh
   ...empty(),
   routines: [{ id: R, name, notes: null, variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", ...ts(updatedAt) }],
   routineExercises: [{ id: RE, routineId: R, exerciseId: SQUAT_ID, position: 0, restSeconds: null, notes: null, supersetGroup: null, variant: null, ...ts(updatedAt) }],
-  routineExerciseTargets: [{ id: T, routineExerciseId: RE, variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: weightKg, targetDurationSeconds: null, targetDistanceM: null, ...ts(updatedAt) }],
+  routineExerciseTargets: [{ id: T, routineExerciseId: RE, variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: weightKg, targetDurationSeconds: null, targetDistanceM: null, sets: null, ...ts(updatedAt) }],
 });
 const push = (cookie: string, changes: SyncChanges) => ctx.app.request("/api/sync/push", req(cookie, "POST", { changes }));
 const pull = async (cookie: string, since?: string) =>

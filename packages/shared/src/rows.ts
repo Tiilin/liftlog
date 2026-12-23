@@ -1,6 +1,6 @@
 import type { Alternation, SetType, Variant, WeekParity } from "./enums";
 import { normalizeSupersets } from "./superset";
-import { suggestLightTargets, type Routine, type RoutineExercise, type RoutineExerciseTarget } from "./routine";
+import { suggestLight, targetFromSets, type Routine, type RoutineExercise, type RoutineExerciseTarget, type TargetValues } from "./routine";
 import type { Workout, WorkoutExercise, WorkoutSet } from "./workout";
 
 /**
@@ -24,14 +24,6 @@ const text = (v: string | null | undefined) => v?.trim() || null;
 
 // ------------------------------------------------------------------ routines
 
-export interface TargetInput {
-  sets: number | null;
-  reps?: number | null;
-  weightKg?: number | null;
-  durationSeconds?: number | null;
-  distanceM?: number | null;
-}
-
 export interface RoutineInput {
   name: string;
   notes?: string | null;
@@ -49,9 +41,9 @@ export interface RoutineInput {
     variant?: Variant | null;
     /** Undefined keeps the saved value (null for a new exercise). */
     restSeconds?: number | null;
-    heavy: TargetInput;
+    heavy: TargetValues;
     /** Omitted: suggested from heavy (≈75 % weight, more reps). */
-    light?: TargetInput | null;
+    light?: TargetValues | null;
   }[];
 }
 
@@ -111,13 +103,14 @@ export function buildRoutineRows(routineId: string, input: RoutineInput, ctx: Ro
     // A light-only exercise that becomes "both" (variants turned off) keeps its light targets.
     const heavy = !input.variantsEnabled && e.variant === "light" && e.light ? e.light : e.heavy;
     const current = existing.targets?.get(id) ?? {};
-    const wanted: Partial<Record<Variant, TargetInput>> = { heavy };
-    if (input.variantsEnabled) wanted.light = e.light ?? suggestLightTargets({ ...heavy, reps: heavy.reps ?? null, weightKg: heavy.weightKg ?? null });
+    const wanted: Partial<Record<Variant, TargetValues>> = { heavy };
+    if (input.variantsEnabled) wanted.light = e.light ?? suggestLight(heavy);
     else if (current.light) obsoleteTargetIds.push(current.light.id);
 
     for (const variant of ["heavy", "light"] as const) {
-      const t = wanted[variant];
-      if (!t) continue;
+      const input = wanted[variant];
+      if (!input) continue;
+      const t = input.list?.length ? targetFromSets(input.list) : input;
       targets.push({
         id: current[variant]?.id ?? newId(),
         userId,
@@ -128,6 +121,7 @@ export function buildRoutineRows(routineId: string, input: RoutineInput, ctx: Ro
         targetWeightKg: t.weightKg ?? null,
         targetDurationSeconds: t.durationSeconds ?? null,
         targetDistanceM: t.distanceM ?? null,
+        sets: t.list?.length ? t.list : null,
         createdAt: current[variant]?.createdAt ?? now,
         ...alive,
       });

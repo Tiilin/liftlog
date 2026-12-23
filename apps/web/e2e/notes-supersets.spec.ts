@@ -17,15 +17,15 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 2 exercises" }).click();
-  await page.getByLabel("Target sets").first().fill("2");
-  await page.getByLabel("Target sets").last().fill("2");
+  await choose(page, "Dumbbell Bench Press set 3 type", "Remove set");
+  await choose(page, "Barbell Squat set 3 type", "Remove set");
   // The note field opens from the Note chip.
   await expect(page.getByLabel("Dumbbell Bench Press notes")).toHaveCount(0);
   await page.getByRole("button", { name: "Add Dumbbell Bench Press note" }).click();
   await expect(page.getByLabel("Dumbbell Bench Press notes")).toBeFocused();
   await page.getByLabel("Dumbbell Bench Press notes").fill("Total weight, one per hand");
-  await page.getByRole("button", { name: "Superset Dumbbell Bench Press with next" }).click();
-  await expect(page.getByText("Superset A")).toBeVisible();
+  await choose(page, "Dumbbell Bench Press options", "Superset with next");
+  await expect(page.getByText("Superset A")).toHaveCount(2);
   // Each exercise shows a thumbnail (initials when it has no image).
   const editorList = page.getByRole("list", { name: "Routine exercises" });
   await expect(editorList.getByTestId("exercise-thumb")).toHaveCount(2);

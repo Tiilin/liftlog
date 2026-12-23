@@ -21,7 +21,8 @@ test("history list, workout detail and exercise progress chart", async ({ page }
 
   // Workout detail.
   await page.getByRole("region", { name: /December 2026/ }).getByRole("button").first().click();
-  await expect(page.getByText("105 kg × 5")).toBeVisible();
+  const squat = page.getByRole("region", { name: "Exercises" }).getByRole("listitem");
+  await expect(squat).toContainText("2 sets 5–8 reps 90–105 kg");
   await expect(page.getByText("1,245 kg")).toBeVisible();
   // Total lifted in this workout, compared with a real object; not an achievement.
   const badge = page.getByRole("region", { name: "Total lifted in this workout" });
@@ -32,7 +33,10 @@ test("history list, workout detail and exercise progress chart", async ({ page }
   await expect(page.getByRole("region", { name: "Muscles trained" })).toContainText("Quadriceps");
 
   // Exercise detail → history with chart and metric toggle.
-  await page.getByRole("button", { name: "Barbell Squat" }).click();
+  await squat.getByRole("button", { name: /^Barbell Squat/ }).click();
+  await expect(squat.getByRole("row").nth(1)).toHaveText("11055"); // set 1: 105 kg, 5 reps
+  await expect(squat.getByRole("row").nth(2)).toHaveText("2908");
+  await squat.getByRole("button", { name: "Exercise history" }).click();
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByRole("img", { name: "Est. 1RM over 3 sessions" })).toBeVisible();
   await expect(history).toContainText("Best 122.5 kg");

@@ -1,9 +1,9 @@
 import "fake-indexeddb/auto";
-import type { Exercise } from "@liftlog/shared";
+import { expandTarget, type Exercise, type TargetSet } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import { previousForWorkout, saveRoutine, startRoutineWorkout } from "./routines";
-import { defaultTarget, effectiveTracking, formatTarget, setTracking, trackingOverrides } from "./tracking";
+import { defaultTarget, describeSets, effectiveTracking, setTracking, trackingOverrides } from "./tracking";
 
 const U = "user-1";
 const PLANK = "00000000-0000-5000-8000-000000000004";
@@ -15,17 +15,24 @@ beforeEach(async () => {
 });
 
 describe("tracking", () => {
-  it("formats targets the way each exercise is logged", () => {
-    expect(formatTarget(defaultTarget("weight_reps"), "weight_reps")).toBe("3 × 8");
-    expect(formatTarget({ sets: 3, reps: 5, weightKg: 100 }, "weight_reps")).toBe("3 × 5 · 100 kg");
-    expect(formatTarget(defaultTarget("reps_only"), "reps_only")).toBe("3 × 10");
-    expect(formatTarget(defaultTarget("duration"), "duration")).toBe("3 × 45 s");
-    expect(formatTarget({ sets: 2, durationSeconds: 90 }, "duration")).toBe("2 × 1:30 min");
-    expect(formatTarget(defaultTarget("distance_duration"), "distance_duration")).toBe("20 min");
-    expect(formatTarget({ sets: 1, durationSeconds: 1800, distanceM: 8000 }, "distance_duration")).toBe("30 min · 8 km");
-    expect(formatTarget({ sets: 3, reps: null, weightKg: null }, "duration")).toBe("3 × ?");
-    expect(formatTarget(defaultTarget("weight_distance"), "weight_distance")).toBe("3 × 20 m");
-    expect(formatTarget({ sets: 4, distanceM: 25, weightKg: 60 }, "weight_distance")).toBe("4 × 25 m · 60 kg");
+  it("describes sets the way each exercise is logged", () => {
+    const words = (list: TargetSet[], tracking: Parameters<typeof describeSets>[1]) => describeSets(list, tracking).map((p) => `${p.value} ${p.unit}`).join(", ");
+    expect(words(expandTarget(defaultTarget("weight_reps")), "weight_reps")).toBe("3 sets, 8 reps");
+    expect(words(expandTarget({ sets: 3, reps: 5, weightKg: 100 }), "weight_reps")).toBe("3 sets, 5 reps, 100 kg");
+    expect(words(expandTarget(defaultTarget("reps_only")), "reps_only")).toBe("3 sets, 10 reps");
+    expect(words(expandTarget(defaultTarget("duration")), "duration")).toBe("3 sets, 45 s");
+    expect(words(expandTarget({ sets: 2, durationSeconds: 90 }), "duration")).toBe("2 sets, 1:30 min");
+    expect(words(expandTarget({ sets: 1, durationSeconds: 1800, distanceM: 8000 }), "distance_duration")).toBe("1 set, 30 min, 8 km");
+    expect(words(expandTarget({ sets: 4, distanceM: 25, weightKg: 60 }), "weight_distance")).toBe("4 sets, 25 m, 60 kg");
+    expect(words(expandTarget({ sets: 3 }), "weight_reps")).toBe("3 sets");
+  });
+
+  it("describes sets that differ as spans, with warm-ups apart", () => {
+    const set = (over: Partial<TargetSet>): TargetSet => ({ setType: "normal", reps: 8, repsMax: null, weightKg: 60, durationSeconds: null, distanceM: null, ...over });
+    const words = (list: TargetSet[], tracking: Parameters<typeof describeSets>[1] = "weight_reps") => describeSets(list, tracking).map((p) => `${p.value} ${p.unit}`).join(", ");
+    expect(words([set({ setType: "warmup", weightKg: 30 }), set({ repsMax: 12 }), set({ weightKg: 70 })])).toBe("2 sets, 8–12 reps, 60–70 kg, +1 warm-up");
+    expect(words([set({ durationSeconds: 45 }), set({ durationSeconds: 75 })], "duration")).toBe("2 sets, 0:45–1:15 min");
+    expect(words([set({ setType: "warmup" })])).toBe("8 reps, 60 kg, +1 warm-up");
   });
 
   it("a personal choice overrides the library, can be reset, and the newest of duplicates wins", async () => {

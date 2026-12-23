@@ -341,6 +341,9 @@ test("dark theme", async ({ page }) => {
   await page.goto("/history");
   await settle(page);
   await page.getByRole("button", { name: /Wednesday, Dec 16/ }).click();
+  const exercises = page.getByRole("region", { name: "Exercises" });
+  await exercises.getByRole("button", { name: /^Barbell Squat/ }).click();
+  await exercises.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 24));
   await settle(page);
   await shot(page, "workout-detail-dark");
 });

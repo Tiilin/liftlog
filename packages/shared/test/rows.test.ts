@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRoutineRows, buildWorkoutRows, existingRoutine, type RoutineInput } from "../src";
+import { buildRoutineRows, buildWorkoutRows, existingRoutine, expandTarget, type RoutineInput, type TargetSet } from "../src";
 
 const ctx = () => {
   let n = 0;
@@ -62,6 +62,22 @@ describe("buildRoutineRows", () => {
     expect(edit.routineExercises[0]).toMatchObject({ id: reId, restSeconds: 120, createdAt: "2026-12-19T10:00:00.000Z", updatedAt: "2026-12-20T10:00:00.000Z" });
     expect(edit.targets).toEqual([expect.objectContaining({ id: first.targets[0]!.id, variant: "heavy", targetReps: 3 })]);
     expect(edit.obsoleteTargetIds).toEqual([lightId]);
+  });
+
+  it("stores a plan set by set with totals from its working sets, and suggests light from it", () => {
+    const set = (over: Partial<TargetSet>): TargetSet => ({ setType: "normal", reps: 5, repsMax: null, weightKg: 100, durationSeconds: null, distanceM: null, ...over });
+    const list = [set({ setType: "warmup", reps: 8, weightKg: 50 }), set({ repsMax: 8 }), set({ repsMax: 8 })];
+    const [h, l] = buildRoutineRows("r1", base({ exercises: [{ exerciseId: "a", heavy: { sets: 99, list } }] }), ctx()).targets;
+    expect(h).toMatchObject({ variant: "heavy", targetSets: 2, targetReps: 5, targetWeightKg: 100, sets: list });
+    expect(l).toMatchObject({ variant: "light", targetSets: 2, targetReps: 8, targetWeightKg: 75 });
+    expect(l!.sets?.map((s) => [s.setType, s.reps, s.repsMax, s.weightKg])).toEqual([["warmup", 13, null, 37.5], ["normal", 8, 13, 75], ["normal", 8, 13, 75]]);
+  });
+
+  it("leaves the list out when every set is the same", () => {
+    const list = expandTarget(heavy);
+    expect(list).toHaveLength(5);
+    const [h] = buildRoutineRows("r1", base({ exercises: [{ exerciseId: "a", heavy: { sets: 1, list } }] }), ctx()).targets;
+    expect(h).toMatchObject({ targetSets: 5, targetReps: 5, targetWeightKg: 100, sets: null });
   });
 });
 

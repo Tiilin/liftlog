@@ -41,7 +41,7 @@ const routineRows = (): SyncChanges => ({
     { id: RE, userId: TIM, routineId: R, exerciseId: SQUAT, position: 0, restSeconds: 90, notes: "Deep", supersetGroup: null, variant: null, ...ts },
     { id: "cccccccc-0000-4000-8000-000000000004", userId: TIM, routineId: R, exerciseId: CUSTOM, position: 1, restSeconds: null, notes: null, supersetGroup: null, variant: null, ...ts },
   ],
-  routineExerciseTargets: [{ id: T, userId: TIM, routineExerciseId: RE, variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: null, targetDistanceM: null, ...ts }],
+  routineExerciseTargets: [{ id: T, userId: TIM, routineExerciseId: RE, variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: null, targetDistanceM: null, sets: null, ...ts }],
 });
 
 /** One pull answer per call, then empty answers. */

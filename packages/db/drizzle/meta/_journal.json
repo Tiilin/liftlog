@@ -141,6 +141,13 @@
       "when": 1798040057043,
       "tag": "0019_drop_partner_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798056235528,
+      "tag": "0020_planned_sets",
+      "breakpoints": true
     }
   ]
 }

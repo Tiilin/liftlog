@@ -1,6 +1,7 @@
 import { schema } from "@liftlog/db";
 import {
   ALTERNATIONS,
+  SET_TYPES,
   VARIANTS,
   bodyPartSets,
   buildRoutineRows,
@@ -10,6 +11,7 @@ import {
   workoutVolume,
   metricsFor,
   WEEK_PARITIES,
+  type TargetValues,
   type TrackingType,
   type WorkoutSet,
 } from "@liftlog/shared";
@@ -380,9 +382,11 @@ export async function listRoutines(db: AnyDb, userId: string) {
     const t = ts.find((x) => x.routineExerciseId === reId && x.variant === v);
     if (!t) return null;
     // Compact: only the fields this target uses.
-    const out: Record<string, number | null> = { sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg };
+    const out: Record<string, unknown> = { sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg };
     if (t.targetDurationSeconds != null) out.durationSeconds = t.targetDurationSeconds;
     if (t.targetDistanceM != null) out.distanceM = t.targetDistanceM;
+    // Only when the sets differ. Same field names as in targetInput.
+    if (t.sets) out.setList = t.sets.map(({ setType, ...values }) => ({ type: setType, ...Object.fromEntries(Object.entries(values).filter(([, v]) => v != null)) }));
     return out;
   };
   return rs.map((r) => ({
@@ -410,12 +414,34 @@ export async function listRoutines(db: AnyDb, userId: string) {
   }));
 }
 
+const plannedSetInput = z.object({
+  type: z.enum(SET_TYPES).default("normal"),
+  reps: z.number().int().min(1).max(100).nullable().optional(),
+  repsMax: z.number().int().min(1).max(100).nullable().optional().describe("Upper end of a rep range; reps is the lower end (8 to 12: reps 8, repsMax 12)"),
+  weightKg: z.number().min(0).max(1000).nullable().optional(),
+  durationSeconds: z.number().int().min(1).max(36_000).nullable().optional(),
+  distanceM: z.number().min(0).max(1_000_000).nullable().optional(),
+});
+
 const targetInput = z.object({
   sets: z.number().int().min(1).max(20),
   reps: z.number().int().min(1).max(100).nullable().optional().describe("Leave out for timed exercises, cardio and weight & distance (carries, sled)"),
   weightKg: z.number().min(0).max(1000).nullable().optional(),
   durationSeconds: z.number().int().min(1).max(36_000).nullable().optional().describe("Per set, for timed exercises (plank) and cardio"),
   distanceM: z.number().min(0).max(1_000_000).nullable().optional().describe("Per set in metres, for cardio and weight & distance exercises (carries, sled: with weightKg)"),
+  setList: z
+    .array(plannedSetInput)
+    .min(1)
+    .max(20)
+    .nullable()
+    .optional()
+    .describe("Every set in order, warm-ups included, when the sets differ (warm-ups, rep ranges, pyramids, drop sets). Replaces the values above. Leave out when all sets are the same"),
+});
+
+/** A tool's target as the shared builders take it. */
+const toTarget = ({ setList, ...totals }: z.infer<typeof targetInput>): TargetValues => ({
+  ...totals,
+  list: setList?.map((s) => ({ setType: s.type, reps: s.reps ?? null, repsMax: s.repsMax ?? null, weightKg: s.weightKg ?? null, durationSeconds: s.durationSeconds ?? null, distanceM: s.distanceM ?? null })),
 });
 
 export const routineInput = z.object({
@@ -485,7 +511,7 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
     // Same rules as the app's editor (packages/shared buildRoutineRows): supersets, scope, light targets.
     const rows = buildRoutineRows(
       id,
-      { ...input, exercises: input.exercises.map(({ onlyOn, ...e }) => ({ ...e, variant: onlyOn ?? null })) },
+      { ...input, exercises: input.exercises.map(({ onlyOn, heavy, light, ...e }) => ({ ...e, variant: onlyOn ?? null, heavy: toTarget(heavy), light: light && toTarget(light) })) },
       { userId, now: now.toISOString(), newId: () => crypto.randomUUID() },
       createdAt ? { routine: { createdAt } } : {},
     );

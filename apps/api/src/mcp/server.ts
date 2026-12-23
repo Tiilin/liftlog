@@ -152,7 +152,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
       {
         title: "Create routine",
         description:
-          "Create a workout routine in the user's app. Use exercise IDs from search_exercises. With variantsEnabled, give heavy and (optionally) light targets; light defaults to ~75 % weight with more reps. Set onlyOn to use an exercise on heavy or light days only.",
+          "Create a workout routine in the user's app. Use exercise IDs from search_exercises. With variantsEnabled, give heavy and (optionally) light targets; light defaults to ~75 % weight with more reps. Set onlyOn to use an exercise on heavy or light days only. Use setList for warm-ups, rep ranges or sets that differ.",
         inputSchema: routineInput,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       },

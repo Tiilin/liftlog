@@ -58,9 +58,6 @@ export const TimerIcon = () => (
 export const NoteIcon = () => (
   <svg {...base} width={16} height={16} aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M14 3l5 5M14 3v5h5M19 8v4M17 18h6M20 15v6" /></svg>
 );
-export const LogTypeIcon = () => (
-  <svg {...base} width={16} height={16} aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12" /></svg>
-);
 export const ShareIcon = () => (
   <svg {...base} width={22} height={22} aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
 );
@@ -99,4 +96,10 @@ export const UnlinkIcon = ({ size = 20, strokeWidth = 2 }: Sized) => (
 );
 export const ChevronDown = ({ size = 16, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+);
+export const GripIcon = ({ size = 22, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M4 9h16M4 15h16" /></svg>
+);
+export const ReorderIcon = ({ size = 20, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16" /></svg>
 );

@@ -1,6 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { autoConfirm, choose, dismissCelebration, logSquatWorkout, openExercises, openRoutines, signedIn } from "./helpers";
 
+/** A field of a planned squat set in the editor. */
+const planned = (page: Page, set: number, field: string) => page.getByLabel(`Barbell Squat set ${set}: ${field}`, { exact: true });
+
+/** Turns on heavy and light days in the editor. */
+async function alternate(page: Page, how: string) {
+  await page.getByRole("button", { name: /^Heavy and light days/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Heavy and light days" });
+  await sheet.getByRole("switch", { name: /heavy and light days/ }).click();
+  await choose(page, "Alternate", how);
+  await sheet.getByRole("button", { name: "Done" }).click();
+}
+
 async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   await openRoutines(page);
   await page.getByRole("button", { name: "+ New routine" }).click();
@@ -9,15 +21,18 @@ async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  await page.getByLabel("Target sets").fill("5");
-  await page.getByLabel("Target reps").fill("5");
-  await page.getByLabel("Target weight in kg").fill("100");
-  await page.getByLabel("Target weight in kg").blur();
-  await page.getByRole("switch", { name: /Heavy and light days/ }).click();
+  // Starts as three equal sets; values given to the first are used for the sets after it.
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Add set to Barbell Squat" }).click();
+  await planned(page, 1, "reps").fill("5");
+  await planned(page, 1, "weight in kg").fill("100");
+  await planned(page, 1, "weight in kg").blur();
+  await expect(planned(page, 5, "reps")).toHaveValue("5");
+  await expect(planned(page, 5, "weight in kg")).toHaveValue("100");
+  await alternate(page, alternation === "weekly" ? "Every other week" : "Every other session");
   // Light targets suggested from heavy: same sets, more reps, ~75 % weight.
-  await expect(page.getByLabel("Light reps")).toHaveValue("8");
-  await expect(page.getByLabel("Light weight in kg")).toHaveValue("75");
-  await choose(page, "Alternate", alternation === "weekly" ? "Every other week" : "Every other session");
+  await page.getByRole("radio", { name: "Light day" }).click();
+  await expect(planned(page, 5, "reps")).toHaveValue("8");
+  await expect(planned(page, 5, "weight in kg")).toHaveValue("75");
   await page.getByRole("button", { name: "Save" }).click();
 }
 
@@ -104,15 +119,15 @@ test("save a logged workout as a routine", async ({ page }) => {
   await page.getByRole("button", { name: "Save as routine" }).click();
 
   // Prefilled from what was done; name it and save.
-  await expect(page.getByLabel("Target sets")).toHaveValue("3");
-  await expect(page.getByLabel("Target reps")).toHaveValue("5");
-  await expect(page.getByLabel("Target weight in kg")).toHaveValue("105");
+  await expect(planned(page, 3, "reps")).toHaveValue("5");
+  await expect(planned(page, 3, "weight in kg")).toHaveValue("105");
+  await expect(planned(page, 4, "reps")).toHaveCount(0);
   await page.getByPlaceholder("e.g. Legs").fill("Squat day");
   await page.getByRole("button", { name: "Save" }).click();
 
   await openRoutines(page);
   await page.getByRole("button", { name: /^Squat day/ }).click();
-  await expect(page.getByRole("dialog", { name: "Start Squat day" })).toContainText("3 × 5 · 105 kg");
+  await expect(page.getByRole("dialog", { name: "Start Squat day" })).toContainText("3 sets 5 reps 105 kg");
 });
 
 test("an exercise can be used on heavy or light days only", async ({ page }) => {
@@ -127,17 +142,16 @@ test("an exercise can be used on heavy or light days only", async ({ page }) => 
   await page.getByLabel("Search exercises").fill("dumbbell bench");
   await page.getByRole("button", { name: /Dumbbell Bench Press/ }).click();
   await page.getByRole("button", { name: "Add 2 exercises" }).click();
-  await page.getByRole("switch", { name: /Heavy and light days/ }).click();
-  await choose(page, "Use Barbell Squat on", "Heavy days only");
-  await choose(page, "Use Dumbbell Bench Press on", "Light days only");
-  // Previewing a day shows only that day's exercises.
+  await alternate(page, "Every other session");
+  await choose(page, "Barbell Squat options", "Heavy days only");
+  await choose(page, "Dumbbell Bench Press options", "Light days only");
+  // Each day has the sets of its own exercises; the other's is folded to a line.
   await page.getByRole("radio", { name: "Light day" }).click();
-  const list = page.getByRole("list", { name: "Routine exercises" });
-  await expect(list).not.toContainText("Barbell Squat");
-  await expect(list).toContainText("Dumbbell Bench Press");
-  await page.getByRole("radio", { name: "All" }).click();
-  await expect(list).toContainText("Barbell Squat");
-  await choose(page, "Alternate", "Every other session");
+  await expect(page.getByRole("table", { name: "Dumbbell Bench Press sets" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Barbell Squat sets" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Barbell Squat" })).toContainText("Heavy days only");
+  await page.getByRole("radio", { name: "Heavy day" }).click();
+  await expect(page.getByRole("table", { name: "Barbell Squat sets" })).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
 
   await page.getByRole("button", { name: "Legs, suggested heavy" }).click();
@@ -150,4 +164,56 @@ test("an exercise can be used on heavy or light days only", async ({ page }) => 
   await expect(page.getByRole("heading", { name: /Legs.*Light/ })).toBeVisible();
   await expect(page.getByRole("table", { name: "Dumbbell Bench Press sets" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Barbell Squat sets" })).toHaveCount(0);
+});
+
+test("plan warm-ups and a rep range, reorder by dragging, and start with those sets", { tag: "@android" }, async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await openRoutines(page);
+  await page.getByRole("button", { name: "+ New routine" }).click();
+  // Cancel and Save instead of the tab bar while editing.
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await page.getByPlaceholder("e.g. Legs").fill("Legs");
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByLabel("Search exercises").fill("dumbbell bench");
+  await page.getByRole("button", { name: /Dumbbell Bench Press/ }).click();
+  await page.getByRole("button", { name: "Add 2 exercises" }).click();
+
+  await planned(page, 1, "weight in kg").fill("100");
+  await planned(page, 1, "weight in kg").blur();
+  await choose(page, "Barbell Squat set 1 type", "Warm-up");
+  // A warm-up's weight is its own.
+  await planned(page, 1, "weight in kg").fill("50");
+  await planned(page, 1, "weight in kg").blur();
+  await expect(planned(page, 2, "weight in kg")).toHaveValue("100");
+  await page.getByLabel("Barbell Squat reps as", { exact: true }).click();
+  await page.getByRole("menuitemradio", { name: /^Rep range/ }).click();
+  await planned(page, 2, "most reps").fill("12");
+  await planned(page, 2, "most reps").blur();
+  await expect(planned(page, 3, "most reps")).toHaveValue("12");
+
+  await choose(page, "Barbell Squat options", "Reorder exercises");
+  const reorder = page.getByRole("dialog", { name: "Reorder exercises" });
+  // Let the sheet slide in before measuring.
+  await page.waitForTimeout(400);
+  const grip = (await reorder.getByRole("button", { name: "Move Barbell Squat, 1 of 2" }).boundingBox())!;
+  const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 60, { steps: 5 });
+  await page.mouse.up();
+  await expect(reorder.getByRole("button", { name: "Move Barbell Squat, 2 of 2" })).toBeVisible();
+  await reorder.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await page.getByRole("button", { name: "Legs", exact: true }).click();
+  const start = page.getByRole("dialog", { name: "Start Legs" });
+  await expect(start.getByRole("listitem").nth(1)).toContainText("Barbell Squat2 sets 8–12 reps 100 kg +1 warm-up");
+  await start.getByRole("button", { name: "Start workout" }).click();
+  await expect(table(page).getByLabel("Reps")).toHaveCount(3);
+  await expect(table(page).getByRole("button", { name: "Set W type" })).toHaveCount(1);
+  await expect(table(page).getByRole("row").nth(1)).toContainText("50 kg × 8");
+  await expect(table(page).getByRole("row").nth(2)).toContainText("100 kg × 8");
 });

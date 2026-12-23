@@ -2,15 +2,17 @@ import {
   buildRoutineRows,
   normalizeSupersets,
   existingRoutine,
+  expandTarget,
   newSetRow,
   newWorkoutExerciseRow,
   newWorkoutRow,
-  suggestLightTargets,
+  suggestLight,
   suggestVariant,
   type Alternation,
   type Routine,
   type RoutineExercise,
   type RoutineExerciseTarget,
+  type TargetSet,
   type Variant,
   type WeekParity,
   type Workout,
@@ -29,6 +31,8 @@ export interface TargetDraft {
   weightKg: number | null;
   durationSeconds?: number | null;
   distanceM?: number | null;
+  /** The plan set by set; without it every set has the values above. */
+  list?: TargetSet[] | null;
 }
 
 export interface RoutineDraft {
@@ -109,6 +113,7 @@ export function toDraft(full: RoutineFull): RoutineDraft {
     weightKg: x?.targetWeightKg ?? null,
     durationSeconds: x?.targetDurationSeconds ?? null,
     distanceM: x?.targetDistanceM ?? null,
+    list: x?.sets ?? null,
   });
   return {
     id: full.routine.id,
@@ -173,20 +178,25 @@ export async function suggestedVariant(db: LiftlogDB, routine: Routine, now: Dat
   return suggestVariant(routine, await lastVariant(db, routine.id), now);
 }
 
+/** The sets a stored target asks for. */
+export function plannedSets(t: RoutineExerciseTarget): TargetSet[] {
+  return expandTarget({ sets: t.targetSets, reps: t.targetReps, weightKg: t.targetWeightKg, durationSeconds: t.targetDurationSeconds, distanceM: t.targetDistanceM, list: t.sets });
+}
+
 /** Pseudo sets built from targets, used as "previous" before a variant has history. */
 function targetSets(t: RoutineExerciseTarget | undefined, userId: string): WorkoutSet[] {
   const count = t?.targetSets ?? (t?.targetDurationSeconds || t?.targetDistanceM ? 1 : 0);
   if (!t || !count) return [];
-  return Array.from({ length: count }, (_, i) => ({
+  return plannedSets(t).map((s, i) => ({
     id: `target-${t.id}-${i}`,
     userId,
     workoutExerciseId: "",
     position: i,
-    setType: "normal" as const,
-    weightKg: t.targetWeightKg,
-    reps: t.targetReps,
-    durationSeconds: t.targetDurationSeconds ?? null,
-    distanceM: t.targetDistanceM ?? null,
+    setType: s.setType,
+    weightKg: s.weightKg,
+    reps: s.reps,
+    durationSeconds: s.durationSeconds,
+    distanceM: s.distanceM,
     rpe: null,
     completedAt: null,
     createdAt: t.createdAt,
@@ -204,6 +214,7 @@ function targetSets(t: RoutineExerciseTarget | undefined, userId: string): Worko
 export async function previousForWorkout(db: LiftlogDB, workout: Workout, exerciseId: string): Promise<WorkoutSet[]> {
   if (!workout.routineId) return getPreviousSets(db, workout.userId, exerciseId, workout.id);
   const variant = workout.variant ?? "heavy";
+  const target = await routineTarget(db, workout.routineId, exerciseId, variant);
   for (const w of await finishedRoutineWorkouts(db, workout.routineId)) {
     if (w.id === workout.id || (w.variant ?? "heavy") !== variant) continue;
     const we = await db.workoutExercises
@@ -213,22 +224,33 @@ export async function previousForWorkout(db: LiftlogDB, workout: Workout, exerci
       .first();
     if (!we) continue;
     const sets = (await listSets(db, we.id)).filter((s) => s.completedAt);
-    if (sets.length) return sets;
+    if (sets.length) return target?.sets ? alignToPlan(sets, targetSets(target, workout.userId)) : sets;
   }
+  return targetSets(target, workout.userId);
+}
+
+/** Last time's sets in the plan's order: warm-ups beside warm-ups, and the plan itself where last time had no such set. */
+function alignToPlan(last: WorkoutSet[], plan: WorkoutSet[]): WorkoutSet[] {
+  const warmups = last.filter((s) => s.setType === "warmup");
+  const working = last.filter((s) => s.setType !== "warmup");
+  const aligned = plan.map((p) => (p.setType === "warmup" ? warmups : working).shift() ?? p);
+  return [...aligned, ...working];
+}
+
+async function routineTarget(db: LiftlogDB, routineId: string, exerciseId: string, variant: Variant): Promise<RoutineExerciseTarget | undefined> {
   // Prefer the row that applies to this variant when the same exercise is in the routine twice.
   const res = await db.routineExercises
     .where("routineId")
-    .equals(workout.routineId)
+    .equals(routineId)
     .filter((r) => alive(r) && r.exerciseId === exerciseId)
     .toArray();
   const re = res.find((r) => r.variant === variant) ?? res.find((r) => (r.variant ?? null) === null) ?? res[0];
-  if (!re) return [];
-  const t = await db.routineExerciseTargets
+  if (!re) return undefined;
+  return db.routineExerciseTargets
     .where("routineExerciseId")
     .equals(re.id)
     .filter((x) => alive(x) && x.variant === variant)
     .first();
-  return targetSets(t, workout.userId);
 }
 
 /** Start a workout from a routine in the chosen variant. */
@@ -254,8 +276,8 @@ export async function startRoutineWorkout(
       await db.workoutExercises.add(we);
       const target = targets[workout.variant ?? "heavy"];
       const prev = await previousForWorkout(db, workout, re.exerciseId);
-      const count = target?.targetSets ?? (prev.length || 1);
-      await db.workoutSets.bulkAdd(Array.from({ length: count }, (_, i) => newSetRow(ctx, we.id, i, { setType: prev[i]?.setType })));
+      const count = target?.sets?.length ?? target?.targetSets ?? (prev.length || 1);
+      await db.workoutSets.bulkAdd(Array.from({ length: count }, (_, i) => newSetRow(ctx, we.id, i, { setType: target?.sets?.[i]?.setType ?? prev[i]?.setType })));
     }
   });
   return workout;
@@ -288,7 +310,7 @@ export async function draftFromWorkout(db: LiftlogDB, workoutId: string): Promis
     // Most common reps; ties go to the higher number.
     const reps = [...repsCount.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null;
     const heavy: TargetDraft = { sets, reps, weightKg: max("weightKg"), durationSeconds: max("durationSeconds"), distanceM: max("distanceM") };
-    exercises.push({ exerciseId: we.exerciseId, notes: we.notes ?? "", supersetGroup: we.supersetGroup ?? null, heavy, light: suggestLightTargets(heavy), lightAuto: true });
+    exercises.push({ exerciseId: we.exerciseId, notes: we.notes ?? "", supersetGroup: we.supersetGroup ?? null, heavy, light: suggestLight(heavy), lightAuto: true });
   }
   return { name, notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises };
 }
