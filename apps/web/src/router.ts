@@ -24,6 +24,3 @@ export function usePath(): string {
     () => location.pathname,
   );
 }
-
-/** The query of the current page, e.g. "?from=<workoutId>". */
-export const currentSearch = (): string => location.search;

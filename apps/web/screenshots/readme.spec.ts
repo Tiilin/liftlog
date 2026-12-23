@@ -1,20 +1,18 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
-import { buildDemoRows } from "../mock/demo-data";
-import { asPartner, baseState, createFakeApi, DEMO_USER, type FakeState } from "../mock/fake-api";
-import { FREE_EXERCISE_DB, loadLibrary } from "../mock/library";
+import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
 
-const NOW = new Date("2026-12-17T18:40:00+01:00");
 const OUT = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url));
 mkdirSync(OUT, { recursive: true });
 
-/** `state` changes what the fake API starts with; `rows` are the demo rows (routine ids are generated). */
-async function demo(page: Page, state: (s: FakeState, rows: ReturnType<typeof buildDemoRows>) => Partial<FakeState> = () => ({})) {
+const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
+
+/** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean } = {}) {
   const library = await loadLibrary();
-  const rows = buildDemoRows(library, NOW);
-  const base = baseState(NOW);
-  const api = createFakeApi({ library, rows, state: { ...base, ...state(base, rows) }, now: () => NOW });
+  const rows = buildDemoRows(library);
+  const shares = opts.shares?.(rows) ?? [];
   await page.clock.install({ time: NOW });
   // Exercise images come from jsDelivr in the app; serve the same files from GitHub here.
   await page.route("https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/**", async (r) => {
@@ -27,24 +25,88 @@ async function demo(page: Page, state: (s: FakeState, rows: ReturnType<typeof bu
     const path = new URL(r.request().url()).pathname.split("/assets/")[1]!;
     await r.fulfill({ contentType: "image/svg+xml", body: readFileSync(new URL(`../../../assets/${decodeURIComponent(path)}`, import.meta.url)) });
   });
-  await page.route("**/api/**", (r) => {
-    const req = r.request();
-    const url = new URL(req.url());
-    const answer = api(req.method(), url.pathname + url.search, req.postData() ? req.postDataJSON() : undefined);
-    if (!answer) throw new Error(`No fake answer for ${req.method()} ${url.pathname}`);
-    return r.fulfill({ status: answer.status, ...(answer.json === undefined ? {} : { json: answer.json }) });
+  await page.route("**/api/sync/push", (r) => r.fulfill({ json: { applied: 0, skipped: 0 } }));
+  await page.route("**/api/sync/pull*", (r) => {
+    const since = new URL(r.request().url()).searchParams.get("since");
+    const changes = since ? Object.fromEntries(Object.keys(rows).map((k) => [k, []])) : rows;
+    return r.fulfill({ json: { changes, cursor: NOW.toISOString(), more: false, shares: since ? [] : shares } });
   });
+  await page.route("**/api/profile/settings", (r) => r.fulfill({ json: { weeklyGoal: 3, shareProfile: true, shareRecords: true } }));
+  await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam" }] } : {}) } }));
+  if (opts.partner) await partnerApi(page, library);
+  await page.route("**/api/friends", (r) => r.fulfill({ json: friends }));
+  await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { id: user.id, email: user.email, name: user.name, isAdmin: false, avatarHash: AVATAR_HASH } }));
   // Made-up profile pictures (abstract shapes, no real people).
   await page.route("**/api/avatars/*/*", (r) => {
     const id = new URL(r.request().url()).pathname.split("/")[3]!;
     return r.fulfill({ contentType: "image/jpeg", body: readFileSync(new URL(`./avatars/${id}.jpg`, import.meta.url)) });
   });
+  const session = { id: "s1", userId: user.id, token: "t", expiresAt: "2027-03-01T00:00:00Z", createdAt: user.createdAt, updatedAt: user.createdAt };
+  await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));
+  await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1" }] }));
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
 }
+
+/** Training with Sam: made-up sets and total from a workout done together. */
+async function partnerApi(page: Page, library: Awaited<ReturnType<typeof loadLibrary>>) {
+  const sam: Record<string, [number, number][]> = {
+    "Barbell_Bench_Press_-_Medium_Grip": [[72.5, 5], [72.5, 5], [72.5, 5], [72.5, 5]],
+    Bent_Over_Barbell_Row: [[65, 8], [65, 8], [65, 6]],
+  };
+  await page.route("**/api/partners/f1/last-sets*", (r) =>
+    r.fulfill({
+      json: {
+        exercises: Object.entries(sam).map(([slug, sets]) => ({
+          exerciseId: library.find((e) => e.slug === slug)!.id,
+          tracking: "weight_reps",
+          sets: sets.map(([weightKg, reps]) => ({ setType: "normal", weightKg, reps, durationSeconds: null, distanceM: null })),
+        })),
+      },
+    }),
+  );
+  const bench = library.find((e) => e.slug === "Barbell_Bench_Press_-_Medium_Grip")!;
+  const row = library.find((e) => e.slug === "Bent_Over_Barbell_Row")!;
+  const completedAt = "2026-12-17T07:10:00.000Z";
+  const suggested = (e: typeof bench, sets: [number, number][]) => ({
+    exerciseId: e.id, name: e.name, tracking: "weight_reps", supersetGroup: null,
+    sets: sets.map(([weightKg, reps]) => ({ setType: "normal", weightKg, reps, durationSeconds: null, distanceM: null, completedAt })),
+  });
+  await page.route("**/api/partners/invites/*", (r) =>
+    r.fulfill({
+      json: {
+        id: "00000000-0000-4000-8000-0000000f0003", fromName: "Sam", from: { userId: "f1", name: "Sam" }, startedAt: "2026-12-17T07:00:00.000Z", finishedAt: "2026-12-17T08:00:00.000Z",
+        variant: null, routineId: null, theirs: { exercises: 2, sets: 7 }, mine: null,
+        exercises: [suggested(bench, [[72.5, 5], [72.5, 5], [72.5, 5], [72.5, 5]]), suggested(row, [[65, 8], [65, 8], [65, 8]])],
+      },
+    }),
+  );
+  await page.route("**/api/partners/session*", (r) => r.fulfill({ json: { linked: { userId: "f1", name: "Sam", volumeKg: 4870 }, suggestion: null } }));
+}
+
+const AVATAR_HASH = "0a1b2c3d4e5f6a7b";
+
+const friends = {
+  friends: [
+    { userId: "f1", name: "Sam", avatarHash: AVATAR_HASH, updatedAt: "2026-12-17T07:00:00.000Z", givenHighFives: [], summary: {
+      weekStart: "2026-12-14", weeklyGoal: 4, thisWeek: 3, streak: 9, workoutsThisMonth: 11, totalWorkouts: 164,
+      lastWorkout: { id: "00000000-0000-4000-8000-0000000f0001", day: "2026-12-17", label: "Push" },
+      achievements: { unlocked: 18, total: 40, recent: [] }, records: [] }, workoutsTogether: 6, lastWorkoutWith: "Robin" },
+    { userId: "f2", name: "Robin", avatarHash: AVATAR_HASH, updatedAt: "2026-12-16T19:00:00.000Z", givenHighFives: [], summary: {
+      weekStart: "2026-12-14", weeklyGoal: 3, thisWeek: 1, streak: 4, workoutsThisMonth: 6, totalWorkouts: 58,
+      lastWorkout: { id: "00000000-0000-4000-8000-0000000f0002", day: "2026-12-16", label: "Legs" },
+      achievements: { unlocked: 9, total: 40, recent: [] }, records: [] } },
+  ],
+  incoming: [],
+  outgoing: [],
+  highFives: [],
+};
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}${name}.png` });
 
-async function open(page: Page, path = "/", state?: Parameters<typeof demo>[1]) {
-  await demo(page, state);
+async function open(page: Page, path = "/", opts: Parameters<typeof demo>[1] = {}) {
+  await demo(page, opts);
   // Wait on the Workout tab for the first sync to land in Dexie, then open the page.
   await page.goto("/");
   await page.getByRole("button", { name: /Wednesday, Dec 16/ }).waitFor();
@@ -139,15 +201,12 @@ test("routine editor with heavy and light days", async ({ page }) => {
 });
 
 test("sharing a routine with friends", async ({ page }) => {
-  await open(page, "/", (_state, rows) => {
-    const lower = rows.routines!.find((r) => r.name === "Lower")!;
-    const createdAt = "2026-12-10T18:00:00.000Z";
-    return {
-      shares: [{
-        id: "00000000-0000-4000-8000-0000000a0001", routineId: String(lower.id), routineName: "Lower", ownerId: DEMO_USER.id, ownerName: DEMO_USER.name,
-        friendId: "f1", friendName: "Sam", createdAt, acceptedAt: "2026-12-10T19:00:00.000Z", endedAt: null, updatedAt: createdAt,
-      }],
-    };
+  await open(page, "/", {
+    shares: (rows) => {
+      const lower = rows.routines!.find((r) => r.name === "Lower")!;
+      const base = { routineId: lower.id, routineName: "Lower", ownerId: user.id, ownerName: user.name, createdAt: "2026-12-10T18:00:00.000Z", endedAt: null, updatedAt: "2026-12-10T18:00:00.000Z" };
+      return [{ ...base, id: "00000000-0000-4000-8000-0000000a0001", friendId: "f1", friendName: "Sam", acceptedAt: "2026-12-10T19:00:00.000Z" }];
+    },
   });
   await page.getByRole("button", { name: /^Lower, suggested/ }).click();
   await page.getByRole("button", { name: "Edit" }).click();
@@ -157,16 +216,16 @@ test("sharing a routine with friends", async ({ page }) => {
   await shot(page, "share-routine");
 });
 
-test("training with a partner", async ({ page }) => {
-  await open(page, "/", (s) => ({ friends: s.friends.map((f) => (f.userId === "f1" ? asPartner(f) : f)) }));
+test("training together", async ({ page }) => {
+  await open(page, "/", { partner: true });
   await page.getByRole("button", { name: /^Upper, suggested/ }).click();
-  await page.getByLabel("Training partner", { exact: true }).click();
-  await page.getByRole("dialog", { name: "Training partner" }).getByRole("menuitemradio", { name: "Sam" }).click();
+  await page.getByLabel("Training with", { exact: true }).click();
+  await page.getByRole("dialog", { name: "Training with" }).getByRole("menuitemradio", { name: "Sam" }).click();
   await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
   await page.getByText("Sam last time").first().waitFor();
   await page.clock.fastForward("04:12");
   await settle(page);
-  await shot(page, "training-partner");
+  await shot(page, "train-together");
 
   await page.getByRole("switch", { name: "Log Sam's sets too" }).click();
   const bench = page.getByRole("table", { name: /Bench Press.* sets/ }).first();
@@ -174,7 +233,13 @@ test("training with a partner", async ({ page }) => {
   await bench.getByRole("button", { name: "Complete set 1" }).click();
   await bench.getByRole("button", { name: "Complete set 2" }).click();
   await settle(page);
-  await shot(page, "log-for-partner");
+  await shot(page, "log-for-friend");
+
+  await page.getByRole("timer", { name: "Rest timer" }).getByRole("button", { name: "Skip" }).click();
+  await page.goto("/friends/workouts/00000000-0000-4000-8000-0000000f0003");
+  await page.getByRole("button", { name: "Add to my history" }).waitFor();
+  await settle(page);
+  await shot(page, "review-workout");
 });
 
 test("exercise library and progress", async ({ page }) => {
@@ -252,7 +317,11 @@ test("notifications in Settings", async ({ page }) => {
       configurable: true,
     });
   });
-  await open(page, "/settings/notifications", () => ({ pushPublicKey: "BDemoKey" }));
+  await page.route("**/api/notifications/config", (r) => r.fulfill({ json: { publicKey: "BDemoKey" } }));
+  await page.route("**/api/notifications/settings", (r) =>
+    r.fulfill({ json: { friends: true, nudges: true, summary: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
+  );
+  await open(page, "/settings/notifications");
   await page.getByRole("switch", { name: "Friday summary" }).waitFor();
   await settle(page);
   await shot(page, "notifications");

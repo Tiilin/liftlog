@@ -3,13 +3,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
-import { countMissingPartnerSets, setWorkoutPartner, taggedPartner } from "../data/partners";
+import { setWorkoutPartner, taggedPartner } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { finishPageFacts } from "../data/finish-page";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
 import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
-import { useTrainingPartners } from "../friends/store";
+import { useFriendsToTag } from "../friends/store";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
@@ -27,9 +27,9 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   const weeklyGoal = useWeeklyGoal();
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
-  const partners = useTrainingPartners(workout.userId);
+  const partners = useFriendsToTag(workout.userId);
   const partner = taggedPartner(workout);
-  const partnerSets = usePartnerLastSets(workout, partners, exercises);
+  const partnerSets = usePartnerLastSets(workout, partner, exercises);
   const [picking, setPicking] = useState(false);
   const positions = supersetPositions((exercises ?? []).map((x) => x.supersetGroup));
   const [now, setNow] = useState(() => Date.now());
@@ -41,12 +41,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
 
   async function finish() {
     const incomplete = await countIncompleteSets(db, workout.id);
-    const missing = partner && workout.logForPartner ? await countMissingPartnerSets(db, workout) : 0;
-    const warnings = [
-      incomplete > 0 && `${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed.`,
-      missing > 0 && `${missing} ${missing === 1 ? "set has" : "sets have"} nothing entered for ${partner!.name} and won't be in ${partner!.name}'s workout.`,
-    ].filter(Boolean);
-    if (warnings.length && !(await confirmDialog({ title: "Finish anyway?", message: warnings.join(" "), confirmLabel: "Finish workout" }))) return;
+    if (incomplete > 0 && !(await confirmDialog({ title: "Finish anyway?", message: `${incomplete} ${incomplete === 1 ? "set is" : "sets are"} not completed and will be removed.`, confirmLabel: "Finish workout" }))) return;
     await clearTimer(db);
     // Rewards are judged against history, so compute them before this workout joins it.
     const rewards = rewardsOn ? await workoutRewards(db, workout) : null;
@@ -90,7 +85,10 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
             partners={partners}
             value={partner}
             logging={!!workout.logForPartner}
-            onChange={(p, logForPartner) => void setWorkoutPartner(db, workout.id, p, { logForPartner })}
+            onChange={(p, logForPartner) => {
+              // Synced right away, so the friend isn't disturbed while they log the same workout themselves.
+              void setWorkoutPartner(db, workout.id, p, { logForPartner }).then(requestSync);
+            }}
           />
         )}
         {exercises?.length === 0 && (

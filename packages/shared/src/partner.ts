@@ -3,20 +3,12 @@ import { SET_TYPES, TRACKING_TYPES, VARIANTS, type TrackingType } from "./enums"
 import type { WorkoutSet } from "./workout";
 
 /**
- * Training partners (issue #82): two friends who both agreed to share sets (weight and reps) and
- * total lifted with each other. Notes, RPE, body weight and workout times are never part of it.
+ * Training together (issues #82, #111 and #116). "Partner" is the friend tagged on a workout. Two
+ * friends only ever see sets from workouts they did together; notes, RPE and body weight never.
  */
-
-/** Seen from the user's side: `sent` waits for the friend, `received` waits for the user. */
-export const PARTNER_STATES = ["none", "sent", "received", "partners"] as const;
-export type PartnerState = (typeof PARTNER_STATES)[number];
 
 export const partnerSchema = z.object({ userId: z.string(), name: z.string() });
 export type Partner = z.infer<typeof partnerSchema>;
-
-/** A partner the user can tag, and whether they let the user log workouts for them (issue #111). */
-export const trainingPartnerSchema = partnerSchema.extend({ canLog: z.boolean().optional() });
-export type TrainingPartner = z.infer<typeof trainingPartnerSchema>;
 
 /** Two workouts are the same session when they started at most this far apart. */
 export const PARTNER_SESSION_WINDOW_MS = 3 * 3600_000;
@@ -43,7 +35,7 @@ export const partnerSetSchema = z.object({
 });
 export type PartnerSet = z.infer<typeof partnerSetSchema>;
 
-/** Working sets from the partner's latest finished workout with each exercise; exercises without any are left out. */
+/** Working sets from the partner's latest workout together with the user, per exercise; exercises without any are left out. */
 export const lastSetsResponseSchema = z.object({
   exercises: z.array(z.object({ exerciseId: z.uuid(), tracking: z.enum(TRACKING_TYPES), sets: z.array(partnerSetSchema) })),
 });
@@ -52,9 +44,9 @@ export type LastSetsResponse = z.infer<typeof lastSetsResponseSchema>;
 export const partnerSessionResponseSchema = z.object({
   /** The partner's workout of the same session: their total lifted. */
   linked: partnerSchema.extend({ volumeKg: z.number().nonnegative() }).nullable(),
-  /** A partner tagged the user on a workout at the same time, and this workout has no partner yet. */
+  /** A friend tagged the user on a workout at the same time, and this workout has no partner yet. */
   suggestion: partnerSchema.nullable(),
-  /** This partner logged the session for the user too, who has yet to choose which workout to keep (issue #111). */
+  /** This friend logged the user's sets for the session too, and the user has yet to choose which workout to keep. */
   conflictWith: z.string().optional(),
 });
 export type PartnerSessionResponse = z.infer<typeof partnerSessionResponseSchema>;
@@ -78,7 +70,7 @@ export function partnerFields(tracking: TrackingType): ("partnerWeightKg" | "par
 
 type PartnerSetSource = Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds" | "distanceM" | "partnerWeightKg" | "partnerReps">;
 
-/** The partner's version of a set the user logged for both, or null when nothing was entered for them. */
+/** The partner's version of a set the user logged, or null when there is nothing in it for them. */
 export function partnerSetValues(set: PartnerSetSource, tracking: TrackingType): Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds" | "distanceM"> | null {
   const own = partnerFields(tracking);
   if (own.length && own.every((f) => set[f] == null)) return null;
@@ -91,33 +83,74 @@ export function partnerSetValues(set: PartnerSetSource, tracking: TrackingType):
   };
 }
 
-/**
- * A partner logged a workout for the user, who also has one of their own from the same time (issue
- * #111). The app never decides which counts: the user keeps their own, the partner's version, or both.
- */
-export const PARTNER_CONFLICT_ANSWERS = ["mine", "theirs", "both"] as const;
-export type PartnerConflictAnswer = (typeof PARTNER_CONFLICT_ANSWERS)[number];
-export const partnerConflictAnswerSchema = z.object({ keep: z.enum(PARTNER_CONFLICT_ANSWERS) });
+export interface PartnerValues {
+  partnerWeightKg: number | null;
+  partnerReps: number | null;
+  /** These are simply the user's own numbers for the set, so they follow when the user changes theirs. */
+  same: boolean;
+}
 
-const conflictSideSchema = z.object({ exercises: z.number().int(), sets: z.number().int() });
-export const partnerConflictSchema = z.object({
+type PrefillSet = Pick<WorkoutSet, "id" | "setType" | "weightKg" | "reps" | "partnerWeightKg" | "partnerReps">;
+
+/**
+ * What the partner's empty fields stand for, per set id. In order: the same working set of the last
+ * workout together, what they did on the set before it when that differs from the user (warm-ups
+ * follow warm-ups), and otherwise the user's own numbers. `previous` holds the user's sets from last
+ * time by position, which their own empty fields stand for.
+ */
+export function partnerPrefill(sets: readonly PrefillSet[], last: readonly PartnerSet[] | undefined, previous: readonly Pick<WorkoutSet, "weightKg" | "reps">[] = []): Map<string, PartnerValues> {
+  const out = new Map<string, PartnerValues>();
+  const before: { warmup?: PartnerValues; working?: PartnerValues } = {};
+  let n = 0;
+  for (const [i, s] of sets.entries()) {
+    const kind = s.setType === "warmup" ? "warmup" : "working";
+    const then = kind === "working" ? last?.[n++] : undefined;
+    const users: PartnerValues = { partnerWeightKg: s.weightKg ?? previous[i]?.weightKg ?? null, partnerReps: s.reps ?? previous[i]?.reps ?? null, same: true };
+    const fill = then ? { partnerWeightKg: then.weightKg, partnerReps: then.reps, same: false } : (before[kind] ?? users);
+    out.set(s.id, fill);
+    const did = { partnerWeightKg: s.partnerWeightKg ?? fill.partnerWeightKg, partnerReps: s.partnerReps ?? fill.partnerReps, same: false };
+    const differs = did.partnerWeightKg !== users.partnerWeightKg || did.partnerReps !== users.partnerReps;
+    before[kind] = !fill.same || differs ? did : undefined;
+  }
+  return out;
+}
+
+/**
+ * A friend tagged the user on a workout (issue #116): the user is asked whether to add it to their
+ * own history. When they have a workout of their own from the same time, they choose between their
+ * own, the friend's version and both. Nothing is saved for them until they have answered.
+ */
+export const PARTNER_INVITE_ANSWERS = ["mine", "theirs", "both"] as const;
+export type PartnerInviteAnswer = (typeof PARTNER_INVITE_ANSWERS)[number];
+export const partnerInviteAnswerSchema = z.object({ keep: z.enum(PARTNER_INVITE_ANSWERS) });
+
+const amountSchema = z.object({ exercises: z.number().int(), sets: z.number().int() });
+/** An open question, for the Friends page. `id` is the friend's workout. */
+export const partnerInviteSchema = z.object({
   id: z.uuid(),
   fromName: z.string(),
   startedAt: z.iso.datetime(),
-  /** The user's own workout. Null when they have deleted it since. */
-  mine: conflictSideSchema.nullable(),
-  theirs: conflictSideSchema,
+  theirs: amountSchema,
+  /** The user's own workout from the same time, if there is one. */
+  mine: amountSchema.nullable(),
 });
-export type PartnerConflict = z.infer<typeof partnerConflictSchema>;
+export type PartnerInvite = z.infer<typeof partnerInviteSchema>;
 
-interface Session {
-  startedAt: Date;
-  finishedAt: Date | null;
-  partnerUserId: string | null;
-}
-/** Whether a workout of the partner's own may be the session `logged` was logged for: same time, or tagged with that person around then. */
-export function isPartnerConflict(own: Session, logged: Session & { userId: string }): boolean {
-  if (!own.finishedAt || !logged.finishedAt) return false;
-  if (own.startedAt < logged.finishedAt && own.finishedAt > logged.startedAt) return true;
-  return own.partnerUserId === logged.userId && Math.abs(own.startedAt.getTime() - logged.startedAt.getTime()) <= PARTNER_SESSION_WINDOW_MS;
-}
+/** The whole suggested workout, with the user's numbers as far as they are known, to check before saving. */
+export const partnerInviteDetailSchema = partnerInviteSchema.extend({
+  from: partnerSchema,
+  finishedAt: z.iso.datetime(),
+  variant: z.enum(VARIANTS).nullable(),
+  /** Only a routine the user can open. */
+  routineId: z.uuid().nullable(),
+  exercises: z.array(
+    z.object({
+      exerciseId: z.uuid(),
+      name: z.string(),
+      tracking: z.enum(TRACKING_TYPES),
+      supersetGroup: z.number().int().nullable(),
+      sets: z.array(partnerSetSchema.extend({ completedAt: z.iso.datetime() })),
+    }),
+  ),
+});
+export type PartnerInviteDetail = z.infer<typeof partnerInviteDetailSchema>;

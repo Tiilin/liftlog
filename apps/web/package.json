@@ -31,7 +31,6 @@
     "dev": "vite",
     "build": "tsc -p . && vite build",
     "preview": "vite preview",
-    "build:mock": "vite build --config vite.mock.config.ts",
     "typecheck": "tsc -p .",
     "test:e2e": "playwright test",
     "screenshots": "playwright test --config playwright.screenshots.config.ts"

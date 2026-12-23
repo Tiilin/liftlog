@@ -2,14 +2,14 @@ import type { Partner } from "@liftlog/shared";
 import { HandshakeIcon } from "../icons";
 import { SheetSelect } from "../sheet";
 
-/** "With…" chip: tags a training partner on your own workout (issue #82). */
+/** "With…" chip: tags the friend you train with on your own workout (issue #82). */
 export function PartnerChip({ partners, value, onChange, className = "" }: { partners: Partner[]; value: Partner | null; onChange: (p: Partner | null) => void; className?: string }) {
-  // Someone tagged earlier who is no longer a partner stays visible as the current choice.
+  // Someone tagged earlier who is no longer a friend stays visible as the current choice.
   const options = value && !partners.some((p) => p.userId === value.userId) ? [...partners, value] : partners;
   return (
     <div className={className}>
       <SheetSelect
-        label="Training partner"
+        label="Training with"
         title="Who are you training with?"
         sections={[
           {

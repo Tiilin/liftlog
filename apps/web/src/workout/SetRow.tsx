@@ -1,7 +1,7 @@
-import { partnerFields, SET_TYPES, type SetType, type TrackingType, type WorkoutSet } from "@liftlog/shared";
+import { partnerFields, SET_TYPES, type PartnerValues, type SetType, type TrackingType, type WorkoutSet } from "@liftlog/shared";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
-import { formatPartnerValues, type PartnerValues } from "../data/partners";
+import { formatPartnerValues } from "../data/partners";
 import { startRest } from "../data/rest";
 import { finishSetTimer, startSetTimer, timerDisplay, useSetTimer } from "../data/set-timer";
 import { deleteSet, toggleSetComplete, updateSet, type SetPatch } from "../data/workouts";
@@ -13,8 +13,8 @@ import { TrashIcon, TrophyIcon } from "../icons";
 import { choices as sheetChoices, SheetSelect } from "../sheet";
 
 const TYPE_LABEL: Record<SetType, string> = { normal: "Normal set", warmup: "Warm-up", dropset: "Drop set", failure: "Failure" };
-const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
-const TYPE_COLOR: Record<SetType, string> = {
+export const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
+export const TYPE_COLOR: Record<SetType, string> = {
   normal: "text-fg",
   warmup: "text-warn",
   dropset: "text-purple-400",
@@ -25,6 +25,37 @@ export const gridCols = (tracking: TrackingType, showRpe: boolean) => {
   const fields = tracking === "weight_reps" || tracking === "distance_duration" || tracking === "weight_distance" ? 2 : 1;
   return `2.25rem minmax(0,1fr) repeat(${fields + (showRpe ? 1 : 0)}, 3.75rem) 2.5rem`;
 };
+
+type SetValues = Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds" | "distanceM">;
+export interface ValueField {
+  id: string;
+  aria: string;
+  value: string;
+  placeholder: string;
+  mode: "decimal" | "numeric";
+  commit: (s: string) => SetPatch;
+}
+
+/** The inputs of a set by how the exercise is logged, with last time's values as placeholders. */
+export function valueFields(set: SetValues, previous: SetValues | undefined, tracking: TrackingType): ValueField[] {
+  const fields: ValueField[] = [];
+  if (tracking === "weight_reps" || tracking === "weight_distance") {
+    fields.push({ id: "kg", aria: "Weight in kg", value: formatKg(set.weightKg), placeholder: formatKg(previous?.weightKg ?? null), mode: "decimal", commit: (s) => ({ weightKg: parseDecimal(s) }) });
+  }
+  if (tracking === "distance_duration") {
+    fields.push({ id: "km", aria: "Distance in km", value: set.distanceM == null ? "" : formatKg(set.distanceM / 1000), placeholder: previous?.distanceM == null ? "" : formatKg(previous.distanceM / 1000), mode: "decimal", commit: (s) => { const km = parseDecimal(s); return { distanceM: km == null ? null : km * 1000 }; } });
+  }
+  if (tracking === "weight_distance") {
+    fields.push({ id: "m", aria: "Distance in metres", value: formatKg(set.distanceM), placeholder: formatKg(previous?.distanceM ?? null), mode: "decimal", commit: (s) => ({ distanceM: parseDecimal(s) }) });
+  }
+  if (tracking === "weight_reps" || tracking === "reps_only") {
+    fields.push({ id: "reps", aria: "Reps", value: set.reps == null ? "" : String(set.reps), placeholder: previous?.reps == null ? "" : String(previous.reps), mode: "numeric", commit: (s) => ({ reps: parseInteger(s) }) });
+  }
+  if (tracking === "duration" || tracking === "distance_duration") {
+    fields.push({ id: "time", aria: "Time (m:ss)", value: formatClock(set.durationSeconds), placeholder: formatClock(previous?.durationSeconds ?? null), mode: "decimal", commit: (s) => ({ durationSeconds: parseDuration(s) }) });
+  }
+  return fields;
+}
 
 export function SetRow(props: {
   set: WorkoutSet;
@@ -40,7 +71,7 @@ export function SetRow(props: {
   barbell?: boolean;
   /** Beat-last-time or PR reward for this set (already filtered by the Rewards setting). */
   reward?: Reward;
-  /** Logging for a training partner too: a second line with their own weight and reps (issue #111). */
+  /** Logging a friend's sets too: a second line with their own weight and reps (issue #111). */
   partner?: { name: string; prefill: PartnerValues };
 }) {
   const { set, previous, tracking, showRpe } = props;
@@ -92,22 +123,7 @@ export function SetRow(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown?.done]);
 
-  const fields: { id: string; aria: string; value: string; placeholder: string; mode: "decimal" | "numeric"; commit: (s: string) => SetPatch }[] = [];
-  if (tracking === "weight_reps" || tracking === "weight_distance") {
-    fields.push({ id: "kg", aria: "Weight in kg", value: formatKg(set.weightKg), placeholder: formatKg(previous?.weightKg ?? null), mode: "decimal", commit: (s) => ({ weightKg: parseDecimal(s) }) });
-  }
-  if (tracking === "distance_duration") {
-    fields.push({ id: "km", aria: "Distance in km", value: set.distanceM == null ? "" : formatKg(set.distanceM / 1000), placeholder: previous?.distanceM == null ? "" : formatKg(previous.distanceM / 1000), mode: "decimal", commit: (s) => { const km = parseDecimal(s); return { distanceM: km == null ? null : km * 1000 }; } });
-  }
-  if (tracking === "weight_distance") {
-    fields.push({ id: "m", aria: "Distance in metres", value: formatKg(set.distanceM), placeholder: formatKg(previous?.distanceM ?? null), mode: "decimal", commit: (s) => ({ distanceM: parseDecimal(s) }) });
-  }
-  if (tracking === "weight_reps" || tracking === "reps_only") {
-    fields.push({ id: "reps", aria: "Reps", value: set.reps == null ? "" : String(set.reps), placeholder: previous?.reps == null ? "" : String(previous.reps), mode: "numeric", commit: (s) => ({ reps: parseInteger(s) }) });
-  }
-  if (tracking === "duration" || tracking === "distance_duration") {
-    fields.push({ id: "time", aria: "Time (m:ss)", value: formatClock(set.durationSeconds), placeholder: formatClock(previous?.durationSeconds ?? null), mode: "decimal", commit: (s) => ({ durationSeconds: parseDuration(s) }) });
-  }
+  const fields = valueFields(set, previous, tracking);
   if (showRpe) {
     fields.push({ id: "rpe", aria: "RPE", value: set.rpe == null ? "" : String(set.rpe), placeholder: "", mode: "decimal", commit: (s) => { const v = parseDecimal(s); return { rpe: v == null ? null : Math.min(10, Math.max(1, Math.round(v * 2) / 2)) }; } });
   }
@@ -194,13 +210,6 @@ export function SetRow(props: {
   if (!props.partner) return row;
   const { name, prefill } = props.partner;
   const theirs = partnerFields(tracking);
-  /** On a set already completed without anything for them, the first number entered brings the other one along. */
-  const patchTheirs = (p: Partial<PartnerValues>) => {
-    const first = done && set.partnerWeightKg == null && set.partnerReps == null && Object.values(p).some((v) => v != null);
-    return patch(first ? { ...prefill, ...p } : p);
-  };
-  // A completed set shows only what was entered: an empty field there means nothing is logged for them.
-  const hint = (v: string) => (done ? "" : v);
   return (
     <div role="rowgroup" aria-label={`Set ${props.label}`} className={`rounded-lg ${done ? "bg-emerald-500/15" : ""}`}>
       {row}
@@ -212,10 +221,10 @@ export function SetRow(props: {
         </span>
         {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
         {theirs.includes("partnerWeightKg") && (
-          <NumberCell aria={`${name}'s weight in kg`} value={formatKg(set.partnerWeightKg ?? null)} placeholder={hint(formatKg(prefill.partnerWeightKg))} mode="decimal" onCommit={(s) => patchTheirs({ partnerWeightKg: parseDecimal(s) })} />
+          <NumberCell aria={`${name}'s weight in kg`} value={formatKg(set.partnerWeightKg ?? null)} placeholder={formatKg(prefill.partnerWeightKg)} mode="decimal" onCommit={(s) => patch({ partnerWeightKg: parseDecimal(s) })} />
         )}
         {theirs.includes("partnerReps") && (
-          <NumberCell aria={`${name}'s reps`} value={set.partnerReps == null ? "" : String(set.partnerReps)} placeholder={hint(prefill.partnerReps == null ? "" : String(prefill.partnerReps))} mode="numeric" onCommit={(s) => patchTheirs({ partnerReps: parseInteger(s) })} />
+          <NumberCell aria={`${name}'s reps`} value={set.partnerReps == null ? "" : String(set.partnerReps)} placeholder={prefill.partnerReps == null ? "" : String(prefill.partnerReps)} mode="numeric" onCommit={(s) => patch({ partnerReps: parseInteger(s) })} />
         )}
       </div>
     </div>
@@ -248,7 +257,7 @@ function RewardChip({ reward, label }: { reward: Reward; label: string }) {
   );
 }
 
-function NumberCell(props: { aria: string; value: string; placeholder: string; mode: "decimal" | "numeric"; onCommit: (s: string) => void }) {
+export function NumberCell(props: { aria: string; value: string; placeholder: string; mode: "decimal" | "numeric"; onCommit: (s: string) => void }) {
   // While editing, show the draft; otherwise show the stored value.
   const [draft, setDraft] = useState<string | null>(null);
 

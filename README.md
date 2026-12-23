@@ -71,15 +71,16 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. Friends can follow each other's streaks and latest workouts and send a high-five, but they only ever see a summary, never your workouts.
 
-**Training partners:** if you train with a friend, ask them to be training partners. Once you both say yes, pick each other with the *With…* chip on a workout. Exercise cards then show what your partner did last time ("Sam last time: 4 × 5 @ 72.5 kg"), and when both of you have finished, the finish page adds it up: "Together you lifted 12.4 t". Notes, RPE and body weight stay private, and either of you can stop at any time.
+**Training together:** pick a friend with the *With…* chip on a workout. When you finish, they're asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
 
-Only want one phone out? If your partner allows it on your page under Friends, turn on *Log Sam's sets too*: every set gets a second line for their weight and reps, filled in with what they did last time. When you finish, the workout lands in their history too, as their own. If they had already logged it themselves, they choose which one to keep.
+Only want one phone out? Turn on *Log Sam's sets too*: every set gets a second line for their weight and reps, filled in with what they did the last time you trained together, or with your own numbers the first time. When you both have the workout, it adds up: "Together you lifted 12.4 t". You only see each other's sets from workouts you did together. Other friends just see which workout it was and who it was with.
 
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">
   <img src="docs/screenshots/friends.png" width="250" alt="Friends list with streaks">
-  <img src="docs/screenshots/training-partner.png" width="250" alt="Workout tagged With Sam, with Sam's sets from last time on the bench press card">
-  <img src="docs/screenshots/log-for-partner.png" width="250" alt="Bench press sets with a second line for Sam's weight and reps">
+  <img src="docs/screenshots/train-together.png" width="250" alt="Workout tagged With Sam, with Sam's sets from last time together on the bench press card">
+  <img src="docs/screenshots/log-for-friend.png" width="250" alt="Bench press sets with a second line for Sam's weight and reps">
+  <img src="docs/screenshots/review-workout.png" width="250" alt="Checking the sets of a workout Sam logged before adding it to your history">
 </p>
 
 ### Notifications
@@ -155,17 +156,13 @@ pnpm test:e2e          # Playwright, all API calls mocked; iPhone project plus a
 
 ### Updating the screenshots
 
-The screenshots above are captured by Playwright from the real app with made-up demo data and a fake API (`apps/web/mock/`), on an iPhone 15 viewport:
+The screenshots above are captured by Playwright from the real app with made-up demo data (`apps/web/screenshots/demo-data.ts`) and the API mocked, on an iPhone 15 viewport:
 
 ```sh
 pnpm --filter @liftlog/web screenshots
 ```
 
 They are written to `docs/screenshots/`.
-
-### The mock app
-
-`pnpm --filter @liftlog/web build:mock` builds the real app on the same fake API into `apps/web/dist-mock/`: a clickable preview with made-up data that needs no server. It is used to try changes before they are built for real (see `SPEC.md`).
 
 ## Credits
 

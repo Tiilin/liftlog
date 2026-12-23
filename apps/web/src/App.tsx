@@ -18,6 +18,7 @@ import { Celebration } from "./achievements/Celebration";
 import { ImportHevy } from "./import/ImportHevy";
 import { FriendProfile } from "./friends/FriendProfile";
 import { FriendsPage } from "./friends/FriendsPage";
+import { ReviewWorkout } from "./friends/ReviewWorkout";
 import { BodyWeightPage } from "./profile/BodyWeightPage";
 import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
@@ -25,7 +26,7 @@ import { Statistics } from "./profile/Statistics";
 import { WeekPage } from "./profile/WeekPage";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
-import { currentSearch, usePath } from "./router";
+import { usePath } from "./router";
 import { TabBar } from "./TabBar";
 import { Workout } from "./Workout";
 import { RestTimerBar } from "./workout/RestTimerBar";
@@ -98,6 +99,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
 
   const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
   const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
+  const reviewId = path.match(/^\/friends\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
   return (
@@ -107,11 +109,11 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : routineMatch ? (
         <RoutineEditor
           // A new page per URL: going from a friend's routine to "Save as my own copy" must not reuse its loaded state.
-          key={path + currentSearch()}
+          key={path + location.search}
           id={routineMatch === "new" ? null : routineMatch}
           userId={userId}
-          fromWorkoutId={routineMatch === "new" ? new URLSearchParams(currentSearch()).get("from") : null}
-          copyFromId={routineMatch === "new" ? new URLSearchParams(currentSearch()).get("copy") : null}
+          fromWorkoutId={routineMatch === "new" ? new URLSearchParams(location.search).get("from") : null}
+          copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
         />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} userId={userId} />
@@ -127,6 +129,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <WeekPage userId={userId} />
       ) : path.startsWith("/statistics") ? (
         <Statistics userId={userId} />
+      ) : reviewId ? (
+        <ReviewWorkout key={path + location.search} userId={userId} workoutId={reviewId} keepBoth={new URLSearchParams(location.search).get("keep") === "both"} />
       ) : path.startsWith("/friends/") ? (
         <FriendProfile userId={userId} friendId={decodeURIComponent(path.slice("/friends/".length))} />
       ) : path.startsWith("/friends") ? (
