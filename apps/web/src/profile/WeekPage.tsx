@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { BadgeMedal } from "../badge-art";
 import { computeAchievements } from "../data/achievements";
 import { db } from "../data/db";
+import { withPartners } from "../data/partners";
 import { workoutFacts, type WorkoutFacts } from "../data/profile-stats";
 import { recordText, type ExerciseRecord } from "../data/records";
 import { routineNameFor } from "../data/routine-shares";
@@ -179,7 +180,7 @@ function WorkoutRow({ facts: { workout, durationMin, volumeKg } }: { facts: Work
     routineName && start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }),
     formatWorkoutDuration(durationMin * 60_000),
     volumeKg > 0 && `${Math.round(volumeKg).toLocaleString()} kg`,
-    workout.partnerName && `with ${workout.partnerName}`,
+    withPartners(workout),
   ];
   return (
     <li>

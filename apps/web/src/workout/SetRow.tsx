@@ -4,7 +4,7 @@ import { db } from "../data/db";
 import { formatPartnerValues } from "../data/partners";
 import { startRest } from "../data/rest";
 import { finishSetTimer, startSetTimer, timerDisplay, useSetTimer } from "../data/set-timer";
-import { deleteSet, toggleSetComplete, updateSet, type SetPatch } from "../data/workouts";
+import { deleteSet, toggleSetComplete, updatePartnerSet, updateSet, type SetPatch } from "../data/workouts";
 import type { Reward } from "../data/rewards";
 import { playChime, playReward, unlockAudio } from "./sound";
 import { formatClock, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
@@ -57,6 +57,14 @@ export function valueFields(set: SetValues, previous: SetValues | undefined, tra
   return fields;
 }
 
+/** A friend's own numbers on a set, and what their empty fields stand for. */
+export interface PartnerLine {
+  userId: string;
+  name: string;
+  entered: { partnerWeightKg: number | null; partnerReps: number | null };
+  prefill: PartnerValues;
+}
+
 export function SetRow(props: {
   set: WorkoutSet;
   workoutId: string;
@@ -71,8 +79,8 @@ export function SetRow(props: {
   barbell?: boolean;
   /** Beat-last-time or PR reward for this set (already filtered by the Rewards setting). */
   reward?: Reward;
-  /** Logging a friend's sets too: a second line with their own weight and reps (issue #111). */
-  partner?: { name: string; prefill: PartnerValues };
+  /** Logging friends' sets too: a line for each with their own weight and reps (issues #111 and #132). */
+  partners?: PartnerLine[];
 }) {
   const { set, previous, tracking, showRpe } = props;
   const done = set.completedAt !== null;
@@ -104,7 +112,7 @@ export function SetRow(props: {
 
   async function completeAndRest() {
     justCompleted.current = true;
-    await toggleSetComplete(db, set, previous, undefined, props.partner?.prefill);
+    await toggleSetComplete(db, set, previous, undefined, props.partners && new Map(props.partners.map((p) => [p.userId, p.prefill])));
     if (props.restAfter !== false) await startRest(db, { id: set.workoutExerciseId, workoutId: props.workoutId, exerciseId: props.exerciseId });
   }
   async function finishTimer(ranOut: boolean) {
@@ -131,7 +139,7 @@ export function SetRow(props: {
   const row = (
     <div
       role="row"
-      className={`grid items-center gap-2 rounded-lg px-1 py-1 ${done && !props.partner ? "bg-emerald-500/15" : ""}`}
+      className={`grid items-center gap-2 rounded-lg px-1 py-1 ${done && !props.partners?.length ? "bg-emerald-500/15" : ""}`}
       style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}
     >
       <SheetSelect
@@ -207,26 +215,27 @@ export function SetRow(props: {
       {platesOpen && plateWeight != null && <PlateSheet weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
     </div>
   );
-  if (!props.partner) return row;
-  const { name, prefill } = props.partner;
+  if (!props.partners?.length) return row;
   const theirs = partnerFields(tracking);
   return (
     <div role="rowgroup" aria-label={`Set ${props.label}`} className={`rounded-lg ${done ? "bg-emerald-500/15" : ""}`}>
       {row}
-      <div role="row" aria-label={`${name}, set ${props.label}`} className="grid items-center gap-2 px-1 pb-1.5" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
-        <span />
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-sm font-semibold text-accent">{name}</span>
-          <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>
-        </span>
-        {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
-        {theirs.includes("partnerWeightKg") && (
-          <NumberCell aria={`${name}'s weight in kg`} value={formatKg(set.partnerWeightKg ?? null)} placeholder={formatKg(prefill.partnerWeightKg)} mode="decimal" onCommit={(s) => patch({ partnerWeightKg: parseDecimal(s) })} />
-        )}
-        {theirs.includes("partnerReps") && (
-          <NumberCell aria={`${name}'s reps`} value={set.partnerReps == null ? "" : String(set.partnerReps)} placeholder={prefill.partnerReps == null ? "" : String(prefill.partnerReps)} mode="numeric" onCommit={(s) => patch({ partnerReps: parseInteger(s) })} />
-        )}
-      </div>
+      {props.partners.map(({ userId, name, entered, prefill }) => (
+        <div key={userId} role="row" aria-label={`${name}, set ${props.label}`} className="grid items-center gap-2 px-1 pb-1.5" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
+          <span />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-sm font-semibold text-accent">{name}</span>
+            <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>
+          </span>
+          {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
+          {theirs.includes("partnerWeightKg") && (
+            <NumberCell aria={`${name}'s weight in kg`} value={formatKg(entered.partnerWeightKg)} placeholder={formatKg(prefill.partnerWeightKg)} mode="decimal" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerWeightKg: parseDecimal(s) })} />
+          )}
+          {theirs.includes("partnerReps") && (
+            <NumberCell aria={`${name}'s reps`} value={entered.partnerReps == null ? "" : String(entered.partnerReps)} placeholder={prefill.partnerReps == null ? "" : String(prefill.partnerReps)} mode="numeric" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerReps: parseInteger(s) })} />
+          )}
+        </div>
+      ))}
     </div>
   );
 }

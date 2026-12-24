@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SET_TYPES, TRACKING_TYPES, VARIANTS, type TrackingType } from "./enums";
-import type { WorkoutSet } from "./workout";
+import { taggedPartnerSchema, type Workout, type WorkoutSet } from "./workout";
 
 /**
  * Training together (issues #82, #111 and #116). "Partner" is the friend tagged on a workout. Two
@@ -9,6 +9,66 @@ import type { WorkoutSet } from "./workout";
 
 export const partnerSchema = z.object({ userId: z.string(), name: z.string() });
 export type Partner = z.infer<typeof partnerSchema>;
+
+/** At most this many friends on a workout, so the lines under each set still fit on a phone. */
+export const MAX_PARTNERS = 3;
+
+export interface TaggedPartner {
+  /** Null for someone who trained along but isn't a friend: a name and nothing else. */
+  userId: string | null;
+  name: string;
+  /** The user logs their sets on this phone too. */
+  log: boolean;
+}
+/** A tagged friend, as opposed to someone who is only named. */
+export type TaggedFriend = TaggedPartner & { userId: string };
+export const isTaggedFriend = (p: TaggedPartner): p is TaggedFriend => p.userId !== null;
+
+type PartnerColumns = Pick<Workout, "partnerUserId" | "partnerName" | "logForPartner" | "morePartners">;
+
+/**
+ * Everyone tagged on a workout. The first friend lives in the original columns, which older apps
+ * read and write; the others in `morePartners` (issue #132).
+ */
+export function workoutPartners(w: PartnerColumns): TaggedPartner[] {
+  const first: TaggedPartner[] = w.partnerUserId ? [{ userId: w.partnerUserId, name: w.partnerName ?? "partner", log: !!w.logForPartner }] : [];
+  // An older app may have moved one of the others to the first place.
+  const more = (w.morePartners ?? []).filter((p) => p.userId === null || p.userId !== w.partnerUserId);
+  return [...first, ...more.map((p) => ({ userId: p.userId, name: p.name, log: !!p.log }))];
+}
+
+/** The columns for these people, the reverse of `workoutPartners()`. */
+export function partnerColumns(partners: readonly TaggedPartner[]): Required<PartnerColumns> {
+  const first = partners.find(isTaggedFriend);
+  return {
+    partnerUserId: first?.userId ?? null,
+    partnerName: first?.name ?? null,
+    logForPartner: first ? first.log : null,
+    // Never null: that is how a row from an older app looks, and the server then keeps what it has.
+    morePartners: partners.filter((p) => p !== first).map(({ userId, name, log }) => ({ userId, name, ...(log ? { log } : {}) })),
+  };
+}
+
+type PartnerSetColumns = Pick<WorkoutSet, "partnerWeightKg" | "partnerReps" | "morePartnerSets">;
+
+/** The set with `userId`'s numbers as the partner's, wherever they are stored. */
+export function setAsPartner<S extends PartnerSetColumns>(set: S, workout: Pick<Workout, "partnerUserId">, userId: string): S & { partnerWeightKg: number | null; partnerReps: number | null } {
+  const more = set.morePartnerSets?.[userId];
+  const own = workout.partnerUserId === userId;
+  return { ...set, partnerWeightKg: (own ? set.partnerWeightKg : null) ?? more?.weightKg ?? null, partnerReps: (own ? set.partnerReps : null) ?? more?.reps ?? null };
+}
+
+/** The columns of a set for these friends' numbers, the reverse of `setAsPartner()`. */
+export function partnerSetColumns(workout: Pick<Workout, "partnerUserId">, values: ReadonlyMap<string, { partnerWeightKg: number | null; partnerReps: number | null }>): Required<PartnerSetColumns> {
+  const first = workout.partnerUserId ? values.get(workout.partnerUserId) : undefined;
+  return {
+    partnerWeightKg: first?.partnerWeightKg ?? null,
+    partnerReps: first?.partnerReps ?? null,
+    morePartnerSets: Object.fromEntries(
+      [...values].filter(([id, v]) => id !== workout.partnerUserId && (v.partnerWeightKg != null || v.partnerReps != null)).map(([id, v]) => [id, { weightKg: v.partnerWeightKg, reps: v.partnerReps }]),
+    ),
+  };
+}
 
 /** Two workouts are the same session when they started at most this far apart. */
 export const PARTNER_SESSION_WINDOW_MS = 3 * 3600_000;
@@ -42,9 +102,12 @@ export const lastSetsResponseSchema = z.object({
 export type LastSetsResponse = z.infer<typeof lastSetsResponseSchema>;
 
 export const partnerSessionResponseSchema = z.object({
-  /** The partner's workout of the same session: their total lifted. */
-  linked: partnerSchema.extend({ volumeKg: z.number().nonnegative() }).nullable(),
-  /** A friend tagged the user on a workout at the same time, and this workout has no partner yet. */
+  /**
+   * The others' workouts of the same session: their total lifted, as one number for all of them.
+   * `name` is everyone in one text, for older apps; `names` is missing from an older API.
+   */
+  linked: partnerSchema.extend({ names: z.array(z.string()).optional(), volumeKg: z.number().nonnegative() }).nullable(),
+  /** A friend tagged the user on a workout at the same time, and isn't tagged on this one yet. */
   suggestion: partnerSchema.nullable(),
   /** This friend logged the user's sets for the session too, and the user has yet to choose which workout to keep. */
   conflictWith: z.string().optional(),
@@ -129,6 +192,8 @@ const amountSchema = z.object({ exercises: z.number().int(), sets: z.number().in
 export const partnerInviteSchema = z.object({
   id: z.uuid(),
   fromName: z.string(),
+  /** The others in the workout; `userId` only for the user's own friends. Missing from an older API. */
+  others: z.array(taggedPartnerSchema.omit({ log: true })).optional(),
   startedAt: z.iso.datetime(),
   theirs: amountSchema,
   /** The user's own workout from the same time, if there is one. */

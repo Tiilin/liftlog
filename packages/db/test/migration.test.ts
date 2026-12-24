@@ -238,7 +238,8 @@ describe("migrations", () => {
       { id: "u2", name: "Anna", email: "a@x.se" },
     ]);
     const [created, open, answered, copy] = Array.from({ length: 4 }, () => crypto.randomUUID()) as [string, string, string, string];
-    await db.insert(schema.workouts).values([created, open, answered, copy].map((id) => ({ id, userId: id === copy ? "u2" : "u1", name: "Legs", startedAt: new Date() })));
+    // Raw SQL: schema.ts has columns that came later.
+    for (const id of [created, open, answered, copy]) await pg.query(`INSERT INTO workouts (id, user_id, started_at) VALUES ($1, $2, now())`, [id, id === copy ? "u2" : "u1"]);
     await pg.query(
       `INSERT INTO partner_logged_workouts (workout_id, partner_id, partner_workout_id, asked_at, answer)
        VALUES ($1, 'u2', $4, NULL, NULL), ($2, 'u2', NULL, now(), NULL), ($3, 'u2', $4, now(), 'both')`,
@@ -249,6 +250,29 @@ describe("migrations", () => {
 
     const rows = await db.select().from(schema.partnerLoggedWorkouts);
     expect(new Map(rows.map((r) => [r.workoutId, r.answer]))).toEqual(new Map([[created, "theirs"], [open, null], [answered, "both"]]));
+  }, 30_000);
+
+  it("lets a workout with one friend have several, and keeps what is there", async () => {
+    const pg = new PGlite();
+    const db = drizzle(pg, { schema });
+    await migrate(db, { migrationsFolder: migrationsBefore("0021") });
+    await db.insert(schema.user).values(["tim", "anna", "bo"].map((id) => ({ id, name: id, email: `${id}@x.se` })));
+    const [tims, annas, bos] = Array.from({ length: 3 }, () => crypto.randomUUID()) as [string, string, string];
+    for (const [id, owner, partner] of [[tims, "tim", "anna"], [annas, "anna", "tim"], [bos, "bo", "tim"]] as const) {
+      await pg.query(`INSERT INTO workouts (id, user_id, started_at, partner_user_id, partner_name, log_for_partner) VALUES ($1, $2, now(), $3, $3, true)`, [id, owner, partner]);
+    }
+    await pg.query(`INSERT INTO partner_logged_workouts (workout_id, partner_id, asked_at, answer) VALUES ($1, 'anna', now(), 'theirs')`, [tims]);
+    await pg.query(`INSERT INTO partner_sessions (workout_a_id, workout_b_id) VALUES ($1, $2)`, [annas, tims]);
+
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    const [workout] = await db.select().from(schema.workouts).where(eq(schema.workouts.id, tims));
+    expect(workout).toMatchObject({ partnerUserId: "anna", partnerName: "anna", logForPartner: true, morePartners: null });
+    await db.insert(schema.partnerLoggedWorkouts).values({ workoutId: tims, partnerId: "bo", askedAt: new Date() });
+    await expect(db.insert(schema.partnerLoggedWorkouts).values({ workoutId: tims, partnerId: "anna" })).rejects.toThrow();
+    await db.insert(schema.partnerSessions).values({ workoutAId: bos, workoutBId: tims });
+    await expect(db.insert(schema.partnerSessions).values({ workoutAId: annas, workoutBId: tims })).rejects.toThrow();
+    expect((await db.select().from(schema.partnerLoggedWorkouts)).map((r) => [r.partnerId, r.answer])).toEqual([["anna", "theirs"], ["bo", null]]);
   }, 30_000);
 
   it("leaves the database with exactly the columns in schema.ts", async () => {

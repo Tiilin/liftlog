@@ -1,9 +1,10 @@
+import { workoutPartners } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { workoutDetail } from "../data/history";
 import { trainedMuscles } from "../data/muscles";
-import { setWorkoutPartner, taggedPartner } from "../data/partners";
+import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { trackingOverrides } from "../data/tracking";
 import { discardWorkout } from "../data/workouts";
@@ -39,7 +40,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     );
   }
   const { workout, exercises } = detail;
-  const partner = taggedPartner(workout);
+  const tagged = workoutPartners(workout);
   const volume = workoutVolume(exercises.flatMap((e) => e.sets));
   const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
 
@@ -69,12 +70,12 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
           </div>
         ))}
       </dl>
-      {(partners.length > 0 || partner) && (
+      {(partners.length > 0 || tagged.length > 0) && (
         <PartnerChip
           partners={partners}
-          value={partner}
+          value={tagged}
           finished
-          onChange={(p) => void setWorkoutPartner(db, workout.id, p).then(requestSync)}
+          onChange={(p) => void setWorkoutPartners(db, workout.id, p).then(requestSync)}
           className="mt-3"
         />
       )}

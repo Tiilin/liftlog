@@ -1,4 +1,4 @@
-import { isoWeek, type Partner, type Variant } from "@liftlog/shared";
+import { isoWeek, type TaggedPartner, type Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
@@ -8,7 +8,7 @@ import { ExerciseDetail } from "../library/ExerciseDetail";
 import { Button } from "../ui";
 import { createPortal } from "react-dom";
 import { Sheet } from "../sheet";
-import { setWorkoutPartner } from "../data/partners";
+import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { useFriendsToTag } from "../friends/store";
 import { PartnerPicker } from "../workout/PartnerPicker";
@@ -40,8 +40,7 @@ export function StartRoutineSheet({
   // Preview what this session will contain: "both" exercises plus the chosen variant's own.
   const exercises = exercisesForVariant(full, variant);
   /** Never preselected: tagging someone is always a choice. */
-  const [partner, setPartner] = useState<Partner | null>(null);
-  const [logging, setLogging] = useState(false);
+  const [tagged, setTagged] = useState<TaggedPartner[]>([]);
   const partners = useFriendsToTag(userId);
   /** Exercise shown on top of the sheet; Back returns to the routine. */
   const [info, setInfo] = useState<string | null>(null);
@@ -115,23 +114,14 @@ export function StartRoutineSheet({
         {/* Always in reach, however long the routine is. */}
         <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
           {partners.length > 0 && (
-            <PartnerPicker
-              partners={partners}
-              value={partner}
-              logging={logging}
-              onChange={(p, both) => {
-                setPartner(p);
-                setLogging(both);
-              }}
-              className="mb-3"
-            />
+            <PartnerPicker partners={partners} value={tagged} onChange={setTagged} className="mb-3" />
           )}
   
           <Button
             onClick={async () => {
               const workout = await startRoutineWorkout(db, userId, routine.id, variant);
-              if (partner) {
-                await setWorkoutPartner(db, workout.id, partner, { logForPartner: logging });
+              if (tagged.length) {
+                await setWorkoutPartners(db, workout.id, tagged);
                 requestSync();
               }
               onStarted();

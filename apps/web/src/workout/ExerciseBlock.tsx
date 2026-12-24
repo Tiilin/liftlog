@@ -1,4 +1,4 @@
-import { partnerFields, partnerPrefill, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
+import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type Workout, type WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
@@ -14,24 +14,34 @@ import { SheetSelect } from "../sheet";
 import { HandshakeIcon, LinkIcon, TrashIcon, UnlinkIcon } from "../icons";
 import { gridCols, SetRow } from "./SetRow";
 
+export interface ExerciseFriend {
+  userId: string;
+  name: string;
+  /** Log their sets too (issue #111). */
+  log: boolean;
+  /** Their sets of this exercise from last time together. */
+  last?: PartnerSet[];
+  /** The same as text: "Anna last time: 3 × 8 @ 60 kg" (issue #82). */
+  line?: string;
+}
+
 export function ExerciseBlock({
   we,
   showRpe,
   superset,
   linkedToNext = false,
   hasNext = false,
-  partnerLine,
-  logFor,
+  workout,
+  friends = [],
 }: {
   we: WorkoutExercise;
   showRpe: boolean;
   superset?: SupersetPosition;
   linkedToNext?: boolean;
   hasNext?: boolean;
-  /** "Anna last time: 3 × 8 @ 60 kg" (training together, issue #82). */
-  partnerLine?: string;
-  /** Log this friend's sets too, with their sets from last time together if there is one (issue #111). */
-  logFor?: { name: string; last: PartnerSet[] | undefined };
+  workout: Workout;
+  /** Friends tagged on the workout (training together). */
+  friends?: ExerciseFriend[];
 }) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
@@ -60,8 +70,12 @@ export function ExerciseBlock({
     showRpe && "RPE",
   ].filter(Boolean) as string[];
 
-  // Time and distance are the same for both, so those exercises have no second line.
-  const partnerSets = logFor && partnerFields(tracking).length ? partnerPrefill(sets, logFor.last, previous) : undefined;
+  // Time and distance are the same for everyone, so those exercises have no lines for friends.
+  const logged = partnerFields(tracking).length ? friends.filter((f) => f.log) : [];
+  const theirs = logged.map((f) => {
+    const own = sets.map((s) => setAsPartner(s, workout, f.userId));
+    return { userId: f.userId, name: f.name, own, prefill: partnerPrefill(own, f.last, previous) };
+  });
 
   // Number normal sets 1, 2, 3… (warm-ups etc. show a letter instead).
   let n = 0;
@@ -108,12 +122,12 @@ export function ExerciseBlock({
       <ExerciseControls name={exercise?.name ?? "Exercise"} notes={we.notes ?? ""} onNotesCommit={(v) => void updateExerciseNotes(db, we.id, v)} className="mb-2">
         <RestChip name={exercise?.name ?? "Exercise"} seconds={rest} onChange={(sec) => void setWorkoutRest(db, we, sec ?? 0)} />
       </ExerciseControls>
-      {partnerLine && !partnerSets && (
-        <p aria-label="Friend's last sets" className="mb-2 flex items-start gap-1.5 px-1 text-sm text-muted">
-          <span className="mt-0.5 shrink-0"><HandshakeIcon size={16} strokeWidth={2} /></span>
-          <span className="tabular-nums">{partnerLine}</span>
-        </p>
-      )}
+      {friends.map((f) => f.line && !logged.includes(f) && (
+          <p key={f.userId} aria-label="Friend's last sets" className="mb-2 flex items-start gap-1.5 px-1 text-sm text-muted">
+            <span className="mt-0.5 shrink-0"><HandshakeIcon size={16} strokeWidth={2} /></span>
+            <span className="tabular-nums">{f.line}</span>
+          </p>
+      ))}
       {superset?.group && !superset.last && <p className="mb-2 text-xs text-muted">Rest after the last exercise in the superset</p>}
 
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">
@@ -124,7 +138,7 @@ export function ExerciseBlock({
           <span className="text-right">✓</span>
         </div>
         {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} partner={partnerSets && { name: logFor!.name, prefill: partnerSets.get(s.id)! }} />
+          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} />
         ))}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">

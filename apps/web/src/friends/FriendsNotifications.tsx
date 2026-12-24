@@ -1,4 +1,4 @@
-import { type FriendsResponse, type PartnerInvite, type RoutineShare } from "@liftlog/shared";
+import { formatNames, type FriendsResponse, type PartnerInvite, type RoutineShare } from "@liftlog/shared";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "../Avatar";
 import { apiErrorText } from "../data/api";
@@ -218,6 +218,7 @@ function WorkoutInvites({ userId, invites }: { userId: string; invites: PartnerI
             <p className="text-sm text-muted">
               {new Date(c.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
               {c.mine ? ". You also have one of your own from that time. Which do you want to keep?" : ` · ${formatAmount(c.theirs)}`}
+              {!!c.others?.length && <span className="block">Also with {formatNames(c.others.map((p) => p.name))}</span>}
             </p>
           </div>
           {c.mine && (

@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -14,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, type TargetSet } from "@liftlog/shared";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, type TargetSet, type Workout, type WorkoutSet } from "@liftlog/shared";
 
 // ---------------------------------------------------------------------------
 // Auth tables (Better Auth core + passkey plugin). Keys are the field names
@@ -249,6 +250,8 @@ export const workouts = pgTable(
     partnerName: text("partner_name"),
     /** The user logged the partner's sets too on this phone (issue #111). */
     logForPartner: boolean("log_for_partner"),
+    /** Friends tagged besides the one above (issue #132); null in rows from older apps. */
+    morePartners: jsonb("more_partners").$type<NonNullable<Workout["morePartners"]>>(),
     ...timestamps,
     ...synced,
   },
@@ -299,6 +302,8 @@ export const workoutSets = pgTable(
     /** The tagged friend's weight and reps on this set, when the user logs for both (issue #111). */
     partnerWeightKg: real("partner_weight_kg"),
     partnerReps: integer("partner_reps"),
+    /** The same for the friends in `workouts.more_partners`, by user id (issue #132). */
+    morePartnerSets: jsonb("more_partner_sets").$type<NonNullable<WorkoutSet["morePartnerSets"]>>(),
     ...timestamps,
     ...synced,
   },
@@ -457,17 +462,17 @@ export const partnerSessions = pgTable(
       .references(() => workouts.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("partner_sessions_a_idx").on(t.workoutAId), uniqueIndex("partner_sessions_b_idx").on(t.workoutBId)],
+  (t) => [uniqueIndex("partner_sessions_pair_idx").on(t.workoutAId, t.workoutBId), index("partner_sessions_workout_b_idx").on(t.workoutBId)],
 );
 
 /**
  * The question to a friend tagged on a workout: add it to your own history? (issue #116.) Server-only.
- * One row per workout, so nobody is asked twice, and a workout they deleted isn't offered again.
+ * One row per workout and friend, so nobody is asked twice, and a workout they deleted isn't offered again.
  */
 export const partnerLoggedWorkouts = pgTable("partner_logged_workouts", {
   /** The workout of the user who tagged the friend. */
   workoutId: uuid("workout_id")
-    .primaryKey()
+    .notNull()
     .references(() => workouts.id, { onDelete: "cascade" }),
   /** Who is asked. */
   partnerId: text("partner_id")
@@ -478,7 +483,7 @@ export const partnerLoggedWorkouts = pgTable("partner_logged_workouts", {
   /** One of PARTNER_INVITE_ANSWERS; null while the question is open. */
   answer: text("answer"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index("partner_logged_workouts_partner_idx").on(t.partnerId)]);
+}, (t) => [primaryKey({ columns: [t.workoutId, t.partnerId] }), index("partner_logged_workouts_partner_idx").on(t.partnerId)]);
 
 /** Per-user choices for an exercise, e.g. logging a plank with weight. Synced like workouts. */
 export const exercisePrefs = pgTable(

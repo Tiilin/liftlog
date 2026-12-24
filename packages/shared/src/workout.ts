@@ -8,6 +8,9 @@ const syncFields = {
   deletedAt: z.iso.datetime().nullable(),
 };
 
+/** A friend tagged on a workout. `userId` is null for someone who trained along but isn't the user's friend: only their name is kept. */
+export const taggedPartnerSchema = z.object({ userId: z.string().nullable(), name: z.string(), log: z.boolean().optional() });
+
 export const workoutSchema = z.object({
   id: z.uuid(),
   routineId: z.uuid().nullable(),
@@ -20,6 +23,8 @@ export const workoutSchema = z.object({
   partnerName: z.string().nullish(),
   /** The user logs the partner's sets on this phone too (issue #111). Missing from older apps. */
   logForPartner: z.boolean().nullish(),
+  /** Friends tagged besides the one above (issue #132). Read all of them with `workoutPartners()`. Missing from older apps. */
+  morePartners: z.array(taggedPartnerSchema).nullish(),
   ...syncFields,
 });
 export type Workout = z.infer<typeof workoutSchema>;
@@ -49,6 +54,8 @@ export const workoutSetSchema = z.object({
   /** The tagged friend's weight and reps on this set, when the user logs for both (issue #111). */
   partnerWeightKg: z.number().nonnegative().nullish(),
   partnerReps: z.number().int().nonnegative().nullish(),
+  /** The same for the friends in `morePartners`, by user id (issue #132). Read with `setAsPartner()`. Missing from older apps. */
+  morePartnerSets: z.record(z.string(), z.object({ weightKg: z.number().nonnegative().nullable(), reps: z.number().int().nonnegative().nullable() })).nullish(),
   ...syncFields,
 });
 export type WorkoutSet = z.infer<typeof workoutSetSchema>;
