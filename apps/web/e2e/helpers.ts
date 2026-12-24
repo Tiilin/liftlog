@@ -173,24 +173,30 @@ export async function dismissCelebration(page: Page) {
     .catch(() => {});
 }
 
-/** Achievement ids this device has stored as already celebrated (Dexie `meta` row "achievements.seen"). */
-export function seenAchievementIds(page: Page): Promise<string[]> {
+/** Reads a device-local setting (Dexie `meta`) as stored; undefined when not set. */
+export function getMeta(page: Page, key: string): Promise<string | undefined> {
   return page.evaluate(
-    () =>
-      new Promise<string[]>((resolve, reject) => {
+    (key) =>
+      new Promise<string | undefined>((resolve, reject) => {
         const req = indexedDB.open("liftlog");
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
-          const get = req.result.transaction("meta").objectStore("meta").get("achievements.seen");
+          const get = req.result.transaction("meta").objectStore("meta").get(key);
           get.onerror = () => reject(get.error);
           get.onsuccess = () => {
             req.result.close();
-            const raw = (get.result as { value?: string } | undefined)?.value;
-            resolve(raw ? ((JSON.parse(raw) as { ids?: string[] }).ids ?? []) : []);
+            resolve((get.result as { value?: string } | undefined)?.value);
           };
         };
       }),
+    key,
   );
+}
+
+/** Achievement ids this device has stored as already celebrated. */
+export async function seenAchievementIds(page: Page): Promise<string[]> {
+  const raw = await getMeta(page, "achievements.seen");
+  return raw ? ((JSON.parse(raw) as { ids?: string[] }).ids ?? []) : [];
 }
 
 /** Opens the app's bottom sheet behind the button labelled `label` (in `scope`) and taps `option`. */
@@ -215,4 +221,25 @@ export async function tagFriends(scope: Page | Locator, label: "Training with" |
 /** Accepts the app's confirm/alert sheets (dialog.tsx) whenever one is in the way. */
 export async function autoConfirm(page: Page) {
   await page.addLocatorHandler(page.getByRole("alertdialog"), (d) => d.locator('button[type="submit"]').click());
+}
+
+/** Writes a device-local setting (Dexie `meta`) behind the app's back; it shows after the next load. */
+export function setMeta(page: Page, key: string, value: string): Promise<void> {
+  return page.evaluate(
+    (row) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open("liftlog");
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const tx = req.result.transaction("meta", "readwrite");
+          tx.objectStore("meta").put(row);
+          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+        };
+      }),
+    { key, value },
+  );
 }

@@ -57,6 +57,7 @@ A PR that adds a major feature or visibly changes the UI also updates `README.md
 - No native menus or dialogs. Pickers and action menus use `SheetSelect` / `MenuSheet` from `apps/web/src/sheet.tsx`, never `<select>`; every bottom sheet uses the shared `Sheet` (grab handle, swipe down to close), no hand-rolled ones. Confirm/alert/prompt use `confirmDialog` / `alertDialog` / `promptDialog` from `apps/web/src/dialog.tsx`. ESLint enforces `no-alert` and bans JSX `<select>`
 - No emoji anywhere in the UI or in push notification text. Interface icons are flat line icons, inline SVG in `apps/web/src/icons.tsx` (copy from Lucide/Tabler, no icon library). Achievements and other rewards use the colourful art in `apps/web/src/badge-art.tsx`
 - Settings is a menu of groups, each at `/settings/<group>`. A new setting goes into a group, never onto the menu itself
+- A change people will notice adds an entry at the top of `NEWS` in `apps/web/src/data/news.tsx` in the same PR: a few plain words for someone who only uses the app. Skip it for fixes nobody saw and for refactors
 - Notification and reward copy is positive only: encourage, never shame or nag
 
 ## Hard rules (cost and portability)

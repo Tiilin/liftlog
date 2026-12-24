@@ -104,8 +104,16 @@ Tapping the Friday summary opens **Your week** (also linked from the weekly goal
 The gear on the Profile opens a short menu, Hevy style, where each group has its own page: **Workouts** (weekly goal, default rest timer and 10-second warning, RPE, rewards, plate calculator), **Friends & privacy** (what friends see), **Notifications**, **Appearance**, **Data** (sync, import from Hevy, export) and **Account** (Face ID, connected apps, sign out).
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" width="250" alt="Settings menu with Workouts, Friends and privacy, Notifications, Appearance, Data and Account">
+  <img src="docs/screenshots/settings.png" width="250" alt="Settings menu with Workouts, Friends and privacy, Notifications, Appearance, Data, Account and What's new">
   <img src="docs/screenshots/settings-workouts.png" width="250" alt="Workout settings with weekly goal, rest timer, RPE, rewards and plate calculator">
+</p>
+
+### Always the latest version
+
+When a new version is out, a card on the Workout page lets you update with one tap, never in the middle of a workout. Afterwards *What's new* shows what changed since last time, once. Every earlier update is listed in Settings → What's new.
+
+<p align="center">
+  <img src="docs/screenshots/whats-new.png" width="250" alt="What's new sheet listing the latest features after an update">
 </p>
 
 ### Light and dark

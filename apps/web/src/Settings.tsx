@@ -14,13 +14,14 @@ import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDuration, formatKg, parseDecimal } from "./workout/format";
-import { BellIcon, ChevronDown, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, UserIcon, UsersIcon } from "./icons";
+import { BellIcon, ChevronDown, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, SparklesIcon, UserIcon, UsersIcon } from "./icons";
 import { navigate, usePath } from "./router";
 import { InstallApp } from "./InstallApp";
 import { capitalized, deviceName, unlockName } from "./device";
 import { choices, FIELD, SheetSelect } from "./sheet";
 import { Button, Card, SWITCH } from "./ui";
 import { confirmDialog } from "./dialog";
+import { WhatsNewPage } from "./WhatsNew";
 
 type Props = { email: string; userId: string };
 
@@ -32,6 +33,7 @@ const SECTIONS = [
   { slug: "appearance", title: "Appearance", hint: "Light or dark", icon: <MoonIcon /> },
   { slug: "data", title: "Data", hint: "Sync, import from Hevy, export", icon: <DatabaseIcon /> },
   { slug: "account", title: "Account", hint: "Sign-in, connected apps, sign out", icon: <UserIcon /> },
+  { slug: "whats-new", title: "What's new", hint: "The latest changes in Liftlog", icon: <SparklesIcon /> },
 ] as const;
 
 type Slug = (typeof SECTIONS)[number]["slug"];
@@ -117,6 +119,8 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
           <ExportData userId={userId} />
         </>
       );
+    case "whats-new":
+      return <WhatsNewPage />;
     case "account":
       return (
         <>
