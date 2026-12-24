@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import type { DBCore } from "dexie";
+import { computeAchievements } from "./achievements";
 import { LiftlogDB } from "./db";
 import { makeExercise } from "../test-fixtures";
 import { bodyPartStats, weekStart, weekStreak, weeklyBuckets, workoutFacts, workoutsByDay, type WorkoutFacts } from "./profile-stats";
@@ -13,6 +14,7 @@ const fact = (iso: string, durationMin = 60, volumeKg = 1000, reps = 50, muscleS
   reps,
   muscleSets,
   exerciseSets: [],
+  exerciseIds: [],
   bestKgByExercise: {},
   bestRepsByExercise: {},
   records: [],
@@ -126,5 +128,37 @@ describe("workoutFacts", () => {
     }
     expect(reads[0]).toBeGreaterThan(0);
     expect(reads[1]).toBe(reads[0]);
+  });
+
+  it("lists every exercise with a working set, so bodyweight and timed ones count toward variety", async () => {
+    const db = new LiftlogDB(`test-${crypto.randomUUID()}`);
+    const squat = makeExercise({ name: "Squat" });
+    const pushUp = makeExercise({ name: "Push-up", trackingType: "reps_only" });
+    const plank = makeExercise({ name: "Plank", trackingType: "duration" });
+    const warmedUp = makeExercise({ name: "Row" });
+    const skipped = makeExercise({ name: "Curl" });
+    const all = [squat, pushUp, plank, warmedUp, skipped];
+    await db.exercises.bulkAdd(all);
+
+    const w = await startWorkout(db, U);
+    await addExercises(db, w, all.map((e) => e.id));
+    const patches: Record<string, Parameters<typeof updateSet>[2]> = {
+      [squat.id]: { weightKg: 100, reps: 5 },
+      [pushUp.id]: { reps: 12 },
+      [plank.id]: { durationSeconds: 60 },
+      [warmedUp.id]: { weightKg: 20, reps: 10, setType: "warmup" },
+    };
+    for (const we of await listWorkoutExercises(db, w.id)) {
+      const patch = patches[we.exerciseId];
+      if (!patch) continue;
+      const [s] = await listSets(db, we.id);
+      await updateSet(db, s!.id, patch);
+      await toggleSetComplete(db, s!, undefined);
+    }
+    await finishWorkout(db, w.id);
+
+    const facts = await workoutFacts(db, U);
+    expect(facts[0]!.exerciseIds).toEqual([squat.id, pushUp.id, plank.id]);
+    expect(computeAchievements(facts, 3).find((a) => a.id === "variety-10")!.value).toBe(3);
   });
 });

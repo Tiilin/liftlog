@@ -151,7 +151,7 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
     minutes += f.durationMin;
     records += f.records.length;
 
-    for (const id of Object.keys(f.bestKgByExercise)) exercises.add(id);
+    for (const id of f.exerciseIds) exercises.add(id);
 
     // Week goal: a week counts once it reaches the goal; streak = consecutive met weeks ending here.
     const wk = weekStart(start).getTime();

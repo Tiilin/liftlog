@@ -15,6 +15,8 @@ export interface WorkoutFacts {
   muscleSets: Record<string, number>;
   /** Working sets per exercise block, for the ones with a known exercise. */
   exerciseSets: { exercise: Exercise; sets: number }[];
+  /** Every exercise with a working set, whatever its tracking type (same rule as My exercises). */
+  exerciseIds: string[];
   /** Heaviest completed working set per exercise (kg, at least one rep). */
   bestKgByExercise: Record<string, number>;
   /** Reps done at that heaviest weight (the most, if several sets tie). */
@@ -59,6 +61,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
         for (const m of ex?.primaryMuscles ?? []) muscleSets[m] = (muscleSets[m] ?? 0) + 1;
       }
     }
+    const exerciseIds = [...setsByExercise].filter(([, sets]) => sets.length > 0).map(([id]) => id);
     const records: ExerciseRecord[] = [];
     for (const [id, sets] of setsByExercise) {
       const tracking = effectiveTracking(exercises.get(id), overrides);
@@ -68,7 +71,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
       bests.set(id, raiseBests(before, bestsFrom([{ sets }], tracking)));
     }
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, bestKgByExercise, bestRepsByExercise, records });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, records });
   }
   return out.reverse();
 }

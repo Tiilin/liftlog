@@ -19,6 +19,7 @@ function fact(startedAt: string, best: Record<string, [number, number]>, beat: R
     reps: 30,
     muscleSets: { quadriceps: 5, chest: 3 },
     exerciseSets: [{ exercise: { name: "Barbell Squat", primaryMuscles: ["quadriceps"], secondaryMuscles: ["glutes", "lower back"] } as unknown as Exercise, sets: 5 }],
+    exerciseIds: Object.keys(best),
     bestKgByExercise: Object.fromEntries(Object.entries(best).map(([k, [kg]]) => [k, kg])),
     bestRepsByExercise: Object.fromEntries(Object.entries(best).map(([k, [, reps]]) => [k, reps])),
     records: Object.entries(beat).map(([id, previousKg]) => exerciseRecord(id, [set(...best[id]!)], "weight_reps", { heaviest: previousKg })!),
