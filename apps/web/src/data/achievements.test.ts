@@ -27,7 +27,8 @@ function fact(start: Date, opts: Partial<Omit<WorkoutFacts, "workout">> & { minu
     reps: opts.reps ?? 0,
     muscleSets: {},
     exerciseSets: [],
-    bestKgByExercise: opts.bestKgByExercise ?? {},
+    exerciseIds: opts.exerciseIds ?? [],
+    bestKgByExercise: {},
     bestRepsByExercise: {},
     records: opts.records ?? [],
   };
@@ -52,12 +53,12 @@ describe("achievements", () => {
     expect(formatProgress(get(s, "volume-40000"))).toBe("7 / 40 t");
   });
 
-  it("counts the personal records of every workout", () => {
+  it("counts personal records and different exercises over every workout", () => {
     const s = computeAchievements(
       [
-        fact(new Date(2026, 10, 2, 18), { bestKgByExercise: { squat: 100, bench: 80 } }),
-        fact(new Date(2026, 10, 4, 18), { bestKgByExercise: { squat: 100 } }),
-        fact(new Date(2026, 10, 6, 18), { bestKgByExercise: { squat: 105, row: 60 }, records: [record("squat"), record("plank")] }),
+        fact(new Date(2026, 10, 2, 18), { exerciseIds: ["squat", "bench"] }),
+        fact(new Date(2026, 10, 4, 18), { exerciseIds: ["squat"] }),
+        fact(new Date(2026, 10, 6, 18), { exerciseIds: ["squat", "plank"], records: [record("squat"), record("plank")] }),
       ],
       3,
     );
