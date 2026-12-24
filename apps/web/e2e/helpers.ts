@@ -216,3 +216,24 @@ export async function tagFriends(scope: Page | Locator, label: "Training with" |
 export async function autoConfirm(page: Page) {
   await page.addLocatorHandler(page.getByRole("alertdialog"), (d) => d.locator('button[type="submit"]').click());
 }
+
+/** Writes a device-local setting (Dexie `meta`) behind the app's back; it shows after the next load. */
+export function setMeta(page: Page, key: string, value: string): Promise<void> {
+  return page.evaluate(
+    (row) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open("liftlog");
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const tx = req.result.transaction("meta", "readwrite");
+          tx.objectStore("meta").put(row);
+          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+        };
+      }),
+    { key, value },
+  );
+}

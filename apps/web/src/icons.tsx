@@ -103,3 +103,6 @@ export const GripIcon = ({ size = 22, strokeWidth = 2 }: Sized) => (
 export const ReorderIcon = ({ size = 20, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16" /></svg>
 );
+export const SparklesIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0zM20 3v4M22 5h-4" /></svg>
+);

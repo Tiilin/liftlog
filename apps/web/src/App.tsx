@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSystemThemeFollow } from "./theme";
 import { db } from "./data/db";
+import { checkForUpdate } from "./data/app-update";
 import { syncExercises } from "./data/sync-exercises";
 import { afterSync } from "./data/social";
 import { setSyncRequester, syncNow } from "./data/sync";
@@ -81,7 +82,11 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       syncData();
     };
     // Resuming the app counts as "app start", at most every 5 minutes. No polling.
-    const onVisible = () => document.visibilityState === "visible" && Date.now() - lastSync > 5 * 60_000 && syncData();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastSync <= 5 * 60_000) return;
+      syncData();
+      checkForUpdate();
+    };
     let debounce: ReturnType<typeof setTimeout> | undefined;
     setSyncRequester(() => {
       clearTimeout(debounce);

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { watchForUpdates } from "./data/app-update";
 import { DialogHost } from "./dialog";
 import { listenForInstallPrompt } from "./install";
 import { keepPagesScrollable } from "./ios-viewport";
@@ -10,6 +11,7 @@ import "./index.css";
 listenForInstallPrompt();
 // iOS Home Screen app: short pages make iOS lift the tab bar (see ios-viewport.ts).
 keepPagesScrollable();
+watchForUpdates();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

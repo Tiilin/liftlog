@@ -8,7 +8,7 @@ test("settings is a menu of groups, each on its own page with a way back", async
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
   const menu = page.getByRole("navigation", { name: "Settings" });
-  for (const group of ["Workouts", "Friends & privacy", "Notifications", "Appearance", "Data", "Account"]) {
+  for (const group of ["Workouts", "Friends & privacy", "Notifications", "Appearance", "Data", "Account", "What's new"]) {
     await expect(menu.getByRole("button", { name: new RegExp(`^${group}`) })).toBeVisible();
   }
   // The groups are short pages, not one long list.

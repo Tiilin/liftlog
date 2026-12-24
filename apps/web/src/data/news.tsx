@@ -1,0 +1,37 @@
+import type { ReactNode } from "react";
+import { z } from "zod";
+import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, SparklesIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
+import { json, localSetting } from "./local-setting";
+
+/**
+ * What's new, newest first. Add an entry in the same PR as a change people will notice, in words
+ * for someone who only uses the app. Leave out fixes nobody saw. Never change an `id`.
+ */
+export interface NewsItem {
+  id: string;
+  /** The day it was released, YYYY-MM-DD. */
+  date: string;
+  icon: ReactNode;
+  title: string;
+  text: string;
+}
+
+export const NEWS: readonly NewsItem[] = [
+  { id: "whats-new", date: "2026-12-24", icon: <SparklesIcon />, title: "See what's new", text: "After an update, the news shows up here. Find it again in Settings." },
+  { id: "several-friends", date: "2026-12-24", icon: <UsersIcon />, title: "Train with several friends", text: "Add up to three friends to the same workout." },
+  { id: "high-five", date: "2026-12-24", icon: <HandIcon />, title: "Clearer high-fives", text: "The button shows right away that your high-five was sent." },
+  { id: "week-summary", date: "2026-12-23", icon: <ChartIcon />, title: "A calmer Your week", text: "Your week in one summary, with your records and workouts below." },
+  { id: "set-by-set", date: "2026-12-23", icon: <ClipboardIcon />, title: "Plan routines set by set", text: "Add warm-ups, drop sets and rep ranges to each exercise." },
+  { id: "friends-feed", date: "2026-12-23", icon: <UsersIcon />, title: "New Friends page", text: "See everyone's week and their latest workouts. Requests and invites are behind the bell." },
+  { id: "workout-page", date: "2026-12-23", icon: <DumbbellIcon />, title: "Everything starts on Workout", text: "Start a workout, or open your routines and exercises, from one page." },
+  { id: "muscle-map", date: "2026-12-21", icon: <UserIcon />, title: "Muscle map", text: "See which muscles you trained when you finish a workout." },
+  { id: "finish-page", date: "2026-12-21", icon: <TrophyIcon size={24} />, title: "New finish page", text: "Your records, total lifted and weekly goal when a workout is done." },
+];
+
+/** Ids already shown on this device. Null until the first start, which marks everything as seen: a new user has no old version to compare with. */
+export const seenNews = localSetting("news.seen", null, json(z.array(z.string())));
+
+/** What came since the last time; nothing on the first start. */
+export const unseenNews = (seen: readonly string[] | null) => (seen ? NEWS.filter((n) => !seen.includes(n.id)) : []);
+
+export const markNewsSeen = () => seenNews.set(NEWS.map((n) => n.id));

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
-import { openRoutines } from "../e2e/helpers";
+import { openRoutines, setMeta } from "../e2e/helpers";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
 
 const OUT = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url));
@@ -386,6 +386,15 @@ test("settings menu and workout settings", async ({ page }) => {
   await page.getByLabel("Default rest timer").waitFor();
   await settle(page);
   await shot(page, "settings-workouts");
+});
+
+test("what's new after an update", async ({ page }) => {
+  await open(page);
+  await setMeta(page, "news.seen", JSON.stringify(["set-by-set", "friends-feed", "workout-page", "muscle-map", "finish-page"]));
+  await page.reload();
+  await page.getByRole("dialog", { name: "What's new" }).waitFor();
+  await settle(page);
+  await shot(page, "whats-new");
 });
 
 test("your week", async ({ page }) => {
