@@ -18,7 +18,7 @@ describe("bodyPartSets", () => {
   });
 
   it("counts a set once per body part, as primary when any of its muscles there is", () => {
-    const { legs } = bodyPartSets([lunge]);
+    const { legs } = bodyPartSets([lunge, { ...lunge, name: "Run", category: "cardio" }]);
     expect(legs).toMatchObject({ primary: 4, secondary: 0, total: 4 });
     expect(legs.muscles).toEqual([
       { muscle: "quadriceps", sets: 4 },

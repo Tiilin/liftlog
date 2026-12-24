@@ -194,6 +194,25 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
   await shot(page, "exercise-menu");
 });
 
+test("a run against the clock", async ({ page }) => {
+  await demo(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start workout", exact: true }).click();
+  await page.getByRole("button", { name: /^Activity/ }).click();
+  await page.getByRole("dialog", { name: "Start activity" }).getByRole("button", { name: /^Run/ }).click();
+  await page.getByRole("button", { name: "Start clock" }).click();
+  await page.getByRole("timer", { name: "Elapsed time" }).waitFor();
+  await page.clock.fastForward("48:30");
+  await page.getByText(/^48:3\d$/).waitFor();
+  await shot(page, "activity-clock");
+  await page.getByRole("button", { name: "Stop" }).click();
+  const sheet = page.getByRole("dialog", { name: "Run done" });
+  await sheet.getByLabel("Seconds").fill("30");
+  await sheet.getByLabel("Distance (km)").fill("9.2");
+  await sheet.getByText("5:16 /km").waitFor();
+  await shot(page, "activity-result");
+});
+
 test("finish page after a workout", async ({ page }) => {
   await open(page);
   await openRoutines(page);

@@ -2,6 +2,7 @@ import { workoutPartners } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
+import { workoutActivity } from "../data/activities";
 import { workoutDetail } from "../data/history";
 import { trainedMuscles } from "../data/muscles";
 import { setWorkoutPartners } from "../data/partners";
@@ -19,6 +20,7 @@ import { workoutVolume } from "../data/workout-badges";
 import { confirmDialog } from "../dialog";
 import { AddedWorkout } from "../friends/Confirmed";
 import { useFriendsToTag } from "../friends/store";
+import { ActivityDetail } from "./ActivityDetail";
 import { PartnerChip } from "../workout/PartnerChip";
 import { PartnerSession } from "../workout/PartnerSession";
 
@@ -29,8 +31,9 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     const w = await db.workouts.get(id);
     return w ? trackingOverrides(db, w.userId) : undefined;
   }, [id]);
+  const logged = useLiveQuery(() => workoutActivity(db, id), [id]);
   const back = () => (history.length > 1 ? history.back() : navigate("/history", { replace: true }));
-  if (detail === undefined) return null;
+  if (detail === undefined || logged === undefined) return null;
   if (detail === null) {
     return (
       <main className="mx-auto max-w-md px-4 pt-4">
@@ -40,6 +43,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     );
   }
   const { workout, exercises } = detail;
+  if (logged) return <ActivityDetail workout={workout} logged={logged} partners={partners} onBack={back} />;
   const tagged = workoutPartners(workout);
   const volume = workoutVolume(exercises.flatMap((e) => e.sets));
   const sets = exercises.reduce((a, e) => a + e.sets.length, 0);

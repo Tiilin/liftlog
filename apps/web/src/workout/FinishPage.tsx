@@ -34,9 +34,14 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
   const subtitle = finishSubtitle(summary);
   const achievements = summary.achievements ?? [];
   const stats: [string, string][] = [];
-  if (summary.durationMin != null) stats.push(["Duration", formatDuration(summary.durationMin)]);
+  if (summary.activity) {
+    const a = summary.activity;
+    if (a.distance) stats.push(["Distance", a.distance]);
+    stats.push(["Time", a.time]);
+    if (a.rate) stats.push([a.rateLabel, a.rate]);
+  } else if (summary.durationMin != null) stats.push(["Duration", formatDuration(summary.durationMin)]);
   if (volume > 0) stats.push(["Total lifted", formatKg(volume)]);
-  if (summary.sets != null) stats.push(["Sets", String(summary.sets)]);
+  if (summary.sets != null && !summary.activity) stats.push(["Sets", String(summary.sets)]);
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Workout complete" className="fixed inset-0 z-50 overflow-y-auto bg-bg">

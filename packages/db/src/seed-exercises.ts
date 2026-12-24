@@ -1,6 +1,6 @@
 import { count, isNull, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { FREE_EXERCISE_DB_URL, toCalisthenicsRows, toExerciseRows, toYogaRows } from "./exercise-import";
+import { FREE_EXERCISE_DB_URL, toLibraryRows } from "./exercise-import";
 import { exercises } from "./schema";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -9,7 +9,7 @@ type AnyPgDb = PgDatabase<PgQueryResultHKT, any>;
 export async function fetchLibraryRows(url = FREE_EXERCISE_DB_URL) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to download exercises: ${res.status}`);
-  return [...toExerciseRows(await res.json()), ...toYogaRows(), ...toCalisthenicsRows()];
+  return toLibraryRows(await res.json());
 }
 
 /** Upsert library exercises. IDs are deterministic, so this is idempotent. */

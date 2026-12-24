@@ -176,6 +176,13 @@
       "when": 1798290813167,
       "tag": "0024_exercises_synced_at",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798295752476,
+      "tag": "0025_activities",
+      "breakpoints": true
     }
   ]
 }

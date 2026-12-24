@@ -1,6 +1,7 @@
 import { freeExerciseDbRecordSchema, inferTrackingType } from "@liftlog/shared";
 import { z } from "zod";
 import type { exercises } from "./schema";
+import { ACTIVITY_EXERCISES } from "./activities";
 import { CALISTHENICS_EXERCISES, CALISTHENICS_SLUGS } from "./calisthenics";
 import { isPregnancyFriendly } from "./pregnancy";
 import { uuidV5, YOGA_NAMESPACE } from "./uuid";
@@ -73,4 +74,29 @@ export function toCalisthenicsRows(): ExerciseInsert[] {
     isCustom: false,
     ownerId: null,
   }));
+}
+
+/** Outdoor running, walking and mountain biking (issue #164). No images. */
+export function toActivityRows(): ExerciseInsert[] {
+  return ACTIVITY_EXERCISES.map((e) => ({
+    ...e,
+    id: uuidV5(e.slug),
+    primaryMuscles: ["quadriceps"],
+    category: "cardio",
+    level: "beginner",
+    force: "push",
+    mechanic: "compound",
+    imagePaths: [],
+    trackingType: "distance_duration",
+    pregnancyFriendly: false,
+    calisthenics: false,
+    isCustom: false,
+    ownerId: null,
+  }));
+}
+
+/** The whole library from free-exercise-db's JSON and our own additions, which win where both have an exercise. */
+export function toLibraryRows(raw: unknown): ExerciseInsert[] {
+  const rows = [...toExerciseRows(raw), ...toYogaRows(), ...toCalisthenicsRows(), ...toActivityRows()];
+  return [...new Map(rows.map((r) => [r.id, r])).values()];
 }

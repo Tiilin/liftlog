@@ -1,5 +1,6 @@
 import { isWorkingSet, type Workout } from "@liftlog/shared";
 import { computeAchievements } from "./achievements";
+import { formatKm, formatRate, workoutActivity } from "./activities";
 import type { LiftlogDB } from "./db";
 import { workoutDetail } from "./history";
 import { progressionOn, stepText, workoutSteps } from "./progression";
@@ -7,6 +8,7 @@ import { trainedMuscles } from "./muscles";
 import { weekStart, workoutFacts } from "./profile-stats";
 import type { FinishSummary, RewardSummary } from "./rewards";
 import { finishedRoutineWorkouts } from "./routines";
+import { formatElapsed } from "../workout/format";
 import { formatKg, loggedVolume } from "./workout-badges";
 
 /**
@@ -28,6 +30,7 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
 
   const { exercises } = (await workoutDetail(db, workoutId))!;
   const previous = await previousRoutineWorkout(db, workout);
+  const logged = await workoutActivity(db, workoutId);
 
   const steps = (await progressionOn(db)) ? await workoutSteps(db, workout) : new Map<string, never>();
   const next = exercises.flatMap(({ we, exercise }) => {
@@ -49,7 +52,16 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
     weekCount: finished.filter((w) => weekStart(new Date(w.startedAt)).getTime() === week).length,
     weeklyGoal,
     previousVolumeKg: previous ? await loggedVolume(db, previous.id) : null,
-    muscles: trainedMuscles(exercises),
+    muscles: logged ? undefined : trainedMuscles(exercises),
+    activity: logged
+      ? {
+          label: logged.activity.label,
+          distance: logged.set.distanceM ? formatKm(logged.set.distanceM) : null,
+          time: formatElapsed((logged.set.durationSeconds ?? 0) * 1000),
+          rate: formatRate(logged.activity, logged.set.distanceM, logged.set.durationSeconds),
+          rateLabel: logged.activity.rate === "pace" ? "Pace" : "Speed",
+        }
+      : undefined,
     achievements,
   };
 }
@@ -76,12 +88,13 @@ export function finishHeadline(s: FinishSummary): string {
   const n = s.workoutNumber ?? 0;
   if (n === 1) return "First workout done";
   if (isMilestone(n)) return `Workout ${n} done`;
-  return "Workout done";
+  return s.activity ? `${s.activity.label} done` : "Workout done";
 }
 
 /** Line under the headline: the routine's name and the workout's number. */
 export function finishSubtitle(s: FinishSummary): string {
   const parts: string[] = [];
+  if (s.activity) parts.push(s.activity.label);
   if (s.routineName) parts.push(s.routineName);
   if (s.workoutNumber) parts.push(`Workout ${s.workoutNumber}`);
   return parts.join(" · ");
