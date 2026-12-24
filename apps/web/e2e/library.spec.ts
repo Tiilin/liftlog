@@ -139,6 +139,34 @@ test("browse yoga poses and pregnancy-friendly picks, with the advice note", asy
   await expect(page.getByRole("heading", { name: "Warrior II (Virabhadrasana II)" })).toBeVisible();
 });
 
+test("the Calisthenics chip lists flagged exercises across categories, in the library and the picker", async ({ page }) => {
+  const exercises = [
+    { ...ex(1, "Barbell Squat", "quadriceps", "barbell") },
+    { ...ex(2, "Pullups", "lats", "body only"), trackingType: "reps_only", calisthenics: true },
+    { ...ex(3, "Front Lever", "lats", "body only"), trackingType: "duration", calisthenics: true, imagePaths: [] },
+    { ...ex(4, "Handstand (Adho Mukha Vrksasana)", "shoulders", "body only"), category: "yoga", trackingType: "duration", calisthenics: true },
+  ];
+  await signedIn(page);
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises, version: "2026-12-25T00:00:00.000Z" } }));
+  await page.goto("/exercises");
+  const chips = page.getByRole("group", { name: "Category" });
+  await expect(chips.getByRole("button")).toHaveText(["All", "Strength", "Calisthenics", "Yoga"]);
+  await chips.getByRole("button", { name: "Calisthenics" }).click();
+  await expect(page.getByText("3 exercises")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Barbell Squat/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Handstand/ })).toBeVisible();
+
+  await page.goto("/");
+  await startEmptyWorkout(page);
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  const picker = page.getByRole("dialog", { name: "Add exercises" });
+  await picker.getByRole("group", { name: "Category" }).getByRole("button", { name: "Calisthenics" }).click();
+  await expect(picker.getByRole("button", { name: /Barbell Squat/ })).toHaveCount(0);
+  await picker.getByRole("button", { name: /^Front Lever/ }).click();
+  await picker.getByRole("button", { name: "Add 1 exercise" }).click();
+  await expect(page.getByRole("table", { name: "Front Lever sets" }).getByLabel("Time (m:ss)")).toHaveCount(1);
+});
+
 test("a licensed yoga illustration synced inline shows its Flaticon credit", async ({ page }) => {
   await signedIn(page);
   const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>').toString("base64");

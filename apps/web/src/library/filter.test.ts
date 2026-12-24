@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
-import { categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP } from "./filter";
+import { CALISTHENICS_CHIP, categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP } from "./filter";
 
 const list = [
   makeExercise({ name: "Barbell Bench Press - Medium Grip", primaryMuscles: ["chest"], equipment: "barbell" }),
@@ -107,5 +107,25 @@ describe("pregnancy chip", () => {
   it("shows flagged exercises across categories and combines with search", () => {
     expect(names(filterExercises(list, { ...EMPTY_FILTER, category: PREGNANCY_CHIP }))).toEqual(["Leg Press", "Warrior II (Virabhadrasana II)"]);
     expect(names(filterExercises(list, { ...EMPTY_FILTER, category: PREGNANCY_CHIP, query: "warrior" }))).toEqual(["Warrior II (Virabhadrasana II)"]);
+  });
+});
+
+describe("calisthenics chip", () => {
+  const list = [
+    makeExercise({ name: "Barbell Squat" }),
+    makeExercise({ name: "Pullups", calisthenics: true }),
+    makeExercise({ name: "Calf Stretch", category: "stretching" }),
+    makeExercise({ name: "Handstand (Adho Mukha Vrksasana)", category: "yoga", calisthenics: true }),
+  ];
+
+  it("comes right after Strength and only when some exercise is flagged", () => {
+    expect(facets(list).categories).toEqual(["strength", CALISTHENICS_CHIP, "stretching", "yoga"]);
+    expect(facets(list.map((e) => ({ ...e, calisthenics: undefined }))).categories).toEqual(["strength", "stretching", "yoga"]);
+    expect(categoryLabel(CALISTHENICS_CHIP)).toBe("Calisthenics");
+  });
+
+  it("shows flagged exercises across categories, which stay in their own category too", () => {
+    expect(names(filterExercises(list, { ...EMPTY_FILTER, category: CALISTHENICS_CHIP }))).toEqual(["Handstand (Adho Mukha Vrksasana)", "Pullups"]);
+    expect(names(filterExercises(list, { ...EMPTY_FILTER, category: "strength" }))).toEqual(["Barbell Squat", "Pullups"]);
   });
 });

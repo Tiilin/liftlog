@@ -151,6 +151,8 @@ export const exercises = pgTable(
     trackingType: trackingType("tracking_type").notNull().default("weight_reps"),
     /** Curated library exercises commonly suitable during pregnancy (issue #15). */
     pregnancyFriendly: boolean("pregnancy_friendly").notNull().default(false),
+    /** Library exercises under the Calisthenics chip, across categories (issue #147). */
+    calisthenics: boolean("calisthenics").notNull().default(false),
     isCustom: boolean("is_custom").notNull().default(false),
     ownerId: text("owner_id").references(() => user.id, { onDelete: "cascade" }),
     ...timestamps,
