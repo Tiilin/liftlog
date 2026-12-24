@@ -7,7 +7,7 @@ import { answerPartnerInvite } from "../data/partners";
 import { acceptShare, declineShare } from "../data/routine-shares";
 import { requestSync } from "../data/sync";
 import { confirmDialog } from "../dialog";
-import { BellIcon, HandFistIcon } from "../icons";
+import { BellIcon, HandIcon } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { Button } from "../ui";
@@ -45,7 +45,7 @@ export function FriendsNotifications({ userId }: { userId: string }) {
           <h2 className="text-lg font-bold">High-fives</h2>
           {fives.map((h) => (
             <p key={h.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-              <span className="text-accent"><HandFistIcon /></span>
+              <span className="text-accent"><HandIcon /></span>
               <span>
                 <strong>{h.fromName}</strong> high-fived your {h.kind === "streak" ? "streak" : "workout"}
               </span>
