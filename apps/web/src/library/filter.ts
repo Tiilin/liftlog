@@ -21,12 +21,17 @@ const CATEGORY_GROUPS: Record<string, string> = {
   strongman: "strength",
 };
 /** Chip order for known groups; unknown groups follow alphabetically. */
-const CATEGORY_ORDER = ["strength", "stretching", "cardio", "plyometrics"];
+const CATEGORY_ORDER = ["strength", "calisthenics", "stretching", "cardio", "plyometrics"];
 /**
  * Not a category: a chip for exercises curated as pregnancy-friendly (issue #15), across
  * categories. Shown last, and only when the synced library has flagged exercises.
  */
 export const PREGNANCY_CHIP = "pregnancy";
+/**
+ * Not a category either: bodyweight strength moves, which keep their own category (mostly strength,
+ * some yoga). Shown right after Strength, and only when the synced library has flagged exercises.
+ */
+export const CALISTHENICS_CHIP = "calisthenics";
 /** Display labels where title case isn't right. */
 const CATEGORY_LABELS: Record<string, string> = {};
 
@@ -36,14 +41,20 @@ export const categoryLabel = (group: string) => CATEGORY_LABELS[group] ?? titleC
 const normalize = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
+/** Gym shorthand people actually type. */
+const ALIASES: Record<string, string> = { db: "dumbbell", bb: "barbell", kb: "kettlebell", ohp: "overhead", rdl: "romanian" };
+
+function inCategory(e: Exercise, chip: string) {
+  if (chip === PREGNANCY_CHIP) return !!e.pregnancyFriendly;
+  if (chip === CALISTHENICS_CHIP) return !!e.calisthenics;
+  return categoryGroup(e.category) === chip;
+}
+
 /**
  * Filter and rank exercises. Every query word must match the start of a word in
  * the name (so "bench" finds "Barbell Bench Press", "db curl" does not need to
  * be exact; shorthand like "db" expands to "dumbbell"). Names starting with the query rank first, then alphabetical.
  */
-/** Gym shorthand people actually type. */
-const ALIASES: Record<string, string> = { db: "dumbbell", bb: "barbell", kb: "kettlebell", ohp: "overhead", rdl: "romanian" };
-
 export function filterExercises(list: readonly Exercise[], f: LibraryFilter): Exercise[] {
   const q = normalize(f.query);
   const terms = q ? q.split(" ").map((t) => ALIASES[t] ?? t) : [];
@@ -52,7 +63,7 @@ export function filterExercises(list: readonly Exercise[], f: LibraryFilter): Ex
   for (const e of list) {
     if (f.muscle && !e.primaryMuscles.includes(f.muscle)) continue;
     if (f.equipment && (e.equipment ?? "other") !== f.equipment) continue;
-    if (f.category === PREGNANCY_CHIP ? !e.pregnancyFriendly : f.category && categoryGroup(e.category) !== f.category) continue;
+    if (f.category && !inCategory(e, f.category)) continue;
     if (terms.length) {
       const name = normalize(e.name);
       const words = name.split(" ");
@@ -74,6 +85,7 @@ export function facets(list: readonly Exercise[]) {
   let pregnancy = false;
   for (const e of list) {
     if (e.pregnancyFriendly) pregnancy = true;
+    if (e.calisthenics) categories.add(CALISTHENICS_CHIP);
     categories.add(categoryGroup(e.category));
     e.primaryMuscles.forEach((m) => muscles.add(m));
     equipment.add(e.equipment ?? "other");

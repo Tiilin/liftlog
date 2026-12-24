@@ -1,6 +1,7 @@
 import { freeExerciseDbRecordSchema, inferTrackingType } from "@liftlog/shared";
 import { z } from "zod";
 import type { exercises } from "./schema";
+import { CALISTHENICS_EXERCISES, CALISTHENICS_SLUGS } from "./calisthenics";
 import { isPregnancyFriendly } from "./pregnancy";
 import { uuidV5, YOGA_NAMESPACE } from "./uuid";
 import { YOGA_IMAGES, YOGA_POSES } from "./yoga-poses";
@@ -28,6 +29,7 @@ export function toExerciseRows(raw: unknown): ExerciseInsert[] {
     imagePaths: r.images,
     trackingType: inferTrackingType({ name: r.name, category: r.category, equipment: r.equipment ?? null }),
     pregnancyFriendly: isPregnancyFriendly(r.id),
+    calisthenics: CALISTHENICS_SLUGS.has(r.id),
     isCustom: false,
     ownerId: null,
   }));
@@ -53,6 +55,21 @@ export function toYogaRows(): ExerciseInsert[] {
     imagePaths: YOGA_IMAGES.has(p.slug) ? [yogaImagePath(p.slug)] : [],
     trackingType: "duration",
     pregnancyFriendly: isPregnancyFriendly(p.slug),
+    calisthenics: CALISTHENICS_SLUGS.has(p.slug),
+    isCustom: false,
+    ownerId: null,
+  }));
+}
+
+/** Calisthenics exercises that free-exercise-db lacks (issue #147). They count as strength and have no images. */
+export function toCalisthenicsRows(): ExerciseInsert[] {
+  return CALISTHENICS_EXERCISES.map((e) => ({
+    ...e,
+    id: uuidV5(e.slug),
+    category: "strength",
+    imagePaths: [],
+    pregnancyFriendly: false,
+    calisthenics: true,
     isCustom: false,
     ownerId: null,
   }));

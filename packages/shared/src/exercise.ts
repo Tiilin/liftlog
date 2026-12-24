@@ -23,6 +23,8 @@ export const exerciseSchema = z.object({
   trackingType: z.enum(TRACKING_TYPES),
   /** Curated as commonly suitable during pregnancy. Missing on rows cached before the field existed. */
   pregnancyFriendly: z.boolean().optional(),
+  /** Shown under the Calisthenics chip, whatever the category. Missing on rows cached before the field existed. */
+  calisthenics: z.boolean().optional(),
   isCustom: z.boolean(),
   ownerId: z.string().nullable(),
   updatedAt: z.iso.datetime(),

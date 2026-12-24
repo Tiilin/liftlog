@@ -1,16 +1,17 @@
 import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
+import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq, is, isNull } from "drizzle-orm";
+import { eq, is, isNull, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "../src/migrate";
 import * as schema from "../src/schema";
 import { libraryExerciseCount, upsertLibraryExercises } from "../src/seed-exercises";
-import { toExerciseRows, toYogaRows } from "../src/exercise-import";
+import { CALISTHENICS_SLUGS } from "../src/calisthenics";
+import { toCalisthenicsRows, toExerciseRows, toYogaRows } from "../src/exercise-import";
 import { PREGNANCY_FRIENDLY_LIBRARY } from "../src/pregnancy";
 import { YOGA_IMAGES } from "../src/yoga-poses";
 
@@ -41,6 +42,14 @@ function migrationsBefore(tag: string): string {
   journal.entries = journal.entries.filter((e: { tag: string }) => e.tag < tag);
   writeFileSync(journalPath, JSON.stringify(journal));
   return dir;
+}
+
+/** Insert exercises into a database at an older migration, naming only columns that existed from the start. */
+async function insertOldRows(db: PgliteDatabase<typeof schema>, rows: (typeof schema.exercises.$inferInsert)[], updatedAt: Date) {
+  for (const r of rows) {
+    await db.execute(sql`insert into exercises (id, slug, name, category, tracking_type, is_custom, owner_id, updated_at)
+      values (${r.id}, ${r.slug}, ${r.name}, ${r.category}, ${r.trackingType}, ${r.isCustom ?? false}, ${r.ownerId ?? null}, ${updatedAt.toISOString()})`);
+  }
 }
 
 describe("migrations", () => {
@@ -140,7 +149,7 @@ describe("migrations", () => {
     }
     for (const r of yoga) {
       const got = library.find((x) => x.id === r.id)!;
-      expect({ ...got, createdAt: undefined, updatedAt: undefined, deletedAt: undefined }).toMatchObject({ ...r, imagePaths: [], createdAt: undefined }); // images come in 0011
+      expect({ ...got, createdAt: undefined, updatedAt: undefined, deletedAt: undefined }).toMatchObject({ ...r, imagePaths: [], calisthenics: false, createdAt: undefined }); // images come in 0011, calisthenics in 0022
     }
     expect(library.find((x) => x.slug === "Barbell_Squat")?.updatedAt.getTime()).toBe(past.getTime());
     const [custom] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, customId));
@@ -187,6 +196,42 @@ describe("migrations", () => {
     const [squat] = await db.select().from(schema.exercises).where(eq(schema.exercises.slug, "Barbell_Squat"));
     expect(squat?.updatedAt.getTime()).toBe(past.getTime());
   }, 30_000);
+
+  it("0022 adds the missing calisthenics exercises and flags the existing ones", async () => {
+    const fresh = drizzle(new PGlite(), { schema });
+    await migrate(fresh, { migrationsFolder: MIGRATIONS_FOLDER });
+    // On a fresh database the migration inserts nothing, so the release step still seeds.
+    expect(await libraryExerciseCount(fresh)).toBe(0);
+
+    // As in prod: the library is there before the column exists.
+    const db = drizzle(new PGlite(), { schema });
+    await migrate(db, { migrationsFolder: migrationsBefore("0022") });
+    const yoga = toYogaRows();
+    const poses = new Set(yoga.map((r) => r.slug));
+    const flagged = [...CALISTHENICS_SLUGS].filter((slug) => !poses.has(slug)).map((id) => ({ ...sample[0]!, id, name: id.replace(/_/g, " ") }));
+    const old = [...toExerciseRows([...sample, ...flagged]), ...yoga];
+    const past = new Date("2026-01-01T00:00:00Z");
+    await insertOldRows(db, old, past);
+    await db.insert(schema.user).values({ id: "u1", name: "Tim", email: "t@x.se" });
+    const customId = crypto.randomUUID();
+    await insertOldRows(db, [{ ...old[1]!, id: customId, isCustom: true, ownerId: "u1" }], past);
+
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    const added = toCalisthenicsRows();
+    const library = await db.select().from(schema.exercises).where(isNull(schema.exercises.ownerId));
+    expect(library).toHaveLength(old.length + added.length);
+    for (const r of old) {
+      const got = library.find((x) => x.id === r.id)!;
+      expect(got.calisthenics, r.slug).toBe(CALISTHENICS_SLUGS.has(r.slug));
+      // Only changed rows are pulled by clients.
+      expect(got.updatedAt.getTime() > past.getTime(), r.slug).toBe(got.calisthenics);
+    }
+    for (const r of added) expect(library.find((x) => x.id === r.id), r.slug).toMatchObject(r);
+    const [custom] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, customId));
+    expect(custom?.calisthenics).toBe(false);
+  }, 30_000);
+
   it("0014 adds weight_distance on an existing database and moves carries to it", async () => {
     // Migrate up to 0013 first, as prod is: a type created earlier can't use a value
     // added in the same transaction, which a fresh database would never show.
@@ -197,18 +242,18 @@ describe("migrations", () => {
     const rows = toExerciseRows([record("Farmers_Walk", "Farmer's Walk", "strongman"), record("Prowler_Sprint", "Prowler Sprint", "cardio"), record("Sled_Row", "Sled Row", "strongman")]);
     const old: Record<string, "weight_reps" | "distance_duration"> = { Farmers_Walk: "weight_reps", Prowler_Sprint: "distance_duration", Sled_Row: "weight_reps" };
     const past = new Date("2026-01-01T00:00:00Z");
-    await upsertLibraryExercises(db, rows.map((r) => ({ ...r, trackingType: old[r.slug]! })));
-    await db.update(schema.exercises).set({ updatedAt: past });
+    await insertOldRows(db, rows.map((r) => ({ ...r, trackingType: old[r.slug]! })), past);
     await db.insert(schema.user).values({ id: "u1", name: "Tim", email: "t@x.se" });
     const customId = crypto.randomUUID();
-    await db.insert(schema.exercises).values({ ...rows[0]!, id: customId, isCustom: true, ownerId: "u1", trackingType: "weight_reps" });
+    await insertOldRows(db, [{ ...rows[0]!, id: customId, isCustom: true, ownerId: "u1", trackingType: "weight_reps" }], past);
     const farmer = rows.find((r) => r.slug === "Farmers_Walk")!;
     await db.insert(schema.exercisePrefs).values({ id: crypto.randomUUID(), userId: "u1", exerciseId: farmer.id, trackingType: "duration" });
 
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
     const library = await db.select().from(schema.exercises).where(isNull(schema.exercises.ownerId));
-    for (const r of library) {
+    // Later migrations add exercises of their own (0022).
+    for (const r of library.filter((x) => rows.some((y) => y.id === x.id))) {
       if (r.slug === "Sled_Row") {
         expect(r.trackingType).toBe("weight_reps");
         expect(r.updatedAt.getTime()).toBe(past.getTime());

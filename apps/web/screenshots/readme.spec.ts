@@ -287,6 +287,10 @@ test("exercise library and progress", async ({ page }) => {
   await settle(page);
   await page.waitForTimeout(800);
   await shot(page, "library");
+  await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Calisthenics" }).click();
+  await settle(page);
+  await page.waitForTimeout(800);
+  await shot(page, "library-calisthenics");
   await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pregnancy" }).click();
   await settle(page);
   await page.waitForTimeout(800);

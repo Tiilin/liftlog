@@ -51,7 +51,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
     "search_exercises",
     {
       title: "Search exercises",
-      description: "Search the exercise library (about 900 exercises and 47 yoga poses, plus the user's own) by name, primary muscle, equipment, category, or pregnancy-friendly picks.",
+      description: "Search the exercise library (about 900 exercises and 47 yoga poses, plus the user's own) by name, primary muscle, equipment, category, calisthenics, or pregnancy-friendly picks.",
       inputSchema: searchExercisesInput,
       annotations: read,
     },
