@@ -85,7 +85,7 @@ export function EditorExercise({
   if (skipped) {
     return (
       <section aria-label={name} className="flex items-center gap-3 rounded-2xl border border-dashed border-border py-1.5 pl-3 pr-3">
-        <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-8 w-8 opacity-60" />
+        <ExerciseThumb exercise={exercise} name={exercise?.name} className="h-8 w-8 opacity-60" />
         <span className="min-w-0 flex-1 text-sm text-muted">
           <span className="block truncate font-semibold">{name}</span>
           {SCOPE_LABEL[scope]}
@@ -99,7 +99,7 @@ export function EditorExercise({
     <section aria-label={name} className={`rounded-2xl bg-surface p-3 ${superset.group ? "border-l-4 border-violet-500" : ""}`}>
       {superset.letter && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-violet-400">Superset {superset.letter}</p>}
       <header className="mb-2 flex items-center gap-3">
-        <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-11 w-11" />
+        <ExerciseThumb exercise={exercise} name={exercise?.name} className="h-11 w-11" />
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold leading-snug text-accent">{exercise?.name ?? "…"}</span>
           {scope && <span className={`block text-sm font-medium ${scope === "heavy" ? "text-orange-400" : "text-sky-400"}`}>{SCOPE_LABEL[scope]}</span>}

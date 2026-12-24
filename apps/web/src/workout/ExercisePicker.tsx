@@ -152,7 +152,7 @@ function PickerRow({ exercise: e, picked, onToggle, onInfo }: { exercise: Exerci
       {picked && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-accent" />}
       <button aria-pressed={picked} onClick={() => onToggle(e.id)} className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 text-left active:bg-surface/60">
         <span className="relative shrink-0">
-          <ExerciseThumb path={e.imagePaths[0]} name={e.name} className="h-14 w-14 rounded-full!" />
+          <ExerciseThumb exercise={e} name={e.name} className="h-14 w-14 rounded-full!" />
           {picked && (
             <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white ring-2 ring-bg">
               <CheckIcon />

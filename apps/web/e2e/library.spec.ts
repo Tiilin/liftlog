@@ -167,6 +167,37 @@ test("the Calisthenics chip lists flagged exercises across categories, in the li
   await expect(page.getByRole("table", { name: "Front Lever sets" }).getByLabel("Time (m:ss)")).toHaveCount(1);
 });
 
+test("an exercise without photos shows an animation that can be paused", async ({ page }) => {
+  const exercises = [
+    { ...ex(1, "Barbell Squat", "quadriceps", "barbell"), imagePaths: [] },
+    { ...ex(2, "Front Lever", "lats", "body only"), slug: "Calisthenics_Front_Lever", trackingType: "duration", calisthenics: true, imagePaths: [] },
+  ];
+  await signedIn(page);
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises, version: "2026-12-26T00:00:00.000Z" } }));
+  await page.goto("/exercises");
+  // The list shows a still of it; without an animation there are initials.
+  const thumbs = page.getByRole("main").getByTestId("exercise-thumb");
+  await expect(thumbs.filter({ hasText: "BS" })).toHaveCount(1);
+  await expect(thumbs.locator("svg")).toHaveCount(1);
+
+  await page.getByRole("button", { name: /^Front Lever/ }).click();
+  const figure = page.getByRole("img", { name: "Front Lever demonstration" });
+  const pose = () => figure.innerHTML();
+  const start = await pose();
+  await expect.poll(pose).not.toBe(start);
+  await page.getByRole("button", { name: "Pause animation" }).click();
+  const paused = await pose();
+  await page.waitForTimeout(200);
+  expect(await pose()).toBe(paused);
+
+  // With reduced motion it waits in the hold until it is started.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.getByText("Hold", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Play animation" }).click();
+  await expect(page.getByRole("button", { name: "Pause animation" })).toBeVisible();
+});
+
 test("a licensed yoga illustration synced inline shows its Flaticon credit", async ({ page }) => {
   await signedIn(page);
   const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>').toString("base64");

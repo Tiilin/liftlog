@@ -91,7 +91,7 @@ export function ExerciseBlock({
       )}
       <header className="mb-2 flex items-center justify-between gap-2">
         <button onClick={() => navigate(`/exercises/${we.exerciseId}`)} className="flex min-w-0 items-center gap-3 text-left">
-          <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-11 w-11" />
+          <ExerciseThumb exercise={exercise} name={exercise?.name} className="h-11 w-11" />
           <span className="min-w-0 truncate text-lg font-semibold text-accent">{exercise?.name ?? "…"}</span>
         </button>
         <SheetSelect

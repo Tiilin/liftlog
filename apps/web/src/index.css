@@ -200,3 +200,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tab-bar, .tab-bar-pill, .tab-bar-pill > span { transition: none; }
 }
+
+/* Body figure in exercise animations. */
+:root {
+  --fig-body: #59626f; --fig-far: #2c323c; --fig-idle: #ffffff12; --fig-shade: #0003; --fig-light: #ffffff0e; --fig-edge: #11151b99; --fig-also: #3d66ad; --fig-iron: #aab1be;
+}
+:root.light {
+  --fig-body: #d9dde3; --fig-far: #b9bfc9; --fig-idle: #4a566b1c; --fig-shade: #3b46590f; --fig-light: #ffffff40; --fig-edge: #5d687a80; --fig-also: #8fb0ee; --fig-iron: #3a404b;
+}
+:root, :root.light {
+  --fig-main: var(--color-accent);
+  --fig-main-a: color-mix(in srgb, var(--fig-main) 84%, #001a55); --fig-main-b: color-mix(in srgb, var(--fig-main) 84%, #fff);
+  --fig-also-a: color-mix(in srgb, var(--fig-also) 90%, #001a55); --fig-also-b: color-mix(in srgb, var(--fig-also) 88%, #fff);
+  --fig-iron-a: color-mix(in srgb, var(--fig-iron) 60%, #fff); --fig-iron-b: color-mix(in srgb, var(--fig-iron) 75%, #000);
+}

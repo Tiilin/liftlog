@@ -6,7 +6,7 @@ import { ExerciseThumb } from "./ExerciseImage";
 export function ExerciseSummary({ exercise, parts, note, children }: { exercise: Exercise | undefined; parts: { value: string; unit: string }[]; note?: ReactNode; children?: ReactNode }) {
   return (
     <>
-      <ExerciseThumb path={exercise?.imagePaths[0]} name={exercise?.name} className="h-12 w-12" />
+      <ExerciseThumb exercise={exercise} name={exercise?.name} className="h-12 w-12" />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold leading-snug">{exercise?.name ?? "…"}</span>
         {parts.length > 0 && (

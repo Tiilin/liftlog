@@ -1,5 +1,7 @@
-import { exerciseImageUrl, isIllustration } from "@liftlog/shared";
+import { type Exercise, exerciseImageUrl, isIllustration } from "@liftlog/shared";
 import { useState } from "react";
+import { animationFor } from "../exercise-animation/animations";
+import { AnimationThumb } from "../exercise-animation/ExerciseAnimation";
 
 /** Up to two initials for exercises without an image (custom exercises), Hevy-style. */
 export function initials(name: string | undefined): string {
@@ -9,12 +11,19 @@ export function initials(name: string | undefined): string {
   return (words[0]![0]! + words[1]![0]!).toUpperCase();
 }
 
+/** The part of an exercise its picture needs. */
+export type Pictured = Pick<Exercise, "slug" | "imagePaths" | "primaryMuscles" | "secondaryMuscles">;
+
 /**
  * Thumbnail from jsDelivr (never our own hosting; cached on view by the SW).
+ * Exercises with an animation instead of photos show its hardest position.
  * Falls back to the exercise's initials when it has no image or it fails to load.
  */
-export function ExerciseThumb({ path, name, className = "" }: { path: string | undefined; name?: string; className?: string }) {
+export function ExerciseThumb({ exercise, name, className = "" }: { exercise: Pictured | undefined; name?: string; className?: string }) {
   const [failed, setFailed] = useState(false);
+  const path = exercise?.imagePaths[0];
+  const animation = animationFor(exercise);
+  if (animation) return <AnimationThumb animation={animation} primaryMuscles={exercise!.primaryMuscles} secondaryMuscles={exercise!.secondaryMuscles} className={className} />;
   if (!path || failed) {
     return (
       <div
