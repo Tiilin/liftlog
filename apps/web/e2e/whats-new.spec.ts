@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { setMeta, signedIn, startButton, startEmptyWorkout } from "./helpers";
+import { getMeta, setMeta, signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: "What's new" });
 const updateButton = (page: Page) => page.getByRole("button", { name: "Update", exact: true });
@@ -14,6 +14,8 @@ test("what's new opens once after an update and stays in Settings", async ({ pag
   await expect(startButton(page)).toBeVisible();
   // A new user has nothing to catch up on.
   await expect(sheet(page)).toHaveCount(0);
+  // The first start marks everything as seen; writing before that would be overwritten.
+  await expect.poll(() => getMeta(page, "news.seen")).toBeTruthy();
 
   await setMeta(page, "news.seen", OLD_SEEN);
   await page.reload();
@@ -21,6 +23,7 @@ test("what's new opens once after an update and stays in Settings", async ({ pag
   await expect(sheet(page).getByText("New finish page")).toHaveCount(0);
   await sheet(page).getByRole("button", { name: "Got it" }).click();
   await expect(sheet(page)).toHaveCount(0);
+  await expect.poll(() => getMeta(page, "news.seen")).toContain("muscle-map");
   await page.reload();
   await expect(startButton(page)).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
