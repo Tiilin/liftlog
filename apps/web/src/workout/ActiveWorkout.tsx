@@ -1,9 +1,9 @@
-import { isLinkedToNext, supersetPositions, type Workout } from "@liftlog/shared";
+import { isLinkedToNext, isTaggedFriend, supersetPositions, workoutPartners, type Workout } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
-import { setWorkoutPartner, taggedPartner } from "../data/partners";
+import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { finishPageFacts } from "../data/finish-page";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
@@ -28,8 +28,9 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
   const partners = useFriendsToTag(workout.userId);
-  const partner = taggedPartner(workout);
-  const partnerSets = usePartnerLastSets(workout, partner, exercises);
+  const tagged = workoutPartners(workout);
+  const friends = tagged.filter(isTaggedFriend);
+  const lastTogether = usePartnerLastSets(workout, friends, exercises);
   const [picking, setPicking] = useState(false);
   const positions = supersetPositions((exercises ?? []).map((x) => x.supersetGroup));
   const [now, setNow] = useState(() => Date.now());
@@ -81,14 +82,13 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
       </header>
 
       <div className="flex flex-col gap-3 px-3 pt-3">
-        {(partners.length > 0 || partner) && (
+        {(partners.length > 0 || tagged.length > 0) && (
           <PartnerPicker
             partners={partners}
-            value={partner}
-            logging={!!workout.logForPartner}
-            onChange={(p, logForPartner) => {
-              // Synced right away, so the friend isn't disturbed while they log the same workout themselves.
-              void setWorkoutPartner(db, workout.id, p, { logForPartner }).then(requestSync);
+            value={tagged}
+            onChange={(p) => {
+              // Synced right away, so a friend isn't disturbed while they log the same workout themselves.
+              void setWorkoutPartners(db, workout.id, p).then(requestSync);
             }}
           />
         )}
@@ -106,8 +106,8 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
             superset={positions[i]}
             linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)}
             hasNext={i < exercises.length - 1}
-            partnerLine={partnerSets?.lines.get(we.exerciseId)}
-            logFor={partner && workout.logForPartner ? { name: partner.name, last: partnerSets?.sets.get(we.exerciseId) } : undefined}
+            workout={workout}
+            friends={friends.map((f) => ({ ...f, last: lastTogether?.get(f.userId)?.sets.get(we.exerciseId), line: lastTogether?.get(f.userId)?.lines.get(we.exerciseId) }))}
           />
         ))}
         <Button onClick={() => setPicking(true)}>+ Add exercises</Button>

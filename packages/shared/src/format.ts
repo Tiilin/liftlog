@@ -5,6 +5,9 @@ import type { SetType, TrackingType } from "./enums";
 /** "62.5", "" for null. Used for kg, but also km and m values. */
 export const formatKg = (kg: number | null) => (kg == null ? "" : String(Math.round(kg * 100) / 100));
 
+/** "Anna", "Anna and Björn", "Anna, Björn and Kim". */
+export const formatNames = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`);
+
 /** Carry/sled distance: "20 m", "12.5 m". */
 export const formatMeters = (m: number | null) => (m == null ? "" : `${Math.round(m * 10) / 10} m`);
 

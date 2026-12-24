@@ -67,6 +67,9 @@ function visibleTo(name: SyncTable, userId: string): SQL {
   }
 }
 
+/** Newer columns an older app doesn't send: a row without them leaves what is stored (issue #132). */
+const KEPT_WHEN_MISSING = new Set(["morePartners", "morePartnerSets"]);
+
 /** Child rows may only be added under the user's own routine or routine exercise, never under a shared one. */
 const PARENTS: Partial<Record<SyncTable, { key: string; table: typeof schema.routines | typeof schema.routineExercises }>> = {
   routineExercises: { key: "routineId", table: schema.routines },
@@ -103,7 +106,7 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
         const set: Record<string, SQL> = {};
         for (const [key, col] of Object.entries(cols)) {
           if (key === "id" || key === "userId" || key === "createdAt") continue;
-          set[key] = key === "syncedAt" ? sql`clock_timestamp()` : sql.raw(`excluded."${col.name}"`);
+          set[key] = key === "syncedAt" ? sql`clock_timestamp()` : KEPT_WHEN_MISSING.has(key) ? sql`coalesce(${sql.raw(`excluded."${col.name}"`)}, ${col})` : sql.raw(`excluded."${col.name}"`);
         }
         const values = rows.map((r) => ({ ...toDb(table, r, userId), syncedAt: sql`clock_timestamp()` }));
         const written = await tx
@@ -124,10 +127,10 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
       }
     });
     const me = { userId, name: displayName(c.get("name"), c.get("email")) };
-    // Finished workouts with a friend may now match the friend's own (issue #82). Never fails the push.
-    const tagged = body.data.changes.workouts.filter((w) => w.partnerUserId && w.finishedAt && !w.deletedAt).map((w) => w.id);
-    if (tagged.length) {
-      await linkWorkouts(db, push, me, tagged).catch((err: unknown) => console.warn("linking partner workouts failed", err));
+    // Finished workouts with friends may now match the friends' own (issue #82). Never fails the push.
+    const finished = body.data.changes.workouts.filter((w) => w.finishedAt && !w.deletedAt).map((w) => w.id);
+    if (finished.length) {
+      await linkWorkouts(db, push, me, finished).catch((err: unknown) => console.warn("linking partner workouts failed", err));
     }
     // Then ask friends who don't have the workout yet (issue #116). Tried again on the next push if it fails.
     if (!body.data.more) await askPartners(db, push, me).catch((err: unknown) => console.warn("asking partners failed", err));

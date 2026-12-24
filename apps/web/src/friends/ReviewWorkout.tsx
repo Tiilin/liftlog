@@ -1,4 +1,4 @@
-import type { PartnerInviteDetail } from "@liftlog/shared";
+import { formatNames, type PartnerInviteDetail } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { apiErrorText } from "../data/api";
@@ -48,6 +48,7 @@ export function ReviewWorkout({ userId, workoutId, keepBoth }: { userId: string;
   }
 
   const { from, mine, exercises } = invite;
+  const names = formatNames([from.name, ...(invite.others ?? []).map((p) => p.name)]);
   const replaces = mine !== null && !keepBoth;
   const left = { exercises: exercises.filter((e) => e.sets.length).length, sets: exercises.reduce((n, e) => n + e.sets.length, 0) };
   const change = (i: number, sets: Exercise["sets"]) => setInvite({ ...invite, exercises: exercises.map((e, k) => (k === i ? { ...e, sets } : e)) });
@@ -60,7 +61,7 @@ export function ReviewWorkout({ userId, workoutId, keepBoth }: { userId: string;
       const id = await addInvitedWorkout(db, userId, invite!, { keep: keepBoth ? "both" : "theirs" });
       requestSync();
       void loadFriends(userId);
-      confirmAdded(id, from.name);
+      confirmAdded(id, names);
       navigate(`/workouts/${id}`, { replace: true });
     } catch (e) {
       setError(apiErrorText(e, "Couldn't save the workout.", "Couldn't reach the server. Try again in a moment."));
@@ -70,7 +71,7 @@ export function ReviewWorkout({ userId, workoutId, keepBoth }: { userId: string;
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-28 pt-4">
-      <PageHeader title={`Workout with ${from.name}`} />
+      <PageHeader title={`Workout with ${names}`} />
       <p className="text-sm text-muted">
         {new Date(invite.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}. Check your sets and change what was different.
       </p>

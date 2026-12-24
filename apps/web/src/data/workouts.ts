@@ -1,4 +1,4 @@
-import { isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, setVolume, toggleSupersetLink, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { isTaggedFriend, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, partnerSetColumns, setAsPartner, setVolume, toggleSupersetLink, workoutPartners, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 
 /**
@@ -74,24 +74,45 @@ export async function addSet(db: LiftlogDB, workoutExercise: WorkoutExercise, cl
   await db.workoutSets.add(newSet(workoutExercise.userId, workoutExercise.id, position, now));
 }
 
-export type SetPatch = Partial<Pick<WorkoutSet, "setType" | "weightKg" | "reps" | "durationSeconds" | "distanceM" | "rpe" | "completedAt" | "partnerWeightKg" | "partnerReps">>;
+export type SetPatch = Partial<Pick<WorkoutSet, "setType" | "weightKg" | "reps" | "durationSeconds" | "distanceM" | "rpe" | "completedAt">>;
 
 export async function updateSet(db: LiftlogDB, setId: string, patch: SetPatch, clock: Clock = () => new Date()) {
   await db.workoutSets.update(setId, { ...patch, updatedAt: iso(clock) });
 }
 
+type PartnerPatch = Partial<Pick<PartnerValues, "partnerWeightKg" | "partnerReps">>;
+
+/** The columns for a set after changing some friends' numbers, by user id. The others keep theirs. */
+async function partnerPatch(db: LiftlogDB, set: WorkoutSet, changes: ReadonlyMap<string, PartnerPatch>) {
+  const we = await db.workoutExercises.get(set.workoutExerciseId);
+  const workout = we && (await db.workouts.get(we.workoutId));
+  if (!workout) return {};
+  return partnerSetColumns(workout, new Map(workoutPartners(workout).filter(isTaggedFriend).map(({ userId }) => {
+    const { partnerWeightKg, partnerReps } = setAsPartner(set, workout, userId);
+    return [userId, { partnerWeightKg, partnerReps, ...changes.get(userId) }];
+  })));
+}
+
+/** Change a tagged friend's weight or reps on a set (issue #111). */
+export async function updatePartnerSet(db: LiftlogDB, setId: string, friendId: string, patch: PartnerPatch, clock: Clock = () => new Date()) {
+  await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
+    const set = await db.workoutSets.get(setId);
+    if (set) await db.workoutSets.update(setId, { ...(await partnerPatch(db, set, new Map([[friendId, patch]]))), updatedAt: iso(clock) });
+  });
+}
+
 /**
  * Toggle a set's completion. When completing a set with empty fields, take the
  * values from the matching previous set (Hevy behaviour: tap ✓ to repeat last time).
- * `partner` is given when the user logs a friend's sets too (issue #111): what their empty fields
- * stand for.
+ * `partners` is given when the user logs friends' sets too (issue #111): what their empty fields
+ * stand for, by user id.
  */
 export async function toggleSetComplete(
   db: LiftlogDB,
   set: WorkoutSet,
   previous: WorkoutSet | undefined,
   clock: Clock = () => new Date(),
-  partner?: PartnerValues,
+  partners?: ReadonlyMap<string, PartnerValues>,
 ) {
   // Re-read: an input may have just committed a value on blur.
   set = (await db.workoutSets.get(set.id)) ?? set;
@@ -102,7 +123,7 @@ export async function toggleSetComplete(
   const fill = <K extends keyof SetPatch>(k: K): SetPatch[K] => (set[k] ?? previous?.[k] ?? null) as SetPatch[K];
   const weightKg = fill("weightKg") ?? null;
   const reps = fill("reps") ?? null;
-  const theirs = partner?.same ? { partnerWeightKg: weightKg, partnerReps: reps } : partner;
+  const theirs = partners?.size ? await completedForPartners(db, set, partners, { weightKg, reps }) : {};
   await updateSet(
     db,
     set.id,
@@ -111,11 +132,23 @@ export async function toggleSetComplete(
       reps,
       durationSeconds: fill("durationSeconds"),
       distanceM: fill("distanceM"),
-      ...(theirs ? { partnerWeightKg: set.partnerWeightKg ?? theirs.partnerWeightKg, partnerReps: set.partnerReps ?? theirs.partnerReps } : {}),
+      ...theirs,
       completedAt: iso(clock),
     },
     clock,
   );
+}
+
+/** Friends' numbers when the set is ticked: what was entered, else what their empty fields stood for. */
+async function completedForPartners(db: LiftlogDB, set: WorkoutSet, partners: ReadonlyMap<string, PartnerValues>, own: { weightKg: number | null; reps: number | null }) {
+  const we = await db.workoutExercises.get(set.workoutExerciseId);
+  const workout = we && (await db.workouts.get(we.workoutId));
+  if (!workout) return {};
+  return partnerPatch(db, set, new Map([...partners].map(([userId, p]) => {
+    const entered = setAsPartner(set, workout, userId);
+    const fill = p.same ? { partnerWeightKg: own.weightKg, partnerReps: own.reps } : p;
+    return [userId, { partnerWeightKg: entered.partnerWeightKg ?? fill.partnerWeightKg, partnerReps: entered.partnerReps ?? fill.partnerReps }];
+  })));
 }
 
 export async function deleteSet(db: LiftlogDB, setId: string, clock: Clock = () => new Date()) {

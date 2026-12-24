@@ -1,16 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, choose, createSyncStore, logSquatWorkout, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
+import { autoConfirm, createSyncStore, logSquatWorkout, openRoutines, signedIn, startEmptyWorkout, tagFriends } from "./helpers";
 
 const SQUAT = "00000000-0000-5000-8000-000000000003";
 const INVITE = "00000000-0000-4000-8000-0000000000aa";
 
 /** Stand-in for the server's part of training together: Anna is a friend, and her half comes from here. */
-async function annasServer(page: Page, { friends = true, together = true } = {}) {
+async function annasServer(page: Page, { friends = true, together = true, more = [] as { userId: string; name: string }[] } = {}) {
   const server = {
     /** Anna logged a workout with the user, waiting for an answer. */
     invite: false,
     /** The user's own workout from the same time. */
     mine: null as { exercises: number; sets: number } | null,
+    /** Others in the workout Anna logged. */
+    others: undefined as { userId: string | null; name: string }[] | undefined,
     answers: [] as unknown[],
     lastSetsUrls: [] as string[],
     store: createSyncStore(),
@@ -21,14 +23,15 @@ async function annasServer(page: Page, { friends = true, together = true } = {})
     lastWorkout: { id: INVITE, day: "2026-12-15", label: "Legs" }, achievements: { unlocked: 0, total: 40, recent: [] },
   };
   const anna = { userId: "u2", name: "Anna", summary, updatedAt: null, givenHighFives: [], avatarHash: null, workoutsTogether: together ? 1 : 0, lastWorkoutWith: "Bo" };
-  const invite = () => ({ id: INVITE, fromName: "Anna", startedAt: "2026-12-20T10:00:00.000Z", theirs: { exercises: 1, sets: 2 }, mine: server.mine });
+  const invite = () => ({ id: INVITE, fromName: "Anna", startedAt: "2026-12-20T10:00:00.000Z", theirs: { exercises: 1, sets: 2 }, mine: server.mine, others: server.others });
   await page.route("**/api/friends", (r) => r.fulfill({ json: { friends: friends ? [anna] : [], incoming: [], outgoing: [], highFives: [], workoutInvites: server.invite ? [invite()] : [] } }));
-  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, workoutInvites: server.invite ? 1 : 0, partners: friends ? [{ userId: "u2", name: "Anna" }] : [] } }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, workoutInvites: server.invite ? 1 : 0, partners: friends ? [{ userId: "u2", name: "Anna" }, ...more] : [] } }));
   const set = { setType: "normal", weightKg: 60, reps: 8, durationSeconds: null, distanceM: null };
   await page.route("**/api/partners/u2/last-sets*", (r) => {
     server.lastSetsUrls.push(r.request().url());
     return r.fulfill({ json: { exercises: together ? [{ exerciseId: SQUAT, tracking: "weight_reps", sets: [set, set, set] }] : [] } });
   });
+  for (const f of more) await page.route(`**/api/partners/${f.userId}/last-sets*`, (r) => r.fulfill({ json: { exercises: [] } }));
   await page.route("**/api/partners/invites/*", (r) => {
     if (r.request().method() === "POST") {
       server.answers.push(r.request().postDataJSON());
@@ -45,11 +48,11 @@ async function annasServer(page: Page, { friends = true, together = true } = {})
   });
   await page.route("**/api/partners/session*", (r) => {
     const id = new URL(r.request().url()).searchParams.get("workoutId")!;
-    const mine = server.store.rows.get(id)?.row as { partnerUserId?: string | null } | undefined;
+    const mine = server.store.rows.get(id)?.row as { partnerUserId?: string | null; morePartners?: { name: string }[] } | undefined;
     if (server.invite && server.mine) return r.fulfill({ json: { linked: null, suggestion: null, conflictWith: "Anna" } });
     return r.fulfill({
       json: {
-        linked: mine?.partnerUserId === "u2" ? { userId: "u2", name: "Anna", volumeKg: 1440 } : null,
+        linked: mine?.partnerUserId === "u2" ? { userId: "u2", name: "Anna", ...(mine.morePartners?.length ? { names: ["Anna", ...mine.morePartners.map((p) => p.name)] } : {}), volumeKg: 1440 } : null,
         suggestion: mine && !mine.partnerUserId ? { userId: "u2", name: "Anna" } : null,
       },
     });
@@ -73,7 +76,7 @@ test("tag a friend: their sets from last time together and a combined total", as
   const table = page.getByRole("table", { name: "Barbell Squat sets" });
   await expect(table).toBeVisible();
   expect(server.lastSetsUrls).toEqual([]);
-  await choose(page, "Training with", "Anna");
+  await tagFriends(page, "Training with", "Anna");
   await expect(page.getByLabel("Training with", { exact: true })).toHaveText("With Anna");
   await expect(page.getByText("When you finish, Anna is asked to add the workout too.")).toBeVisible();
   await expect(page.getByLabel("Friend's last sets")).toHaveText("Anna last time: 3 × 8 @ 60 kg");
@@ -130,7 +133,7 @@ test("pick a friend when starting a routine, offline", async ({ page, context })
   await page.getByRole("button", { name: "Legs", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Start Legs" });
   await expect(sheet.getByLabel("Training with", { exact: true })).toHaveText("With…");
-  await choose(page, "Training with", "Anna");
+  await tagFriends(page, "Training with", "Anna");
   await sheet.getByRole("button", { name: "Start workout" }).click();
   await expect(page.getByLabel("Training with", { exact: true })).toHaveText("With Anna");
   await expect(page.getByLabel("Friend's last sets")).toHaveCount(0);
@@ -149,7 +152,7 @@ test("log both people's sets on one phone, starting from your own numbers the fi
   const server = await annasServer(page, { together: false });
   await page.goto("/");
   await startEmptyWorkout(page);
-  await choose(page, "Training with", "Anna");
+  await tagFriends(page, "Training with", "Anna");
   const both = page.getByRole("switch", { name: "Log Anna's sets too" });
   await expect(both).not.toBeChecked();
   await both.click();
@@ -250,6 +253,83 @@ test("a finished workout asks about a friend in the past tense", async ({ page }
   await chip.click();
   const sheet = page.getByRole("dialog", { name: "Trained with" });
   await expect(sheet).toContainText("Who did you work out with?");
-  await sheet.getByRole("menuitemradio", { name: "Anna" }).click();
+  await sheet.getByRole("checkbox", { name: "Anna" }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
   await expect(chip).toHaveText("With Anna");
+});
+
+const BO = { userId: "u3", name: "Bo" };
+const KIM = { userId: "u4", name: "Kim" };
+const LO = { userId: "u5", name: "Lo" };
+
+test("train with several friends: up to three, logging chosen for each", async ({ page }) => {
+  const server = await annasServer(page, { more: [BO, KIM, LO] });
+  await page.goto("/");
+  await startEmptyWorkout(page);
+  const chip = page.getByLabel("Training with", { exact: true });
+  await tagFriends(page, "Training with", "Anna", "Bo", "Kim");
+  await expect(chip).toHaveText("With Anna, Bo and Kim");
+  await expect(page.getByText("When you finish, Anna, Bo and Kim are asked to add the workout too.")).toBeVisible();
+
+  // Three is the most; one can be taken out on their own.
+  await chip.click();
+  const sheet = page.getByRole("dialog", { name: "Training with" });
+  await expect(sheet.getByRole("checkbox", { name: "Lo" })).toBeDisabled();
+  await expect(sheet).toContainText("You can pick up to 3 friends.");
+  await sheet.getByRole("checkbox", { name: "Kim" }).click();
+  await expect(sheet.getByRole("checkbox", { name: "Lo" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(chip).toHaveText("With Anna and Bo");
+
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  const squat = page.getByRole("table", { name: "Barbell Squat sets" });
+  // Only Bo's sets here; Anna logs on her own phone, and her last time shows instead.
+  await page.getByRole("switch", { name: "Log Bo's sets too" }).click();
+  await expect(squat.getByLabel("Bo's reps")).toBeVisible();
+  await expect(squat.getByLabel("Anna's reps")).toHaveCount(0);
+  await expect(page.getByLabel("Friend's last sets")).toHaveText("Anna last time: 3 × 8 @ 60 kg");
+  // Two quick taps don't undo each other.
+  await page.getByRole("switch", { name: "Log Bo's sets too" }).click();
+  await expect(squat.getByLabel("Bo's reps")).toHaveCount(0);
+  await page.getByRole("region", { name: "Friends' sets" }).evaluate((el) => el.querySelectorAll("input").forEach((i) => i.click()));
+  await expect(squat.getByLabel("Bo's reps")).toBeVisible();
+  await squat.getByLabel("Weight in kg", { exact: true }).fill("100");
+  await squat.getByLabel("Reps", { exact: true }).fill("5");
+  await squat.getByLabel("Bo's weight in kg").fill("80");
+  await squat.getByRole("button", { name: "Complete set 1" }).click();
+  await expect(squat.getByLabel("Anna's weight in kg")).toHaveValue("60");
+  await expect(squat.getByLabel("Anna's reps")).toHaveValue("8");
+  await expect(squat.getByLabel("Bo's weight in kg")).toHaveValue("80");
+  await expect(squat.getByLabel("Bo's reps")).toHaveValue("5");
+  await page.getByRole("timer", { name: "Rest timer" }).getByRole("button", { name: /Skip|Close/ }).click();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+
+  const finish = page.getByRole("dialog", { name: "Workout complete" });
+  await expect(finish.getByRole("region", { name: "Together" })).toContainText("You, Anna and Bo", { timeout: 15_000 });
+  await finish.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ partnerUserId: "u2", logForPartner: true, morePartners: [{ ...BO, log: true }] });
+  expect(rowsOf(server, "workoutSets")).toMatchObject([{ weightKg: 100, partnerWeightKg: 60, partnerReps: 8, morePartnerSets: { u3: { weightKg: 80, reps: 5 } } }]);
+
+  // From history, one at a time.
+  await page.getByRole("region", { name: "Recent workouts" }).getByRole("button", { name: /with Anna and Bo/ }).click();
+  await tagFriends(page, "Trained with", "Anna");
+  await expect(page.getByLabel("Trained with", { exact: true })).toHaveText("With Bo");
+  await expect.poll(() => rowsOf(server, "workoutSets")).toMatchObject([{ partnerWeightKg: 80, partnerReps: 5, morePartnerSets: {} }]);
+});
+
+test("adding a friend's workout names everyone who was there", async ({ page }) => {
+  const server = await annasServer(page, { more: [BO] });
+  server.invite = true;
+  server.others = [BO, { userId: null, name: "Eva" }];
+  await page.goto("/friends/notifications");
+  const invite = page.getByRole("region", { name: "Workouts together" });
+  await expect(invite).toContainText("Also with Bo and Eva");
+  await invite.getByRole("button", { name: "Check and add" }).click();
+  await expect(page.getByRole("heading", { name: "Workout with Anna, Bo and Eva" })).toBeVisible();
+  await page.getByRole("button", { name: "Add to my history" }).click();
+  await expect(page.getByLabel("Trained with", { exact: true })).toHaveText("With Anna, Bo and Eva");
+  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ partnerUserId: "u2", morePartners: [BO, { userId: null, name: "Eva" }] });
 });

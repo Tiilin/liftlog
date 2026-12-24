@@ -1,21 +1,29 @@
 import {
   buildWorkoutRows,
   formatKg,
+  formatNames,
   formatSets,
+  isTaggedFriend,
   LAST_SETS_MAX_EXERCISES,
+  MAX_PARTNERS,
+  partnerColumns,
   partnerFields,
   lastSetsResponseSchema,
   partnerInviteDetailSchema,
   partnerSessionResponseSchema,
+  partnerSetColumns,
   partnerSetSchema,
+  setAsPartner,
   TRACKING_TYPES,
   VARIANTS,
+  workoutPartners,
   type Partner,
   type PartnerInviteAnswer,
   type PartnerInviteDetail,
   type PartnerSessionResponse,
   type PartnerSet,
   type PartnerValues,
+  type TaggedPartner,
   type TrackingType,
   type Workout,
 } from "@liftlog/shared";
@@ -26,39 +34,58 @@ import { bool, json, localSetting } from "./local-setting";
 import { listSets, listWorkoutExercises } from "./workouts";
 
 /**
- * Training together (issues #82 and #116, SPEC: Friends → Training together). The tagged friend
- * ("partner") is part of the workout row and syncs with it; the friend is then asked whether to add
- * the workout to their own history. Their sets and total are read from the API when needed.
+ * Training together (issues #82 and #116, SPEC: Friends → Training together). The tagged friends
+ * ("partners") are part of the workout row and sync with it; each is then asked whether to add the
+ * workout to their own history. Their sets and total are read from the API when needed.
  */
 
 type Clock = () => Date;
 
-export const taggedPartner = (w: Pick<Workout, "partnerUserId" | "partnerName">): Partner | null =>
-  w.partnerUserId ? { userId: w.partnerUserId, name: w.partnerName ?? "partner" } : null;
+/** "with Anna and Björn", or "" for a workout alone. */
+export const withPartners = (w: Parameters<typeof workoutPartners>[0]): string => {
+  const names = workoutPartners(w).map((p) => p.name);
+  return names.length ? `with ${formatNames(names)}` : "";
+};
 
-/** Tag a friend. `logForPartner` turns logging for both on or off; left out, it stays as it is for the same partner. */
-export async function setWorkoutPartner(db: LiftlogDB, workoutId: string, partner: Partner | null, { logForPartner, clock = () => new Date() }: { logForPartner?: boolean; clock?: Clock } = {}) {
+/** A new list of tags, or how to get it from the current one, so two quick changes don't undo each other. */
+export type PartnerChange = TaggedPartner[] | ((now: TaggedPartner[]) => TaggedPartner[]);
+
+/** Tag these people, at most three. Numbers entered for someone who stays are kept; for someone taken out they are cleared. */
+export async function setWorkoutPartners(db: LiftlogDB, workoutId: string, change: PartnerChange, { clock = () => new Date() }: { clock?: Clock } = {}) {
   const updatedAt = clock().toISOString();
-  const w = await db.workouts.get(workoutId);
-  const same = !!partner && w?.partnerUserId === partner.userId;
-  if (!same && w?.partnerUserId) {
-    // Numbers entered for one person must never end up with the next.
-    for (const we of await listWorkoutExercises(db, workoutId)) {
-      for (const s of await listSets(db, we.id)) {
-        if (s.partnerWeightKg != null || s.partnerReps != null) await db.workoutSets.update(s.id, { partnerWeightKg: null, partnerReps: null, updatedAt });
+  await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
+    const before = await db.workouts.get(workoutId);
+    if (!before) return;
+    const partners = typeof change === "function" ? change(workoutPartners(before)) : change;
+    const columns = partnerColumns(partners.slice(0, MAX_PARTNERS));
+    const ids = (w: Parameters<typeof workoutPartners>[0]) => workoutPartners(w).filter(isTaggedFriend).map((p) => p.userId);
+    const now = ids(columns);
+    if (ids(before).join() !== now.join()) {
+      // Numbers entered for one person must never end up with the next, and which column they are in goes by place.
+      for (const we of await listWorkoutExercises(db, workoutId)) {
+        for (const s of await listSets(db, we.id)) {
+          if (s.partnerWeightKg == null && s.partnerReps == null && !Object.keys(s.morePartnerSets ?? {}).length) continue;
+          await db.workoutSets.update(s.id, { ...partnerSetColumns(columns, new Map(now.map((id) => [id, setAsPartner(s, before, id)]))), updatedAt });
+        }
       }
     }
-  }
-  await db.workouts.update(workoutId, {
-    partnerUserId: partner?.userId ?? null,
-    partnerName: partner?.name ?? null,
-    logForPartner: partner ? (logForPartner ?? (same ? (w?.logForPartner ?? null) : null)) : null,
-    updatedAt,
+    await db.workouts.update(workoutId, { ...columns, updatedAt });
   });
 }
 
-/** Whether the user logged for both last time, so the switch starts where they left it. */
-export const logForBoth = localSetting("partner.logForBoth", false, bool);
+/** Whether the user logged for a friend last time, by user id, so the switch starts where they left it. */
+const logFor = localSetting("partner.logFor", {}, json(z.record(z.string(), z.boolean())));
+/** The choice from when there was one for everybody; still the start for a friend without their own. */
+const logForBoth = localSetting("partner.logForBoth", false, bool);
+
+export function useLogsFor() {
+  const byFriend = logFor.use();
+  const both = logForBoth.use();
+  return {
+    logsFor: (friendId: string): boolean => (byFriend as Record<string, boolean>)[friendId] ?? both,
+    remember: async (friendId: string, log: boolean) => logFor.set({ ...(await logFor.get()), [friendId]: log }),
+  };
+}
 
 /** "30 kg × 10" for the values behind a partner's empty fields, by how the user logs the exercise. */
 export function formatPartnerValues(v: PartnerValues | undefined, tracking: TrackingType): string {
@@ -69,22 +96,24 @@ export function formatPartnerValues(v: PartnerValues | undefined, tracking: Trac
   return [kg, reps].filter(Boolean).join(" ");
 }
 
+/** By exercise id; null = asked, and the friend has no sets for it. */
+const askedExercises = z.record(z.string(), z.object({ tracking: z.enum(TRACKING_TYPES), sets: z.array(partnerSetSchema) }).nullable());
 const lastSetsCache = z.object({
   workoutId: z.string(),
-  partnerId: z.string(),
   variant: z.enum(VARIANTS).nullable(),
-  /** By exercise id; null = asked, and the partner has no sets for it. */
-  exercises: z.record(z.string(), z.object({ tracking: z.enum(TRACKING_TYPES), sets: z.array(partnerSetSchema) }).nullable()),
+  /** By friend. */
+  friends: z.record(z.string(), askedExercises),
 });
 type LastSetsCache = z.infer<typeof lastSetsCache>;
 
-/** The partner's sets from last time together, for the workout in progress. Only the latest workout and partner are kept. */
-const lastSets = localSetting<LastSetsCache, null>("partner.lastSets", null, json(lastSetsCache));
+/** Friends' sets from last time together, for the workout in progress. Only the latest workout is kept. */
+const lastSets = localSetting<LastSetsCache, null>("partner.lastSetsByFriend", null, json(lastSetsCache));
 
-async function cached(db: LiftlogDB, workout: Workout, partnerId: string): Promise<LastSetsCache["exercises"]> {
+async function cachedFriends(db: LiftlogDB, workout: Workout): Promise<LastSetsCache["friends"]> {
   const c = await lastSets.get(db);
-  return c && c.workoutId === workout.id && c.partnerId === partnerId && c.variant === workout.variant ? c.exercises : {};
+  return c && c.workoutId === workout.id && c.variant === workout.variant ? c.friends : {};
 }
+const cached = async (db: LiftlogDB, workout: Workout, partnerId: string) => (await cachedFriends(db, workout))[partnerId] ?? {};
 
 /** Fetch the partner's last sets for exercises not asked about yet. No request when there are none; throws when offline. */
 export async function fetchLastSets(db: LiftlogDB, workout: Workout, partnerId: string, exerciseIds: string[], fetchFn?: Fetch): Promise<void> {
@@ -95,8 +124,9 @@ export async function fetchLastSets(db: LiftlogDB, workout: Workout, partnerId: 
   const answer = await createApi(fetchFn).get(`/api/partners/${encodeURIComponent(partnerId)}/last-sets?${query}`, lastSetsResponseSchema);
   const found = new Map(answer.exercises.map(({ exerciseId, ...e }) => [exerciseId, e]));
   await db.transaction("rw", db.meta, async () => {
-    const exercises = { ...(await cached(db, workout, partnerId)), ...Object.fromEntries(missing.map((id) => [id, found.get(id) ?? null])) };
-    await lastSets.set({ workoutId: workout.id, partnerId, variant: workout.variant, exercises }, db);
+    const friends = await cachedFriends(db, workout);
+    const exercises = { ...friends[partnerId], ...Object.fromEntries(missing.map((id) => [id, found.get(id) ?? null])) };
+    await lastSets.set({ workoutId: workout.id, variant: workout.variant, friends: { ...friends, [partnerId]: exercises } }, db);
   });
 }
 
@@ -136,9 +166,10 @@ export async function addInvitedWorkout(
     { routineId, variant, startedAt, finishedAt, exercises: invite.exercises.filter((e) => e.sets.length) },
     { userId, now: clock().toISOString(), newId: () => crypto.randomUUID() },
   );
+  const partners = [invite.from, ...(invite.others ?? [])].map((p) => ({ ...p, log: false }));
   await answerPartnerInvite(invite.id, keep, fetchFn);
   await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
-    await db.workouts.add({ ...rows.workout, partnerUserId: invite.from.userId, partnerName: invite.from.name });
+    await db.workouts.add({ ...rows.workout, ...partnerColumns(partners) });
     await db.workoutExercises.bulkAdd(rows.workoutExercises);
     await db.workoutSets.bulkAdd(rows.workoutSets);
   });

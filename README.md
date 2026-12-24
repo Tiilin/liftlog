@@ -75,16 +75,16 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away. Friends see which exercises you did and for how long, never your weights and reps (except personal records, which you can leave out).
 
-**Training together:** pick a friend with the *With…* chip on a workout. When you finish, they're asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
+**Training together:** pick up to three friends with the *With…* chip on a workout. When you finish, each of them is asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
 
-Only want one phone out? Turn on *Log Sam's sets too*: every set gets a second line for their weight and reps, filled in with what they did the last time you trained together, or with your own numbers the first time. When you both have the workout, it adds up: "Together you lifted 12.4 t". You only see each other's sets from workouts you did together. Other friends just see which workout it was and who it was with.
+Only want one phone out? Turn on *Log Sam's sets too*, for each friend you like: every set gets a line for their weight and reps, filled in with what they did the last time you trained together, or with your own numbers the first time. When the others have the workout too, it adds up to one total: "Together you lifted 12.4 t". You only see each other's sets from workouts you did together. Other friends just see which workout it was and who has added it.
 
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">
   <img src="docs/screenshots/friends.png" width="250" alt="Friends page with everyone's weekly ring and a feed of friends' workouts">
   <img src="docs/screenshots/friends-notifications.png" width="250" alt="Notifications with a friend request, a shared routine and a high-five">
-  <img src="docs/screenshots/train-together.png" width="250" alt="Workout tagged With Sam, with Sam's sets from last time together on the bench press card">
-  <img src="docs/screenshots/log-for-friend.png" width="250" alt="Bench press sets with a second line for Sam's weight and reps">
+  <img src="docs/screenshots/train-together.png" width="250" alt="Workout tagged With Sam and Robin, with their sets from last time together on the bench press card">
+  <img src="docs/screenshots/log-for-friend.png" width="250" alt="Bench press sets with a line each for Sam's and Robin's weight and reps">
   <img src="docs/screenshots/review-workout.png" width="250" alt="Checking the sets of a workout Sam logged before adding it to your history">
 </p>
 

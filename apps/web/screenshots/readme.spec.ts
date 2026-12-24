@@ -34,7 +34,7 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   });
   await page.route("**/api/profile/settings", (r) => r.fulfill({ json: { weeklyGoal: 3, shareProfile: true, shareRecords: true } }));
   await page.route("**/api/profile/summary", (r) => r.fulfill({ status: 204 }));
-  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam" }] } : {}) } }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: 0, highFives: 0, ...(opts.partner ? { partners: [{ userId: "f1", name: "Sam" }, { userId: "f2", name: "Robin" }] } : {}) } }));
   if (opts.partner) await partnerApi(page, library);
   await page.route("**/api/friends", (r) => r.fulfill({ json: friends(library, opts.notifications) }));
   await page.route("**/api/connected-apps", (r) => r.fulfill({ json: { apps: [] } }));
@@ -50,16 +50,19 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
 }
 
-/** Training with Sam: made-up sets and total from a workout done together. */
+/** Training with Sam and Robin: made-up sets and total from a workout done together. */
 async function partnerApi(page: Page, library: Awaited<ReturnType<typeof loadLibrary>>) {
-  const sam: Record<string, [number, number][]> = {
-    "Barbell_Bench_Press_-_Medium_Grip": [[72.5, 5], [72.5, 5], [72.5, 5], [72.5, 5]],
-    Bent_Over_Barbell_Row: [[65, 8], [65, 8], [65, 6]],
+  const last: Record<string, Record<string, [number, number][]>> = {
+    f1: {
+      "Barbell_Bench_Press_-_Medium_Grip": [[72.5, 5], [72.5, 5], [72.5, 5], [72.5, 5]],
+      Bent_Over_Barbell_Row: [[65, 8], [65, 8], [65, 6]],
+    },
+    f2: { "Barbell_Bench_Press_-_Medium_Grip": [[50, 8], [50, 8], [50, 7], [50, 7]] },
   };
-  await page.route("**/api/partners/f1/last-sets*", (r) =>
+  await page.route("**/api/partners/*/last-sets*", (r) =>
     r.fulfill({
       json: {
-        exercises: Object.entries(sam).map(([slug, sets]) => ({
+        exercises: Object.entries(last[new URL(r.request().url()).pathname.split("/")[3]!]!).map(([slug, sets]) => ({
           exerciseId: library.find((e) => e.slug === slug)!.id,
           tracking: "weight_reps",
           sets: sets.map(([weightKg, reps]) => ({ setType: "normal", weightKg, reps, durationSeconds: null, distanceM: null })),
@@ -252,15 +255,20 @@ test("training together", async ({ page }) => {
   await openRoutines(page);
   await page.getByRole("button", { name: /^Upper, suggested/ }).click();
   await page.getByLabel("Training with", { exact: true }).click();
-  await page.getByRole("dialog", { name: "Training with" }).getByRole("menuitemradio", { name: "Sam" }).click();
+  await page.getByRole("dialog", { name: "Training with" }).getByRole("checkbox", { name: "Sam" }).click();
+  await page.getByRole("dialog", { name: "Training with" }).getByRole("checkbox", { name: "Robin" }).click();
+  await page.getByRole("dialog", { name: "Training with" }).getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
   await page.getByText("Sam last time").first().waitFor();
+  await page.getByText("Robin last time").first().waitFor();
   await page.clock.fastForward("04:12");
   await settle(page);
   await shot(page, "train-together");
 
   await page.getByRole("switch", { name: "Log Sam's sets too" }).click();
+  await page.getByRole("switch", { name: "Log Robin's sets too" }).click();
   const bench = page.getByRole("table", { name: /Bench Press.* sets/ }).first();
+  await bench.getByLabel("Robin's reps").first().waitFor();
   await bench.getByLabel("Sam's reps").nth(1).fill("6");
   await bench.getByRole("button", { name: "Complete set 1" }).click();
   await bench.getByRole("button", { name: "Complete set 2" }).click();

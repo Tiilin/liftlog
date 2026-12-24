@@ -7,7 +7,9 @@ import {
   buildRoutineRows,
   buildWorkoutRows,
   effectiveTracking,
+  formatNames,
   formatSet,
+  workoutPartners,
   workoutVolume,
   metricsFor,
   WEEK_PARITIES,
@@ -178,6 +180,11 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
   }));
 }
 
+/** Who the workout was done with: "Anna and Björn". */
+const withNames = (w: Parameters<typeof workoutPartners>[0]) => {
+  const names = workoutPartners(w).map((p) => p.name);
+  return names.length ? { with: formatNames(names) } : {};
+};
 
 export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(30).default(10).describe("Max workouts to return (newest first)") });
 
@@ -189,7 +196,7 @@ export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typ
     durationMinutes: w.finishedAt ? Math.round((w.finishedAt.getTime() - w.startedAt.getTime()) / 60000) : null,
     routine: routineName,
     variant: w.variant,
-    ...(w.partnerUserId && w.partnerName ? { with: w.partnerName } : {}),
+    ...withNames(w),
     volumeKg: Math.round(workoutVolume(ex.flatMap((e) => e.sets))),
     exercises: ex.map((e) => ({ name: e.name, sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
   }));
@@ -204,7 +211,7 @@ export async function getWorkout(db: AnyDb, userId: string, workoutId: string) {
     finishedAt: iso(w.workout.finishedAt),
     routine: w.routineName,
     variant: w.workout.variant,
-    ...(w.workout.partnerUserId && w.workout.partnerName ? { with: w.workout.partnerName } : {}),
+    ...withNames(w.workout),
     notes: w.workout.notes,
     exercises: w.exercises.map((e) => ({
       exerciseId: e.we.exerciseId,

@@ -1,13 +1,14 @@
-import type { Partner, PartnerInviteDetail, Workout, WorkoutSet } from "@liftlog/shared";
-import { formatSets, formatTogether, partnerPrefill, partnerSetValues } from "@liftlog/shared";
+import type { Partner, PartnerInviteDetail, TaggedPartner, Workout, WorkoutSet } from "@liftlog/shared";
+import { formatNames, formatSets, formatTogether, partnerPrefill, partnerSetValues, workoutPartners } from "@liftlog/shared";
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
-import { addInvitedWorkout, fetchLastSets, formatPartnerValues, lastSetsLines, setWorkoutPartner, syncedFinishedWorkout, taggedPartner } from "./partners";
-import { addExercises, addSet, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet, finishWorkout } from "./workouts";
+import { addInvitedWorkout, fetchLastSets, formatPartnerValues, lastSetsLines, setWorkoutPartners, syncedFinishedWorkout, withPartners } from "./partners";
+import { addExercises, addSet, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updatePartnerSet, updateSet, finishWorkout } from "./workouts";
 
 const ANNA: Partner = { userId: "anna", name: "Anna" };
 const BO: Partner = { userId: "bo", name: "Bo" };
+const tag = (p: Partner, log = false): TaggedPartner => ({ ...p, log });
 const SQUAT = "00000000-0000-4000-8000-000000000001";
 const BENCH = "00000000-0000-4000-8000-000000000002";
 const ROUTINE = "00000000-0000-4000-8000-000000000003";
@@ -35,12 +36,12 @@ function server() {
 describe("tagging a partner", () => {
   it("is stored on the user's own workout, marks it for sync, and can be removed", async () => {
     await db.workouts.update(workout.id, { _dirty: 0 } as object);
-    await setWorkoutPartner(db, workout.id, ANNA);
+    await setWorkoutPartners(db, workout.id, [tag(ANNA)]);
     const tagged = (await db.workouts.get(workout.id))! as Workout & { _dirty: number };
-    expect(taggedPartner(tagged)).toEqual(ANNA);
+    expect(workoutPartners(tagged)).toEqual([tag(ANNA)]);
     expect(tagged._dirty).toBe(1);
-    await setWorkoutPartner(db, workout.id, null);
-    expect(taggedPartner((await db.workouts.get(workout.id))!)).toBeNull();
+    await setWorkoutPartners(db, workout.id, []);
+    expect(workoutPartners((await db.workouts.get(workout.id))!)).toEqual([]);
   });
 
   it("asks about the session only once the finished workout has synced", async () => {
@@ -61,8 +62,11 @@ describe("partner's last sets", () => {
     await fetchLastSets(db, workout, "anna", [SQUAT, BENCH], fetchFn);
     expect(urls).toEqual([`/api/partners/anna/last-sets?exercises=${SQUAT}`, `/api/partners/anna/last-sets?exercises=${BENCH}`]);
     expect([...(await lastSetsLines(db, workout, ANNA))]).toEqual([[SQUAT, "Anna last time: 3 × 8 @ 60 kg"]]);
-    // Another partner starts over.
+    // Another friend is asked about on their own, and Anna's stay.
     expect((await lastSetsLines(db, workout, BO)).size).toBe(0);
+    await fetchLastSets(db, workout, "bo", [SQUAT], fetchFn);
+    expect((await lastSetsLines(db, workout, BO)).get(SQUAT)).toBe("Bo last time: 3 × 8 @ 60 kg");
+    expect((await lastSetsLines(db, workout, ANNA)).size).toBe(1);
   });
 
   it("asks for the workout's variant, and shows nothing when offline", async () => {
@@ -121,25 +125,64 @@ describe("logging for both", () => {
   });
 
   it("completing a set saves both, with the numbers entered at that moment; another friend starts empty", async () => {
-    await setWorkoutPartner(db, workout.id, ANNA, { logForPartner: true });
+    await setWorkoutPartners(db, workout.id, [tag(ANNA, true)]);
     await addExercises(db, workout, [SQUAT]);
     const [we] = await listWorkoutExercises(db, workout.id);
     await addSet(db, we!);
     const [a, b] = await listSets(db, we!.id);
-    await updateSet(db, a!.id, { weightKg: 60, reps: 8, partnerReps: 12 });
-    await toggleSetComplete(db, a!, undefined, undefined, { partnerWeightKg: 30, partnerReps: 10, same: false });
+    await updateSet(db, a!.id, { weightKg: 60, reps: 8 });
+    await updatePartnerSet(db, a!.id, "anna", { partnerReps: 12 });
+    await toggleSetComplete(db, a!, undefined, undefined, new Map([["anna", { partnerWeightKg: 30, partnerReps: 10, same: false }]]));
     expect(await db.workoutSets.get(a!.id)).toMatchObject({ weightKg: 60, reps: 8, partnerWeightKg: 30, partnerReps: 12 });
     // "Same as the user" follows a weight typed just before the tap, not the one shown when the row was drawn.
     await updateSet(db, b!.id, { weightKg: 65, reps: 8 });
-    await toggleSetComplete(db, b!, undefined, undefined, { partnerWeightKg: 60, partnerReps: 8, same: true });
+    await toggleSetComplete(db, b!, undefined, undefined, new Map([["anna", { partnerWeightKg: 60, partnerReps: 8, same: true }]]));
     expect(await db.workoutSets.get(b!.id)).toMatchObject({ partnerWeightKg: 65, partnerReps: 8 });
 
-    // The same friend again keeps everything; someone else never gets Anna's numbers.
-    await setWorkoutPartner(db, workout.id, ANNA);
-    expect(await db.workouts.get(workout.id)).toMatchObject({ logForPartner: true });
-    await setWorkoutPartner(db, workout.id, BO);
-    expect(await db.workouts.get(workout.id)).toMatchObject({ partnerUserId: "bo", logForPartner: null });
+    // Turning the switch off keeps everything; someone else never gets Anna's numbers.
+    await setWorkoutPartners(db, workout.id, [tag(ANNA)]);
+    expect(await db.workoutSets.get(a!.id)).toMatchObject({ partnerWeightKg: 30, partnerReps: 12 });
+    await setWorkoutPartners(db, workout.id, [tag(BO)]);
+    expect(await db.workouts.get(workout.id)).toMatchObject({ partnerUserId: "bo", logForPartner: false });
     expect(await db.workoutSets.get(a!.id)).toMatchObject({ weightKg: 60, partnerWeightKg: null, partnerReps: null });
+  });
+});
+
+describe("several friends (issue #132)", () => {
+  const KIM: Partner = { userId: "kim", name: "Kim" };
+
+  it("names them all, at most three", async () => {
+    expect(formatNames(["Anna"])).toBe("Anna");
+    await setWorkoutPartners(db, workout.id, [tag(ANNA), tag(BO, true)]);
+    const w = (await db.workouts.get(workout.id))!;
+    expect(w).toMatchObject({ partnerUserId: "anna", partnerName: "Anna", logForPartner: false, morePartners: [{ userId: "bo", name: "Bo", log: true }] });
+    expect(withPartners(w)).toBe("with Anna and Bo");
+    await setWorkoutPartners(db, workout.id, [tag(ANNA), tag(BO), tag(KIM), { userId: null, name: "Lo", log: false }]);
+    expect(withPartners((await db.workouts.get(workout.id))!)).toBe("with Anna, Bo and Kim");
+    // A row from before, or from an older app, reads as it always did.
+    expect(withPartners({ partnerUserId: "anna", partnerName: "Anna", logForPartner: null })).toBe("with Anna");
+    expect(withPartners({ partnerUserId: null, partnerName: null, logForPartner: null })).toBe("");
+    // An older app moved Bo to the first place: he isn't there twice.
+    expect(workoutPartners({ ...w, partnerUserId: "bo", partnerName: "Bo" })).toHaveLength(1);
+  });
+
+  it("keeps everyone's own numbers on a set, also when the first friend is taken out", async () => {
+    await setWorkoutPartners(db, workout.id, [tag(ANNA, true), tag(BO, true), tag(KIM)]);
+    await addExercises(db, workout, [SQUAT]);
+    const [we] = await listWorkoutExercises(db, workout.id);
+    const [s] = await listSets(db, we!.id);
+    await updateSet(db, s!.id, { weightKg: 100, reps: 5 });
+    await updatePartnerSet(db, s!.id, "bo", { partnerWeightKg: 80 });
+    await toggleSetComplete(db, s!, undefined, undefined, new Map([
+      ["anna", { partnerWeightKg: 40, partnerReps: 10, same: false }],
+      ["bo", { partnerWeightKg: 1, partnerReps: 1, same: true }],
+    ]));
+    expect(await db.workoutSets.get(s!.id)).toMatchObject({ weightKg: 100, partnerWeightKg: 40, partnerReps: 10, morePartnerSets: { bo: { weightKg: 80, reps: 5 } } });
+
+    await setWorkoutPartners(db, workout.id, [tag(BO, true), tag(KIM)]);
+    expect(await db.workoutSets.get(s!.id)).toMatchObject({ partnerWeightKg: 80, partnerReps: 5, morePartnerSets: {} });
+    await setWorkoutPartners(db, workout.id, [tag(ANNA, true)]);
+    expect(await db.workoutSets.get(s!.id)).toMatchObject({ weightKg: 100, partnerWeightKg: null, partnerReps: null, morePartnerSets: {} });
   });
 });
 

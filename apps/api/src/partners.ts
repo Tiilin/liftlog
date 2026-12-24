@@ -1,23 +1,30 @@
 import { schema } from "@liftlog/db";
 import {
   effectiveTracking,
+  formatNames,
   formatTogether,
+  isTaggedFriend,
   lastSetsQuerySchema,
   lastSetsResponseSchema,
+  MAX_PARTNERS,
   PARTNER_SESSION_WINDOW_MS,
+  partnerColumns,
   partnerInviteAnswerSchema,
   partnerInviteDetailSchema,
   partnerPrefill,
   partnerSessionResponseSchema,
   partnerSetValues,
+  setAsPartner,
+  workoutPartners,
   workoutVolume,
   type Partner,
   type PartnerInvite,
   type PartnerInviteAnswer,
   type PartnerInviteDetail,
+  type TaggedPartner,
   type Variant,
 } from "@liftlog/shared";
-import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -28,7 +35,8 @@ import { displayName, sharedWith } from "./routine-shares";
 /**
  * Training together (issues #82 and #116, SPEC: Friends → Training together). Two friends see each
  * other's sets and total lifted from workouts they did together, never from others. Every read here
- * checks that they are friends right now. "Partner" is the friend tagged on a workout.
+ * checks that they are friends right now. "Partner" is a friend tagged on a workout; there can be
+ * several (issue #132), and links and questions are per friend.
  */
 
 const { exercisePrefs, exercises, friendships, partnerLoggedWorkouts, partnerSessions, profiles, routines, user, workouts, workoutExercises, workoutSets } = schema;
@@ -48,10 +56,16 @@ export async function loadFriends(db: AnyDb, me: string): Promise<Partner[]> {
   return rows.map((r) => ({ userId: r.id, name: displayName(r.name, r.email) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** This friend is tagged on the workout, wherever the tag is stored (`workoutPartners()`). */
+const tags = (w: { partnerUserId: SQLWrapper; morePartners: SQLWrapper }, friendId: string | SQLWrapper): SQL =>
+  sql`(${w.partnerUserId} = ${friendId} or coalesce(${w.morePartners} @> jsonb_build_array(jsonb_build_object('userId', ${friendId}::text)), false))`;
+/** The friends' ids on a workout row. */
+const taggedIds = (w: WorkoutRow) => workoutPartners(w).filter(isTaggedFriend).map((p) => p.userId);
+
 const wa = alias(workouts, "partner_workout_a");
 const wb = alias(workouts, "partner_workout_b");
 /** Both workouts still exist and tag each other. */
-const stillLinked = and(isNull(wa.deletedAt), isNull(wb.deletedAt), eq(wa.partnerUserId, wb.userId), eq(wb.partnerUserId, wa.userId));
+const stillLinked = and(isNull(wa.deletedAt), isNull(wb.deletedAt), tags(wa, wb.userId), tags(wb, wa.userId));
 const linkedSessions = (db: AnyDb) =>
   db
     .select({ a: wa, b: wb })
@@ -73,15 +87,15 @@ export async function workoutsTogether(db: AnyDb, me: string): Promise<Map<strin
   return new Map(rows.map((r) => [r.other, r.n]));
 }
 
-/** The partner's workout linked to this one, if any. */
-async function linkedWorkout(db: AnyDb, workoutId: string): Promise<WorkoutRow | null> {
-  const [row] = await linkedSessions(db).where(and(stillLinked, or(eq(wa.id, workoutId), eq(wb.id, workoutId))));
-  return row ? (row.a.id === workoutId ? row.b : row.a) : null;
+/** The friends' workouts linked to this one, at most one each. */
+async function linkedWorkouts(db: AnyDb, workoutId: string): Promise<WorkoutRow[]> {
+  const rows = await linkedSessions(db).where(and(stillLinked, or(eq(wa.id, workoutId), eq(wb.id, workoutId))));
+  return rows.map((r) => (r.a.id === workoutId ? r.b : r.a));
 }
 
 /**
  * Finished workouts by `partnerIds` that tag `mine`'s owner, started within the window and aren't
- * linked to another workout. Closest start first.
+ * linked to another workout of that owner. Closest start first.
  */
 async function matchingWorkouts(db: AnyDb, mine: WorkoutRow, partnerIds: string[]): Promise<WorkoutRow[]> {
   if (!partnerIds.length) return [];
@@ -92,7 +106,7 @@ async function matchingWorkouts(db: AnyDb, mine: WorkoutRow, partnerIds: string[
     .where(
       and(
         inArray(workouts.userId, partnerIds),
-        eq(workouts.partnerUserId, mine.userId),
+        tags(workouts, mine.userId),
         isNull(workouts.deletedAt),
         isNotNull(workouts.finishedAt),
         gte(workouts.startedAt, new Date(start - PARTNER_SESSION_WINDOW_MS)),
@@ -101,9 +115,34 @@ async function matchingWorkouts(db: AnyDb, mine: WorkoutRow, partnerIds: string[
     );
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const taken = new Set((await linkedSessions(db).where(and(stillLinked, or(inArray(wa.id, ids), inArray(wb.id, ids))))).flatMap((s) => [s.a.id, s.b.id]));
+  const sessions = await linkedSessions(db).where(and(stillLinked, or(and(inArray(wa.id, ids), eq(wb.userId, mine.userId)), and(inArray(wb.id, ids), eq(wa.userId, mine.userId)))));
+  const taken = new Set(sessions.flatMap((s) => [s.a.id, s.b.id]));
   const gap = (w: WorkoutRow) => Math.abs(w.startedAt.getTime() - start);
   return rows.filter((r) => !taken.has(r.id)).sort((a, b) => gap(a) - gap(b));
+}
+
+/**
+ * The others who have this workout in their history, seen from its owner: friends linked with it,
+ * and whoever is linked with those friends' workouts. Two people who trained with the same friend
+ * don't have to be friends themselves to count in the shared total.
+ */
+async function othersInSession(db: AnyDb, w: WorkoutRow): Promise<{ friend: Partner; workoutIds: string[]; names: string[] } | null> {
+  const found = new Map<string, { id: string; name: string }>();
+  const linked = async (from: WorkoutRow) => {
+    const friends = new Map((await loadFriends(db, from.userId)).map((f) => [f.userId, f]));
+    return (await linkedWorkouts(db, from.id)).flatMap((other) => (friends.has(other.userId) ? [{ w: other, friend: friends.get(other.userId)! }] : []));
+  };
+  const add = (x: { w: WorkoutRow; friend: Partner }) => {
+    if (x.w.userId !== w.userId && !found.has(x.w.userId)) found.set(x.w.userId, { id: x.w.id, name: x.friend.name });
+  };
+  // In the order they are tagged.
+  const order = taggedIds(w);
+  const direct = (await linked(w)).sort((a, b) => order.indexOf(a.w.userId) - order.indexOf(b.w.userId));
+  if (!direct.length) return null;
+  direct.forEach(add);
+  for (const x of direct) (await linked(x.w)).forEach(add);
+  const all = [...found.values()];
+  return { friend: direct[0]!.friend, workoutIds: all.map((x) => x.id), names: all.map((x) => x.name) };
 }
 
 /** "Total lifted" over these workouts. */
@@ -117,43 +156,65 @@ async function totalLifted(db: AnyDb, workoutIds: string[]): Promise<number> {
 }
 
 /**
- * After a sync push: link the user's finished, tagged workouts with the partner's workout of the
- * same session, if that one is here already. The first to finish then gets one push about it.
+ * After a sync push: link the user's finished, tagged workouts with the workouts of the same session
+ * by the friends tagged on them, if those are here already. Whoever finished before then gets one
+ * push about it per workout that joins, with the total of everyone who has it.
  */
 export async function linkWorkouts(db: AnyDb, push: Push, me: Partner, workoutIds: string[], now = new Date()): Promise<void> {
-  const friends = new Set((await loadFriends(db, me.userId)).map((f) => f.userId));
-  if (!friends.size) return;
   const mine = await db
     .select()
     .from(workouts)
-    .where(and(inArray(workouts.id, workoutIds), eq(workouts.userId, me.userId), isNull(workouts.deletedAt), isNotNull(workouts.finishedAt), inArray(workouts.partnerUserId, [...friends])));
+    .where(and(inArray(workouts.id, workoutIds), eq(workouts.userId, me.userId), isNull(workouts.deletedAt), isNotNull(workouts.finishedAt), or(isNotNull(workouts.partnerUserId), isNotNull(workouts.morePartners))));
+  if (!mine.length) return;
+  const friends = new Set((await loadFriends(db, me.userId)).map((f) => f.userId));
   for (const w of mine) {
-    if (await linkedWorkout(db, w.id)) continue;
-    const [theirs] = await matchingWorkouts(db, w, [w.partnerUserId!]);
-    if (!theirs) continue;
-    const [a, b] = w.userId < theirs.userId ? [w, theirs] : [theirs, w];
-    const claimed = await db.transaction(async (tx) => {
-      // Rows left from an earlier partner tag; neither workout is linked any more (checked above).
-      const pair = [a.id, b.id];
-      await tx.delete(partnerSessions).where(
+    const already = new Set((await linkedWorkouts(db, w.id)).map((x) => x.userId));
+    const joined: WorkoutRow[] = [];
+    for (const friendId of taggedIds(w)) {
+      if (!friends.has(friendId) || already.has(friendId)) continue;
+      const [theirs] = await matchingWorkouts(db, w, [friendId]);
+      if (theirs && (await linkPair(db, w, theirs))) joined.push(theirs);
+    }
+    // After all of them are linked, so everyone reads the same total.
+    for (const theirs of joined) {
+      if (now.getTime() - theirs.startedAt.getTime() > PUSH_MAX_AGE_MS) continue;
+      const others = await othersInSession(db, theirs);
+      if (!others) continue;
+      const kg = await totalLifted(db, [theirs.id, ...others.workoutIds]);
+      if (Math.round(kg) <= 0) continue;
+      // In the background, like every push: a slow push service never delays the sync.
+      void push
+        .notify(theirs.userId, "friends", { title: `${formatNames(["You", ...others.names])} lifted ${formatTogether(kg)} together`, body: "Tap to see your workout", url: `/workouts/${theirs.id}`, tag: "partner-session" })
+        .catch((err: unknown) => console.warn("push failed", err));
+    }
+  }
+}
+
+/** Link two people's workouts. False when the other phone did it this very moment. */
+async function linkPair(db: AnyDb, w: WorkoutRow, theirs: WorkoutRow): Promise<boolean> {
+  const [a, b] = w.userId < theirs.userId ? [w, theirs] : [theirs, w];
+  return db.transaction(async (tx) => {
+    // Rows between the same two people left from an earlier tag; those workouts aren't linked any more (checked by the caller).
+    const ownedBy = (userId: string) => tx.select({ id: workouts.id }).from(workouts).where(eq(workouts.userId, userId));
+    await tx.delete(partnerSessions).where(
+      or(
+        and(eq(partnerSessions.workoutAId, a.id), ne(partnerSessions.workoutBId, b.id), inArray(partnerSessions.workoutBId, ownedBy(b.userId))),
+        and(eq(partnerSessions.workoutBId, b.id), ne(partnerSessions.workoutAId, a.id), inArray(partnerSessions.workoutAId, ownedBy(a.userId))),
+      ),
+    );
+    // Both have it in their history now, so there is nothing left to ask them.
+    await tx
+      .update(partnerLoggedWorkouts)
+      .set({ answer: "mine" satisfies PartnerInviteAnswer })
+      .where(
         and(
-          or(inArray(partnerSessions.workoutAId, pair), inArray(partnerSessions.workoutBId, pair)),
-          // Not the row the partner's phone may have written this very moment.
-          or(ne(partnerSessions.workoutAId, a.id), ne(partnerSessions.workoutBId, b.id)),
+          isNull(partnerLoggedWorkouts.answer),
+          or(and(eq(partnerLoggedWorkouts.workoutId, a.id), eq(partnerLoggedWorkouts.partnerId, b.userId)), and(eq(partnerLoggedWorkouts.workoutId, b.id), eq(partnerLoggedWorkouts.partnerId, a.userId))),
         ),
       );
-      // Both have it in their history now, so there is nothing left to ask.
-      await tx.update(partnerLoggedWorkouts).set({ answer: "mine" satisfies PartnerInviteAnswer }).where(and(inArray(partnerLoggedWorkouts.workoutId, pair), isNull(partnerLoggedWorkouts.answer)));
-      return tx.insert(partnerSessions).values({ workoutAId: a.id, workoutBId: b.id }).onConflictDoNothing().returning({ id: partnerSessions.id });
-    });
-    if (!claimed.length || now.getTime() - theirs.startedAt.getTime() > PUSH_MAX_AGE_MS) continue;
-    const kg = await totalLifted(db, [a.id, b.id]);
-    if (Math.round(kg) <= 0) continue;
-    // In the background, like every push: a slow push service never delays the sync.
-    void push
-      .notify(theirs.userId, "friends", { title: `You and ${me.name} lifted ${formatTogether(kg)} together`, body: "Tap to see your workout", url: `/workouts/${theirs.id}`, tag: "partner-session" })
-      .catch((err: unknown) => console.warn("push failed", err));
-  }
+    const claimed = await tx.insert(partnerSessions).values({ workoutAId: a.id, workoutBId: b.id }).onConflictDoNothing().returning({ id: partnerSessions.id });
+    return claimed.length > 0;
+  });
 }
 
 /** The user's own "Log as" per exercise, so a plank they log by time reads as time. Newest row wins. */
@@ -178,51 +239,88 @@ async function withSets(db: AnyDb, workoutIds: string[]): Promise<Set<string>> {
 
 /**
  * After a complete sync push: friends tagged on finished workouts are asked whether to add the
- * workout to their own history (issue #116), with one push. The row in `partner_logged_workouts` is
- * the question; it is asked once per workout and friend, and nothing is written to their account.
+ * workout to their own history (issue #116), with one push each. The row in `partner_logged_workouts`
+ * is the question; it is asked once per workout and friend, and nothing is written to their account.
  * Workouts already linked with the friend's own need no question.
  */
 export async function askPartners(db: AnyDb, push: Push, me: Partner, now = new Date()): Promise<void> {
-  const asked = db
-    .select({ one: sql`1` })
-    .from(partnerLoggedWorkouts)
-    .where(and(eq(partnerLoggedWorkouts.workoutId, workouts.id), eq(partnerLoggedWorkouts.partnerId, workouts.partnerUserId)));
+  const notAsked = (friendId: SQLWrapper) => sql`not exists (select 1 from ${partnerLoggedWorkouts} where ${partnerLoggedWorkouts.workoutId} = ${workouts.id} and ${partnerLoggedWorkouts.partnerId} = ${friendId})`;
+  const more = sql`t.value->>'userId'`;
   const tagged = await db
     .select()
     .from(workouts)
-    .where(and(eq(workouts.userId, me.userId), isNotNull(workouts.partnerUserId), isNotNull(workouts.finishedAt), isNull(workouts.deletedAt), notExists(asked)));
+    .where(
+      and(
+        eq(workouts.userId, me.userId),
+        isNotNull(workouts.finishedAt),
+        isNull(workouts.deletedAt),
+        or(
+          and(isNotNull(workouts.partnerUserId), notAsked(workouts.partnerUserId)),
+          sql`exists (select 1 from jsonb_array_elements(${workouts.morePartners}) t where ${more} is not null and ${notAsked(more)})`,
+        ),
+      ),
+    );
   if (!tagged.length) return;
   const friends = new Set((await loadFriends(db, me.userId)).map((f) => f.userId));
   const logged = await withSets(db, tagged.map((w) => w.id));
   for (const w of tagged) {
-    const friendId = w.partnerUserId!;
+    if (!logged.has(w.id)) continue;
+    const linked = new Set((await linkedWorkouts(db, w.id)).map((x) => x.userId));
     // Not a friend (any more): nobody to ask. The tag may even be a stale id.
-    if (!friends.has(friendId) || !logged.has(w.id)) continue;
-    const question = { partnerId: friendId, askedAt: now, answer: (await linkedWorkout(db, w.id)) ? ("mine" satisfies PartnerInviteAnswer) : null };
-    const claimed = await db
-      .insert(partnerLoggedWorkouts)
-      .values({ workoutId: w.id, ...question })
-      // The user tagged someone else first: ask the new friend instead.
-      .onConflictDoUpdate({ target: partnerLoggedWorkouts.workoutId, set: question, setWhere: ne(partnerLoggedWorkouts.partnerId, friendId) })
-      .returning({ id: partnerLoggedWorkouts.workoutId });
-    if (!claimed.length || question.answer || now.getTime() - w.startedAt.getTime() > PUSH_MAX_AGE_MS) continue;
-    // They're logging it themselves right now: the two are linked when they finish, so don't disturb.
-    const [busy] = await db
-      .select({ id: workouts.id })
-      .from(workouts)
-      .where(and(eq(workouts.userId, friendId), eq(workouts.partnerUserId, me.userId), isNull(workouts.finishedAt), isNull(workouts.deletedAt), gte(workouts.startedAt, new Date(w.startedAt.getTime() - PARTNER_SESSION_WINDOW_MS))))
-      .limit(1);
-    if (busy) continue;
-    const own = await ownWorkoutAt(db, friendId, w);
-    void push
-      .notify(friendId, "friends", {
-        title: `${me.name} logged your workout together`,
-        ...(own ? { body: "You have one of your own from that time. Tap to choose which to keep.", url: "/friends/notifications" } : { body: "Tap to check your sets and add it to your history.", url: `/friends/workouts/${w.id}` }),
-        tag: "partner-invite",
-      })
-      .catch((err: unknown) => console.warn("push failed", err));
+    for (const friendId of taggedIds(w)) if (friends.has(friendId)) await askPartner(db, push, me, w, friendId, linked.has(friendId), now);
   }
 }
+
+async function askPartner(db: AnyDb, push: Push, me: Partner, w: WorkoutRow, friendId: string, linked: boolean, now: Date): Promise<void> {
+  const answer: PartnerInviteAnswer | null = linked || (await askedByAnother(db, w, friendId)) ? "mine" : null;
+  const claimed = await db.insert(partnerLoggedWorkouts).values({ workoutId: w.id, partnerId: friendId, askedAt: now, answer }).onConflictDoNothing().returning({ id: partnerLoggedWorkouts.workoutId });
+  if (!claimed.length || answer || now.getTime() - w.startedAt.getTime() > PUSH_MAX_AGE_MS) return;
+  // They're logging it themselves right now: the two are linked when they finish, so don't disturb.
+  const [busy] = await db
+    .select({ id: workouts.id })
+    .from(workouts)
+    .where(and(eq(workouts.userId, friendId), tags(workouts, me.userId), isNull(workouts.finishedAt), isNull(workouts.deletedAt), gte(workouts.startedAt, new Date(w.startedAt.getTime() - PARTNER_SESSION_WINDOW_MS))))
+    .limit(1);
+  if (busy) return;
+  const own = await ownWorkoutAt(db, friendId, w);
+  void push
+    .notify(friendId, "friends", {
+      title: `${me.name} logged your workout together`,
+      ...(own ? { body: "You have one of your own from that time. Tap to choose which to keep.", url: "/friends/notifications" } : { body: "Tap to check your sets and add it to your history.", url: `/friends/workouts/${w.id}` }),
+      tag: "partner-invite",
+    })
+    .catch((err: unknown) => console.warn("push failed", err));
+}
+
+/**
+ * Someone else on the workout has already asked this friend about the same session (issue #132):
+ * when Anna adds Tim's workout she tags Bo too, who has Tim's question already. A question where
+ * the friend's own sets were logged still goes out after one without them.
+ */
+async function askedByAnother(db: AnyDb, w: WorkoutRow, friendId: string): Promise<boolean> {
+  const others = taggedIds(w).filter((id) => id !== friendId);
+  if (!others.length) return false;
+  const start = w.startedAt.getTime();
+  const rows = await db
+    .select({ w: workouts })
+    .from(partnerLoggedWorkouts)
+    .innerJoin(workouts, eq(workouts.id, partnerLoggedWorkouts.workoutId))
+    .where(
+      and(
+        eq(partnerLoggedWorkouts.partnerId, friendId),
+        inArray(workouts.userId, others),
+        tags(workouts, friendId),
+        tags(workouts, w.userId),
+        isNull(workouts.deletedAt),
+        gte(workouts.startedAt, new Date(start - PARTNER_SESSION_WINDOW_MS)),
+        lte(workouts.startedAt, new Date(start + PARTNER_SESSION_WINDOW_MS)),
+      ),
+    );
+  return rows.some((r) => logsFor(r.w, friendId) || !logsFor(w, friendId));
+}
+
+/** The workout's owner entered this friend's sets too. */
+const logsFor = (w: WorkoutRow, friendId: string) => workoutPartners(w).some((p) => p.userId === friendId && p.log);
 
 /** The user's own finished workout that overlaps `w` in time, closest start first. A day back covers any real workout. */
 async function ownWorkoutAt(db: AnyDb, userId: string, w: WorkoutRow): Promise<WorkoutRow | null> {
@@ -269,7 +367,7 @@ async function suggestedExercises(db: AnyDb, w: WorkoutRow, friendId: string): P
   return wes
     .map(({ we, name, trackingType }) => {
       const tracking = effectiveTracking({ id: we.exerciseId, trackingType }, overrides);
-      const mine = sets.filter((s) => s.workoutExerciseId === we.id);
+      const mine = sets.filter((s) => s.workoutExerciseId === we.id).map((s) => setAsPartner(s, w, friendId));
       const prefill = partnerPrefill(mine, last.find((l) => l.exerciseId === we.exerciseId)?.sets);
       return {
         exerciseId: we.exerciseId,
@@ -298,7 +396,7 @@ async function openInvites(db: AnyDb, me: string, workoutId?: string): Promise<{
         isNotNull(partnerLoggedWorkouts.askedAt),
         isNull(partnerLoggedWorkouts.answer),
         // The friend may have deleted the workout or changed the tag since.
-        eq(workouts.partnerUserId, me),
+        tags(workouts, me),
         isNotNull(workouts.finishedAt),
         isNull(workouts.deletedAt),
         workoutId ? eq(workouts.id, workoutId) : undefined,
@@ -327,9 +425,18 @@ const countSets = async (db: AnyDb, workoutId: string) => {
   return n!;
 };
 
+/** The others tagged on a friend's workout, as the user may know them: a tag for their own friends, else only the name. */
+async function othersTagged(db: AnyDb, me: string, w: WorkoutRow): Promise<Omit<TaggedPartner, "log">[]> {
+  const others = workoutPartners(w).filter((p) => p.userId !== me);
+  if (!others.length) return [];
+  const friends = new Map((await loadFriends(db, me)).map((f) => [f.userId, f]));
+  return others.map((p) => (p.userId !== null && friends.get(p.userId)) || { userId: null, name: p.name });
+}
+
 async function inviteDetail(db: AnyDb, me: string, { from, w }: { from: Partner; w: WorkoutRow }): Promise<PartnerInviteDetail> {
   const suggested = await suggestedExercises(db, w, me);
   const own = await ownWorkoutAt(db, me, w);
+  const others = await othersTagged(db, me, w);
   // Only a routine the user can open: their own, or one shared with them.
   const [routine] = w.routineId
     ? await db
@@ -341,6 +448,7 @@ async function inviteDetail(db: AnyDb, me: string, { from, w }: { from: Partner;
     id: w.id,
     fromName: from.name,
     from,
+    ...(others.length ? { others } : {}),
     startedAt: w.startedAt.toISOString(),
     finishedAt: w.finishedAt!.toISOString(),
     variant: w.variant,
@@ -360,6 +468,7 @@ async function answerInvite(db: AnyDb, me: Partner, id: string, keep: PartnerInv
   const [open] = await openInvites(db, me.userId, id);
   if (!open) return false;
   const own = await ownWorkoutAt(db, me.userId, open.w);
+  const others = await othersTagged(db, me.userId, open.w);
   const done = await db.transaction(async (tx) => {
     const claimed = await tx
       .update(partnerLoggedWorkouts)
@@ -368,8 +477,11 @@ async function answerInvite(db: AnyDb, me: Partner, id: string, keep: PartnerInv
       .returning({ id: partnerLoggedWorkouts.workoutId });
     if (!claimed.length) return false;
     if (own && keep === "theirs") await deleteWorkout(tx, me.userId, own.id, now);
-    if (own && keep === "mine" && !own.partnerUserId) {
-      await tx.update(workouts).set({ partnerUserId: open.from.userId, partnerName: open.from.name, updatedAt: now, syncedAt: sql`clock_timestamp()` }).where(eq(workouts.id, own.id));
+    if (own && keep === "mine") {
+      const tagged = workoutPartners(own);
+      const missing = [open.from, ...others].filter((p) => !tagged.some((x) => (p.userId === null ? x.name === p.name : x.userId === p.userId)));
+      const partners = [...tagged, ...missing.map((p) => ({ userId: p.userId, name: p.name, log: false }))].slice(0, MAX_PARTNERS);
+      if (missing.length) await tx.update(workouts).set({ ...partnerColumns(partners), updatedAt: now, syncedAt: sql`clock_timestamp()` }).where(eq(workouts.id, own.id));
     }
     return true;
   });
@@ -388,8 +500,8 @@ async function deleteWorkout(tx: AnyDb, userId: string, id: string, now: Date) {
 
 /**
  * Who each of these workouts was done with, for friends of the owner: `viewer` reads "you", anyone
- * else their name. Only linked workouts, where both have it in their history, and never someone who
- * has turned off sharing with friends.
+ * else their name ("you and Bo"). Only linked workouts, where both have it in their history, and
+ * never someone who has turned off sharing with friends.
  */
 export async function trainedWith(db: AnyDb, workoutIds: string[], viewer: string): Promise<Map<string, string>> {
   if (!workoutIds.length) return new Map();
@@ -401,9 +513,15 @@ export async function trainedWith(db: AnyDb, workoutIds: string[], viewer: strin
     .from(user)
     .leftJoin(profiles, eq(profiles.userId, user.id))
     .where(inArray(user.id, pairs.map(([, other]) => other)));
-  const names = new Map(people.filter((p) => p.shareProfile !== false).map((p) => [p.id, displayName(p.name, p.email)]));
-  names.set(viewer, "you");
-  return new Map(pairs.flatMap(([id, other]) => (names.has(other) ? [[id, names.get(other)!] as const] : [])));
+  const names = new Map(people.filter((p) => p.shareProfile !== false && p.id !== viewer).map((p) => [p.id, displayName(p.name, p.email)]));
+  const out = new Map<string, string>();
+  for (const id of new Set(pairs.map(([w]) => w))) {
+    const others = pairs.filter(([w]) => w === id).map(([, other]) => other);
+    const known = others.flatMap((o) => names.get(o) ?? []).sort((a, b) => a.localeCompare(b));
+    const all = [...(others.includes(viewer) ? ["you"] : []), ...known];
+    if (all.length) out.set(id, formatNames(all));
+  }
+  return out;
 }
 
 /** Working sets from `userId`'s latest workout done together with `withId`, per exercise; optionally of one variant (none counts as heavy). */
@@ -444,7 +562,7 @@ async function lastSetsTogether(db: AnyDb, userId: string, withId: string, exerc
 export function createPartnerRoutes(db: AnyDb) {
   const app = new Hono<Vars>();
 
-  /** The partner's half of a session (their total lifted), or a friend who tagged the user at the same time. */
+  /** The others' part of a session (their total lifted), and a friend who tagged the user at the same time but isn't tagged back. */
   app.get("/session", async (c) => {
     const me = c.get("userId");
     const id = c.req.query("workoutId") ?? "";
@@ -456,16 +574,17 @@ export function createPartnerRoutes(db: AnyDb) {
     const partners = await loadFriends(db, me);
     // The friend entered the user's sets too: there is a choice to make. A tag alone is just the suggestion below.
     for (const x of await openInvites(db, me)) {
-      if (x.w.logForPartner && (await ownWorkoutAt(db, me, x.w))?.id === id) return c.json(partnerSessionResponseSchema.parse({ ...nothing, conflictWith: x.from.name }));
+      if (logsFor(x.w, me) && (await ownWorkoutAt(db, me, x.w))?.id === id) return c.json(partnerSessionResponseSchema.parse({ ...nothing, conflictWith: x.from.name }));
     }
-    if (w.partnerUserId) {
-      const partner = partners.find((p) => p.userId === w.partnerUserId);
-      const theirs = partner ? await linkedWorkout(db, w.id) : null;
-      if (!partner || !theirs) return c.json(nothing);
-      return c.json(partnerSessionResponseSchema.parse({ linked: { ...partner, volumeKg: await totalLifted(db, [theirs.id]) }, suggestion: null }));
-    }
-    const [match] = await matchingWorkouts(db, w, partners.map((p) => p.userId));
-    return c.json(partnerSessionResponseSchema.parse({ linked: null, suggestion: partners.find((p) => p.userId === match?.userId) ?? null }));
+    const others = await othersInSession(db, w);
+    const linked = others && {
+      ...others.friend,
+      ...(others.names.length > 1 ? { name: formatNames(others.names), names: others.names } : {}),
+      volumeKg: await totalLifted(db, others.workoutIds),
+    };
+    const tagged = workoutPartners(w);
+    const [match] = tagged.length < MAX_PARTNERS ? await matchingWorkouts(db, w, partners.map((p) => p.userId).filter((id) => !tagged.some((t) => t.userId === id))) : [];
+    return c.json(partnerSessionResponseSchema.parse({ linked, suggestion: partners.find((p) => p.userId === match?.userId) ?? null }));
   });
 
   /** The workout a friend tagged the user on, to check before saving it. */

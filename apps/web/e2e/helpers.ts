@@ -202,6 +202,16 @@ export async function choose(scope: Page | Locator, label: string, option: strin
   await sheet.waitFor({ state: "detached" });
 }
 
+/** Tick or untick friends in the "With…" sheet and close it. */
+export async function tagFriends(scope: Page | Locator, label: "Training with" | "Trained with", ...names: string[]) {
+  await scope.getByLabel(label, { exact: true }).click();
+  const page = "page" in scope ? scope.page() : scope;
+  const sheet = page.getByRole("dialog", { name: label, exact: true });
+  for (const name of names) await sheet.getByRole("checkbox", { name, exact: true }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await sheet.waitFor({ state: "detached" });
+}
+
 /** Accepts the app's confirm/alert sheets (dialog.tsx) whenever one is in the way. */
 export async function autoConfirm(page: Page) {
   await page.addLocatorHandler(page.getByRole("alertdialog"), (d) => d.locator('button[type="submit"]').click());
