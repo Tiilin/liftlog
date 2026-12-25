@@ -15,7 +15,7 @@ import {
   toDraft,
   type RoutineDraft,
 } from "./routines";
-import { finishWorkout, listSets, listWorkoutExercises, toggleSetComplete, toggleWorkoutSuperset, updateExerciseNotes, updateSet } from "./workouts";
+import { addSet, deleteSet, finishWorkout, listSets, listWorkoutExercises, toggleSetComplete, toggleWorkoutSuperset, updateExerciseNotes, updateSet } from "./workouts";
 
 const U = "u1";
 const SQUAT = "00000000-0000-5000-8000-000000000001";
@@ -123,6 +123,32 @@ describe("routines", () => {
     // The warm-up wasn't done last time, so it shows the plan, never last time's working weight.
     const prev = await previousForWorkout(db, w, SQUAT);
     expect(prev.slice(0, 4).map((s) => s.weightKg)).toEqual([50, 95, 95, 95]);
+  });
+
+  it("keeps last time's warm-ups without taking a planned working set (#154)", async () => {
+    const id = await saveRoutine(db, U, draft({ variantsEnabled: false }), clock);
+    const start = async () => {
+      const w = await startRoutineWorkout(db, U, id, "heavy", clock);
+      const bench = (await listWorkoutExercises(db, w.id))[1]!;
+      return { w, types: async () => (await listSets(db, bench.id)).map((s) => s.setType), bench };
+    };
+    const first = await start();
+    expect(await first.types()).toEqual(["normal", "normal", "normal"]);
+    // The first set becomes a warm-up, and two working sets are added: more than the plan's three.
+    await updateSet(db, (await listSets(db, first.bench.id))[0]!.id, { setType: "warmup" }, clock);
+    await addSet(db, first.bench, clock);
+    await addSet(db, first.bench, clock);
+    await completeAll(first.w.id, 80, 5);
+
+    const second = await start();
+    expect(await second.types()).toEqual(["warmup", "normal", "normal", "normal"]);
+    const prev = await previousForWorkout(db, second.w, BENCH);
+    expect(prev.map((s) => s.setType).slice(0, 4)).toEqual(await second.types());
+
+    // Fewer working sets than planned last time: filled up to the plan again.
+    for (const s of (await listSets(db, second.bench.id)).slice(2)) await deleteSet(db, s.id, clock);
+    await completeAll(second.w.id, 80, 5);
+    expect(await (await start()).types()).toEqual(["warmup", "normal", "normal", "normal"]);
   });
 
   it("uses ISO week parity for weekly alternation", async () => {
