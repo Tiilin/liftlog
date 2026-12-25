@@ -77,7 +77,7 @@ async function friendServer(page: Page, store: ReturnType<typeof createSyncStore
   const current = () => share(state.ended ? { acceptedAt: "2026-12-18T10:05:00.000Z", endedAt: "2026-12-18T11:00:00.000Z" } : state.accepted ? { acceptedAt: "2026-12-18T10:05:00.000Z" } : {});
   await page.route("**/api/sync/pull*", async (route) => {
     // Own rows from the shared store; Anna's rows while the share is accepted and open (this test pulls everything each time).
-    const changes: Record<string, unknown[]> = { routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [] };
+    const changes: Record<string, unknown[]> = { routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [] };
     for (const r of store.rows.values()) changes[r.table]!.push(r.row);
     if (state.accepted && !state.ended) for (const [k, v] of Object.entries(sharedRows)) changes[k]!.push(...v);
     await route.fulfill({ json: { changes, cursor: "2026-01-01T00:00:00.000Z", more: false, shares: [current()], sharedExercises: [] } });

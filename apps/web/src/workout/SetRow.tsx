@@ -70,7 +70,10 @@ export function SetRow(props: {
   workoutId: string;
   exerciseId: string;
   label: string;
-  previous: WorkoutSet | undefined;
+  /** Shown in the row. Null when one line above the sets says it instead. */
+  previous: WorkoutSet | undefined | null;
+  /** What empty fields stand for and ✓ fills in: today's goal, or `previous`. */
+  fill: WorkoutSet | undefined;
   tracking: TrackingType;
   showRpe: boolean;
   /** False for exercises inside a superset except the last: go straight to the next exercise. */
@@ -82,7 +85,7 @@ export function SetRow(props: {
   /** Logging friends' sets too: a line for each with their own weight and reps (issues #111 and #132). */
   partners?: PartnerLine[];
 }) {
-  const { set, previous, tracking, showRpe } = props;
+  const { set, previous, fill, tracking, showRpe } = props;
   const done = set.completedAt !== null;
   const patch = (p: SetPatch) => updateSet(db, set.id, p);
 
@@ -98,8 +101,8 @@ export function SetRow(props: {
   }, [running]);
   const shown = running ? timerDisplay(running) : null;
   const [platesOpen, setPlatesOpen] = useState(false);
-  const plateWeight = set.weightKg ?? previous?.weightKg ?? null;
-  const showPlates = props.barbell && tracking === "weight_reps" && plateWeight != null && plateWeight > 0;
+  const plateWeight = set.weightKg ?? fill?.weightKg ?? null;
+  const showPlates = props.barbell && tracking === "weight_reps" && plateWeight != null && plateWeight > 0 && !(done && previous === null);
 
   // Play the reward sound only for a set the user just completed here, not when rows load.
   const justCompleted = useRef(false);
@@ -112,7 +115,7 @@ export function SetRow(props: {
 
   async function completeAndRest() {
     justCompleted.current = true;
-    await toggleSetComplete(db, set, previous, undefined, props.partners && new Map(props.partners.map((p) => [p.userId, p.prefill])));
+    await toggleSetComplete(db, set, fill, undefined, props.partners && new Map(props.partners.map((p) => [p.userId, p.prefill])));
     if (props.restAfter !== false) await startRest(db, { id: set.workoutExerciseId, workoutId: props.workoutId, exerciseId: props.exerciseId });
   }
   async function finishTimer(ranOut: boolean) {
@@ -131,7 +134,7 @@ export function SetRow(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown?.done]);
 
-  const fields = valueFields(set, previous, tracking);
+  const fields = valueFields(set, fill, tracking);
   if (showRpe) {
     fields.push({ id: "rpe", aria: "RPE", value: set.rpe == null ? "" : String(set.rpe), placeholder: "", mode: "decimal", commit: (s) => { const v = parseDecimal(s); return { rpe: v == null ? null : Math.min(10, Math.max(1, Math.round(v * 2) / 2)) }; } });
   }
@@ -162,7 +165,7 @@ export function SetRow(props: {
         ) : reward ? (
           <RewardChip reward={reward} label={props.label} />
         ) : (
-          <span className="truncate text-sm text-muted">{formatPrevious(previous, tracking)}</span>
+          previous !== null && <span className="truncate text-sm text-muted">{formatPrevious(previous, tracking)}</span>
         )}
         {showPlates && (
           <button
@@ -185,7 +188,7 @@ export function SetRow(props: {
             onClick={() => {
               if (running) return void finishTimer(false);
               unlockAudio(); // inside the tap, for iOS
-              void startSetTimer(db, set.id, set.durationSeconds ?? previous?.durationSeconds ?? null);
+              void startSetTimer(db, set.id, set.durationSeconds ?? fill?.durationSeconds ?? null);
             }}
             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs ${running ? "bg-danger text-white" : "bg-accent/20 text-accent"}`}
           >
@@ -204,7 +207,7 @@ export function SetRow(props: {
           if (running) await finishSetTimer(db, set.id); // ticking it off by hand stops its timer
           if (done) {
             justCompleted.current = false;
-            await toggleSetComplete(db, set, previous);
+            await toggleSetComplete(db, set, fill);
           }
           else await completeAndRest();
         }}
@@ -225,7 +228,7 @@ export function SetRow(props: {
           <span />
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-semibold text-accent">{name}</span>
-            <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>
+            {previous !== null && <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>}
           </span>
           {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
           {theirs.includes("partnerWeightKg") && (

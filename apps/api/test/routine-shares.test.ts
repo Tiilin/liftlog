@@ -27,7 +27,7 @@ const req = (cookie: string, method: string, body?: unknown) => ({
   headers: { cookie, "content-type": "application/json" },
   body: body === undefined ? undefined : JSON.stringify(body),
 });
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [] });
 const ts = (updatedAt: string) => ({ userId: "x", createdAt: "2026-12-17T10:00:00.000Z", updatedAt, deletedAt: null });
 const routineChanges = (name: string, updatedAt: string, weightKg = 100): SyncChanges => ({
   ...empty(),

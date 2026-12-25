@@ -27,7 +27,7 @@ const exercises = [
   { ...ex(4, "Plank", "abdominals", null), trackingType: "duration" },
 ];
 
-const SYNC_TABLES = ["routines", "routineExercises", "routineExerciseTargets", "workouts", "workoutExercises", "workoutSets", "exercisePrefs", "bodyWeights"];
+const SYNC_TABLES = ["routines", "routineExercises", "routineExerciseTargets", "workouts", "workoutExercises", "workoutSets", "exercisePrefs", "bodyWeights", "exerciseGoals"];
 
 /** In-memory stand-in for the sync API (same semantics: LWW on updatedAt, server cursor). Share one between pages to simulate two devices. */
 export function createSyncStore() {

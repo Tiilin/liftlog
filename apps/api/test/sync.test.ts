@@ -17,7 +17,7 @@ const W = "aaaaaaaa-0000-4000-8000-000000000001";
 const WE = "aaaaaaaa-0000-4000-8000-000000000002";
 const S1 = "aaaaaaaa-0000-4000-8000-000000000003";
 
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [] });
 
 function workoutChanges(updatedAt: string, weightKg: number): SyncChanges {
   const ts = { userId: "ignored-by-server", createdAt: "2026-12-17T10:00:00.000Z", updatedAt, deletedAt: null };
@@ -120,6 +120,7 @@ describe("sync round trip", () => {
     workoutSets: { id: id(6), workoutExerciseId: id(5), position: 0, setType: "failure", weightKg: 100, reps: 5, durationSeconds: 30, distanceM: 20, rpe: 9.5, completedAt: "2026-12-18T08:10:00.000Z", partnerWeightKg: 40, partnerReps: 12, morePartnerSets: { other: { weightKg: 42.5, reps: null } }, ...ts },
     exercisePrefs: { id: id(7), exerciseId: SQUAT_ID, trackingType: "reps_only", ...ts },
     bodyWeights: { id: id(8), measuredAt: "2026-12-18T07:00:00.000Z", weightKg: 82.4, notes: "n", ...ts },
+    exerciseGoals: { id: id(9), exerciseId: SQUAT_ID, pace: "faster", kg: 140, startKg: 127.5, startedAt: "2026-12-18T07:00:00.000Z", ...ts },
   };
 
   it("every synced table comes back exactly as pushed, timestamps included", async () => {

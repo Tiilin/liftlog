@@ -37,6 +37,7 @@ async function createLegs(page: Page, alternation: "weekly" | "per_session") {
 }
 
 const table = (page: Page) => page.getByRole("table", { name: "Barbell Squat sets" });
+const today = (page: Page) => page.getByRole("button", { name: "Barbell Squat: today's goal" });
 
 test("heavy/light routine alternates per session and prefills per variant", async ({ page }) => {
   await autoConfirm(page);
@@ -44,7 +45,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await page.goto("/");
   await createLegs(page, "per_session");
 
-  // First session: heavy suggested, sets and previous come from heavy targets.
+  // First session: heavy suggested, sets come from heavy targets.
   await page.getByRole("button", { name: "Legs, suggested heavy" }).click();
   await expect(page.getByRole("radio", { name: /Heavy/ })).toHaveAttribute("aria-checked", "true");
   // Tapping an exercise shows its details; Back returns to the same sheet.
@@ -55,33 +56,34 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await page.getByRole("button", { name: "Start heavy workout" }).click();
   await expect(page.getByRole("heading", { name: /Legs.*Heavy/ })).toBeVisible();
   await expect(table(page).getByLabel("Reps")).toHaveCount(5);
-  await expect(table(page)).toContainText("100 kg × 5");
+  await expect(table(page).getByLabel("Weight in kg").first()).toHaveAttribute("placeholder", "100");
+  await expect(table(page).getByLabel("Reps").first()).toHaveAttribute("placeholder", "5");
   for (let i = 1; i <= 5; i++) await page.getByRole("button", { name: `Complete set ${i}` }).click();
   await page.getByRole("timer").getByRole("button", { name: "Skip" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
   await dismissCelebration(page);
 
-  // Next: light suggested; previous shows light targets, not the heavy session.
+  // Next: light suggested, with numbers for a light day, not the heavy session.
   await openRoutines(page);
   await page.getByRole("button", { name: "Legs, suggested light" }).click();
   await page.getByRole("button", { name: "Start light workout" }).click();
   await expect(page.getByRole("heading", { name: /Legs.*Light/ })).toBeVisible();
-  await expect(table(page)).toContainText("75 kg × 8");
-  await expect(table(page)).not.toContainText("100 kg");
+  await expect(today(page)).toContainText("75 kg × 8");
+  await expect(today(page)).not.toContainText("100 kg");
   await table(page).getByLabel("Weight in kg").first().fill("77.5");
   await page.getByRole("button", { name: "Complete set 1" }).click();
   await page.getByRole("timer").getByRole("button", { name: "Skip" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
   await dismissCelebration(page);
 
-  // Heavy again: previous is the last heavy session. One tap switches to light.
+  // Heavy again: built on the last heavy session. One tap switches to light.
   await openRoutines(page);
   await page.getByRole("button", { name: "Legs, suggested heavy" }).click();
   await page.getByRole("radio", { name: /Light/ }).click();
   await expect(page.getByRole("button", { name: "Start light workout" })).toBeVisible();
   await page.getByRole("radio", { name: /Heavy/ }).click();
   await page.getByRole("button", { name: "Start heavy workout" }).click();
-  await expect(table(page)).toContainText("100 kg × 5");
+  await expect(today(page)).toContainText("100 kg × 5");
   await page.getByRole("button", { name: "Discard workout" }).click();
 
   // History shows variant badges; exercise chart can filter by variant.
@@ -214,6 +216,8 @@ test("plan warm-ups and a rep range, reorder by dragging, and start with those s
   await start.getByRole("button", { name: "Start workout" }).click();
   await expect(table(page).getByLabel("Reps")).toHaveCount(3);
   await expect(table(page).getByRole("button", { name: "Set W type" })).toHaveCount(1);
-  await expect(table(page).getByRole("row").nth(1)).toContainText("50 kg × 8");
-  await expect(table(page).getByRole("row").nth(2)).toContainText("100 kg × 8");
+  for (const [row, kg] of [[1, "50"], [2, "100"], [3, "100"]] as const) {
+    await expect(table(page).getByRole("row").nth(row).getByLabel("Weight in kg")).toHaveAttribute("placeholder", kg);
+    await expect(table(page).getByRole("row").nth(row).getByLabel("Reps")).toHaveAttribute("placeholder", "8");
+  }
 });

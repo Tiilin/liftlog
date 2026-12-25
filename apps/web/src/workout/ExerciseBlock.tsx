@@ -4,11 +4,13 @@ import { db } from "../data/db";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
+import { fillFrom, skipStep, useProgression, type NextStep } from "../data/progression";
 import { usePlateCalculator, useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
 import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { ExerciseControls, RestChip } from "./ExerciseControls";
+import { LastTimeLine, NextStepLine } from "./NextStep";
 import { navigate } from "../router";
 import { SheetSelect } from "../sheet";
 import { HandshakeIcon, LinkIcon, TrashIcon, UnlinkIcon } from "../icons";
@@ -33,6 +35,7 @@ export function ExerciseBlock({
   hasNext = false,
   workout,
   friends = [],
+  step,
 }: {
   we: WorkoutExercise;
   showRpe: boolean;
@@ -42,6 +45,8 @@ export function ExerciseBlock({
   workout: Workout;
   /** Friends tagged on the workout (training together). */
   friends?: ExerciseFriend[];
+  /** What to aim for today. Null when there is nothing to suggest, undefined while that is worked out. */
+  step: NextStep | null | undefined;
 }) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
@@ -53,6 +58,8 @@ export function ExerciseBlock({
   const overrides = useTrackingOverrides(db, we.userId);
   const tracking = effectiveTracking(exercise, overrides);
   const rewardsOn = useRewards();
+  const progressionOn = useProgression();
+  const skipped = useLiveQuery(() => skipStep(we.id).get(db), [we.id], false);
   const platesOn = usePlateCalculator();
   // All-time bests from finished workouts only (local Dexie, no network); the active workout isn't finished.
   const bests = useLiveQuery(
@@ -61,6 +68,8 @@ export function ExerciseBlock({
   );
   if (!sets) return null;
   const rewards = rewardsOn && bests && previous ? rewardsFor(sets, previous, tracking, bests) : undefined;
+  const goal = progressionOn ? step : null;
+  const fill = goal && !skipped ? fillFrom(goal, sets, previous ?? []) : previous;
   const heads = [
     (tracking === "weight_reps" || tracking === "weight_distance") && "kg",
     tracking === "distance_duration" && "km",
@@ -74,9 +83,11 @@ export function ExerciseBlock({
   const logged = partnerFields(tracking).length ? friends.filter((f) => f.log) : [];
   const theirs = logged.map((f) => {
     const own = sets.map((s) => setAsPartner(s, workout, f.userId));
-    return { userId: f.userId, name: f.name, own, prefill: partnerPrefill(own, f.last, previous) };
+    return { userId: f.userId, name: f.name, own, prefill: partnerPrefill(own, f.last, fill?.map((x) => x!)) };
   });
 
+  // With one weight for all sets the plates are the same too: one button is enough.
+  const weightAt = (i: number) => sets[i]?.weightKg ?? fill?.[i]?.weightKg;
   // Number normal sets 1, 2, 3… (warm-ups etc. show a letter instead).
   let n = 0;
   const labels = sets.map((s) => (s.setType === "warmup" ? "W" : String(++n)));
@@ -130,15 +141,19 @@ export function ExerciseBlock({
       ))}
       {superset?.group && !superset.last && <p className="mb-2 text-xs text-muted">Rest after the last exercise in the superset</p>}
 
+      {goal && exercise && <NextStepLine userId={we.userId} exercise={exercise} step={goal} skipped={skipped} onSkip={(v) => void skipStep(we.id).set(v, db)} />}
+      {progressionOn && step === undefined && workout.routineId && <div className="mb-3 h-16 rounded-xl bg-surface-2" />}
+      {progressionOn && step === null && <LastTimeLine sets={(previous ?? []).filter((s) => s !== undefined)} tracking={tracking} />}
+
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">
         <div role="row" className="grid gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
           <span className="text-center">Set</span>
-          <span>Previous</span>
+          <span>{!progressionOn && "Previous"}</span>
           {heads.map((h) => <span key={h} className="text-center">{h}</span>)}
           <span className="text-right">✓</span>
         </div>
         {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={previous?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell"} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} />
+          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} />
         ))}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">

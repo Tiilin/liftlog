@@ -161,6 +161,8 @@ const finishSummarySchema = z.object({
   previousVolumeKg: z.number().nullable().optional(),
   /** Muscles trained in this workout, for the muscle map. */
   muscles: z.object({ primary: z.array(z.enum(MUSCLE_GROUPS)), secondary: z.array(z.enum(MUSCLE_GROUPS)) }).optional(),
+  /** What to aim for the next time this day comes up (smart progression). */
+  next: z.array(z.object({ exercise: z.string(), goal: z.string(), change: z.string().nullable(), up: z.boolean() })).optional(),
   /** Achievements this workout unlocked; shown on the finish page instead of the popup. */
   achievements: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })).optional(),
 });

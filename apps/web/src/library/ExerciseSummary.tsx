@@ -22,7 +22,7 @@ export function ExerciseSummary({ exercise, parts, note, children }: { exercise:
         )}
         {note}
       </span>
-      {children && <span className="shrink-0 text-muted/60">{children}</span>}
+      {children && <span className="flex shrink-0 items-center gap-1.5 text-muted/60">{children}</span>}
     </>
   );
 }

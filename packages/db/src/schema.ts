@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, type TargetSet, type Workout, type WorkoutSet } from "@liftlog/shared";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, type TargetSet, type Workout, type WorkoutSet } from "@liftlog/shared";
 
 // ---------------------------------------------------------------------------
 // Auth tables (Better Auth core + passkey plugin). Keys are the field names
@@ -117,6 +117,7 @@ export const trackingType = pgEnum("tracking_type", TRACKING_TYPES);
 export const variant = pgEnum("variant", VARIANTS);
 export const alternation = pgEnum("alternation", ALTERNATIONS);
 export const weekParity = pgEnum("week_parity", WEEK_PARITIES);
+export const goalPace = pgEnum("goal_pace", GOAL_PACES);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -524,6 +525,27 @@ export const bodyWeights = pgTable(
     ...synced,
   },
   (t) => [index("body_weights_user_measured_idx").on(t.userId, t.measuredAt), index("body_weights_user_synced_idx").on(t.userId, t.syncedAt)],
+);
+
+/** Goals for smart progression (issue #156): a weight per exercise and how fast to get there. Synced like workouts. */
+export const exerciseGoals = pgTable(
+  "exercise_goals",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    pace: goalPace("pace").notNull(),
+    kg: real("kg").notNull(),
+    startKg: real("start_kg").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    ...timestamps,
+    ...synced,
+  },
+  (t) => [index("exercise_goals_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 /** Postgres `bytea`; postgres.js returns a Buffer, PGlite a Uint8Array (both are Uint8Arrays). */

@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
 import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, type RoutineFull } from "../data/routines";
+import { routineSteps, useProgression } from "../data/progression";
 import { effectiveTracking, useTrackingOverrides } from "../data/tracking";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { Button } from "../ui";
@@ -56,6 +57,8 @@ export function StartRoutineSheet({
     ...(lastDone?.finishedAt ? [`${formatWorkoutDuration(Date.parse(lastDone.finishedAt) - Date.parse(lastDone.startedAt))} last time`] : []),
   ].join(" · ");
   const names = useLiveQuery(() => db.exercises.bulkGet(exercises.map((e) => e.re.exerciseId)), [routine.id, variant, full]);
+  const progressionOn = useProgression();
+  const steps = useLiveQuery(() => (progressionOn ? routineSteps(db, userId, full, day) : undefined), [progressionOn, userId, full, day]);
   const overrides = useTrackingOverrides(db, userId);
 
   const reason =
@@ -101,8 +104,10 @@ export function StartRoutineSheet({
 
         {routine.notes && <p className="mt-4 whitespace-pre-line px-1 text-sm text-note">{routine.notes}</p>}
         <div className="mt-4">
+          {!!steps?.size && <p className="mb-2 px-1 text-sm text-muted">{day === "light" ? "Weights follow your last heavy day." : "Weights follow how last time went."}</p>}
           <ExerciseLines
             raised
+            steps={steps}
             entries={exercises}
             variant={day}
             exerciseAt={(i) => names?.[i] ?? undefined}

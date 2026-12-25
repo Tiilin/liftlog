@@ -12,7 +12,7 @@ test("Start workout offers an empty workout, your routines and friends' routines
   const annas = routine(2, "Push day", "u2");
   const share = { id: "bbbbbbbb-0000-4000-8000-000000000001", routineId: annas.id, routineName: annas.name, ownerId: "u2", ownerName: "Anna", friendId: "u1", friendName: "Tim", createdAt: at, acceptedAt: at, endedAt: null, updatedAt: at };
   await page.route("**/api/sync/pull*", (r) =>
-    r.fulfill({ json: { changes: { routines: [mine, annas], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [] }, cursor: at, more: false, shares: [share], sharedExercises: [] } }),
+    r.fulfill({ json: { changes: { routines: [mine, annas], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [] }, cursor: at, more: false, shares: [share], sharedExercises: [] } }),
   );
   await page.goto("/");
   const chooser = page.getByRole("dialog", { name: "Start workout", exact: true });

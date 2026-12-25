@@ -124,7 +124,7 @@ export function buildDemoRows(library: Exercise[]) {
   };
   const created = new Date("2026-09-01T12:00:00Z");
   const rows: Record<string, Record<string, unknown>[]> = {
-    routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [],
+    routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [],
   };
 
   const routineIds = new Map<string, string>();
@@ -195,6 +195,12 @@ export function buildDemoRows(library: Exercise[]) {
       }
     }
   }
+  // Two goals, set a few weeks ago.
+  const goalSet = new Date(2026, 10, 23, 12);
+  for (const [slug, startKg, kg, pace] of [["Barbell_Bench_Press_-_Medium_Grip", 92.5, 105, "faster"], ["Barbell_Squat", 125, 140, "steady"]] as const) {
+    rows.exerciseGoals!.push({ id: id(), exerciseId: ex(slug).id, kg, startKg, pace, startedAt: iso(goalSet), ...sync(goalSet) });
+  }
+
   // Morning weigh-ins every few days for ~4 months, drifting down about 3 kg with day-to-day noise.
   for (let daysAgo = 120; daysAgo >= 0; daysAgo -= daysAgo % 7 === 0 ? 3 : 4) {
     const at = new Date(NOW);
