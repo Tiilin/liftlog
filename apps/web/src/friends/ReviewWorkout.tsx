@@ -94,7 +94,7 @@ function ExerciseCard({ userId, exercise, onChange }: { userId: string; exercise
   return (
     <section aria-label={exercise.name} className="rounded-2xl bg-surface p-3">
       <h2 className="mb-2 flex items-center gap-3">
-        <ExerciseThumb path={known?.imagePaths[0]} name={exercise.name} className="h-11 w-11" />
+        <ExerciseThumb exercise={known} name={exercise.name} className="h-11 w-11" />
         <span className="min-w-0 truncate text-lg font-semibold">{exercise.name}</span>
       </h2>
       <div role="table" aria-label={`${exercise.name} sets`} className="flex flex-col gap-1">

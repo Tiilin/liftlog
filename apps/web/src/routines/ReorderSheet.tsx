@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { GripIcon } from "../icons";
-import { ExerciseThumb } from "../library/ExerciseImage";
+import { ExerciseThumb, type Pictured } from "../library/ExerciseImage";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
 
@@ -9,7 +9,7 @@ const ROW = 60;
 export interface ReorderItem {
   key: string;
   name: string;
-  image: string | undefined;
+  exercise: Pictured | undefined;
   inSuperset: boolean;
 }
 
@@ -36,7 +36,7 @@ export function ReorderSheet({ items, onMove, onClose }: { items: ReorderItem[];
               style={{ height: ROW, transform: `translateY(${shift(i)}px)` }}
               className={`flex select-none items-center gap-3 pl-3 ${it.inSuperset ? "border-l-4 border-violet-500" : ""} ${dragging ? "relative z-10 rounded-xl bg-border shadow-lg" : drag ? "transition-transform" : ""}`}
             >
-              <ExerciseThumb path={it.image} name={it.name} className="h-10 w-10" />
+              <ExerciseThumb exercise={it.exercise} name={it.name} className="h-10 w-10" />
               <span className="min-w-0 flex-1 truncate font-medium">{it.name}</span>
               <button
                 type="button"

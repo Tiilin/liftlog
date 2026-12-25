@@ -60,7 +60,7 @@ function WorkoutItem({ f, item, userId }: { f: Friend; item: Extract<FeedItem, {
       <ul className="flex flex-col gap-2">
         {rows.map((e, i) => (
           <li key={i} className="flex items-center gap-2.5 text-sm">
-            <ExerciseThumb path={known?.[i]?.imagePaths[0]} name={e.name} className="h-8 w-8" />
+            <ExerciseThumb exercise={known?.[i]} name={e.name} className="h-8 w-8" />
             <span className="min-w-0 truncate">{e.name}</span>
           </li>
         ))}

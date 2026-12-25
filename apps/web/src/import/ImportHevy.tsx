@@ -259,7 +259,7 @@ function MappingRow(props: {
       <div className="flex items-center gap-3">
         {chosen ? (
           <>
-            <ExerciseThumb path={chosen.imagePaths[0]} name={chosen.name} className="h-10 w-10 rounded-full!" />
+            <ExerciseThumb exercise={chosen} name={chosen.name} className="h-10 w-10 rounded-full!" />
             <p className="min-w-0 flex-1 text-sm">
               <span className="text-muted">→ </span>
               <span aria-label="Imports as">{chosen.name}</span>

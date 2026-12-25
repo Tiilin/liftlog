@@ -204,7 +204,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
       {scheduling && <ScheduleSheet value={draft} onToggle={enableVariants} onChange={set} onClose={() => setScheduling(false)} />}
       {reordering && (
         <ReorderSheet
-          items={draft.exercises.map((e, i) => ({ key: e.key, name: names?.[i]?.name ?? "…", image: names?.[i]?.imagePaths[0], inSuperset: positions[i]!.group !== null }))}
+          items={draft.exercises.map((e, i) => ({ key: e.key, name: names?.[i]?.name ?? "…", exercise: names?.[i], inSuperset: positions[i]!.group !== null }))}
           onMove={move}
           onClose={() => setReordering(false)}
         />
