@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "exercise-animations-2", date: "2026-12-25", icon: <DumbbellIcon />, title: "13 more animations", text: "See how the bar muscle-up, skin the cat, shrimp squat and ten more calisthenics exercises are done." },
   { id: "exercise-animations", date: "2026-12-25", icon: <DumbbellIcon />, title: "See how it's done", text: "Front lever, pistol squat and 15 more calisthenics exercises now have an animation." },
   { id: "calisthenics", date: "2026-12-24", icon: <DumbbellIcon />, title: "Calisthenics", text: "Find bodyweight exercises under their own filter, with new ones like front lever, planche and pistol squat." },
   { id: "whats-new", date: "2026-12-24", icon: <SparklesIcon />, title: "See what's new", text: "After an update, the news shows up here. Find it again in Settings." },
