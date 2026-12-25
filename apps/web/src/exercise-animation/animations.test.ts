@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CALISTHENICS_EXERCISES } from "../../../../packages/db/src/calisthenics";
 import { type Animation, animationFor, ANIMATIONS, bodyAt, duration, hardest, moment } from "./animations";
 import { LENGTH as L } from "./figure";
-import { centreOfMass, joints, type Point } from "./poses";
+import { centreOfMass, joints, type Point, toes } from "./poses";
 import { draw } from "./skin";
 
 const find = (name: string) => ANIMATIONS.find((a) => a.slug === `Calisthenics_${name}`)!;
@@ -39,7 +39,7 @@ describe("exercise animations", () => {
     }
   });
 
-  it.each(ANIMATIONS.filter((a) => a.prop === "floor" || a.prop === "wall"))("$slug keeps the feet above the floor", (a) => {
+  it.each(ANIMATIONS.filter((a) => ["floor", "wall", "wall-behind", "low-rings", "step"].includes(a.prop) || a.slug.includes("Split_Squat")))("$slug keeps the feet above the floor", (a) => {
     for (const pose of frames(a)) {
       const j = joints(pose);
       for (const leg of [j.near, j.far]) expect(leg.ankle.y + j.move.y).toBeLessThan(0);
@@ -47,7 +47,7 @@ describe("exercise animations", () => {
   });
 
   it("hangs with the body's weight under the bar", () => {
-    for (const name of ["Front_Lever", "Front_Lever_Tuck", "Back_Lever", "L_Sit", "Toes_to_Bar"]) expect(centreOfMass(hardest(find(name))).x).toBeCloseTo(0, 1);
+    for (const name of ["Front_Lever", "Front_Lever_Tuck", "Back_Lever", "L_Sit", "Toes_to_Bar", "Support_Hold", "Skin_the_Cat"]) expect(centreOfMass(hardest(find(name))).x).toBeCloseTo(0, 1);
   });
 
   it("stands on a planted foot in the pistol squat", () => {
@@ -56,6 +56,34 @@ describe("exercise animations", () => {
       expect(add(j.near.ankle, j.move)).toEqual({ x: expect.closeTo(0), y: expect.closeTo(-L.sole) });
       expect(j.near.foot).toBeCloseTo(0);
     }
+  });
+
+  it.each(["Planche_Lean", "Pike_Push_Up", "Pseudo_Planche_Push_Up", "Ring_Push_Up"])("%s keeps the hands and toes where they are", (name) => {
+    const a = find(name);
+    const spots = frames(a).map((pose) => {
+      const j = joints(pose);
+      const tip = add(add(j.near.ankle, j.move), toes(j.near.foot));
+      return { hand: add(j.hand, j.move), tip };
+    });
+    for (const { hand, tip } of spots) {
+      expect(apart(hand, spots[0]!.hand)).toBeLessThan(0.3);
+      expect(apart(tip, spots[0]!.tip)).toBeLessThan(0.3);
+      expect(tip.y).toBeCloseTo(0);
+    }
+  });
+
+  it("keeps hold of the back foot in the shrimp squat, down to the knee on the floor", () => {
+    const a = find("Shrimp_Squat");
+    for (const pose of frames(a)) expect(apart(joints(pose).hand, joints(pose).far.ankle)).toBeLessThan(3.5);
+    const j = joints(hardest(a));
+    expect(j.far.knee.y + j.move.y).toBeGreaterThan(-9);
+  });
+
+  it("steps up on the box and lowers without it in the negative pull-up", () => {
+    const a = find("Negative_Pull_Up");
+    const feet = (ms: number) => { const j = joints(a.pose(bodyAt(a, ms))); return [j.near, j.far].map((l) => l.ankle.y + j.move.y + L.sole); };
+    expect(Math.max(...feet(700))).toBeCloseTo(a.seat!.y);
+    for (const y of feet(2800)) expect(y).toBeLessThan(a.seat!.y);
   });
 
   it("goes from the start to the hardest position and back", () => {

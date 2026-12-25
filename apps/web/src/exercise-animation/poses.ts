@@ -42,12 +42,80 @@ const HELD = L.fore + L.grip;
 /** `flat` or open hands are placed by the wrist, others by the grip. */
 export const straightArm = (turn: number, wrist = false) => ({ elbow: limb(turn, L.upper), hand: limb(turn, wrist ? L.fore : HELD) });
 
-/** Arm that reaches a point given from the shoulder. `side` picks which way the elbow bends. */
-export function reach(to: Point, side: 1 | -1) {
-  const d = Math.min(Math.hypot(to.x, to.y), L.upper + HELD - 0.01);
-  const bend = Math.acos((L.upper ** 2 + d * d - HELD ** 2) / (2 * L.upper * d)) / RAD;
-  const elbow = limb(turnOf(to) + side * bend, L.upper);
-  return { elbow, hand: sub(to, elbow) };
+/**
+ * Arm that reaches a point given from the shoulder. `side` picks which way the elbow bends, `wrist` is
+ * for flat and open hands, and `flare` turns the elbow out to the side, in degrees.
+ */
+export function reach(to: Point, side: 1 | -1, { wrist = false, flare = 0 } = {}) {
+  const fore = wrist ? L.fore : HELD;
+  const d = Math.min(Math.hypot(to.x, to.y), L.upper + fore - 0.01);
+  const bend = Math.acos((L.upper ** 2 + d * d - fore ** 2) / (2 * L.upper * d)) / RAD;
+  const turn = turnOf(to);
+  const out = limb(turn + side * 90, L.upper * Math.sin(bend * RAD) * Math.cos(flare * RAD));
+  const elbow = add(limb(turn, L.upper * Math.cos(bend * RAD)), out);
+  return { elbow, hand: sub(limb(turn, d), elbow) };
+}
+
+/** Leg whose ankle reaches a point given from the hip, knee forward. `foot` is the foot's own angle, 0 = flat. */
+export function legTo(to: Point, torso: number, foot = 0): Required<Leg> {
+  const bend = Math.acos(Math.min(1, Math.hypot(to.x, to.y) / (L.thigh + L.shin))) / RAD;
+  const thigh = turnOf(to) - bend;
+  return { hip: torso - thigh, knee: 2 * bend, point: foot - thigh - 2 * bend };
+}
+
+/** From the ankle to where the rounded tip of the toes touches the floor, for a foot at this angle. */
+export const toes = (foot: number): Point => {
+  const [c, s] = [Math.cos(foot * RAD), Math.sin(foot * RAD)];
+  return { x: 17.4 * c - 3.8 * s, y: 17.4 * s + 3.8 * c + 2.7 };
+};
+const LEG = L.thigh + L.shin;
+type OnToes = Required<Leg> & Pick<Pose, "torso" | "fixed" | "at">;
+
+/** Straight body from the shoulder to toes that stay put: the feet roll over them as the body moves. */
+export function plank(shoulder: Point, toe: Point): OnToes {
+  let lo = 20;
+  let hi = 150;
+  for (let i = 0; i < 24; i++) {
+    const m = (lo + hi) / 2;
+    const ankle = sub(toe, toes(m));
+    if (Math.hypot(ankle.x - shoulder.x, ankle.y - shoulder.y) > L.torso + LEG) lo = m;
+    else hi = m;
+  }
+  const torso = turnOf(sub(sub(toe, toes(lo)), shoulder));
+  return { torso, hip: 0, knee: 0, point: lo - torso, fixed: "shoulder", at: shoulder };
+}
+/** Where the toes go so that a plank from this shoulder has its feet at this angle. */
+export function plankToes(shoulder: Point, foot: number): Point {
+  const t = toes(foot);
+  return { x: shoulder.x - Math.sqrt((L.torso + LEG) ** 2 - (shoulder.y + t.y) ** 2) + t.x, y: 0 };
+}
+
+/** Straight legs and high hips between a shoulder and an ankle that are both given. */
+export function pike(shoulder: Point, ankle: Point, foot: number): OnToes {
+  const to = sub(ankle, shoulder);
+  const d = Math.min(Math.hypot(to.x, to.y), L.torso + LEG - 0.01);
+  const torso = turnOf(to) + Math.acos((L.torso ** 2 + d * d - LEG ** 2) / (2 * L.torso * d)) / RAD;
+  const hip = 180 - Math.acos((L.torso ** 2 + LEG ** 2 - d * d) / (2 * L.torso * LEG)) / RAD;
+  return { torso, hip, knee: 0, point: foot - torso + hip, fixed: "shoulder", at: shoulder };
+}
+
+/** A smooth line through values given at moments: `[k, ...values]`. */
+export function through(k: number, keys: number[][]): number[] {
+  const last = keys.length - 1;
+  let i = 0;
+  while (i < last - 1 && k > keys[i + 1]![0]!) i++;
+  const [a, b] = [keys[i]!, keys[i + 1]!];
+  const w = b[0]! - a[0]!;
+  const t = Math.max(0, Math.min(1, (k - a[0]!) / w));
+  return a.slice(1).map((from, n) => {
+    const to = b[n + 1]!;
+    const slope = (j: number) => {
+      const [p, q] = [keys[Math.max(0, j - 1)]!, keys[Math.min(last, j + 1)]!];
+      return ((q[n + 1]! - p[n + 1]!) / (q[0]! - p[0]!)) * w;
+    };
+    const [u, v] = [t * t, t * t * t];
+    return from * (2 * v - 3 * u + 1) + slope(i) * (v - 2 * u + t) + to * (3 * u - 2 * v) + slope(i + 1) * (v - u);
+  });
 }
 
 /** Pull-up arm: the elbows go out to the sides, so seen from here the arm looks shorter on the way. */

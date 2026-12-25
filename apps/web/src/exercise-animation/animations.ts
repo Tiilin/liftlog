@@ -1,11 +1,13 @@
-import { balanced, lerp, limb, pullArm, reach, straightArm, type Pose } from "./poses";
+import { balanced, legTo, lerp, limb, pike, plank, plankToes, type Point, joints, pullArm, reach, straightArm, through, toes, type Pose } from "./poses";
 import { LENGTH as L } from "./figure";
 
-export type Prop = "bar" | "low-bar" | "parallel-bars" | "floor" | "wall" | "bench";
+export type Prop = "bar" | "low-bar" | "parallel-bars" | "floor" | "wall" | "wall-behind" | "bench" | "step" | "rings" | "low-rings";
 export interface Animation {
   /** The library exercise it shows. */
   slug: string;
   prop: Prop;
+  /** Top left corner and width of the bench, or of the box to step on. */
+  seat?: { x: number; y: number; w: number };
   /** Into the hard position, staying there, back out, and the start position. Label and milliseconds. */
   phases: [string, number][];
   /** The pose for how far each body part has come. */
@@ -31,6 +33,8 @@ export interface Body {
   sway2: number;
   /** 0 to 1 around the turn in the start position: momentum carries on a little, then loads the next rep. */
   swing: number;
+  /** 1 on the way into the hard position and 0 on the way out, for moves that don't go back the way they came. */
+  into: number;
 }
 
 const HOLD = 3400;
@@ -72,7 +76,19 @@ const lSit = (hip: number, knee: number) => (b: Body) =>
     shrug: lerp(3.5, -2, part(b.k, 0, 0.4)) + 0.4 * b.breath, head: 5 * midway(b.head) - 4 * b.head, arm: straightArm(a), fixed: "hand" }), 40, -45);
 
 const wrist = { x: 0, y: FLOOR - PALM };
-const still = (k: number): Body => ({ k, head: k, legs: k, farLegs: k, feet: k, breath: 0, sway: 0, sway2: 0, swing: 0 });
+/** Height of the held rings above the floor in floor moves. */
+export const LOW_RINGS = 14;
+export const WALL_BEHIND = -57.5;
+const from = (a: Point, b: Point): Point => ({ x: b.x - a.x, y: b.y - a.y });
+/** Shoulder over a hand on the floor, with a straight arm at this angle. */
+const over = (angle: number): Point => ({ x: wrist.x - limb(angle, L.upper + L.fore).x, y: wrist.y - limb(angle, L.upper + L.fore).y });
+const STEP = 18;
+const ringTop = { x: 2, y: -LOW_RINGS - 67.8 };
+const leanToes = plankToes(over(3), 42);
+const pseudoToes = plankToes(over(24), 88);
+const ringToes = plankToes(ringTop, 62);
+
+const still = (k: number): Body => ({ k, head: k, legs: k, farLegs: k, feet: k, breath: 0, sway: 0, sway2: 0, swing: 0, into: 0 });
 
 export const ANIMATIONS: Animation[] = [
   { slug: "Calisthenics_Dead_Hang", prop: "bar", phases: [["Hang still", 3600], ["Hang still", 200], ["Hang still", 3600], ["Hang still", 200]], rest: 1,
@@ -132,7 +148,7 @@ export const ANIMATIONS: Animation[] = [
   { slug: "Calisthenics_Toes_to_Bar", prop: "bar", phases: [["Lift the legs", 1250], ["Toes at the bar", 300], ["Lower", 2000], ["Hang", 600]],
     pose: (b) => balanced((t) => ({ torso: t, ...legs(b, 137, 0, 0, 15), curl: 30 * part(b.k, 0.35, 1) - 11 * b.swing, shrug: lerp(5, 0, part(b.k, 0, 0.3)), head: lerp(-2, 6, b.head),
       arm: straightArm(t - lerp(180, 114, part(b.k, 0.1, 1))), fixed: "hand" }), 12, -85) },
-  { slug: "Calisthenics_Dragon_Flag", prop: "bench", phases: [["Lower", 2600], ["Just above the bench", 450], ["Raise", 1500], ["Top", 550]],
+  { slug: "Calisthenics_Dragon_Flag", prop: "bench", seat: { x: -35, y: -42, w: 124 }, phases: [["Lower", 2600], ["Just above the bench", 450], ["Raise", 1500], ["Top", 550]],
     pose(b) {
       const torso = lerp(-164, -100, b.k);
       // The feet trail the hips on the way down and are pulled along on the way up.
@@ -150,6 +166,110 @@ export const ANIMATIONS: Animation[] = [
       return balanced((t) => ({ torso: t, hip: t + thigh, knee: shin + thigh, point: -shin, head: lerp(0, -t * 0.55, b.head), curl: 15 * part(b.k, 0.5, 1) + 1.5 * b.breath,
         far: { hip: t + lerp(20, 91, part(b.k, 0, 0.62)), knee: lerp(14, 1, b.legs) + 5 * midway(b.legs), point: lerp(12, -4, b.feet) },
         arm: { elbow: limb(lerp(-6, -84, part(b.head, 0, 0.75)), L.upper), hand: limb(lerp(-20, -90, part(b.k, 0, 0.8)), L.fore) }, hand: "open", shrug: 1.2 * b.k, fixed: "foot", at: { x: 0, y: FLOOR - L.sole } }), -25, 75, 6.5);
+    } },
+  { slug: "Calisthenics_Planche_Lean", prop: "floor", phases: hold("Lean forward", "Lean back", "Straight arms", 1800),
+    pose(b) {
+      const angle = lerp(3, 23, b.k) + 0.5 * b.sway - 1.5 * b.swing;
+      return { ...plank(over(angle), leanToes), curl: lerp(3, 13, b.k) + 1.5 * b.breath, head: lerp(-10, -24, b.head), arm: straightArm(angle, true), hand: "flat" };
+    } },
+  { slug: "Calisthenics_Support_Hold", prop: "parallel-bars", phases: hold("Press up", "Lower", "Bent arms", 1500),
+    pose: (b) => balanced((h) => ({ torso: lerp(27, 1, b.k) + 0.6 * b.sway, hip: h, knee: lerp(34, 5, b.legs) + 4 * b.swing, point: lerp(24, 38, b.feet), far: { hip: h - 2 + b.sway2, knee: lerp(42, 9, b.farLegs), point: 34 },
+      curl: lerp(9, 2, b.k) + 1.5 * b.breath, shrug: lerp(3, -2.5, part(b.k, 0.3, 1)) + 0.4 * b.breath, head: lerp(-14, -2, b.head), arm: reach({ x: lerp(-13, -1, b.k) + 0.5 * b.sway, y: lerp(35, 65.6, b.k) - 2 * b.swing }, 1), fixed: "hand" }), -40, 90) },
+  { slug: "Calisthenics_Wall_Sit", prop: "wall-behind", phases: hold("Slide down", "Slide up", "Stand against the wall", 1900),
+    pose(b) {
+      const hip = { x: -46, y: lerp(-83, -52.5, b.k) - 0.5 * b.breath };
+      const leg = legTo(from(hip, { x: 0, y: FLOOR - L.sole }), 0);
+      return { torso: 0, ...leg, curl: 1.5 + 1.5 * b.breath, head: lerp(2, -1, b.head) + 1.5 * b.breath, shrug: 0.5 * b.breath, fixed: "hip", at: hip, hand: "open",
+        arm: { elbow: limb(lerp(2, 5, b.legs) + 0.6 * b.sway, L.upper), hand: limb(lerp(-9, -5, b.farLegs) + 0.8 * b.sway2, L.fore) } };
+    } },
+  { slug: "Calisthenics_Negative_Pull_Up", prop: "bar", seat: { x: 14, y: 154, w: 44 }, rest: 0.5, phases: [["Step up", 1500], ["Chin over the bar", 600], ["Lower slowly", 4000], ["Straight arms", 800]],
+    pose(b) {
+      const torso = lerp(1, -7, b.k) + 0.6 * b.sway;
+      const arm = pullArm(lerp(67.5, 7, b.k), lerp(2, 15, b.k));
+      const shrug = lerp(4, -1.5, part(b.k, 0, 0.3));
+      const p: Pose = { torso, hip: 0, knee: 0, curl: lerp(2, -4, b.k) + 1.5 * b.breath, shrug, head: lerp(-4, -14, b.head), arm, fixed: "hand" };
+      const shoulder = { x: -arm.elbow.x - arm.hand.x - limb(torso + 180, shrug).x, y: -arm.elbow.y - arm.hand.y - limb(torso + 180, shrug).y };
+      const hip = { x: shoulder.x + limb(torso, L.torso).x, y: shoulder.y + limb(torso, L.torso).y };
+      // One foot pushes from the box on the way up, lets go for the slow way down and gets ready again.
+      const push = legTo(from(hip, { x: 23, y: 154 - L.sole }), torso);
+      const ready = 1 - part(b.k, 0, 0.75);
+      const free = { hip: lerp(6, 68, ready) + 1.5 * b.sway2, knee: lerp(74, 136, ready) + 3 * b.sway, point: lerp(28, 8, ready) };
+      const lift = { hip: 14, knee: 12, point: 0 };
+      const mix = (key: "hip" | "knee" | "point") => lerp(free[key], push[key], b.into) + lift[key] * midway(b.into);
+      return { ...p, hip: mix("hip"), knee: mix("knee"), point: mix("point"), far: { hip: 2 + 2 * b.sway, knee: 82 + 4 * b.sway2, point: 30 } };
+    } },
+  { slug: "Calisthenics_Bar_Muscle_Up", prop: "bar", phases: [["Pull and lean over", 1900], ["Straight arms", 600], ["Lower", 2600], ["Hang", 800]],
+    pose(b) {
+      // Pull back and up around the bar, tip the chest over it, then press like a dip.
+      const [x, y, torso, curl] = through(b.k, [[0, 0, -67, 0, 2], [0.3, 17, -44, -20, 6], [0.5, 23, -14, -4, 10], [0.64, 12, 15, 32, 14], [0.78, -10, 33, 38, 12], [1, -5, 66, 13, 4]]) as [number, number, number, number];
+      const leg = (k: number) => through(k, [[0, -2, 4], [0.28, 34, 6], [0.5, 40, 16], [0.7, 26, 12], [1, 3, 4]]) as [number, number];
+      const [near, far] = [leg(b.legs), leg(b.farLegs)];
+      return { torso: torso + 7 * b.swing + 0.6 * b.sway, hip: near[0] - 13 * b.swing, knee: near[1] + 10 * b.swing, point: 34, far: { hip: far[0] - 16 * b.swing, knee: far[1] + 14 * b.swing, point: 32 },
+        curl: curl - 9 * b.swing + 1.5 * b.breath, shrug: lerp(4, -1, part(b.k, 0, 0.3)), head: lerp(-6, -12, b.head), arm: reach({ x, y }, 1), fixed: "hand" };
+    } },
+  { slug: "Calisthenics_Skin_the_Cat", prop: "rings", phases: [["Tuck and roll back", 3000], ["Stretch the shoulders", 1100], ["Return", 3000], ["Hang", 800]],
+    pose(b) {
+      const [torso] = through(b.k, [[0, 0], [0.25, -48], [0.75, -225], [1, -300]]) as [number];
+      const leg = (k: number) => through(k, [[0, 0, 4], [0.24, 108, 112], [0.5, 128, 132], [0.74, 122, 122], [1, 52, 26]]) as [number, number];
+      const [near, far] = [leg(b.legs), leg(b.farLegs)];
+      return balanced((a) => ({ torso: torso + 3 * b.swing + 0.7 * b.sway, hip: near[0] - 7 * b.swing + b.sway2, knee: near[1] + 5 * b.swing, point: 34, far: { hip: far[0] - 8 * b.swing, knee: far[1] + 8 * b.swing, point: 32 },
+        curl: 4 + 24 * midway(b.k) + 1.5 * b.breath, shrug: lerp(5, 1, part(b.k, 0, 0.3)), head: 18 * midway(b.head) - 6, arm: straightArm(a), fixed: "hand" }), -262, -98);
+    } },
+  { slug: "Calisthenics_Pike_Push_Up", prop: "floor", phases: [["Lower", 1800], ["Head near the floor", 250], ["Press up", 1200], ["Hips high", 600]],
+    pose(b) {
+      const top = over(-17);
+      const shoulder = { x: lerp(top.x, 11, b.k) + 0.5 * b.sway, y: lerp(top.y, -37, b.k) + 0.15 * b.swing };
+      const toe = { x: -72, y: FLOOR };
+      const foot = lerp(48, 56, b.feet);
+      const ankle = from(toes(foot), toe);
+      return { ...pike(shoulder, ankle, foot), curl: lerp(3, 7, b.k) + 1.2 * b.breath, head: lerp(6, -4, b.head), arm: reach(from(shoulder, wrist), 1, { wrist: true, flare: 30 }), hand: "flat" };
+    } },
+  { slug: "Calisthenics_Pseudo_Planche_Push_Up", prop: "floor", phases: [["Lower", 1900], ["Chest near the floor", 250], ["Press up", 1300], ["Lean forward", 600]],
+    pose(b) {
+      const top = over(24);
+      const shoulder = { x: lerp(top.x, 33, b.k) + 0.5 * b.sway, y: lerp(top.y, -20, b.k) + 0.15 * b.swing };
+      return { ...plank(shoulder, pseudoToes), curl: lerp(11, 5, b.k) + 1.2 * b.breath, head: lerp(-22, -30, b.head), arm: reach(from(shoulder, wrist), 1, { wrist: true, flare: 15 }), hand: "flat" };
+    } },
+  { slug: "Calisthenics_Knee_Push_Up", prop: "floor", phases: [["Lower", 1600], ["Chest near the floor", 250], ["Press up", 1100], ["Straight arms", 600]],
+    pose(b) {
+      const knee = { x: -86, y: FLOOR - 6 };
+      const y = lerp(-63.6, -20, b.k) + 0.15 * b.swing;
+      const shoulder = { x: knee.x + Math.sqrt((L.torso + L.thigh) ** 2 - (y - knee.y) ** 2) + 0.01 * b.sway, y };
+      const torso = turn(from(shoulder, knee));
+      const leg = (k: number, up: number) => ({ hip: 0, knee: up - torso + 6 * k, point: 24 });
+      return { torso, ...leg(b.legs, 120), far: leg(b.farLegs, 127), curl: lerp(3, 1, b.k) + 1.2 * b.breath, head: lerp(-8, -16, b.head), arm: reach(from(shoulder, wrist), 1, { wrist: true, flare: 45 }), hand: "flat", fixed: "shoulder", at: shoulder };
+    } },
+  { slug: "Calisthenics_Ring_Push_Up", prop: "low-rings", phases: [["Lower", 1800], ["Rings at the chest", 250], ["Press up", 1300], ["Straight arms", 600]],
+    pose(b) {
+      // The rings are never quite still, so neither is the body.
+      const shoulder = { x: lerp(ringTop.x, 10, b.k) + 0.8 * b.sway * b.k, y: lerp(ringTop.y, -LOW_RINGS - 19, b.k) + 0.15 * b.swing + 0.3 * b.sway2 * b.k };
+      return { ...plank(shoulder, ringToes), curl: lerp(6, 2, b.k) + 1.2 * b.breath, head: lerp(-10, -20, b.head), arm: reach(from(shoulder, { x: 0, y: -LOW_RINGS }), 1, { flare: 15 }) };
+    } },
+  { slug: "Calisthenics_Shrimp_Squat", prop: "floor", phases: [["Lower", 2100], ["Knee at the floor", 300], ["Stand up", 1500], ["Hold the foot", 700]],
+    pose(b) {
+      const shin = lerp(3, 43, b.k) + 0.7 * b.sway * midway(b.k);
+      const thigh = lerp(0, 117, b.k);
+      return balanced((t) => {
+        const p: Pose = { torso: t, hip: t - shin + thigh, knee: thigh, point: -shin, far: { hip: t - lerp(4, 5, b.k), knee: lerp(151, 159, b.legs), point: 20 },
+          curl: 9 * part(b.k, 0.3, 1) + 1.2 * b.breath, head: -t * 0.4, arm: straightArm(0), fixed: "foot", at: { x: 0, y: FLOOR - L.sole } };
+        const j = joints(p);
+        // The hand keeps hold of the back foot the whole way.
+        return { ...p, arm: reach(from(j.shoulder, j.far.ankle), 1) };
+      }, -20, 80, lerp(6.5, 3, b.k));
+    } },
+  { slug: "Calisthenics_Bulgarian_Split_Squat_Bodyweight", prop: "bench", seat: { x: -130, y: -40, w: 52 }, phases: [["Lower", 1900], ["Front thigh level", 250], ["Push up", 1300], ["Top", 600]],
+    pose(b) {
+      const torso = lerp(5, 17, b.k) + 0.6 * b.sway;
+      const hip = { x: lerp(-23, -38, b.k), y: lerp(-94.5, -52, b.k) + 0.6 * b.swing };
+      return { torso, ...legTo(from(hip, { x: 0, y: FLOOR - L.sole }), torso), far: legTo(from(hip, { x: -88, y: -46 }), torso, 180), curl: 2 + 1.5 * b.breath, head: lerp(-2, -10, b.head),
+        arm: reach({ x: limb(torso, 46).x + 1, y: 46 }, 1, { wrist: true, flare: 40 }), hand: "open", fixed: "hip", at: hip };
+    } },
+  { slug: "Calisthenics_Single_Leg_Calf_Raise_Bodyweight", prop: "step", seat: { x: -7, y: -STEP, w: 50 }, phases: [["Rise", 1200], ["Pause at the top", 700], ["Lower the heel", 2000], ["Heel below the step", 500]],
+    pose(b) {
+      const foot = lerp(-20, 44, b.k) - 2 * b.swing;
+      const at = from(toes(foot), { x: 6, y: -STEP });
+      return balanced((t) => ({ torso: t + 0.4 * b.sway, hip: 1, knee: 2 + 3 * b.swing, point: foot - t - 1 - 3 * b.swing, far: { hip: 4 + b.sway2, knee: 68 + 3 * b.legs, point: 22 }, curl: 1 + 1.2 * b.breath, head: -2 - 2 * b.head,
+        arm: { elbow: limb(5 + 0.8 * b.sway - 2 * b.k, L.upper), hand: limb(-10 + b.sway2 - 2 * b.legs, L.fore) }, hand: "open", fixed: "foot", at }), -20, 25, 1);
     } },
 ];
 
@@ -186,6 +306,8 @@ export function bodyAt(a: Animation, ms: number): Body {
   const wave = (every: number, shift: number) => Math.sin(2 * Math.PI * ((ms / all) * Math.max(1, Math.round(all / every)) + shift));
   const rest = a.phases[3]![1];
   const width = rest + 700;
+  const enter = a.phases[0]![1];
+  const since = (((ms + 450) % all) + all) % all;
   const from = ((ms - (all - rest / 2 - width / 2)) % all + all) % all;
   return {
     k: late(0), head: late(-110), legs: late(130), farLegs: late(185), feet: late(240),
@@ -193,6 +315,7 @@ export function bodyAt(a: Animation, ms: number): Body {
     sway: 0.6 * wave(1150, 0) + 0.4 * wave(610, 0.3),
     sway2: 0.6 * wave(930, 0.4) + 0.4 * wave(520, 0.7),
     swing: from < width ? Math.sin((Math.PI * from) / width) ** 2 : 0,
+    into: part(since, 0, 450) * (1 - part(since, enter + 450, enter + 900)),
   };
 }
 /** The hardest position, standing still. */

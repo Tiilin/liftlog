@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { type Animation, bodyAt, duration, hardest, moment, type Prop } from "./animations";
+import { type Animation, bodyAt, duration, hardest, LOW_RINGS, moment, type Prop, WALL_BEHIND } from "./animations";
 import type { Pose } from "./poses";
 import { draw, type Shape } from "./skin";
 
 interface Muscles { primaryMuscles: string[]; secondaryMuscles: string[] }
 interface Box { x: number; y: number; w: number; h: number }
 
-const FLOOR_PROPS: Prop[] = ["floor", "wall", "bench"];
+const FLOOR_PROPS: Prop[] = ["floor", "wall", "wall-behind", "bench", "step", "low-rings"];
 
 function bounds(a: Animation, poses: Pose[], thumb: boolean): Box {
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
@@ -16,42 +16,56 @@ function bounds(a: Animation, poses: Pose[], thumb: boolean): Box {
     }
   if (FLOOR_PROPS.includes(a.prop)) y2 = 3;
   if (a.prop === "wall") x2 = Math.max(x2, 29);
+  if (a.prop === "wall-behind") x1 = WALL_BEHIND - 1.5;
+  if (a.prop === "rings") y1 = Math.min(y1, -40);
+  if (a.seat && !thumb) { x1 = Math.min(x1, a.seat.x); x2 = Math.max(x2, a.seat.x + a.seat.w); }
   const pad = thumb ? 2 : 6;
   return { x: x1 - pad, y: y1 - pad, w: x2 - x1 + 2 * pad, h: y2 - y1 + 2 * pad };
 }
 
 /** Drawn behind the figure; `grip` parts are drawn at the hands (0,0). */
-function Equipment({ prop, box, id }: { prop: Prop; box: Box; id: string }) {
+function Equipment({ prop, seat, box, id }: Pick<Animation, "prop" | "seat"> & { box: Box; id: string }) {
   const bottom = box.y + box.h;
   const line = "stroke-surface-2";
+  const floor = <path d={`M${box.x} 1.5H${box.x + box.w}`} className="stroke-border" strokeWidth="3" />;
+  const low = prop === "step" ? 1.5 : bottom + 5;
+  const step = seat && <path d={`M${seat.x} ${low}V${seat.y + 3}q0-3 3-3h${seat.w - 6}q3 0 3 3V${low}z`} className="fill-border" />;
   switch (prop) {
     case "bar":
     case "low-bar":
-      return <path d={`M0 0V${bottom + 5}`} className={line} strokeWidth="4" />;
+      return <><path d={`M0 0V${bottom + 5}`} className={line} strokeWidth="4" />{step}</>;
     case "parallel-bars":
       return <path d={`M-34 2V${bottom + 5}M34 2V${bottom + 5}`} className={line} strokeWidth="4" />;
+    case "rings":
+    case "low-rings": {
+      const held = prop === "low-rings";
+      return <>{held && floor}<path d={`M0 ${(held ? -LOW_RINGS : 0) - RING}V${box.y - 5}`} className={line} strokeWidth="3" /></>;
+    }
     case "floor":
+      return floor;
     case "wall":
-      return (
-        <>
-          <path d={`M${box.x} 1.5H${box.x + box.w}`} className="stroke-border" strokeWidth="3" />
-          {prop === "wall" && <path d={`M27.5 1.5V${box.y}`} className="stroke-border" strokeWidth="3" />}
-        </>
-      );
+    case "wall-behind":
+      return <>{floor}<path d={`M${prop === "wall" ? 27.5 : WALL_BEHIND} 1.5V${box.y - 5}`} className="stroke-border" strokeWidth="3" /></>;
+    case "step":
+      return <>{step}{floor}</>;
     case "bench":
       return (
         <>
-          <path d={`M${box.x} 1.5H${box.x + box.w}`} className="stroke-border" strokeWidth="3" />
-          <path d="M-20-36V0M72-36V0" className="stroke-border" strokeWidth="5" />
-          <rect x="-35" y="-42" width="124" height="7" rx="3" fill={`url(#${id}iron)`} />
+          {floor}
+          <path d={`M${seat!.x + 15} ${seat!.y + 6}V0M${seat!.x + seat!.w - 17} ${seat!.y + 6}V0`} className="stroke-border" strokeWidth="5" />
+          <rect x={seat!.x} y={seat!.y} width={seat!.w} height="7" rx="3" fill={`url(#${id}iron)`} />
         </>
       );
   }
 }
 
+/** Height of a ring; the hands hold the bottom of it. */
+const RING = 21;
+
 function Grip({ prop, id }: { prop: Prop; id: string }) {
   if (prop === "bar" || prop === "low-bar") return <circle r="3.4" cy="1" fill={`url(#${id}iron)`} />;
   if (prop === "parallel-bars") return <rect x="-40" y="0" width="80" height="4.4" rx="2.2" fill={`url(#${id}iron)`} />;
+  if (prop === "rings" || prop === "low-rings") return <circle r={RING / 2} cy={(prop === "low-rings" ? -LOW_RINGS : 0) + 1 - RING / 2} fill="none" stroke={`url(#${id}iron)`} strokeWidth="3" />;
   return null;
 }
 
@@ -91,7 +105,7 @@ function Figure({ animation: a, muscles, shapes, effort, box, className, label, 
   return (
     <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} className={className} style={{ ["--effort" as string]: effort }} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
       <Gradients id={id} />
-      <Equipment prop={a.prop} box={box} id={id} />
+      <Equipment prop={a.prop} seat={a.seat} box={box} id={id} />
       {shapes.map((s, i) =>
         s.look === "behind-hands" ? <Grip key={i} prop={a.prop} id={id} /> : <g key={i} ref={(el) => { refs.current[i] = el; }} transform={s.at}>{paths(s)}</g>,
       )}
