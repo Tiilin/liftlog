@@ -8,6 +8,7 @@ import { ExportData } from "./export/ExportData";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setPlateCalculator, setRestWarning, setRewards, setShowRpe, usePlateCalculator, useRestWarning, useRewards, useShowRpe } from "./data/settings";
+import { setProgression, useProgression } from "./data/progression";
 import { PLATE_CHOICES_KG, setBarKg, setPlatesKg, usePlateSettings } from "./data/plates";
 import { publishSummary, updateSettings, useSharingSettings } from "./data/social";
 import { useThemeChoice, type ThemeChoice } from "./theme";
@@ -161,6 +162,7 @@ const restLabel = (sec: number) => (sec === 0 ? "Off" : formatDuration(sec));
 function WorkoutSettings({ userId }: { userId: string }) {
   const showRpe = useShowRpe();
   const rewards = useRewards();
+  const progression = useProgression();
   const restWarning = useRestWarning();
   const sharing = useSharingSettings(db);
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
@@ -200,6 +202,9 @@ function WorkoutSettings({ userId }: { userId: string }) {
         </Row>
       </Card>
       <Card className="flex flex-col gap-4">
+        <Row id="progression" title="Smart progression" text="Suggests weight and reps for your routines from how last time went.">
+          <input id="progression" type="checkbox" role="switch" checked={progression} onChange={(e) => void setProgression(e.target.checked)} className={SWITCH} />
+        </Row>
         <Row id="rpe" title="Track RPE" text="Rate how hard each set felt (1–10). Optional.">
           <input id="rpe" type="checkbox" role="switch" checked={showRpe} onChange={(e) => setShowRpe(e.target.checked)} className={SWITCH} />
         </Row>

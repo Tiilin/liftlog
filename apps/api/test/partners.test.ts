@@ -28,7 +28,7 @@ const req = (cookie: string, method: string, body?: unknown) => ({
   headers: { cookie, "content-type": "application/json" },
   body: body === undefined ? undefined : JSON.stringify(body),
 });
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [] });
 const settle = () => new Promise((r) => setTimeout(r, 20));
 const friends = async (cookie: string) => friendsResponseSchema.parse(await (await ctx.app.request("/api/friends", { headers: { cookie } })).json());
 const badge = async (cookie: string) => friendsBadgeResponseSchema.parse(await (await ctx.app.request("/api/friends/badge", { headers: { cookie } })).json());

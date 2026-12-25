@@ -2,6 +2,7 @@ import { isWorkingSet, type Workout } from "@liftlog/shared";
 import { computeAchievements } from "./achievements";
 import type { LiftlogDB } from "./db";
 import { workoutDetail } from "./history";
+import { progressionOn, stepText, workoutSteps } from "./progression";
 import { trainedMuscles } from "./muscles";
 import { weekStart, workoutFacts } from "./profile-stats";
 import type { FinishSummary, RewardSummary } from "./rewards";
@@ -28,8 +29,15 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
   const { exercises } = (await workoutDetail(db, workoutId))!;
   const previous = await previousRoutineWorkout(db, workout);
 
+  const steps = (await progressionOn(db)) ? await workoutSteps(db, workout) : new Map<string, never>();
+  const next = exercises.flatMap(({ we, exercise }) => {
+    const s = steps.get(we.exerciseId);
+    return s && s.kind !== "light" ? [{ exercise: exercise?.name ?? "Exercise", goal: stepText(s), change: s.change, up: s.kind === "up" || s.kind === "reps" }] : [];
+  });
+
   return {
     ...rewards,
+    next,
     workoutId,
     ready: true,
     volumeKg: await loggedVolume(db, workoutId),

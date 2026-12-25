@@ -34,14 +34,13 @@ test("log a workout, then see previous values next time", { tag: "@android" }, a
   await expect(startButton(page)).toBeVisible();
   await expect(page.getByLabel("Recent workouts")).toContainText("1 exercise · 2 sets · 808 kg");
 
-  // Next workout: two sets pre-created with previous values shown.
+  // Next workout: two sets pre-created, with last time on one line above them.
   await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  await expect(squatSets(page)).toContainText("100 kg × 5");
-  await expect(squatSets(page)).toContainText("102.5 kg × 3");
+  await expect(page.getByText("Last time 100 kg × 5, 102.5 kg × 3")).toBeVisible();
   await expect(squatSets(page).getByLabel("Weight in kg").first()).toHaveAttribute("placeholder", "100");
 
   // Tapping ✓ on an empty set repeats last time.

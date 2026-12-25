@@ -162,6 +162,13 @@
       "when": 1798149148324,
       "tag": "0022_calisthenics",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798239833192,
+      "tag": "0023_exercise_goals",
+      "breakpoints": true
     }
   ]
 }

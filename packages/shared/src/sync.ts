@@ -2,6 +2,7 @@ import { z } from "zod";
 import { routineExerciseSchema, routineExerciseTargetSchema, routineSchema } from "./routine";
 import { bodyWeightSchema } from "./body-weight";
 import { exercisePrefSchema, exerciseSchema } from "./exercise";
+import { exerciseGoalSchema } from "./exercise-goal";
 import { routineShareSchema } from "./routine-share";
 import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workout";
 
@@ -18,6 +19,7 @@ export const SYNC_TABLES = [
   "workoutSets",
   "exercisePrefs",
   "bodyWeights",
+  "exerciseGoals",
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
@@ -30,6 +32,7 @@ export const syncRowSchemas = {
   workoutSets: workoutSetSchema,
   exercisePrefs: exercisePrefSchema,
   bodyWeights: bodyWeightSchema,
+  exerciseGoals: exerciseGoalSchema,
 } as const;
 
 const changesShape = Object.fromEntries(

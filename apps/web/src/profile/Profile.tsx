@@ -9,6 +9,7 @@ import { weekStreak, weeklyBuckets, workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
 import { recentWorkouts } from "../data/workouts";
 import { WorkoutCard } from "../history/WorkoutCard";
+import { GoalsSection } from "../goals/GoalsSection";
 import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, PencilIcon, ScaleIcon } from "../icons";
 import { navigate } from "../router";
 import { ProfileAvatar } from "./ProfileAvatar";
@@ -77,6 +78,8 @@ export function Profile({ userId, email, name }: { userId: string; email: string
       </section>
 
       {facts && <WeeklyGoal done={thisWeek} goal={goal} streak={streak} />}
+
+      <GoalsSection userId={userId} />
 
       <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">
         {facts && <WeeklyChart key={metric} buckets={buckets} metric={metric} />}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, SparklesIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
+import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, SparklesIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
 import { json, localSetting } from "./local-setting";
 
 /**
@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "smart-progression", date: "2026-12-26", icon: <TargetIcon />, title: "Set a goal, get a plan", text: "Set goals on your profile. Your routines then suggest today's weight and reps, at a pace that lasts." },
   { id: "exercise-animations-2", date: "2026-12-25", icon: <DumbbellIcon />, title: "13 more animations", text: "See how the bar muscle-up, skin the cat, shrimp squat and ten more calisthenics exercises are done." },
   { id: "exercise-animations", date: "2026-12-25", icon: <DumbbellIcon />, title: "See how it's done", text: "Front lever, pistol squat and 15 more calisthenics exercises now have an animation." },
   { id: "calisthenics", date: "2026-12-24", icon: <DumbbellIcon />, title: "Calisthenics", text: "Find bodyweight exercises under their own filter, with new ones like front lever, planche and pistol squat." },

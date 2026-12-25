@@ -28,7 +28,7 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
   await page.getByRole("dialog", { name: "Start Core" }).getByRole("button", { name: /Start .*workout/ }).click();
 
   const table = page.getByRole("table", { name: "Plank sets" });
-  await expect(table.getByRole("row").nth(1)).toContainText("30 s");
+  await expect(table.getByLabel("Time (m:ss)").first()).toHaveAttribute("placeholder", "0:30");
   await table.getByRole("button", { name: "Start set 1 timer" }).click();
   await page.clock.runFor(10_000);
   await expect(page.getByRole("timer", { name: "Set 1 timer" })).toHaveText("0:20");
@@ -122,13 +122,13 @@ test("weight & distance: carry targets in metres, logged as kg × m, with a dist
   await expect(page.getByLabel("Recent workouts")).toContainText("1 exercise · 1 set");
   await expect(page.getByLabel("Recent workouts")).not.toContainText(" kg");
 
-  // Next time: previous shows kg × m, and going further at the same load is a PR.
+  // Next time: last time shows kg × m, and going further at the same load is a PR.
   await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  await expect(table).toContainText("60 kg × 20 m");
+  await expect(page.getByText("Last time 60 kg × 20 m")).toBeVisible();
   await expect(table.getByLabel("Distance in metres").first()).toHaveAttribute("placeholder", "20");
   await table.getByLabel("Distance in metres").first().fill("30");
   await page.getByRole("button", { name: "Complete set 1" }).click();

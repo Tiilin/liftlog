@@ -107,6 +107,23 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
           </section>
         )}
 
+        {!!summary.next?.length && (
+          <section aria-label="Next time" className="mt-3 rounded-2xl bg-surface p-4">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-accent">{summary.variant ? `Next ${summary.variant} day` : "Next time"}</h3>
+            <ul className="mt-2 flex flex-col gap-2.5">
+              {summary.next.map((n, i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm text-muted">{n.exercise}</span>
+                    <span className="block font-semibold tabular-nums">{n.goal}</span>
+                  </span>
+                  {n.change && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${n.up ? "bg-good/20 text-good" : "bg-surface-2 text-fg"}`}>{n.change}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {summary.muscles && <MuscleMap muscles={summary.muscles} heading="h3" className="mt-3" />}
 
         {achievements.length > 0 && (

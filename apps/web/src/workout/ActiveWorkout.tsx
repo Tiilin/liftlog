@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { clearTimer } from "../data/rest";
+import { workoutSteps } from "../data/progression";
 import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { finishPageFacts } from "../data/finish-page";
@@ -27,6 +28,8 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
   const weeklyGoal = useWeeklyGoal();
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const routine = useLiveQuery(async () => (workout.routineId ? ((await db.routines.get(workout.routineId)) ?? null) : null), [workout.routineId]);
+  // Judged on finished workouts only, so it doesn't move while logging.
+  const steps = useLiveQuery(() => workoutSteps(db, workout), [workout.id]);
   const partners = useFriendsToTag(workout.userId);
   const tagged = workoutPartners(workout);
   const friends = tagged.filter(isTaggedFriend);
@@ -107,6 +110,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
             linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)}
             hasNext={i < exercises.length - 1}
             workout={workout}
+            step={steps ? (steps.get(we.exerciseId) ?? null) : undefined}
             friends={friends.map((f) => ({ ...f, last: lastTogether?.get(f.userId)?.sets.get(we.exerciseId), line: lastTogether?.get(f.userId)?.lines.get(we.exerciseId) }))}
           />
         ))}

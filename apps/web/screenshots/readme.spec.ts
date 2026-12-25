@@ -169,7 +169,17 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
   await bench.waitFor();
   await page.clock.fastForward("14:12");
   await bench.getByRole("button", { name: /^Complete set/ }).first().click();
+  await page.getByRole("button", { name: "Barbell Bench Press - Medium Grip: today's goal" }).click();
+  await settle(page);
+  await shot(page, "next-step");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
   await bench.getByLabel("Weight in kg").nth(1).fill("100");
+  await bench.getByRole("button", { name: "Plates for set 1" }).click();
+  await page.getByRole("dialog", { name: "Plates" }).waitFor();
+  await settle(page);
+  await shot(page, "plates");
+  await page.getByRole("dialog", { name: "Plates" }).getByRole("button", { name: "Done" }).click();
   await bench.getByLabel("Reps").nth(1).fill("5");
   await bench.getByRole("button", { name: "Complete set 1" }).click();
   await bench.getByLabel("Reps").nth(2).fill("6");
@@ -178,11 +188,6 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
   await settle(page);
   await shot(page, "logging");
   await page.getByRole("timer", { name: "Rest timer" }).getByRole("button", { name: /Skip|Close/ }).click();
-  await bench.getByRole("button", { name: "Plates for set 1" }).click();
-  await page.getByRole("dialog", { name: "Plates" }).waitFor();
-  await settle(page);
-  await shot(page, "plates");
-  await page.getByRole("dialog", { name: "Plates" }).getByRole("button", { name: "Done" }).click();
   await page.getByLabel("Barbell Bench Press - Medium Grip options").click();
   await page.getByRole("dialog", { name: "Barbell Bench Press - Medium Grip options" }).waitFor();
   await settle(page);
@@ -261,6 +266,7 @@ test("training together", async ({ page }) => {
   await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
   await page.getByText("Sam last time").first().waitFor();
   await page.getByText("Robin last time").first().waitFor();
+  await page.getByRole("button", { name: /: today's goal$/ }).first().waitFor();
   await page.clock.fastForward("04:12");
   await settle(page);
   await shot(page, "train-together");
@@ -321,6 +327,10 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await open(page, "/profile");
   await settle(page);
   await shot(page, "profile");
+  const goals = page.getByRole("region", { name: "Goals" });
+  await goals.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70));
+  await settle(page);
+  await shot(page, "goals");
   await page.goto("/my-exercises");
   await settle(page);
   await page.waitForTimeout(800);

@@ -16,6 +16,8 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 *Start workout* asks what to train: an empty workout, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
+- **Smart progression:** when you train a routine, each exercise says what to aim for today, such as 97.5 kg × 5 with +2.5 kg, based on how last time went and on the [2026 ACSM guidelines](https://acsm.org/science-spotlight-acsm-releases-new-position-stand-on-resistance-training/) for strength training. Tap it to see why, or to repeat last time instead. Turn it off in Settings and the *Previous* column is back
+- **Goals:** pick one or several exercises on the Profile, a weight and a pace, and the suggestions follow that plan so the weight doesn't run away. Or choose to keep your level
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
 - **Finish page:** finishing a workout opens a full-screen recap: a headline such as *Weekly goal reached* or *2 new PRs*, time, total lifted and sets, what you lifted compared with a real object (about a hippo, say), how much more than last time on the same routine and day, the weekly goal ring filling up, and any badge you just unlocked. It only ever shows what went well
 - **Past workouts at a glance:** each exercise in a finished workout is one line (4 sets, 8 reps, 72.5 kg); tap it for every set
@@ -27,7 +29,9 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 <p align="center">
   <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout or one of your routines">
   <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
-  <img src="docs/screenshots/finish.png" width="250" alt="Finish page: Weekly goal reached, 52 min, 3,660 kg, 7 sets, about a hippo, two PRs and sets that beat last time">
+  <img src="docs/screenshots/next-step.png" width="250" alt="Today's goal for the bench press: the suggestion and why, same as last time, the goal and the last sessions">
+  <img src="docs/screenshots/goals.png" width="250" alt="Goals on the Profile: bench press 97.5 of 105 kg and squat 130 of 140 kg, with when to expect them">
+  <img src="docs/screenshots/finish.png" width="250" alt="Finish page: Weekly goal reached, 52 min, 4,350 kg, 8 sets, about a camper van, two PRs and sets that beat last time">
   <img src="docs/screenshots/muscle-map.png" width="250" alt="Finish page scrolled to the muscle map: a front and back figure with the trained muscles coloured and named">
   <img src="docs/screenshots/plates.png" width="250" alt="Plate calculator drawing a bar with a 25 and a 15 kg plate per side for 100 kg, with plate and bar choices below">
   <img src="docs/screenshots/exercise-menu.png" width="250" alt="Exercise menu sheet with Log as choices, Superset with next and Remove exercise">
@@ -103,11 +107,11 @@ Tapping the Friday summary opens **Your week** (also linked from the weekly goal
 
 ### Settings
 
-The gear on the Profile opens a short menu, Hevy style, where each group has its own page: **Workouts** (weekly goal, default rest timer and 10-second warning, RPE, rewards, plate calculator), **Friends & privacy** (what friends see), **Notifications**, **Appearance**, **Data** (sync, import from Hevy, export) and **Account** (Face ID, connected apps, sign out).
+The gear on the Profile opens a short menu, Hevy style, where each group has its own page: **Workouts** (weekly goal, default rest timer and 10-second warning, smart progression, RPE, rewards, plate calculator), **Friends & privacy** (what friends see), **Notifications**, **Appearance**, **Data** (sync, import from Hevy, export) and **Account** (Face ID, connected apps, sign out).
 
 <p align="center">
   <img src="docs/screenshots/settings.png" width="250" alt="Settings menu with Workouts, Friends and privacy, Notifications, Appearance, Data, Account and What's new">
-  <img src="docs/screenshots/settings-workouts.png" width="250" alt="Workout settings with weekly goal, rest timer, RPE, rewards and plate calculator">
+  <img src="docs/screenshots/settings-workouts.png" width="250" alt="Workout settings with weekly goal, rest timer, smart progression, RPE and rewards">
 </p>
 
 ### Always the latest version
