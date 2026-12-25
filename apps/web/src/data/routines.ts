@@ -12,6 +12,7 @@ import {
   type Routine,
   type RoutineExercise,
   type RoutineExerciseTarget,
+  type SetType,
   type TargetSet,
   type Variant,
   type WeekParity,
@@ -253,6 +254,19 @@ async function routineTarget(db: LiftlogDB, routineId: string, exerciseId: strin
     .first();
 }
 
+/** Set types for a plan without a set list: the planned number of working sets, plus last time's warm-ups where they were. */
+function startTypes(last: SetType[], planned: number | null): SetType[] {
+  if (planned === null) return last.length ? last : ["normal"];
+  const types: SetType[] = [];
+  let left = planned;
+  for (const type of last) {
+    if (left === 0) break;
+    types.push(type);
+    if (type !== "warmup") left--;
+  }
+  return [...types, ...Array.from({ length: left }, () => "normal" as const)];
+}
+
 /** Start a workout from a routine in the chosen variant. */
 export async function startRoutineWorkout(
   db: LiftlogDB,
@@ -276,8 +290,8 @@ export async function startRoutineWorkout(
       await db.workoutExercises.add(we);
       const target = targets[workout.variant ?? "heavy"];
       const prev = await previousForWorkout(db, workout, re.exerciseId);
-      const count = target?.sets?.length ?? target?.targetSets ?? (prev.length || 1);
-      await db.workoutSets.bulkAdd(Array.from({ length: count }, (_, i) => newSetRow(ctx, we.id, i, { setType: target?.sets?.[i]?.setType ?? prev[i]?.setType })));
+      const types = target?.sets?.map((x) => x.setType) ?? startTypes(prev.map((x) => x.setType), target?.targetSets ?? null);
+      await db.workoutSets.bulkAdd(types.map((setType, i) => newSetRow(ctx, we.id, i, { setType })));
     }
   });
   return workout;
