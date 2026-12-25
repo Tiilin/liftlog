@@ -31,6 +31,7 @@ import { RoutineEditor } from "./routines/RoutineEditor";
 import { RoutinesPage } from "./routines/RoutinesPage";
 import { usePath } from "./router";
 import { TabBar } from "./TabBar";
+import { UpdateScreen, useMustUpdate } from "./WhatsNew";
 import { Workout } from "./Workout";
 import { RestTimerBar } from "./workout/RestTimerBar";
 
@@ -63,6 +64,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const path = usePath();
   const [syncing, setSyncing] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const mustUpdate = useMustUpdate(userId);
 
   useEffect(() => {
     let cancelled = false;
@@ -108,6 +110,9 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const reviewId = path.match(/^\/friends\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
+
+  // Pages that hold changes not saved yet are left alone; the update waits until you go on.
+  if (mustUpdate && !routineMatch && !reviewId && !path.startsWith("/import")) return <UpdateScreen />;
 
   return (
     <>

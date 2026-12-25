@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { getMeta, setMeta, signedIn, startButton, startEmptyWorkout } from "./helpers";
+import { getMeta, logSquatWorkout, setMeta, signedIn, startButton } from "./helpers";
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: "What's new" });
 const updateButton = (page: Page) => page.getByRole("button", { name: "Update", exact: true });
@@ -58,33 +58,69 @@ test.describe("a new build", () => {
     server.close();
   });
 
-  test("is offered when the app is resumed, not during a workout @android", async ({ page }) => {
-    await signedIn(page);
-    await page.goto(url);
-    await expect(startButton(page)).toBeVisible();
-    // The first service worker taking over is the install, not an update.
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    await expect(updateButton(page)).toHaveCount(0);
-
+  /** Deploys, and resumes the app six minutes later. */
+  async function resumeAfterDeploy(page: Page) {
     deployed = true;
     await page.evaluate(() => {
       const now = Date.now;
       Date.now = () => now() + 6 * 60_000;
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect(updateButton(page)).toBeVisible();
+  }
+  /** The new service worker is in charge: the app has been told about the new build. */
+  const watchTakeover = (page: Page) =>
+    page.evaluate(() => {
+      navigator.serviceWorker.addEventListener("controllerchange", () => document.documentElement.setAttribute("data-took-over", ""));
+    });
+  const tookOver = (page: Page) => expect(page.locator("html[data-took-over]")).toBeAttached();
 
-    await startEmptyWorkout(page);
-    await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
+  async function installed(page: Page, path = "") {
+    deployed = false;
+    await signedIn(page);
+    await page.goto(url + path);
+    // The first service worker taking over is the install, not an update.
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await watchTakeover(page);
     await expect(updateButton(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Discard workout" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Discard workout" }).click();
+  }
 
-    // Update loads the page again, on the new build.
+  test("has to be installed before going on, on any page @android", async ({ page }) => {
+    await installed(page, "profile");
+    await resumeAfterDeploy(page);
+    await expect(page.getByRole("heading", { name: "Time for a new version" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+
+    // Update loads the app again, on the new build.
     const loaded = page.waitForEvent("load");
     await updateButton(page).click();
     await loaded;
     await expect(startButton(page)).toBeVisible();
     await expect(updateButton(page)).toHaveCount(0);
+  });
+
+  test("waits for the workout and its finish page", async ({ page }) => {
+    await installed(page);
+    await logSquatWorkout(page, [["100", "5"]], {
+      keepFinishPage: true,
+      beforeFinish: async () => {
+        await resumeAfterDeploy(page);
+        await tookOver(page);
+        await expect(updateButton(page)).toHaveCount(0);
+      },
+    });
+    const finish = page.getByRole("dialog", { name: "Workout complete" });
+    await expect(finish).toBeVisible();
+    await expect(updateButton(page)).toHaveCount(0);
+    await finish.getByRole("button", { name: "Done" }).click();
+    await expect(updateButton(page)).toBeVisible();
+  });
+
+  test("waits while a routine is being edited", async ({ page }) => {
+    await installed(page, "routines/new");
+    await page.getByRole("textbox").first().fill("Push");
+    await resumeAfterDeploy(page);
+    await tookOver(page);
+    await expect(updateButton(page)).toHaveCount(0);
+    await expect(page.getByRole("textbox").first()).toHaveValue("Push");
   });
 });

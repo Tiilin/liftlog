@@ -11,7 +11,7 @@ import { WorkoutCard } from "./history/WorkoutCard";
 import { StartWorkout } from "./workout/StartWorkout";
 import { ClipboardIcon, SearchIcon } from "./icons";
 import { navigate } from "./router";
-import { UpdateCard, WhatsNewSheet } from "./WhatsNew";
+import { WhatsNewSheet } from "./WhatsNew";
 
 export function Workout({ userId }: { userId: string }) {
   const active = useLiveQuery(() => getActiveWorkout(db, userId), [userId]);
@@ -34,7 +34,6 @@ export function Workout({ userId }: { userId: string }) {
       <h1 className="text-2xl font-bold">Workout</h1>
       <FinishPage userId={userId} />
       <WhatsNewSheet />
-      <UpdateCard />
       {needsPasskey && (
         <Card className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Use {unlock} next time</h2>
