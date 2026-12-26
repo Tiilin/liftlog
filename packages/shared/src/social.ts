@@ -87,7 +87,7 @@ export type HighFiveKind = (typeof HIGH_FIVE_KINDS)[number];
 export const CHEERS = {
   "got-this": "You've got this!",
   "rooting": "I'm rooting for you",
-  "one-at-a-time": "One workout at a time",
+  "keep-it-up": "Keep it up!",
   "together": "Want to train together?",
 } as const;
 export type CheerId = keyof typeof CHEERS;
@@ -184,9 +184,6 @@ export const addFriendRequestSchema = z.object({ email: z.string().trim().toLowe
 export const highFiveRequestSchema = z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string().min(1).max(64) });
 
 export const cheerRequestSchema = z.object({ cheer: z.enum(CHEER_IDS), day });
-
-/** Workouts left to the friend's weekly goal, as of the viewer's current week. */
-export const workoutsLeft = (s: ProfileSummary, currentWeekStart: string): number => Math.max(0, s.weeklyGoal - summaryAsOf(s, currentWeekStart).thisWeek);
 
 /**
  * A summary published some weeks ago shouldn't keep bragging: roll it forward to the viewer's

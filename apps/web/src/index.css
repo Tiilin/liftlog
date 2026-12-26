@@ -154,10 +154,15 @@ body {
   .five:active { transform: none; }
 }
 
-/* The cheer that was just sent slides into the friend's page (friends/Cheer.tsx). */
-@keyframes cheer-in { from { opacity: 0; transform: translateY(8px); } }
-.cheer-in { animation: cheer-in 0.35s ease-out both; }
+/* Holding a friend's ring (friends/useHold.ts): it gives while held, until the sheet opens. The mark for a sent cheer pops in. */
+.hold { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.hold img { pointer-events: none; }
+.hold-ring { transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.hold[data-holding] .hold-ring { transform: scale(0.88); transition: transform 0.4s ease-out 0.08s; }
+@keyframes cheer-in { from { opacity: 0; transform: scale(0.3); } }
+.cheer-in { animation: cheer-in 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
 @media (prefers-reduced-motion: reduce) {
+  .hold-ring, .hold[data-holding] .hold-ring { transition: none; transform: none; }
   .cheer-in { animation: none; }
 }
 
