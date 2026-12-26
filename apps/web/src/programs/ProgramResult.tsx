@@ -2,8 +2,9 @@ import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
+import { inLibrary } from "../data/own-exercises";
 import { NO_EQUIPMENT, type Place } from "../data/places";
-import { buildProgram, dayDraft, DAYS, doseFor, freeName, GOALS, minutesFor, programSlugs, recentBests, type ProgramDays, type ProgramGoal } from "../data/programs";
+import { buildProgram, dayDraft, DAYS, doseFor, freeName, GOALS, minutesFor, moreFor, recentBests, type ProgramDays, type ProgramGoal } from "../data/programs";
 import { getRoutineFull, listRoutines, saveRoutine, type RoutineFull } from "../data/routines";
 import { requestSync } from "../data/sync";
 import { trainedMuscles } from "../data/muscles";
@@ -33,9 +34,8 @@ export function ProgramResult({ userId, places, goal, days: dayCount, placeId, a
   const [start, setStart] = useState(false);
 
   const library = useLiveQuery(async () => {
-    const wanted = new Set(programSlugs());
-    const rows = await db.exercises.filter((e) => wanted.has(e.slug)).toArray();
-    return { bySlug: new Map<string, Exercise>(rows.map((e) => [e.slug, e])), bests: await recentBests(db, userId, rows.map((e) => e.id)) };
+    const rows = await db.exercises.filter((e) => inLibrary(e, userId)).toArray();
+    return { all: rows, bySlug: new Map<string, Exercise>(rows.map((e) => [e.slug, e])), bests: await recentBests(db, userId, rows.map((e) => e.id)) };
   }, [userId]);
   const own = useLiveQuery(() => listRoutines(db, userId), [userId]);
   if (!library || !own) return null;
@@ -66,10 +66,11 @@ export function ProgramResult({ userId, places, goal, days: dayCount, placeId, a
   const swapKey = (day: number, i: number) => [goal, dayCount, program.days[day]!.place.id, day, i].join("/");
   const days = program.days.map((day, d) => {
     const entries = day.exercises.flatMap((x, i): DayEntry[] => {
-      const exercise = library.bySlug.get(x.options.find((s) => s === swaps[swapKey(d, i)]) ?? x.slug);
+      const options = x.options.flatMap((s) => library.bySlug.get(s) ?? []);
+      const more = moreFor(x, day.place, library.all);
+      const exercise = [...options, ...more].find((e) => e.slug === swaps[swapKey(d, i)]) ?? library.bySlug.get(x.slug);
       if (!exercise) return [];
-      const others = x.options.flatMap((s) => library.bySlug.get(s) ?? []);
-      return [{ key: swapKey(d, i), exercise, options: others, ...doseFor(program.goal, x.role, exercise, library.bests.get(exercise.id), day.place) }];
+      return [{ key: swapKey(d, i), exercise, options, more, ...doseFor(program.goal, x.role, exercise, library.bests.get(exercise.id), day.place) }];
     });
     return { ...day, entries, minutes: minutesFor(entries) };
   });

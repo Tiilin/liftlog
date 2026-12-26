@@ -12,8 +12,9 @@ import { Button } from "../ui";
 export interface DayEntry {
   key: string;
   exercise: Exercise;
-  /** Exercises for the same muscles and equipment, this one included. */
+  /** The best ones to swap for, this one included, and the rest of the library for the same muscles. */
   options: Exercise[];
+  more: Exercise[];
   list: TargetSet[];
   rest: number;
   /** Why the reps differ, when the weights at the place decide. */
@@ -44,17 +45,20 @@ export function DaySheet({ name, minutes, entries, place, places, onPlace, userI
         )}
         <ul aria-label="Exercises" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
           {entries.map((e) => {
-            const options = e.options.filter((o) => o.id === e.exercise.id || !taken.has(o.id));
+            const free = (list: Exercise[]) => choices(list.filter((o) => o.id === e.exercise.id || !taken.has(o.id)).map((o) => o.slug), e.exercise.slug, (s) => list.find((o) => o.slug === s)!.name);
+            const sections = [{ title: "Suggested", items: free(e.options) }, { title: "More for the same muscles", items: free(e.more) }];
+            const count = sections[0]!.items.length + sections[1]!.items.length;
             return (
               <li key={e.key} className="flex items-stretch">
                 <button onClick={() => setInfo(e.exercise.id)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left active:bg-border">
                   <ExerciseSummary exercise={e.exercise} parts={describeSets(e.list, effectiveTracking(e.exercise, undefined))} note={e.note && <span className="mt-0.5 block text-sm text-note">{e.note}</span>} />
                 </button>
-                {options.length > 1 && (
+                {count > 1 && (
                   <SheetSelect
                     label={`Swap ${e.exercise.name}`}
                     title="Swap for"
-                    sections={[{ items: choices(options.map((o) => o.slug), e.exercise.slug, (s) => options.find((o) => o.slug === s)!.name) }]}
+                    sections={sections}
+                    search={count > 10 ? "Search exercise" : undefined}
                     onSelect={(slug) => onSwap(e.key, slug)}
                     className="flex w-14 shrink-0 items-center justify-center text-accent active:bg-border"
                   >

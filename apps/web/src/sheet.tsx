@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CheckIcon } from "./icons";
+import { CheckIcon, SearchIcon } from "./icons";
 
 /**
  * App-styled bottom sheets that replace native `<select>` menus (issue #79), which on iOS
@@ -169,19 +169,33 @@ export function MenuSheet<T>({
   label,
   title,
   sections,
+  search,
   onSelect,
   onClose,
 }: {
   label: string;
   title?: string;
   sections: SheetSection<T>[];
+  /** Label of a search field above the rows, for long lists. */
+  search?: string;
   onSelect: (value: T) => void;
   onClose: () => void;
 }) {
+  const [query, setQuery] = useState("");
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = sections.map((s) => ({ ...s, items: s.items.filter((it) => words.every((w) => it.label.toLowerCase().includes(w))) })).filter((s) => s.items.length);
   return (
     <Sheet label={label} title={title} onClose={onClose}>
-      <div role="menu" aria-label={label} className="flex flex-col gap-4">
-        {sections.map((s, i) => (
+      {search && (
+        <label className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3 text-muted ring-4 ring-surface">
+          <SearchIcon />
+          <input type="search" aria-label={search} placeholder={search} value={query} onChange={(e) => setQuery(e.target.value)} className="w-full bg-transparent py-3 text-base text-fg outline-none placeholder:text-muted" />
+        </label>
+      )}
+      {/* As tall with few hits as with many, so the field stays above the keyboard. */}
+      <div role="menu" aria-label={label} className={`flex flex-col gap-4 ${search ? "min-h-[60dvh]" : ""}`}>
+        {!shown.length && <p className="px-1 text-muted">Nothing found.</p>}
+        {shown.map((s, i) => (
           <div key={i} role="group" aria-label={s.title}>
             {s.title && <p className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted">{s.title}</p>}
             <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
@@ -219,6 +233,7 @@ export function SheetSelect<T>({
   label,
   title,
   sections,
+  search,
   onSelect,
   className = "",
   children,
@@ -227,6 +242,7 @@ export function SheetSelect<T>({
   label: string;
   title?: string;
   sections: SheetSection<T>[];
+  search?: string;
   onSelect: (value: T) => void;
   className?: string;
   children: ReactNode;
@@ -238,7 +254,7 @@ export function SheetSelect<T>({
         {children}
       </button>
       {open && (
-        <MenuSheet label={label} title={title} sections={sections} onSelect={onSelect} onClose={() => setOpen(false)} />
+        <MenuSheet label={label} title={title} sections={sections} search={search} onSelect={onSelect} onClose={() => setOpen(false)} />
       )}
     </>
   );

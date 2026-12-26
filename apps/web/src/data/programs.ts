@@ -80,6 +80,50 @@ function optionsAt(place: Place, move: Move): string[] {
   return all.filter(([, ...needs]) => needs.every((n) => place.gear.includes(n))).map(([slug]) => slug);
 }
 
+/** The muscles each movement is for, to find more exercises in the library that do the same job. */
+const TRAINS: Record<Move, string[]> = {
+  squat: ["quadriceps"], lunge: ["quadriceps", "glutes"], hinge: ["hamstrings", "glutes", "lower back"], legCurl: ["hamstrings", "glutes"],
+  bench: ["chest"], incline: ["chest"], press: ["shoulders"], sideDelt: ["shoulders"], rearDelt: ["shoulders"],
+  row: ["middle back", "lats"], pull: ["lats", "middle back"], biceps: ["biceps"], triceps: ["triceps"], calves: ["calves"], core: ["abdominals"],
+};
+const EQUIPMENT_GEAR: Record<string, Gear | null> = { barbell: "barbell", "e-z curl bar": "barbell", dumbbell: "dumbbells", kettlebells: "kettlebells", bands: "bands", cable: "cables", machine: "machines", "body only": null };
+const MORE_CATEGORIES = new Set(["strength", "powerlifting"]);
+const MORE_TRACKING = new Set(["weight_reps", "reps_only", "duration"]);
+
+/**
+ * What a library exercise needs, or null when a place can't promise it (rings, sleds, a partner).
+ * The library only names one piece of equipment, so the rest is read from the name and the
+ * instructions. When in doubt it asks for more: a missing choice beats one that can't be done.
+ */
+export function needsOf(e: Pick<Exercise, "name" | "equipment" | "instructions">): Gear[] | null {
+  const own = EQUIPMENT_GEAR[e.equipment ?? ""];
+  if (own === undefined) return null;
+  const text = `${e.name} ${(e.instructions ?? []).join(" ")}`.toLowerCase();
+  if (/partner|\brings?\b|\bstraps?\b|suspen|\bsled|\bchains?\b|exercise ball|stability ball|medicine ball|manual|\bpole\b|preacher|\btowel/.test(text)) return null;
+  const needs: Gear[] = own ? [own] : [];
+  if (own === "machines" || own === "cables") return needs;
+  if (own === null) for (const [word, gear] of [["dumbbell", "dumbbells"], ["kettlebell", "kettlebells"], ["barbell", "barbell"]] as const) if (text.includes(word)) needs.push(gear);
+  if (/\bbench|incline|decline/.test(text)) needs.push("bench");
+  if (own === "barbell" && /\brack|squat|bench press/.test(text)) needs.push("rack");
+  if (own !== "bands" && /\bbands?\b/.test(text)) needs.push("bands");
+  if (/pulley|\bcable/.test(text)) needs.push("cables");
+  if (/parallel bars?|dip bars?|\bdips?\b/.test(text)) needs.push("dipBars");
+  else if (own === null && !needs.includes("barbell") && /pull-?ups?\b|chin-?ups?\b|hanging|muscle-?up|\bbars?\b/.test(text)) needs.push("pullupBar");
+  return needs;
+}
+
+/** Everything else in the library for the same muscles that can be done at a place, the user's own exercises included, by name. */
+export function moreFor({ move, options }: Pick<ProgramExercise, "move" | "options">, place: Place, library: readonly Exercise[]): Exercise[] {
+  return library
+    .filter((e) => {
+      if (e.deletedAt || options.includes(e.slug) || !MORE_TRACKING.has(e.trackingType) || !e.primaryMuscles.some((m) => TRAINS[move].includes(m))) return false;
+      // Their own exercise needs no guessing: only the equipment they gave it counts.
+      const needs = e.isCustom ? [EQUIPMENT_GEAR[e.equipment ?? ""] ?? null].filter((g) => g !== null) : MORE_CATEGORIES.has(e.category) ? needsOf(e) : null;
+      return !!needs?.every((g) => place.gear.includes(g));
+    })
+    .sort((a, b) => Number(b.isCustom) - Number(a.isCustom) || a.name.localeCompare(b.name));
+}
+
 /** How much a slot matters: the big lifts, the ones that support them, and small extras left out when the goal is to stay fit. */
 type Role = "main" | "support" | "extra" | "core";
 type Slot = [move: Move, role: Role, choice?: number];
@@ -120,7 +164,8 @@ const HOLD_SECONDS = 30;
 
 export interface ProgramExercise {
   slug: string;
-  /** What it can be swapped for, itself included. */
+  move: Move;
+  /** The best ones for the job, itself included, first choice first. `moreFor()` has the rest. */
   options: string[];
   role: Role;
 }
@@ -165,7 +210,7 @@ export function buildProgram({ goal, days }: Answers, placeAt: (day: number) => 
         const slug = options.map((_, i) => options[(choice + i) % options.length]!).find((s) => !used.has(s));
         if (!slug) return;
         used.add(slug);
-        exercises.push({ slug, options, role });
+        exercises.push({ slug, move, options, role });
       };
       plan.slots.filter(([, role]) => role !== "extra" || goal !== "fitness").forEach(add);
       for (const slot of FILL) if (exercises.length < FEWEST) add(slot);

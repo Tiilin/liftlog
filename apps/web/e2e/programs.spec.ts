@@ -7,6 +7,8 @@ const library = programSlugs().map((slug, i) => {
   const equipment = /Dumbbell|Hammer/.test(slug) ? "dumbbell" : /Barbell/.test(slug) ? "barbell" : "body only";
   return { ...ex(100 + i, slug.replace(/_/g, " "), "chest", equipment), slug, trackingType: equipment === "body only" ? "reps_only" : "weight_reps" };
 });
+/** Not in any program, but for the same muscles. */
+library.push({ ...ex(99, "Deficit Good Morning", "hamstrings", "barbell"), instructions: ["Bend at the hips."] });
 
 async function open(page: Page, store = createSyncStore()) {
   await signedIn(page, store);
@@ -46,9 +48,12 @@ test("answer three questions, describe home, train a day at the gym and add the 
   await choose(page, "Train this day at", "Gym");
   await button(page, "Swap Romanian Deadlift").click();
   await page.getByRole("menuitemradio", { name: "Barbell Deadlift", exact: true }).click();
-  await expect(button(page, "Swap Barbell Deadlift")).toBeVisible();
+  // The rest of the library is there too.
+  await button(page, "Swap Barbell Deadlift").click();
+  await page.getByRole("group", { name: "More for the same muscles" }).getByRole("menuitemradio", { name: "Deficit Good Morning", exact: true }).click();
+  await expect(button(page, "Swap Deficit Good Morning")).toBeVisible();
   await button(page, "Done").click();
-  await expect(button(page, /^Full body B · Gym/)).toContainText("Barbell Deadlift");
+  await expect(button(page, /^Full body B · Gym/)).toContainText("Deficit Good Morning");
 
   await button(page, "Add 3 routines").click();
   await expect(page.getByRole("heading", { name: "Your program is ready" })).toBeVisible();

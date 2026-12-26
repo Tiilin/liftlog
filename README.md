@@ -46,6 +46,19 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
   <img src="docs/screenshots/activity-result.png" width="250" alt="Run done: 9.2 km in 48 min 30 s, a pace of 5:16 per km">
 </p>
 
+### Find a program
+
+New to the gym, or tired of your routines? *Routines → Find a program* asks what you want most (get stronger, build muscle, stay in shape), how many days a week and where you train. You get a week of workouts with exercises, sets, rep ranges and, once you have logged something, weights. Every big muscle group is trained at least twice a week when your equipment allows. Swap any exercise for others that train the same muscles with what you have, including your own, train a single day somewhere else, then add it all as ordinary routines.
+
+**Where you train** is set up once in Settings → Workouts: home and your gyms, each with its equipment, the dumbbells and kettlebells you really have, your bar and plates. Suggested weights, smart progression and the plate calculator stick to weights that exist there. When the next dumbbell is a big jump away, you build up reps first.
+
+<p align="center">
+  <img src="docs/screenshots/program.png" width="250" alt="A suggested program: full body three days a week, one of the days at the gym">
+  <img src="docs/screenshots/program-day.png" width="250" alt="One day of the program at home: each exercise with sets, reps and a dumbbell weight, and a button to swap it">
+  <img src="docs/screenshots/program-swap.png" width="250" alt="Swapping an exercise: suggestions first, then the rest of the library for the same muscles that can be done at home">
+  <img src="docs/screenshots/place.png" width="250" alt="Editing Home: the dumbbells there are, 6, 10 and 16 kg">
+</p>
+
 ### Routines with heavy and light days
 
 Routines can switch between heavy and light variants by week, every other session, or manually. Light targets are suggested from heavy ones (about 75 % of the weight, more reps; carries keep the distance with a lighter load), an exercise can be used on both days or just one, and the start sheet shows which variant is up next, with every exercise's sets, reps and weight spelled out.
