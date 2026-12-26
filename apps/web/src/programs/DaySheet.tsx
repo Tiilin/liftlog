@@ -1,0 +1,66 @@
+import type { Exercise, TargetSet } from "@liftlog/shared";
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { describeSets, effectiveTracking } from "../data/tracking";
+import { SwapIcon } from "../icons";
+import { ExerciseDetail } from "../library/ExerciseDetail";
+import { ExerciseSummary } from "../library/ExerciseSummary";
+import { choices, Sheet, SheetSelect } from "../sheet";
+import { Button } from "../ui";
+
+export interface DayEntry {
+  key: string;
+  exercise: Exercise;
+  /** Exercises for the same muscles and equipment, this one included. */
+  options: Exercise[];
+  list: TargetSet[];
+  rest: number;
+}
+
+/** One workout of a suggested program: tap an exercise to read about it, or swap it for one that does the same job. */
+export function DaySheet({ name, minutes, entries, userId, onSwap, onClose }: { name: string; minutes: number; entries: DayEntry[]; userId: string; onSwap: (key: string, slug: string) => void; onClose: () => void }) {
+  const [info, setInfo] = useState<string | null>(null);
+  const sets = entries.reduce((n, e) => n + e.list.length, 0);
+  const taken = new Set(entries.map((e) => e.exercise.id));
+  return (
+    <Sheet label={name} onClose={onClose}>
+      <div className="px-1">
+        <h2 className="text-2xl font-bold">{name}</h2>
+        <p className="mt-0.5 text-sm text-muted">{entries.length} exercises · {sets} sets · about {minutes} min</p>
+        <ul aria-label="Exercises" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
+          {entries.map((e) => {
+            const options = e.options.filter((o) => o.id === e.exercise.id || !taken.has(o.id));
+            return (
+              <li key={e.key} className="flex items-stretch">
+                <button onClick={() => setInfo(e.exercise.id)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left active:bg-border">
+                  <ExerciseSummary exercise={e.exercise} parts={describeSets(e.list, effectiveTracking(e.exercise, undefined))} />
+                </button>
+                {options.length > 1 && (
+                  <SheetSelect
+                    label={`Swap ${e.exercise.name}`}
+                    title="Swap for"
+                    sections={[{ items: choices(options.map((o) => o.slug), e.exercise.slug, (s) => options.find((o) => o.slug === s)!.name) }]}
+                    onSelect={(slug) => onSwap(e.key, slug)}
+                    className="flex w-14 shrink-0 items-center justify-center text-accent active:bg-border"
+                  >
+                    <SwapIcon />
+                  </SheetSelect>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
+          <Button variant="secondary" onClick={onClose}>Done</Button>
+        </div>
+      </div>
+      {info &&
+        createPortal(
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }} onClick={(e) => e.stopPropagation()}>
+            <ExerciseDetail id={info} userId={userId} onBack={() => setInfo(null)} />
+          </div>,
+          document.body,
+        )}
+    </Sheet>
+  );
+}

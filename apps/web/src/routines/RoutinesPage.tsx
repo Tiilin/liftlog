@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft } from "../icons";
+import { ChevronLeft, ChevronRight, SparklesIcon } from "../icons";
 import { navigate } from "../router";
 import { RoutineGroup } from "./RoutineGroup";
 import { StartRoutineSheet } from "./StartRoutineSheet";
@@ -18,6 +18,14 @@ export function RoutinesPage({ userId }: { userId: string }) {
         <h1 className="flex-1 text-2xl font-bold">Routines</h1>
         <button onClick={() => navigate("/routines/new")} className="text-sm font-semibold text-accent">+ New routine</button>
       </header>
+      <button onClick={() => navigate("/programs")} className="flex items-center gap-3 rounded-2xl bg-accent/15 px-4 py-4 text-left active:bg-accent/25">
+        <span className="text-accent"><SparklesIcon /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Find a program</span>
+          <span className="block text-sm text-muted">Three questions, and a week of routines that fits</span>
+        </span>
+        <span className="shrink-0 text-muted"><ChevronRight /></span>
+      </button>
       {routines?.own.length === 0 && (
         <p className="text-sm text-muted">Save your regular workouts as routines, with optional heavy and light days.</p>
       )}
