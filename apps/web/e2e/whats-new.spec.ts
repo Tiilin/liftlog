@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { getMeta, logSquatWorkout, setMeta, signedIn, startButton } from "./helpers";
+import { getMeta, logSquatWorkout, openRoutines, setMeta, signedIn, startButton } from "./helpers";
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: "What's new" });
 const updateButton = (page: Page) => page.getByRole("button", { name: "Update", exact: true });
@@ -58,35 +58,21 @@ test.describe("a new build", () => {
     server.close();
   });
 
-  /** Deploys, and resumes the app six minutes later. */
-  async function resumeAfterDeploy(page: Page) {
+  test("has to be installed before going on, on any page @android", async ({ page }) => {
+    await signedIn(page);
+    await page.goto(`${url}profile`);
+    // The first service worker taking over is the install, not an update.
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    await expect(updateButton(page)).toHaveCount(0);
+
+    // Resumed six minutes later, after a deploy.
     deployed = true;
     await page.evaluate(() => {
       const now = Date.now;
       Date.now = () => now() + 6 * 60_000;
       document.dispatchEvent(new Event("visibilitychange"));
     });
-  }
-  /** The new service worker is in charge: the app has been told about the new build. */
-  const watchTakeover = (page: Page) =>
-    page.evaluate(() => {
-      navigator.serviceWorker.addEventListener("controllerchange", () => document.documentElement.setAttribute("data-took-over", ""));
-    });
-  const tookOver = (page: Page) => expect(page.locator("html[data-took-over]")).toBeAttached();
-
-  async function installed(page: Page, path = "") {
-    deployed = false;
-    await signedIn(page);
-    await page.goto(url + path);
-    // The first service worker taking over is the install, not an update.
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    await watchTakeover(page);
-    await expect(updateButton(page)).toHaveCount(0);
-  }
-
-  test("has to be installed before going on, on any page @android", async ({ page }) => {
-    await installed(page, "profile");
-    await resumeAfterDeploy(page);
     await expect(page.getByRole("heading", { name: "Time for a new version" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
 
@@ -97,14 +83,29 @@ test.describe("a new build", () => {
     await expect(startButton(page)).toBeVisible();
     await expect(updateButton(page)).toHaveCount(0);
   });
+});
 
-  test("waits for the workout and its finish page", async ({ page }) => {
-    await installed(page);
+/**
+ * When the update waits. The takeover is played here (the test above has a real one): Chromium decides
+ * when a new service worker replaces one in use, which can take longer than a test.
+ */
+test.describe("an update waits", () => {
+  test.use({ serviceWorkers: "block" });
+
+  const takeOver = (page: Page) => page.evaluate(() => void navigator.serviceWorker.dispatchEvent(new Event("controllerchange")));
+  async function open(page: Page) {
+    await signedIn(page);
+    await page.goto("/");
+    await expect(page.getByRole("main")).toBeVisible();
+    await takeOver(page); // the install
+  }
+
+  test("for the workout and its finish page", async ({ page }) => {
+    await open(page);
     await logSquatWorkout(page, [["100", "5"]], {
       keepFinishPage: true,
       beforeFinish: async () => {
-        await resumeAfterDeploy(page);
-        await tookOver(page);
+        await takeOver(page);
         await expect(updateButton(page)).toHaveCount(0);
       },
     });
@@ -115,12 +116,16 @@ test.describe("a new build", () => {
     await expect(updateButton(page)).toBeVisible();
   });
 
-  test("waits while a routine is being edited", async ({ page }) => {
-    await installed(page, "routines/new");
-    await page.getByRole("textbox").first().fill("Push");
-    await resumeAfterDeploy(page);
-    await tookOver(page);
+  test("while a routine is being edited", async ({ page }) => {
+    await open(page);
+    await openRoutines(page);
+    await page.getByRole("button", { name: "+ New routine" }).click();
+    const name = page.getByRole("textbox").first();
+    await name.fill("Push");
+    await takeOver(page);
+    await expect(name).toHaveValue("Push");
     await expect(updateButton(page)).toHaveCount(0);
-    await expect(page.getByRole("textbox").first()).toHaveValue("Push");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(updateButton(page)).toBeVisible();
   });
 });
