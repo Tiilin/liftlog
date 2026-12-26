@@ -199,9 +199,7 @@ export function doseFor(goal: ProgramGoal, role: Role, exercise: Exercise, best:
       const step = ideal ? weightStep(exercise, ideal) : 1;
       set.weightKg = ideal ? Math.floor(ideal / step) * step || null : null;
     } else if (!best || !ideal) {
-      const few = exercise.equipment !== "barbell";
-      if (few) set.repsMax = Math.max(top, 15);
-      note = few ? "Start with one you can lift with 2 reps left" : null;
+      if (exercise.equipment !== "barbell") set.repsMax = Math.max(top, 15);
     } else {
       const kg = [...weights].reverse().find((w) => w <= ideal) ?? weights[0]!;
       const next = weights.find((w) => w > kg);

@@ -39,6 +39,9 @@ export function DaySheet({ name, minutes, entries, place, places, onPlace, userI
         >
           At: {place.name}<ChevronDown />
         </SheetSelect>
+        {entries.some((e) => effectiveTracking(e.exercise, undefined) === "weight_reps" && !e.list[0]?.weightKg) && (
+          <p className="mt-3 text-sm text-muted">Where there is no weight yet, start with one that leaves you 2 more reps.</p>
+        )}
         <ul aria-label="Exercises" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
           {entries.map((e) => {
             const options = e.options.filter((o) => o.id === e.exercise.id || !taken.has(o.id));

@@ -113,8 +113,10 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const reviewId = path.match(/^\/friends\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
+  const editingPlace = /^\/(places\/.|programs\/new-place)/.test(path);
+
   // Pages that hold changes not saved yet are left alone; the update waits until you go on.
-  if (mustUpdate && !routineMatch && !reviewId && !path.startsWith("/import")) return <UpdateScreen />;
+  if (mustUpdate && !routineMatch && !reviewId && !editingPlace && !path.startsWith("/import")) return <UpdateScreen />;
 
   return (
     <>
@@ -172,8 +174,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       )}
       <RestTimerBar />
       <Celebration userId={userId} />
-      {/* The editor has unsaved changes, and Cancel and Save of its own. */}
-      {!routineMatch && <TabBar path={path} userId={userId} />}
+      {/* The editors have unsaved changes, and Cancel and Save of their own. */}
+      {!routineMatch && !editingPlace && <TabBar path={path} userId={userId} />}
     </>
   );
 }

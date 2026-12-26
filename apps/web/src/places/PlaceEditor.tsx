@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { DUMBBELL_CHOICES, GEAR, KETTLEBELL_CHOICES, type Gear, type Place } from "../data/places";
-import { BAR_CHOICES, DEFAULT_PLATES_KG, PLATE_CHOICES_KG } from "../data/plates";
+import { BAR_CHOICES, PLATE_CHOICES_KG } from "../data/plates";
 import { alertDialog, promptDialog } from "../dialog";
 import { SWITCH, StatusBarFill } from "../ui";
 import { formatKg, parseDecimal } from "../workout/format";
@@ -16,14 +16,12 @@ export function PlaceEditor({ place, isNew, onSave, onCancel, onDelete }: { plac
   const set = (patch: Partial<Place>) => setDraft((d) => ({ ...d, ...patch }));
   const has = (g: Gear) => draft.gear.includes(g);
   const toggle = (g: Gear) =>
-    set({
-      gear: GEAR.filter((x) => (x === g ? !has(g) : has(x))),
-      ...(g === "barbell" && !has(g) && !draft.platesKg.length ? { platesKg: DEFAULT_PLATES_KG } : {}),
-    });
+    set({ gear: GEAR.filter((x) => (x === g ? !has(g) : has(x))) });
 
   async function save() {
     const missing = (["dumbbells", "kettlebells"] as const).find((g) => has(g) && draft[g]?.length === 0);
     if (missing) return alertDialog({ title: `Which ${missing} do you have?`, message: "Pick at least one weight, or choose All weights." });
+    if (has("barbell") && !draft.platesKg.length) return alertDialog({ title: "Which plates do you have?", message: "Pick at least one weight." });
     onSave({ ...draft, name: draft.name.trim() || place.name });
   }
 
@@ -116,7 +114,7 @@ function BarFields({ place, onChange }: { place: Place; onChange: (patch: Partia
         {bars.map((kg) => <button key={kg} aria-pressed={kg === place.barKg} aria-label={`${formatKg(kg)} kg bar`} onClick={() => onChange({ barKg: kg })} className={chip(kg === place.barKg)}>{formatKg(kg)}</button>)}
         <button onClick={() => void otherBar()} className={`${CHIP} bg-surface-2 text-accent`}>Other</button>
       </div>
-      <p className="mt-1 text-sm text-muted">Plates, in kg</p>
+      <p className="mt-1 text-sm text-muted">Plates you have a pair of, in kg</p>
       <div role="group" aria-label="Plates in kg" className="flex flex-wrap gap-2">
         {PLATE_CHOICES_KG.map((kg) => {
           const on = place.platesKg.includes(kg);
