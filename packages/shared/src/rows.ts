@@ -30,6 +30,8 @@ export interface RoutineInput {
   variantsEnabled: boolean;
   alternation: Alternation;
   heavyWeekParity: WeekParity;
+  /** Where it is trained. Undefined keeps the saved place. */
+  placeId?: string | null;
   exercises: {
     /** Keep an existing routine exercise (and its targets' ids); omit for a new one. */
     id?: string;
@@ -49,7 +51,7 @@ export interface RoutineInput {
 
 /** What is stored now, so ids and createdAt survive an edit. */
 export interface ExistingRoutine {
-  routine?: Pick<Routine, "createdAt">;
+  routine?: Pick<Routine, "createdAt" | "placeId">;
   exercises?: ReadonlyMap<string, Pick<RoutineExercise, "createdAt" | "restSeconds">>;
   /** Live targets per routine exercise id. */
   targets?: ReadonlyMap<string, Partial<Record<Variant, Pick<RoutineExerciseTarget, "id" | "createdAt">>>>;
@@ -75,6 +77,7 @@ export function buildRoutineRows(routineId: string, input: RoutineInput, ctx: Ro
     variantsEnabled: input.variantsEnabled,
     alternation: input.alternation,
     heavyWeekParity: input.heavyWeekParity,
+    placeId: input.placeId !== undefined ? input.placeId : (existing.routine?.placeId ?? null),
     createdAt: existing.routine?.createdAt ?? now,
     ...alive,
   };
@@ -132,7 +135,7 @@ export function buildRoutineRows(routineId: string, input: RoutineInput, ctx: Ro
 
 /** Index live stored rows into the shape `buildRoutineRows` reuses. */
 export function existingRoutine(
-  routine: Pick<Routine, "createdAt"> | undefined,
+  routine: Pick<Routine, "createdAt" | "placeId"> | undefined,
   exercises: readonly (Pick<RoutineExercise, "id" | "createdAt" | "restSeconds"> & Pick<AliveRow, "deletedAt">)[],
   targets: readonly (Pick<RoutineExerciseTarget, "id" | "routineExerciseId" | "variant" | "createdAt"> & Pick<AliveRow, "deletedAt">)[],
 ): ExistingRoutine {

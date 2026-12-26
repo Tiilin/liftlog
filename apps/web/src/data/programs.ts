@@ -1,6 +1,6 @@
-import { estimatedOneRepMax, formatKg, isWorkingSet, suggestLight, targetFromSets, type Exercise, type TargetSet } from "@liftlog/shared";
+import { estimatedOneRepMax, formatKg, isWorkingSet, suggestLight, targetFromSets, type Exercise, type Gear, type TargetSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
-import { weightsAt, type Gear, type Place } from "./places";
+import { NO_EQUIPMENT, weightsAt, type Place } from "./places";
 import { repsToJump, weightStep } from "./progression";
 import type { RoutineDraft, RoutineFull } from "./routines";
 import { effectiveTracking } from "./tracking";
@@ -242,14 +242,15 @@ export function minutesFor(entries: { list: TargetSet[]; rest: number }[]): numb
   return Math.round(seconds / 300) * 5;
 }
 
-/** A day as an ordinary routine. */
-export function dayDraft(name: string, entries: { exercise: Exercise; list: TargetSet[]; rest: number }[]): RoutineDraft {
+/** A day as an ordinary routine, done at `place`. */
+export function dayDraft(name: string, place: Place, entries: { exercise: Exercise; list: TargetSet[]; rest: number }[]): RoutineDraft {
   return {
     name,
     notes: "",
     variantsEnabled: false,
     alternation: "weekly",
     heavyWeekParity: "even",
+    placeId: place.id === NO_EQUIPMENT.id ? null : place.id,
     exercises: entries.map(({ exercise, list, rest }) => {
       const heavy = targetFromSets(list);
       return { exerciseId: exercise.id, notes: "", supersetGroup: null, restSeconds: rest, heavy, light: suggestLight(heavy) };

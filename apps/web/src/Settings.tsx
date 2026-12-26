@@ -169,7 +169,7 @@ function WorkoutSettings({ userId }: { userId: string }) {
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
   const plates = usePlateSettings(db);
   const platesOn = usePlateCalculator();
-  const places = usePlaces();
+  const places = usePlaces(userId);
   return (
     <>
       <Card>

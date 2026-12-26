@@ -132,7 +132,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
           copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
         />
       ) : path.startsWith("/places") ? (
-        <PlacesPage />
+        <PlacesPage userId={userId} />
       ) : path.startsWith("/programs") ? (
         <ProgramFinder userId={userId} path={path} />
       ) : path.startsWith("/routines") ? (

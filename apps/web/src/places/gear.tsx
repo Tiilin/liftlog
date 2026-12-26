@@ -1,4 +1,5 @@
-import type { Gear, Place } from "../data/places";
+import type { Gear } from "@liftlog/shared";
+import type { Place } from "../data/places";
 import { formatKg } from "../workout/format";
 
 export const GEAR_TEXT: Record<Gear, { label: string; about?: string }> = {

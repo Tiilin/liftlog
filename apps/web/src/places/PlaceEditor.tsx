@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { DUMBBELL_CHOICES, GEAR, KETTLEBELL_CHOICES, type Gear, type Place } from "../data/places";
+import { GEAR, type Gear } from "@liftlog/shared";
+import { DUMBBELL_CHOICES, KETTLEBELL_CHOICES, type Place } from "../data/places";
 import { BAR_CHOICES, PLATE_CHOICES_KG } from "../data/plates";
 import { alertDialog, promptDialog } from "../dialog";
 import { SWITCH, StatusBarFill } from "../ui";
@@ -8,6 +9,11 @@ import { GEAR_TEXT } from "./gear";
 
 const CHIP = "min-h-11 min-w-12 rounded-xl px-3 text-sm font-semibold tabular-nums";
 const chip = (on: boolean) => `${CHIP} ${on ? "bg-accent text-white" : "bg-surface-2 text-muted"}`;
+/** What was typed, when it is a weight a place can have. */
+const toKg = (text: string | null) => {
+  const kg = text === null ? null : parseDecimal(text);
+  return kg !== null && kg > 0 && kg <= 1000 ? kg : null;
+};
 const byWeight = (a: number, b: number) => a - b;
 
 /** What there is to train with at one place, and in which weights. Nothing is saved until Save. */
@@ -38,6 +44,7 @@ export function PlaceEditor({ place, isNew, onSave, onCancel, onDelete }: { plac
         value={draft.name}
         onChange={(e) => set({ name: e.target.value })}
         placeholder="Name, e.g. Home"
+        maxLength={60}
         className="w-full border-b border-border bg-transparent px-1 pb-2 text-2xl font-bold outline-none placeholder:text-muted/70 focus:border-accent"
       />
       <h2 className="px-1 font-semibold">What do you have here?</h2>
@@ -67,9 +74,8 @@ function Weights({ label, hint, choices, value, onChange }: { label: string; hin
   const all = value === null;
   const shown = [...new Set([...choices, ...(value ?? [])])].sort(byWeight);
   async function other() {
-    const text = await promptDialog({ title: "Another weight", placeholder: "Weight in kg", confirmLabel: "Add" });
-    const kg = text === null ? null : parseDecimal(text);
-    if (kg && kg > 0) onChange([...new Set([...(value ?? []), kg])].sort(byWeight));
+    const kg = toKg(await promptDialog({ title: "Another weight", placeholder: "Weight in kg", confirmLabel: "Add" }));
+    if (kg) onChange([...new Set([...(value ?? []), kg])].sort(byWeight));
   }
   return (
     <div className="pb-3">
@@ -103,9 +109,8 @@ function Weights({ label, hint, choices, value, onChange }: { label: string; hin
 function BarFields({ place, onChange }: { place: Place; onChange: (patch: Partial<Place>) => void }) {
   const bars = [...new Set([...BAR_CHOICES.map((b) => b.kg), place.barKg])].sort((a, b) => b - a);
   async function otherBar() {
-    const text = await promptDialog({ title: "Bar weight", placeholder: "Weight in kg", confirmLabel: "Use" });
-    const kg = text === null ? null : parseDecimal(text);
-    if (kg != null) onChange({ barKg: kg });
+    const kg = toKg(await promptDialog({ title: "Bar weight", placeholder: "Weight in kg", confirmLabel: "Use" }));
+    if (kg) onChange({ barKg: kg });
   }
   return (
     <div className="flex flex-col gap-2 pb-3">
@@ -131,10 +136,7 @@ function BarFields({ place, onChange }: { place: Place; onChange: (patch: Partia
           inputMode="decimal"
           defaultValue={place.maxBarKg ? formatKg(place.maxBarKg) : ""}
           placeholder="No limit"
-          onChange={(e) => {
-            const kg = parseDecimal(e.target.value);
-            onChange({ maxBarKg: kg && kg > 0 ? kg : null });
-          }}
+          onChange={(e) => onChange({ maxBarKg: toKg(e.target.value) })}
           className="w-24 shrink-0 rounded-lg bg-surface-2 px-2 py-2.5 text-center text-base font-semibold placeholder:text-sm placeholder:font-normal placeholder:text-muted"
         />
       </label>

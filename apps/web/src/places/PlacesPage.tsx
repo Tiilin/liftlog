@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { db } from "../data/db";
 import { deletePlace, newPlace, savePlace, usePlaces, type Place } from "../data/places";
+import { requestSync } from "../data/sync";
 import { confirmDialog } from "../dialog";
 import { BuildingIcon, ChevronRight, HouseIcon } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
@@ -11,9 +13,9 @@ import { PlaceEditor } from "./PlaceEditor";
 export const PlaceIcon = ({ kind }: { kind: Place["kind"] }) => (kind === "gym" ? <BuildingIcon /> : <HouseIcon />);
 
 /** Home and the gyms the user trains at, each with its own equipment (Settings, Workouts). */
-export function PlacesPage() {
+export function PlacesPage({ userId }: { userId: string }) {
   const path = usePath();
-  const places = usePlaces();
+  const places = usePlaces(userId);
   const [adding, setAdding] = useState<Place | null>(null);
   if (!places) return null;
   const id = path.split("/")[2];
@@ -26,13 +28,17 @@ export function PlacesPage() {
         place={place}
         isNew={id === "new"}
         onCancel={() => history.back()}
-        onSave={(p) => void savePlace(p).then(() => history.back())}
+        onSave={(p) => void savePlace(db, userId, p).then(() => {
+          requestSync();
+          history.back();
+        })}
         onDelete={
           id === "new"
             ? undefined
             : async () => {
                 if (!(await confirmDialog({ title: `Delete ${place.name}?`, message: "Your routines and workouts are kept.", confirmLabel: "Delete place", destructive: true }))) return;
-                await deletePlace(place.id);
+                await deletePlace(db, place.id);
+                requestSync();
                 history.back();
               }
         }

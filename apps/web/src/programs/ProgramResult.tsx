@@ -2,7 +2,7 @@ import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
-import { NO_EQUIPMENT, setRoutinePlace, type Place } from "../data/places";
+import { NO_EQUIPMENT, type Place } from "../data/places";
 import { buildProgram, dayDraft, DAYS, doseFor, freeName, GOALS, minutesFor, programSlugs, recentBests, type ProgramDays, type ProgramGoal } from "../data/programs";
 import { getRoutineFull, listRoutines, saveRoutine, type RoutineFull } from "../data/routines";
 import { requestSync } from "../data/sync";
@@ -82,8 +82,7 @@ export function ProgramResult({ userId, places, goal, days: dayCount, placeId, a
     setSaving(true);
     const made: RoutineFull[] = [];
     for (const day of days) {
-      const id = await saveRoutine(db, userId, dayDraft(freeName(day.name, own!), day.entries));
-      if (day.place.id !== NO_EQUIPMENT.id) await setRoutinePlace(id, day.place.id);
+      const id = await saveRoutine(db, userId, dayDraft(freeName(day.name, own!), day.place, day.entries));
       made.push((await getRoutineFull(db, id))!);
     }
     requestSync();

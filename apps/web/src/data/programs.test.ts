@@ -1,6 +1,6 @@
-import type { Exercise } from "@liftlog/shared";
+import { GEAR, type Exercise, type Gear } from "@liftlog/shared";
 import { describe, expect, it } from "vitest";
-import { GEAR, NO_EQUIPMENT, weightsAt, type Gear, type Place } from "./places";
+import { NO_EQUIPMENT, weightsAt, type Place } from "./places";
 import { buildProgram, DAYS, doseFor, freeName, GOALS } from "./programs";
 
 const exercise = (over: Partial<Exercise>) => ({ id: "x", name: "Bench", equipment: "barbell", primaryMuscles: ["chest"], trackingType: "weight_reps", ...over }) as Exercise;

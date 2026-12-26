@@ -17,7 +17,7 @@ const W = "aaaaaaaa-0000-4000-8000-000000000001";
 const WE = "aaaaaaaa-0000-4000-8000-000000000002";
 const S1 = "aaaaaaaa-0000-4000-8000-000000000003";
 
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [], places: [] });
 
 function workoutChanges(updatedAt: string, weightKg: number): SyncChanges {
   const ts = { userId: "ignored-by-server", createdAt: "2026-12-17T10:00:00.000Z", updatedAt, deletedAt: null };
@@ -160,7 +160,7 @@ describe("sync round trip", () => {
   const ts = { userId: "ignored-by-server", createdAt: "2026-12-18T08:00:00.000Z", updatedAt: "2026-12-18T09:00:00.000Z", deletedAt: null };
   const id = (n: number) => `cccccccc-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const rows: { [K in keyof SyncChanges]: SyncChanges[K][number] } = {
-    routines: { id: id(1), name: "Full row", notes: "n", variantsEnabled: true, alternation: "weekly", heavyWeekParity: "odd", ...ts },
+    routines: { id: id(1), name: "Full row", notes: "n", variantsEnabled: true, alternation: "weekly", heavyWeekParity: "odd", placeId: id(10), ...ts },
     routineExercises: { id: id(2), routineId: id(1), exerciseId: SQUAT_ID, position: 0, restSeconds: 90, notes: "n", supersetGroup: 1, variant: "heavy", ...ts },
     routineExerciseTargets: { id: id(3), routineExerciseId: id(2), variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: 30, targetDistanceM: 20, sets: [{ setType: "warmup", reps: 8, repsMax: 12, weightKg: 50, durationSeconds: null, distanceM: null }], ...ts },
     workouts: { id: id(4), routineId: id(1), variant: "heavy", startedAt: "2026-12-18T08:00:00.000Z", finishedAt: "2026-12-18T09:00:00.000Z", notes: "n", partnerUserId: "someone", partnerName: "Anna", logForPartner: true, morePartners: [{ userId: "other", name: "Bo", log: true }], ...ts },
@@ -169,6 +169,7 @@ describe("sync round trip", () => {
     exercisePrefs: { id: id(7), exerciseId: SQUAT_ID, trackingType: "reps_only", ...ts },
     bodyWeights: { id: id(8), measuredAt: "2026-12-18T07:00:00.000Z", weightKg: 82.4, notes: "n", ...ts },
     exerciseGoals: { id: id(9), exerciseId: SQUAT_ID, pace: "faster", kg: 140, startKg: 127.5, startedAt: "2026-12-18T07:00:00.000Z", ...ts },
+    places: { id: id(10), name: "Home", kind: "home", gear: ["barbell", "dumbbells"], dumbbells: [8, 12.5], kettlebells: null, barKg: 17.5, platesKg: [10, 1.25], maxBarKg: 60, ...ts },
   };
 
   it("every synced table comes back exactly as pushed, timestamps included", async () => {
@@ -182,5 +183,11 @@ describe("sync round trip", () => {
       expect(back, table).toEqual({ ...row, userId: expect.any(String) });
       expect(back?.userId, table).not.toBe("ignored-by-server");
     }
+  });
+
+  it("an older app that doesn't know about places leaves a routine's place", async () => {
+    const { placeId, ...older } = rows.routines;
+    await push(friend, { ...empty(), routines: [{ ...older, name: "Renamed", updatedAt: "2026-12-18T10:00:00.000Z" }] });
+    expect((await pull(friend)).changes.routines.find((r) => r.id === id(1))).toMatchObject({ name: "Renamed", placeId });
   });
 });

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { db } from "../data/db";
 import { DAYS, GOALS, type ProgramDays, type ProgramGoal } from "../data/programs";
 import { newPlace, NO_EQUIPMENT, savePlace, usePlaces, type Place } from "../data/places";
 import { BarsIcon, BuildingIcon, CheckIcon, ChevronLeft, ChevronRight, HeartPulseIcon, HouseIcon, TrophyIcon, UserIcon } from "../icons";
@@ -26,7 +27,7 @@ export const DAYS_TEXT: Record<ProgramDays, string> = {
  */
 export function ProgramFinder({ userId, path }: { userId: string; path: string }) {
   const { goal, days, placeId } = useDraft();
-  const places = usePlaces();
+  const places = usePlaces(userId);
   const [adding, setAdding] = useState<Place | null>(null);
   const step = path.split("/")[2];
   if (!places) return null;
@@ -43,7 +44,7 @@ export function ProgramFinder({ userId, path }: { userId: string; path: string }
   // Opened in the middle, e.g. after a reload: start over.
   if (goal && days && placeId && (step === "result" || step === "added")) return <ProgramResult userId={userId} places={places} goal={goal} days={days} placeId={placeId} added={step === "added"} />;
   if (goal && days && adding && step === "new-place")
-    return <PlaceEditor place={adding} isNew onCancel={() => history.back()} onSave={(p) => void savePlace(p).then(() => pickPlace(p.id, true))} />;
+    return <PlaceEditor place={adding} isNew onCancel={() => history.back()} onSave={(p) => void savePlace(db, userId, p).then(() => pickPlace(p.id, true))} />;
 
   if (goal && days && step === "where") {
     const missing = (["gym", "home"] as const).filter((kind) => !places.some((p) => p.kind === kind));
@@ -60,7 +61,7 @@ export function ProgramFinder({ userId, path }: { userId: string; path: string }
         onPick={(v) => {
           if (v === "new-home") void add("home", "Home");
           // A gym has everything until told otherwise.
-          else if (v === "new-gym") void newPlace("gym", "Gym").then((p) => savePlace(p).then(() => pickPlace(p.id)));
+          else if (v === "new-gym") void newPlace("gym", "Gym").then((p) => savePlace(db, userId, p).then(() => pickPlace(p.id)));
           else pickPlace(v);
         }}
         footer={

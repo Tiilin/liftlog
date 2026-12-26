@@ -206,7 +206,7 @@ async function sessionsOf(db: LiftlogDB, workouts: Workout[], exerciseId: string
 /** The next step for every exercise of one day of a routine, by exercise id. The user's own data, also for a friend's routine. */
 async function stepsFor(db: LiftlogDB, userId: string, full: RoutineFull, day: Variant, goals: ReadonlyMap<string, Goal>): Promise<Map<string, NextStep>> {
   const steps = new Map<string, NextStep>();
-  const place = await placeOfRoutine(full.routine.id, db);
+  const place = await placeOfRoutine(db, userId, full.routine.id);
   const overrides = await trackingOverrides(db, userId);
   const done = await finishedRoutineWorkouts(db, full.routine.id);
   const on = (v: Variant) => done.filter((w) => (w.variant ?? "heavy") === v);

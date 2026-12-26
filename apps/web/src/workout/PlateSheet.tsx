@@ -11,11 +11,11 @@ import { formatKg } from "./format";
  */
 export function PlateSheet({ weightKg, userId, onClose }: { weightKg: number; userId: string; onClose: () => void }) {
   const device = usePlateSettings(db);
-  const place = useLiveQuery(() => barPlace(userId), [userId]);
+  const place = useLiveQuery(() => barPlace(db, userId), [userId]);
   if (!device || place === undefined) return null;
   const settings = place ?? device;
-  const changePlates = (kg: number[]) => (place ? savePlace({ ...place, platesKg: [...kg].sort((a, b) => b - a) }) : setPlatesKg(db, kg));
-  const changeBar = (kg: number) => (place ? savePlace({ ...place, barKg: kg }) : setBarKg(db, kg));
+  const changePlates = (kg: number[]) => (place ? savePlace(db, userId, { ...place, platesKg: [...kg].sort((a, b) => b - a) }) : setPlatesKg(db, kg));
+  const changeBar = (kg: number) => (place ? savePlace(db, userId, { ...place, barKg: kg }) : setBarKg(db, kg));
   const load = calculatePlates(weightKg, settings.barKg, settings.platesKg);
   const perSideKg = load ? (load.totalKg - settings.barKg) / 2 : 0;
   const bars = BAR_CHOICES.some((b) => b.kg === settings.barKg) ? BAR_CHOICES : [...BAR_CHOICES, { kg: settings.barKg, label: "Custom" }];

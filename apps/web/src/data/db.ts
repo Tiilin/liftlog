@@ -1,4 +1,4 @@
-import type { BodyWeight, Exercise, ExerciseGoal, ExercisePref, Routine, RoutineExercise, RoutineExerciseTarget, RoutineShare, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import type { BodyWeight, Exercise, ExerciseGoal, ExercisePref, PlaceRow, Routine, RoutineExercise, RoutineExerciseTarget, RoutineShare, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import Dexie, { type EntityTable } from "dexie";
 import { installSyncHooks } from "./sync";
 
@@ -19,6 +19,7 @@ export class LiftlogDB extends Dexie {
   exercisePrefs!: EntityTable<ExercisePref, "id">;
   bodyWeights!: EntityTable<BodyWeight, "id">;
   exerciseGoals!: EntityTable<ExerciseGoal, "id">;
+  places!: EntityTable<PlaceRow, "id">;
   /** Routine shares the user owns or receives (issue #81). Server-owned, written from sync pulls and API answers, never pushed. */
   routineShares!: EntityTable<RoutineShare, "id">;
 
@@ -49,6 +50,12 @@ export class LiftlogDB extends Dexie {
     this.version(6).stores({ bodyWeights: "id, userId, measuredAt, updatedAt" });
     this.version(7).stores({ routineShares: "id, routineId, ownerId, friendId" });
     this.version(8).stores({ exerciseGoals: "id, userId, exerciseId, updatedAt" });
+    // v9 also sends edits that lost their flag before they were synced (issue #175): every other row has one.
+    this.version(9).stores({ places: "id, userId, updatedAt" }).upgrade(async (tx) => {
+      for (const name of ["routines", "routineExercises", "routineExerciseTargets", "exerciseGoals"]) {
+        await tx.table(name).filter((r: { _dirty?: number }) => r._dirty === undefined).modify({ _dirty: 1 });
+      }
+    });
     // Mark local writes for sync (see sync.ts).
     installSyncHooks(this);
   }
