@@ -6,6 +6,7 @@ import {
   bodyPartSets,
   buildRoutineRows,
   buildWorkoutRows,
+  countsForMuscles,
   effectiveTracking,
   formatNames,
   formatSet,
@@ -161,7 +162,7 @@ async function loadWorkouts(db: AnyDb, userId: string, opts: { from?: string; to
 
   const overrides = await trackingOverrides(db, userId);
   const rawWes = await db
-    .select({ we: workoutExercises, name: exercises.name, libraryTracking: exercises.trackingType, muscles: exercises.primaryMuscles, secondaryMuscles: exercises.secondaryMuscles })
+    .select({ we: workoutExercises, name: exercises.name, libraryTracking: exercises.trackingType, muscles: exercises.primaryMuscles, secondaryMuscles: exercises.secondaryMuscles, category: exercises.category })
     .from(workoutExercises)
     .innerJoin(exercises, eq(exercises.id, workoutExercises.exerciseId))
     .where(and(inArray(workoutExercises.workoutId, ws.map((x) => x.w.id)), isNull(workoutExercises.deletedAt)))
@@ -333,8 +334,8 @@ export async function trainingSummary(db: AnyDb, userId: string, input: z.infer<
       const working = e.sets.filter((s) => s.setType !== "warmup");
       workingSets += working.length;
       volume += workoutVolume(e.sets);
-      for (const m of e.muscles) setsByMuscle[m] = (setsByMuscle[m] ?? 0) + working.length;
-      trained.push({ name: e.name, primaryMuscles: e.muscles, secondaryMuscles: e.secondaryMuscles, sets: working.length });
+      if (countsForMuscles(e)) for (const m of e.muscles) setsByMuscle[m] = (setsByMuscle[m] ?? 0) + working.length;
+      trained.push({ name: e.name, category: e.category, primaryMuscles: e.muscles, secondaryMuscles: e.secondaryMuscles, sets: working.length });
       const b = (byExercise[e.name] ??= { sessions: 0, workingSets: 0, volumeKg: 0 });
       b.sessions += 1;
       b.workingSets += working.length;

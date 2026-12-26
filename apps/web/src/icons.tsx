@@ -104,6 +104,22 @@ export const ChevronDown = ({ size = 16, strokeWidth = 2 }: Sized) => (
 export const GripIcon = ({ size = 22, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M4 9h16M4 15h16" /></svg>
 );
+export const BikeIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5" /><circle cx="5.5" cy="17.5" r="3.5" /><circle cx="15" cy="5" r="1" /><path d="M12 17.5V14l-3-3 4-3 2 3h2" /></svg>
+);
+export const MountainIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z" /></svg>
+);
+export const TreeIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17ZM12 22v-3" /></svg>
+);
+// From Tabler (MIT licence, https://tabler.io/icons).
+export const RunIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="13" cy="4" r="1" /><path d="m4 17 5 1 .75-1.5M15 21v-4l-4-3 1-6M7 12V9l5-1 3 3 3 1" /></svg>
+);
+export const WalkIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="13" cy="4" r="1" /><path d="m7 21 3-4M16 21l-2-4-3-3 1-6M6 12l2-3 4-1 3 3 3 1" /></svg>
+);
 export const ReorderIcon = ({ size = 20, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16" /></svg>
 );

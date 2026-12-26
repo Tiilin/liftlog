@@ -2,10 +2,12 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
+import { getActivityClock } from "./data/activities";
 import { getActiveWorkout, recentWorkouts } from "./data/workouts";
 import { capitalized, deviceName, unlockName } from "./device";
 import { Button, Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
+import { ActiveActivity } from "./workout/ActiveActivity";
 import { FinishPage } from "./workout/FinishPage";
 import { WorkoutCard } from "./history/WorkoutCard";
 import { StartWorkout } from "./workout/StartWorkout";
@@ -15,13 +17,15 @@ import { WhatsNewSheet } from "./WhatsNew";
 
 export function Workout({ userId }: { userId: string }) {
   const active = useLiveQuery(() => getActiveWorkout(db, userId), [userId]);
+  const clock = useLiveQuery(() => getActivityClock(db), []);
   const recent = useLiveQuery(() => recentWorkouts(db, userId, 3), [userId]);
   const passkeys = authClient.useListPasskeys();
   const [message, setMessage] = useState<string | null>(null);
   const unlock = unlockName();
   const needsPasskey = !passkeys.isPending && !passkeys.error && (passkeys.data?.length ?? 0) === 0;
 
-  if (active === undefined) return null;
+  if (active === undefined || clock === undefined) return null;
+  if (active && clock?.workoutId === active.id) return <ActiveActivity workout={active} clock={clock} />;
   if (active) return <ActiveWorkout workout={active} />;
 
   async function addPasskey() {

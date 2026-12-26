@@ -159,6 +159,8 @@ const finishSummarySchema = z.object({
   weeklyGoal: z.number().optional(),
   /** Volume of the previous finished workout of the same routine and variant, if any. */
   previousVolumeKg: z.number().nullable().optional(),
+  /** A run or ride: shown with its distance and pace or speed instead of sets and muscles. */
+  activity: z.object({ label: z.string(), distance: z.string().nullable(), time: z.string(), rate: z.string().nullable(), rateLabel: z.string() }).optional(),
   /** Muscles trained in this workout, for the muscle map. */
   muscles: z.object({ primary: z.array(z.enum(MUSCLE_GROUPS)), secondary: z.array(z.enum(MUSCLE_GROUPS)) }).optional(),
   /** What to aim for the next time this day comes up (smart progression). */

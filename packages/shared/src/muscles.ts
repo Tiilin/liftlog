@@ -35,14 +35,17 @@ export interface BodyPartSets {
   exercises: { name: string; sets: number }[];
 }
 
-/** Working sets per body part. A set counts at most once per body part, however many of its muscles the exercise trains. */
+/** A run is one long set. Counting it as a leg set would say nothing about strength training, so cardio has no sets per muscle (issue #164). */
+export const countsForMuscles = (e: { category?: string | null }): boolean => e.category !== "cardio";
+
+/** Working sets per body part, cardio left out. A set counts at most once per body part, however many of its muscles the exercise trains. */
 export function bodyPartSets(
-  entries: readonly { name: string; primaryMuscles: readonly string[]; secondaryMuscles: readonly string[]; sets: number }[],
+  entries: readonly { name: string; category?: string | null; primaryMuscles: readonly string[]; secondaryMuscles: readonly string[]; sets: number }[],
 ): Record<BodyPart, BodyPartSets> {
   const acc = new Map(BODY_PARTS.map((p) => [p, { primary: 0, secondary: 0, muscles: new Map<MuscleGroup, number>(), exercises: new Map<string, number>() }]));
   const add = <K>(m: Map<K, number>, k: K, n: number) => m.set(k, (m.get(k) ?? 0) + n);
   for (const { name, sets, ...e } of entries) {
-    if (sets <= 0) continue;
+    if (sets <= 0 || !countsForMuscles(e)) continue;
     const primary = new Set(e.primaryMuscles.filter(isMuscleGroup));
     const secondary = new Set(e.secondaryMuscles.filter(isMuscleGroup).filter((m) => !primary.has(m)));
     for (const m of primary) add(acc.get(BODY_PART_OF[m])!.muscles, m, sets);

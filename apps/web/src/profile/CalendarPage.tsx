@@ -75,7 +75,9 @@ export function CalendarPage({ userId }: { userId: string }) {
                 {f.workout.variant && <VariantBadge variant={f.workout.variant} />}
               </span>
               <span className="mt-1 block text-sm text-muted">
-                {formatWeekly("duration", f.durationMin)} · {formatWeekly("volume", f.volumeKg)}
+                {f.activity
+                  ? [f.activity.label, f.activity.distance, formatWeekly("duration", f.durationMin)].filter(Boolean).join(" · ")
+                  : `${formatWeekly("duration", f.durationMin)} · ${formatWeekly("volume", f.volumeKg)}`}
               </span>
             </button>
           ))}

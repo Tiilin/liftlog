@@ -172,12 +172,14 @@ function Records({ prs }: { prs: ExerciseRecord[] }) {
   );
 }
 
-function WorkoutRow({ facts: { workout, durationMin, volumeKg } }: { facts: WorkoutFacts }) {
+function WorkoutRow({ facts: { workout, durationMin, volumeKg, activity } }: { facts: WorkoutFacts }) {
   const routineName = useLiveQuery(() => routineNameFor(db, workout.routineId), [workout.routineId]);
+  const name = routineName ?? activity?.label;
   const start = new Date(workout.startedAt);
   const details = [
-    // The date is the title when the workout has no routine.
-    routineName && start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }),
+    // The date is the title when the workout has no name.
+    name && start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }),
+    activity?.distance,
     formatWorkoutDuration(durationMin * 60_000),
     volumeKg > 0 && `${Math.round(volumeKg).toLocaleString()} kg`,
     withPartners(workout),
@@ -187,7 +189,7 @@ function WorkoutRow({ facts: { workout, durationMin, volumeKg } }: { facts: Work
       <button onClick={() => navigate(`/workouts/${workout.id}`)} className="flex min-h-14 w-full items-center gap-2 py-2.5 text-left active:opacity-70">
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="truncate font-medium">{routineName ?? start.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</span>
+            <span className="truncate font-medium">{name ?? start.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</span>
             {workout.variant && <VariantBadge variant={workout.variant} className="shrink-0" />}
           </span>
           <span className="block text-sm tabular-nums text-muted">{details.filter(Boolean).join(" · ")}</span>

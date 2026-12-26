@@ -14,7 +14,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Log a workout, even offline
 
-*Start workout* asks what to train: an empty workout, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
+*Start workout* asks what to train: an empty workout, an [activity](#run-ride-and-walk) such as a run, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Smart progression:** when you train a routine, each exercise says what to aim for today, such as 97.5 kg × 5 with +2.5 kg, based on how last time went and on the [2026 ACSM guidelines](https://acsm.org/science-spotlight-acsm-releases-new-position-stand-on-resistance-training/) for strength training. Tap it to see why, or to repeat last time instead. Turn it off in Settings and the *Previous* column is back
 - **Goals:** pick one or several exercises on the Profile, a weight and a pace, and the suggestions follow that plan so the weight doesn't run away. Or choose to keep your level
@@ -27,7 +27,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 - **Menus that fit the app:** the ⋯ menu, set types, rest times, *Log as* and filters open the app's own bottom sheet, with the current choice checked, instead of the phone's system picker. Confirmations such as *Discard this workout?* use the same sheet instead of a system alert. Swipe a sheet down to close it
 
 <p align="center">
-  <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout or one of your routines">
+  <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout, an activity or one of your routines">
   <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
   <img src="docs/screenshots/next-step.png" width="250" alt="Today's goal for the bench press: the suggestion and why, same as last time, the goal and the last sessions">
   <img src="docs/screenshots/goals.png" width="250" alt="Goals on the Profile: bench press 97.5 of 105 kg and squat 130 of 140 kg, with when to expect them">
@@ -35,6 +35,15 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
   <img src="docs/screenshots/muscle-map.png" width="250" alt="Finish page scrolled to the muscle map: a front and back figure with the trained muscles coloured and named">
   <img src="docs/screenshots/plates.png" width="250" alt="Plate calculator drawing a bar with a 25 and a 15 kg plate per side for 100 kg, with plate and bar choices below">
   <img src="docs/screenshots/exercise-menu.png" width="250" alt="Exercise menu sheet with Log as choices, Superset with next and Remove exercise">
+</p>
+
+### Run, ride and walk
+
+*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride or walk. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Liftlog works out your pace (min/km) or average speed (km/h); time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
+
+<p align="center">
+  <img src="docs/screenshots/activity-clock.png" width="250" alt="A run in progress: a large clock at 48:30 with Pause and Stop">
+  <img src="docs/screenshots/activity-result.png" width="250" alt="Run done: 9.2 km in 48 min 30 s, a pace of 5:16 per km">
 </p>
 
 ### Routines with heavy and light days

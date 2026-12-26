@@ -1,4 +1,5 @@
-import { bodyPartSets, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { bodyPartSets, countsForMuscles, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { activityOf, formatKm, type Activity } from "./activities";
 import type { LiftlogDB } from "./db";
 import { loadFinishedHistory } from "./history";
 import { bestsFrom, exerciseRecord, raiseBests, type Bests, type ExerciseRecord } from "./records";
@@ -21,6 +22,8 @@ export interface WorkoutFacts {
   bestKgByExercise: Record<string, number>;
   /** Reps done at that heaviest weight (the most, if several sets tie). */
   bestRepsByExercise: Record<string, number>;
+  /** Set when the workout is a run, ride or walk of its own. */
+  activity?: { label: Activity["label"]; distance: string | null } | null;
   /** Personal records set in this workout, at most one per exercise. */
   records: ExerciseRecord[];
 }
@@ -58,7 +61,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
           bestKgByExercise[we.exerciseId] = Math.max(prev, s.weightKg);
         }
         reps += s.reps ?? 0;
-        for (const m of ex?.primaryMuscles ?? []) muscleSets[m] = (muscleSets[m] ?? 0) + 1;
+        for (const m of ex && countsForMuscles(ex) ? ex.primaryMuscles : []) muscleSets[m] = (muscleSets[m] ?? 0) + 1;
       }
     }
     const exerciseIds = [...setsByExercise].filter(([, sets]) => sets.length > 0).map(([id]) => id);
@@ -70,8 +73,10 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
       if (record) records.push(record);
       bests.set(id, raiseBests(before, bestsFrom([{ sets }], tracking)));
     }
+    const blocks = byWorkout.get(workout.id)!.map((we) => ({ exercise: exercises.get(we.exerciseId), sets: setsByWorkoutExercise.get(we.id)! }));
+    const activity = activityOf(workout, blocks);
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, records });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatKm(activity.set.distanceM) : null }, records });
   }
   return out.reverse();
 }
