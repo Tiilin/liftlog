@@ -1,62 +1,99 @@
-import { CHEER_IDS, CHEERS, couldUseACheer, workoutsLeft, type CheerId, type Friend } from "@liftlog/shared";
+import { CHEER_IDS, CHEERS, type CheerId, type Friend } from "@liftlog/shared";
 import { useState } from "react";
-import { Avatar } from "../Avatar";
-import { MegaphoneIcon } from "../icons";
-import { navigate } from "../router";
-import { MenuSheet } from "../sheet";
-import { currentWeekKey, toGo } from "./format";
+import { localDayKey } from "../data/profile-stats";
+import { CheckIcon, MegaphoneIcon, SendIcon } from "../icons";
+import { Sheet } from "../sheet";
+import { relativeDay } from "./format";
 import { SendButton } from "./SendButton";
 import { friendsAction } from "./store";
 
-/** Cheers a friend on, once a week: pick what to say and it's sent. Goes back to "Cheer on" if it didn't get through. */
-export function CheerButton({ userId, friend: f, onSent }: { userId: string; friend: Friend; onSent?: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const week = currentWeekKey();
-  const sent = f.cheeredWeek === week;
-  const label = `Cheer ${f.name} on`;
+/** Long enough to see the button turn into "Sent" before the sheet closes. */
+const SENT_MS = 1_100;
 
-  async function send(cheer: CheerId) {
-    setPending(true);
-    onSent?.();
-    await friendsAction(userId, `/${f.userId}/cheers`, "POST", { cheer, week });
-    setPending(false);
+/**
+ * Cheer a friend on, once a day while they have workouts left this week. What was sent stays on the
+ * page, with when the next one can be sent.
+ */
+export function Cheer({ userId, friend: f, left }: { userId: string; friend: Friend; left: number }) {
+  const [open, setOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [justSent, setJustSent] = useState(false);
+  const last = f.lastCheer;
+  // The page changes once the sheet is gone, so the message is seen arriving.
+  const sentToday = last?.day === localDayKey(new Date()) && !open;
+
+  async function send(cheer: CheerId): Promise<boolean> {
+    setSending(true);
+    const ok = await friendsAction(userId, `/${f.userId}/cheers`, "POST", { cheer, day: localDayKey(new Date()) });
+    setSending(false);
+    if (ok) setJustSent(true);
+    return ok;
   }
 
+  if (!sentToday && left === 0) return null;
   return (
-    <>
-      <SendButton icon={MegaphoneIcon} text="Cheer on" done={sent || pending} label={sent ? `${label} – sent` : label} onClick={() => setOpen(true)} />
-      {open && (
-        <MenuSheet label={label} title={label} sections={[{ items: CHEER_IDS.map((id) => ({ value: id, label: CHEERS[id] })) }]} onSelect={(id) => void send(id)} onClose={() => setOpen(false)} />
+    <div className="border-t border-border py-3">
+      {sentToday ? (
+        <div role="status" className="flex flex-col items-end gap-1.5">
+          <p className={`max-w-[85%] rounded-2xl rounded-br-md bg-accent px-3.5 py-2 font-medium text-white ${justSent ? "cheer-in" : ""}`}>{CHEERS[last.cheer]}</p>
+          <p className="flex items-center gap-1 text-xs text-muted">
+            <span className="text-good [&_svg]:h-3.5 [&_svg]:w-3.5"><CheckIcon /></span>
+            Sent today. You can cheer again tomorrow.
+          </p>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm">
+              {left} {left === 1 ? "workout" : "workouts"} to go this week
+            </p>
+            {last && (
+              <p className="text-xs text-muted">
+                You sent “{CHEERS[last.cheer]}” {relativeDay(last.day)}
+              </p>
+            )}
+          </div>
+          <button disabled={sending} onClick={() => setOpen(true)} aria-label={`Cheer ${f.name} on`} className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/15 px-3.5 py-2 text-sm font-semibold text-accent disabled:opacity-50">
+            <MegaphoneIcon size={18} />
+            Cheer on
+          </button>
+        </div>
       )}
-    </>
+      {open && <CheerSheet name={f.name} onSend={send} onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 
-/** Friends who are close to their weekly goal with the week running out. Nothing when there is nobody to cheer on. */
-export function CheerOn({ userId, friends }: { userId: string; friends: Friend[] }) {
-  const now = new Date();
-  const week = currentWeekKey(now);
-  // Someone cheered on just now stays, so the button can say "Sent". Next time they're gone.
-  const [justSent, setJustSent] = useState<string[]>([]);
-  const shown = friends
-    .filter((f) => f.summary && couldUseACheer(f.summary, week, now.getDay() || 7) && (f.cheeredWeek !== week || justSent.includes(f.userId)))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  if (!shown.length) return null;
+/** Pick what to say, then send it. The sheet closes by itself once the button has said "Sent". */
+function CheerSheet({ name, onSend, onClose }: { name: string; onSend: (cheer: CheerId) => Promise<boolean>; onClose: () => void }) {
+  const [chosen, setChosen] = useState<CheerId | null>(null);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function send() {
+    if (!chosen) return;
+    setDone(true);
+    setError(false);
+    const [ok] = await Promise.all([onSend(chosen), new Promise((r) => setTimeout(r, SENT_MS))]);
+    if (ok) return onClose();
+    setDone(false);
+    setError(true);
+  }
+
   return (
-    <section aria-label="Cheer on" className="flex flex-col divide-y divide-border rounded-2xl bg-surface px-4">
-      {shown.map((f) => (
-        <div key={f.userId} className="flex items-center gap-3 py-3">
-          <button onClick={() => navigate(`/friends/${f.userId}`)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            <Avatar name={f.name} userId={f.userId} hash={f.avatarHash} />
-            <span className="min-w-0">
-              <span className="block truncate font-semibold">{f.name}</span>
-              <span className="block truncate text-sm text-muted">{toGo(workoutsLeft(f.summary!, week))}</span>
-            </span>
+    <Sheet label={`Cheer ${name} on`} title={`Cheer ${name} on`} onClose={onClose}>
+      <div role="radiogroup" aria-label="What to say" className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
+        {CHEER_IDS.map((id) => (
+          <button key={id} type="button" role="radio" aria-checked={chosen === id} disabled={done} onClick={() => setChosen(id)} className="flex min-h-12 items-center gap-3 px-4 py-3 text-left text-base active:bg-border">
+            <span className="min-w-0 flex-1">{CHEERS[id]}</span>
+            {chosen === id && <span className="shrink-0 text-accent"><CheckIcon /></span>}
           </button>
-          <CheerButton userId={userId} friend={f} onSent={() => setJustSent((s) => [...s, f.userId])} />
-        </div>
-      ))}
-    </section>
+        ))}
+      </div>
+      {error && <p role="alert" className="mt-3 text-sm text-danger">Couldn't reach the server. Try again in a moment.</p>}
+      <div className="mt-4">
+        <SendButton look="wide" icon={SendIcon} text="Send" done={done} disabled={!chosen} label={done ? "Sent" : "Send"} onClick={() => void send()} />
+      </div>
+    </Sheet>
   );
 }

@@ -101,8 +101,8 @@ export const friendSchema = z.object({
   updatedAt: z.iso.datetime().nullable(),
   /** High-fives you've already given them, so the buttons can show "sent". */
   givenHighFives: z.array(z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string() })),
-  /** Monday of the week the user last cheered them on: once a week is enough. Optional for lists cached before it existed. */
-  cheeredWeek: day.nullable().optional(),
+  /** What the user last cheered them on with, and the user's local day: once a day. Optional for lists cached before it existed. */
+  lastCheer: z.object({ cheer: z.enum(CHEER_IDS), day }).nullable().optional(),
   /** Profile picture version, see `avatarUrl()`. Null = initials. Optional for lists cached before it existed. */
   avatarHash: avatarHashSchema.nullable().optional(),
   /** Workouts the user and this friend did together. Optional for lists cached before it existed. */
@@ -183,20 +183,10 @@ export const friendsBadgeResponseSchema = z.object({
 export const addFriendRequestSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
 export const highFiveRequestSchema = z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string().min(1).max(64) });
 
-export const cheerRequestSchema = z.object({ cheer: z.enum(CHEER_IDS), week: day });
+export const cheerRequestSchema = z.object({ cheer: z.enum(CHEER_IDS), day });
 
 /** Workouts left to the friend's weekly goal, as of the viewer's current week. */
 export const workoutsLeft = (s: ProfileSummary, currentWeekStart: string): number => Math.max(0, s.weeklyGoal - summaryAsOf(s, currentWeekStart).thisWeek);
-
-/**
- * Whether to suggest cheering a friend on: the goal is still within reach, and it's Thursday or
- * later, or every day left is needed. `weekday` is 1 = Monday … 7 = Sunday.
- */
-export function couldUseACheer(s: ProfileSummary, currentWeekStart: string, weekday: number): boolean {
-  const left = workoutsLeft(s, currentWeekStart);
-  const daysLeft = 8 - weekday;
-  return left > 0 && left <= daysLeft && (weekday >= 4 || left === daysLeft);
-}
 
 /**
  * A summary published some weeks ago shouldn't keep bragging: roll it forward to the viewer's

@@ -12,5 +12,5 @@ export function HighFiveButton({ sent, onSend, label, stacked = false }: { sent:
     setPending(false);
   }
 
-  return <SendButton icon={HandIcon} text="High-five" done={sent || pending} label={sent ? `${label} – sent` : label} stacked={stacked} onClick={() => void send()} />;
+  return <SendButton icon={HandIcon} text="High-five" done={sent || pending} label={sent ? `${label} – sent` : label} look={stacked ? "stacked" : "chip"} onClick={() => void send()} />;
 }

@@ -4,10 +4,10 @@ import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { formatKg } from "../workout/format";
 import { Avatar } from "../Avatar";
-import { CheerButton } from "./Cheer";
+import { Cheer } from "./Cheer";
 import { GoalDots } from "./FriendsPage";
 import { HighFiveButton } from "./HighFiveButton";
-import { currentWeekKey, relativeDay, toGo } from "./format";
+import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
 import { BadgeArt, BadgeMedal } from "../badge-art";
 import { achievementLook } from "../data/achievements";
@@ -62,25 +62,20 @@ export function FriendProfile({ userId, friendId }: { userId: string; friendId: 
         <>
           <section aria-label="Streak" className="rounded-2xl bg-surface px-4">
             <div className="flex items-center gap-4 py-4">
-            {now.streak > 0 ? <BadgeArt art="flame" className="h-12 w-12 shrink-0" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center text-muted"><MoonIcon size={32} strokeWidth={1.75} /></span>}
-            <div className="min-w-0 flex-1">
-              <p className="text-2xl font-bold tabular-nums">
-                {now.streak} {now.streak === 1 ? "week" : "weeks"}
-              </p>
-              <p className="flex items-center gap-2 text-sm text-muted">
-                {now.thisWeek}/{s.weeklyGoal} this week <GoalDots done={now.thisWeek} goal={s.weeklyGoal} />
-              </p>
-            </div>
-            {now.streak > 0 && (
-              <HighFiveButton stacked sent={sent("streak", week)} onSend={() => five("streak", week)} label={`High-five ${f.name}'s streak`} />
-            )}
-            </div>
-            {left > 0 && (
-              <div className="flex items-center justify-between gap-3 border-t border-border py-3">
-                <p className="text-sm">{toGo(left)} this week</p>
-                <CheerButton userId={userId} friend={f} />
+              {now.streak > 0 ? <BadgeArt art="flame" className="h-12 w-12 shrink-0" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center text-muted"><MoonIcon size={32} strokeWidth={1.75} /></span>}
+              <div className="min-w-0 flex-1">
+                <p className="text-2xl font-bold tabular-nums">
+                  {now.streak} {now.streak === 1 ? "week" : "weeks"}
+                </p>
+                <p className="flex items-center gap-2 text-sm text-muted">
+                  {now.thisWeek}/{s.weeklyGoal} this week <GoalDots done={now.thisWeek} goal={s.weeklyGoal} />
+                </p>
               </div>
-            )}
+              {now.streak > 0 && (
+                <HighFiveButton stacked sent={sent("streak", week)} onSend={() => five("streak", week)} label={`High-five ${f.name}'s streak`} />
+              )}
+            </div>
+            <Cheer userId={userId} friend={f} left={left} />
           </section>
 
           <dl aria-label="Workouts" className="grid grid-cols-2 gap-3">

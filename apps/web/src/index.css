@@ -140,14 +140,25 @@ body {
 .five-after { opacity: 0; transform: translateY(4px); }
 .five[data-done] .five-after { opacity: 1; transform: none; transition-duration: 0.2s; transition-delay: 0.1s; }
 .five[data-done] .five-before { opacity: 0; transform: scale(0.8); }
+/* In a sheet the icon flies off before the check is drawn. */
+.five-wide .five-swap:first-child > .five-before { transition: opacity 0.25s ease-in 0.05s, transform 0.3s cubic-bezier(0.5, 0, 0.9, 0.5); }
+.five-wide[data-done] .five-swap:first-child > .five-before { transform: translate(18px, -18px); }
 .five-check > path { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; transition: stroke-dashoffset 0.3s ease-out 0.1s; }
 /* "Sent" is the shorter word: on one line, bring it and the check together in the middle. */
 .five-line .five-check { transform: translateX(0.85em); }
 .five-line .five-after { margin-right: 0.8em; }
+.five-wide .five-check > path { transition-delay: 0.3s; }
 .five[data-done] .five-check > path { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .five, .five-swap > *, .five-check > path { transition: none; }
+  .five, .five-swap > *, .five-wide .five-swap:first-child > .five-before, .five-check > path { transition: none; }
   .five:active { transform: none; }
+}
+
+/* The cheer that was just sent slides into the friend's page (friends/Cheer.tsx). */
+@keyframes cheer-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
+.cheer-in { transform-origin: bottom right; animation: cheer-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .cheer-in { animation: none; }
 }
 
 /* Bottom sheets (sheet.tsx): the backdrop fades in and the panel slides up. */
