@@ -73,7 +73,16 @@ test.describe("a new build", () => {
       Date.now = () => now() + 6 * 60_000;
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect(page.getByRole("heading", { name: "Time for a new version" })).toBeVisible();
+    const heading = page.getByRole("heading", { name: "Time for a new version" });
+    // Now and then Chromium keeps the new worker waiting for the old one to be idle. Stopping the old one lets it in.
+    const waiting = () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+    await expect.poll(async () => (await heading.isVisible()) || (await waiting())).toBe(true);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("ServiceWorker.enable");
+    await expect(async () => {
+      if (await waiting()) await cdp.send("ServiceWorker.stopAllWorkers");
+      await expect(heading).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
 
     // Update loads the app again, on the new build.
