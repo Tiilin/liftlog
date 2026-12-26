@@ -8,7 +8,7 @@ import { effectiveTracking } from "./tracking";
  * Ready-made programs: goal, days per week and equipment give a week of routines. Everything is
  * picked by the rules below on the phone, and becomes ordinary routines when it is added.
  *
- * Every major muscle group is trained at least twice a week, in 2 to 4 sets that end with a few
+ * Every big muscle group is trained at least twice a week, in 2 to 4 sets that end with a few
  * reps left (ACSM 2026). Reps are ranges, so smart progression can take over from the first workout.
  */
 
@@ -142,10 +142,10 @@ const PULL: DayPlan = { name: "Pull", slots: [["pull", "main", 1], ["row", "main
 
 /** Weekdays (0 = Monday) are a suggestion only, with rest between hard days for the same muscles. */
 const WEEKS: Record<ProgramDays, { title: string; why: string; weekdays: number[]; plans: DayPlan[] }> = {
-  2: { title: "Full body, twice a week", why: "The whole body both times, so every muscle is trained twice even with two workouts.", weekdays: [0, 3], plans: FULL.slice(0, 2) },
+  2: { title: "Full body, twice a week", why: "The whole body both times, so every big muscle group is trained twice.", weekdays: [0, 3], plans: FULL.slice(0, 2) },
   3: { title: "Full body, three days", why: "The whole body every time, with different exercises and a day of rest in between.", weekdays: [0, 2, 4], plans: FULL },
   4: { title: "Upper and lower body", why: "Two days for the upper body and two for the legs, so each half rests while you train the other.", weekdays: [0, 1, 3, 4], plans: [UPPER_A, LOWER_A, UPPER_B, LOWER_B] },
-  5: { title: "Upper, lower, push, pull, legs", why: "Everything twice a week, spread over five shorter workouts.", weekdays: [0, 1, 3, 4, 5], plans: [UPPER_A, LOWER_A, PUSH, PULL, { ...LOWER_B, name: "Legs" }] },
+  5: { title: "Upper, lower, push, pull, legs", why: "Every big muscle group twice a week, spread over five workouts.", weekdays: [0, 1, 3, 4, 5], plans: [UPPER_A, LOWER_A, PUSH, PULL, { ...LOWER_B, name: "Legs" }] },
 };
 
 type Dose = { sets: number; reps: [number, number]; rest: number };

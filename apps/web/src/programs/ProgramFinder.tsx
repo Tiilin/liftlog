@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { DAYS, EQUIPMENT, GOALS, type Answers, type ProgramDays, type ProgramEquipment, type ProgramGoal } from "../data/programs";
-import { BarsIcon, CheckIcon, ChevronLeft, ChevronRight, DumbbellIcon, HeartPulseIcon, TrophyIcon, UserIcon } from "../icons";
+import { BarsIcon, BuildingIcon, CheckIcon, ChevronLeft, ChevronRight, DumbbellIcon, HeartPulseIcon, HouseIcon, TrophyIcon, UserIcon } from "../icons";
 import { navigate } from "../router";
 import { ProgramResult } from "./ProgramResult";
 
@@ -16,8 +16,8 @@ export const DAYS_TEXT: Record<ProgramDays, string> = {
   5: "Upper, lower, push, pull and legs",
 };
 export const EQUIPMENT_TEXT: Record<ProgramEquipment, { label: string; about: string; icon: ReactNode }> = {
-  gym: { label: "Full gym", about: "Barbells, dumbbells, cables and machines", icon: <DumbbellIcon /> },
-  barbell: { label: "Barbell at home", about: "Bar, bench and a rack with a pull-up bar", icon: <DumbbellIcon /> },
+  gym: { label: "Full gym", about: "Barbells, dumbbells, cables and machines", icon: <BuildingIcon /> },
+  barbell: { label: "Barbell at home", about: "Bar, bench and a rack with a pull-up bar", icon: <HouseIcon /> },
   dumbbells: { label: "Dumbbells", about: "A pair of dumbbells and a bench", icon: <DumbbellIcon /> },
   none: { label: "Your own body", about: "The floor and a pull-up bar", icon: <UserIcon /> },
 };
