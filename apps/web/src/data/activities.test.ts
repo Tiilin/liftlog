@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
-import { activityOf, ACTIVITIES, clockMs, formatRate, getActivityClock, lastResult, pauseClock, resumeClock, saveActivity, startActivity, workoutActivity } from "./activities";
+import { activityExercises, activityOf, ACTIVITIES, clockMs, formatRate, getActivityClock, lastResult, pauseClock, resumeClock, saveActivity, startActivity, workoutActivity } from "./activities";
 import { LiftlogDB } from "./db";
 import { finishHeadline, finishPageFacts, finishSubtitle } from "./finish-page";
 import { bodyPartStats, workoutFacts } from "./profile-stats";
@@ -45,6 +45,25 @@ describe("activity clock", () => {
     expect((await getActiveWorkout(db, U))?.id).toBe(w.id);
     expect(await getActivityClock(db)).toBeNull();
     expect(await db.workouts.count()).toBe(1);
+  });
+});
+
+describe("before the library has been fetched", () => {
+  beforeEach(() => db.exercises.clear());
+
+  it("offers and starts the activities the app carries", async () => {
+    expect((await activityExercises(db)).map((a) => a.activity.label)).toEqual(["Run", "Mountain bike", "Walk"]);
+    const { exercise } = (await activityExercises(db))[0]!;
+    await startActivity(db, U, exercise.id, T);
+    expect((await workoutActivity(db, (await getActiveWorkout(db, U))!.id))?.activity.label).toBe("Run");
+  });
+
+  it("uses the server's row once it is there", async () => {
+    const { exercise } = (await activityExercises(db))[0]!;
+    await db.exercises.add({ ...exercise, name: "Run outside" });
+    await startActivity(db, U, exercise.id, T);
+    expect((await activityExercises(db))[0]!.exercise.name).toBe("Run outside");
+    expect(await db.exercises.count()).toBe(1);
   });
 });
 

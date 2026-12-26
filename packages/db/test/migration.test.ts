@@ -11,6 +11,7 @@ import { MIGRATIONS_FOLDER } from "../src/migrate";
 import * as schema from "../src/schema";
 import { libraryExerciseCount, upsertLibraryExercises } from "../src/seed-exercises";
 import { CALISTHENICS_SLUGS } from "../src/calisthenics";
+import { uuidV5 } from "../src/uuid";
 import { toActivityRows, toCalisthenicsRows, toExerciseRows, toLibraryRows, toYogaRows } from "../src/exercise-import";
 import { PREGNANCY_FRIENDLY_LIBRARY } from "../src/pregnancy";
 import { YOGA_IMAGES } from "../src/yoga-poses";
@@ -244,6 +245,7 @@ describe("migrations", () => {
 
     const library = await db.select().from(schema.exercises);
     expect(library).toHaveLength(old.length + 3);
+    for (const r of toActivityRows()) expect(r.id).toBe(uuidV5(r.slug));
     for (const r of toActivityRows()) expect(library.find((x) => x.id === r.id), r.slug).toMatchObject(r);
     // Only the new rows are pulled by clients.
     expect(library.find((x) => x.slug === "Barbell_Squat")!.updatedAt.getTime()).toBe(past.getTime());

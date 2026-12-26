@@ -86,7 +86,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
     // Resuming the app counts as "app start", at most every 5 minutes. No polling.
     const onVisible = () => {
       if (document.visibilityState !== "visible" || Date.now() - lastSync <= 5 * 60_000) return;
-      syncData();
+      run(); // the library too, in case its last check failed; it is skipped when fresh
       checkForUpdate();
     };
     let debounce: ReturnType<typeof setTimeout> | undefined;

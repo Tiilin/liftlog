@@ -1,4 +1,4 @@
-import { formatKg, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, type Exercise, type Workout, type WorkoutSet } from "@liftlog/shared";
+import { ACTIVITY_EXERCISES, formatKg, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, type Exercise, type Workout, type WorkoutSet } from "@liftlog/shared";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
 import { json, localSetting } from "./local-setting";
@@ -49,6 +49,21 @@ export const pauseClock = (db: LiftlogDB, c: ActivityClock, now = Date.now()) =>
 export const resumeClock = (db: LiftlogDB, c: ActivityClock, now = Date.now()) => (c.runningSince === null ? clock.set({ ...c, runningSince: now }, db) : Promise.resolve());
 export const clearClock = (db: LiftlogDB) => clock.clear(db);
 
+/**
+ * The exercise behind each activity. Run, mountain bike and walk come with the app until the
+ * library has been fetched, which takes a while when the server is asleep (issue #166).
+ */
+export async function activityExercises(db: LiftlogDB): Promise<{ activity: Activity; exercise: Exercise }[]> {
+  const rows = await db.exercises.filter((e) => !e.isCustom && !e.deletedAt && activityFor(e) !== null).toArray();
+  const bySlug = new Map([...ACTIVITY_EXERCISES.map(fromApp), ...rows].map((e) => [e.slug, e]));
+  return ACTIVITIES.flatMap((activity) => {
+    const exercise = bySlug.get(activity.slug);
+    return exercise ? [{ activity, exercise }] : [];
+  });
+}
+/** As old as possible, so the server's version always counts as newer. */
+const fromApp = (e: (typeof ACTIVITY_EXERCISES)[number]): Exercise => ({ ...e, updatedAt: new Date(0).toISOString(), deletedAt: null });
+
 /** Starts the clock on a new workout; does nothing while another workout is in progress. */
 export async function startActivity(db: LiftlogDB, userId: string, exerciseId: string, at = Date.now()): Promise<void> {
   if (await getActiveWorkout(db, userId)) return;
@@ -56,7 +71,9 @@ export async function startActivity(db: LiftlogDB, userId: string, exerciseId: s
   const ctx = { userId, now, newId: () => crypto.randomUUID() };
   const workout = newWorkoutRow(ctx, { startedAt: now });
   const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId, position: 0 });
-  await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, db.meta, async () => {
+  const bundled = ACTIVITY_EXERCISES.find((e) => e.id === exerciseId);
+  await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.exercises, db.meta], async () => {
+    if (bundled && !(await db.exercises.get(exerciseId))) await db.exercises.add(fromApp(bundled));
     await clock.set({ workoutId: workout.id, runningSince: at, beforeMs: 0 }, db);
     await db.workoutExercises.add(we);
     await db.workoutSets.add(newSetRow(ctx, we.id, 0, {}));
