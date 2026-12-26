@@ -132,7 +132,7 @@ body {
   .confirmed-card, .confirmed-check, .confirmed-fold { animation: none; }
 }
 
-/* High-five (friends/HighFiveButton.tsx): gives under the finger, then the hand turns into a check and the text into "Sent". */
+/* Send button (friends/SendButton.tsx): gives under the finger, then the icon turns into a check and the text into "Sent". */
 .five { transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.3s ease-out, color 0.3s ease-out; }
 .five:active { transform: scale(0.94); transition-duration: 0.08s, 0.3s, 0.3s; }
 .five-swap { display: grid; place-items: center; }

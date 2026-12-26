@@ -1,4 +1,4 @@
-import { formatNames, type FriendsResponse, type PartnerInvite, type RoutineShare } from "@liftlog/shared";
+import { CHEERS, formatNames, type FriendsResponse, type PartnerInvite, type RoutineShare } from "@liftlog/shared";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "../Avatar";
 import { apiErrorText } from "../data/api";
@@ -7,7 +7,7 @@ import { answerPartnerInvite } from "../data/partners";
 import { acceptShare, declineShare } from "../data/routine-shares";
 import { requestSync } from "../data/sync";
 import { confirmDialog } from "../dialog";
-import { BellIcon, HandIcon } from "../icons";
+import { BellIcon, HandIcon, MegaphoneIcon } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { Button } from "../ui";
@@ -18,18 +18,18 @@ import { friendsAction, loadFriends, markHighFivesSeen, useFriendsState } from "
 
 /** Behind the bell on the Friends page: what waits for an answer first, then high-fives and requests you sent. */
 export function FriendsNotifications({ userId }: { userId: string }) {
-  const { data, received: fives } = useFriendsState(userId);
+  const { data, received: fives, receivedCheers: cheers } = useFriendsState(userId);
 
   useEffect(() => {
     void loadFriends(userId);
   }, [userId]);
   useEffect(() => {
     markHighFivesSeen();
-  }, [fives]);
+  }, [fives, cheers]);
 
   const requests = useAccepted(data?.incoming ?? []);
   const routines = useAccepted(data?.routineInvites ?? []);
-  const empty = data && !fives.length && !requests.shown.length && !data.outgoing.length && !data.workoutInvites?.length && !routines.shown.length;
+  const empty = data && !fives.length && !cheers.length && !requests.shown.length && !data.outgoing.length && !data.workoutInvites?.length && !routines.shown.length;
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
@@ -39,6 +39,21 @@ export function FriendsNotifications({ userId }: { userId: string }) {
       <FriendRequests userId={userId} answers={requests} />
 
       <RoutineInvites userId={userId} answers={routines} />
+
+      {cheers.length > 0 && (
+        <section aria-label="Cheers" className="flex flex-col gap-2">
+          <h2 className="text-lg font-bold">Cheering you on</h2>
+          {cheers.map((c) => (
+            <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
+              <span className="text-accent"><MegaphoneIcon /></span>
+              <div className="min-w-0">
+                <p className="text-sm text-muted">{c.fromName}</p>
+                <p className="font-semibold">{CHEERS[c.cheer]}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {fives.length > 0 && (
         <section aria-label="High-fives" className="flex flex-col gap-2">
@@ -72,7 +87,7 @@ export function FriendsNotifications({ userId }: { userId: string }) {
         <div className="rounded-2xl bg-surface p-6 text-center">
           <span className="mx-auto block w-fit text-muted"><BellIcon size={40} strokeWidth={1.5} /></span>
           <p className="mt-2 font-semibold">You're all caught up</p>
-          <p className="mt-1 text-sm text-muted">Friend requests, shared routines, workouts to add and high-fives show up here.</p>
+          <p className="mt-1 text-sm text-muted">Friend requests, shared routines, workouts to add, cheers and high-fives show up here.</p>
         </div>
       )}
     </main>

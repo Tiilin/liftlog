@@ -1,4 +1,4 @@
-import { friendsBadgeResponseSchema, friendsResponseSchema, partnerSchema, type FriendsResponse, type Partner } from "@liftlog/shared";
+import { friendsBadgeResponseSchema, friendsResponseSchema, partnerSchema, type FriendsResponse, type Partner, type ReceivedCheer } from "@liftlog/shared";
 import { useEffect, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { api, type Method } from "../data/api";
@@ -11,8 +11,9 @@ import { api, type Method } from "../data/api";
 
 interface State {
   data: FriendsResponse | null;
-  /** High-fives received while the app was open, newest first. Marked seen when the notifications open. */
+  /** High-fives and cheers received while the app was open, newest first. Marked seen when the notifications open. */
   received: FriendsResponse["highFives"];
+  receivedCheers: ReceivedCheer[];
   stale: boolean;
   loading: boolean;
   badge: number;
@@ -20,7 +21,7 @@ interface State {
   partners: Partner[];
 }
 
-let state: State = { data: null, received: [], stale: false, loading: false, badge: 0, partners: [] };
+let state: State = { data: null, received: [], receivedCheers: [], stale: false, loading: false, badge: 0, partners: [] };
 let currentUser: string | null = null;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
@@ -61,7 +62,7 @@ function init(userId: string) {
   } catch {
     data = null;
   }
-  state = { data, received: [], stale: !!data, loading: false, badge: 0, partners: readPartners(userId) };
+  state = { data, received: [], receivedCheers: [], stale: !!data, loading: false, badge: 0, partners: readPartners(userId) };
 }
 
 export async function loadFriends(userId: string, attempt = 0): Promise<void> {
@@ -70,18 +71,20 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
   try {
     const data = await api.get("/api/friends", friendsResponseSchema);
     try {
-      // Received high-fives are shown once; don't keep them in the cache.
-      localStorage.setItem(cacheKey(userId), JSON.stringify({ ...data, highFives: [] }));
+      // Received high-fives and cheers are shown once; don't keep them in the cache.
+      localStorage.setItem(cacheKey(userId), JSON.stringify({ ...data, highFives: [], cheers: [] }));
     } catch {
       /* ignore */
     }
     const fresh = data.highFives.filter((h) => !state.received.some((r) => r.id === h.id));
+    const freshCheers = (data.cheers ?? []).filter((h) => !state.receivedCheers.some((r) => r.id === h.id));
     set({
       data,
       received: [...fresh, ...state.received],
+      receivedCheers: [...freshCheers, ...state.receivedCheers],
       stale: false,
       loading: false,
-      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + (data.workoutInvites?.length ?? 0) + data.highFives.length,
+      badge: data.incoming.length + (data.routineInvites?.length ?? 0) + (data.workoutInvites?.length ?? 0) + data.highFives.length + (data.cheers?.length ?? 0),
       partners: keepPartners(
         userId,
         data.friends.map((f) => ({ userId: f.userId, name: f.name })).sort((a, b) => a.name.localeCompare(b.name)),
@@ -93,11 +96,11 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
   }
 }
 
-/** The high-fives have been shown. They stay on the page until the app restarts, but no longer count as new. */
+/** The high-fives and cheers have been shown. They stay on the page until the app restarts, but no longer count as new. */
 export function markHighFivesSeen() {
-  const unseen = state.data?.highFives.length ?? 0;
+  const unseen = (state.data?.highFives.length ?? 0) + (state.data?.cheers?.length ?? 0);
   if (!state.data || !unseen) return;
-  set({ data: { ...state.data, highFives: [] }, badge: Math.max(0, state.badge - unseen) });
+  set({ data: { ...state.data, highFives: [], cheers: [] }, badge: Math.max(0, state.badge - unseen) });
   void api.send("POST", "/api/friends/high-fives/seen").catch(() => undefined);
 }
 
@@ -106,7 +109,7 @@ export async function refreshBadge(userId: string) {
   try {
     const b = await api.get("/api/friends/badge", friendsBadgeResponseSchema);
     set({
-      badge: b.incoming + b.highFives + (b.routineInvites ?? 0) + (b.workoutInvites ?? 0),
+      badge: b.incoming + b.highFives + (b.cheers ?? 0) + (b.routineInvites ?? 0) + (b.workoutInvites ?? 0),
       // Missing from an API older than this app.
       ...(b.partners ? { partners: keepPartners(userId, b.partners) } : {}),
     });

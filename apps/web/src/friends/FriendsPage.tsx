@@ -4,6 +4,7 @@ import { BellIcon, HandshakeIcon } from "../icons";
 import { navigate } from "../router";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
+import { CheerOn } from "./Cheer";
 import { FriendsFeed } from "./FriendsFeed";
 import { loadFriends, sendFriendRequest, useFriendsState } from "./store";
 import { WeekTogether } from "./WeekTogether";
@@ -44,6 +45,8 @@ export function FriendsPage({ userId }: { userId: string }) {
           )}
         </section>
       )}
+
+      {data && <CheerOn userId={userId} friends={data.friends} />}
 
       {data && data.friends.length > 0 && <FriendsFeed userId={userId} friends={data.friends} items={data.feed ?? []} />}
 

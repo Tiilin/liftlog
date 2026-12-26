@@ -16,3 +16,6 @@ export const currentWeekKey = (now = new Date()) => localDayKey(weekStart(now));
 
 /** "5 exercises, 14 sets" */
 export const formatAmount = (n: { exercises: number; sets: number }) => `${n.exercises} ${n.exercises === 1 ? "exercise" : "exercises"}, ${n.sets} ${n.sets === 1 ? "set" : "sets"}`;
+
+/** "2 workouts to go" */
+export const toGo = (left: number) => `${left} ${left === 1 ? "workout" : "workouts"} to go`;
