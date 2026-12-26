@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, RunIcon, SparklesIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
+import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, MegaphoneIcon, RunIcon, SparklesIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
 import { json, localSetting } from "./local-setting";
 
 /**
@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "cheers", date: "2026-12-26", icon: <MegaphoneIcon />, title: "Cheer your friends on", text: "Press and hold a friend under This week and send them some encouragement, once a day." },
   { id: "activities", date: "2026-12-26", icon: <RunIcon />, title: "Run, ride and walk", text: "Start workout now has Activity: start the clock, stop when you are done and enter the distance." },
   { id: "own-exercises", date: "2026-12-26", icon: <DumbbellIcon />, title: "Create your own exercises", text: "Missing a machine or a variation? Tap Create in the exercise list and add it yourself." },
   { id: "update-screen", date: "2026-12-26", icon: <SparklesIcon />, title: "Always up to date", text: "Liftlog now asks you to update when there is a new version, but never during a workout." },

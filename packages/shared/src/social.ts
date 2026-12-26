@@ -80,6 +80,26 @@ export type ProfileSettings = z.infer<typeof profileSettingsSchema>;
 export const HIGH_FIVE_KINDS = ["streak", "workout"] as const;
 export type HighFiveKind = (typeof HIGH_FIVE_KINDS)[number];
 
+/**
+ * What a cheer can say. Ready-made, so every one is kind; the receiver's app shows the text for the id.
+ * Never about a missed goal or how far behind someone is.
+ */
+export const CHEERS = {
+  "got-this": "You've got this!",
+  "rooting": "I'm rooting for you",
+  "keep-it-up": "Keep it up!",
+  "together": "Want to train together?",
+  "nicely-done": "Nicely done!",
+  "crushed-it": "You crushed it this week",
+  "impressed": "I'm impressed",
+  "same-again": "Same again next week?",
+} as const;
+export type CheerId = keyof typeof CHEERS;
+/** What to pick from for a friend on the way to their weekly goal, and for one who has reached it. */
+export const CHEERS_ON_THE_WAY: readonly CheerId[] = ["got-this", "rooting", "keep-it-up", "together"];
+export const CHEERS_GOAL_REACHED: readonly CheerId[] = ["nicely-done", "crushed-it", "impressed", "same-again"];
+export const CHEER_IDS = Object.keys(CHEERS) as [CheerId, ...CheerId[]];
+
 export const friendSchema = z.object({
   userId: z.string(),
   name: z.string(),
@@ -88,6 +108,8 @@ export const friendSchema = z.object({
   updatedAt: z.iso.datetime().nullable(),
   /** High-fives you've already given them, so the buttons can show "sent". */
   givenHighFives: z.array(z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string() })),
+  /** What the user last cheered them on with, and the user's local day: once a day. Optional for lists cached before it existed. */
+  lastCheer: z.object({ cheer: z.enum(CHEER_IDS), day }).nullable().optional(),
   /** Profile picture version, see `avatarUrl()`. Null = initials. Optional for lists cached before it existed. */
   avatarHash: avatarHashSchema.nullable().optional(),
   /** Workouts the user and this friend did together. Optional for lists cached before it existed. */
@@ -113,6 +135,15 @@ export const receivedHighFiveSchema = z.object({
 });
 export type ReceivedHighFive = z.infer<typeof receivedHighFiveSchema>;
 
+/** Kept apart from high-fives, whose list older apps read with a fixed set of kinds. */
+export const receivedCheerSchema = z.object({
+  id: z.uuid(),
+  fromName: z.string(),
+  cheer: z.enum(CHEER_IDS),
+  createdAt: z.iso.datetime(),
+});
+export type ReceivedCheer = z.infer<typeof receivedCheerSchema>;
+
 /**
  * One thing a friend did, for the feed on the Friends page. Workouts carry what was trained and for
  * how long, never weights or reps. Records only from friends who share theirs.
@@ -135,6 +166,8 @@ export const friendsResponseSchema = z.object({
   outgoing: z.array(friendRequestSchema),
   /** Not yet seen; marked seen with POST /api/friends/high-fives/seen. */
   highFives: z.array(receivedHighFiveSchema),
+  /** Not yet seen, like `highFives` and marked seen with them. Optional for cached lists. */
+  cheers: z.array(receivedCheerSchema).optional(),
   /** Routines friends want to share with you, waiting for Accept or Decline (issue #81). Optional for cached lists. */
   routineInvites: z.array(routineShareSchema).optional(),
   /** Workouts friends tagged the user on, waiting for an answer (issue #116). Optional for cached lists. */
@@ -147,6 +180,7 @@ export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 export const friendsBadgeResponseSchema = z.object({
   incoming: z.number().int(),
   highFives: z.number().int(),
+  cheers: z.number().int().optional(),
   routineInvites: z.number().int().optional(),
   workoutInvites: z.number().int().optional(),
   /** Who the user can tag on a workout; sent here so the app knows without loading the friends list. */
@@ -155,6 +189,8 @@ export const friendsBadgeResponseSchema = z.object({
 
 export const addFriendRequestSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
 export const highFiveRequestSchema = z.object({ kind: z.enum(HIGH_FIVE_KINDS), ref: z.string().min(1).max(64) });
+
+export const cheerRequestSchema = z.object({ cheer: z.enum(CHEER_IDS), day });
 
 /**
  * A summary published some weeks ago shouldn't keep bragging: roll it forward to the viewer's

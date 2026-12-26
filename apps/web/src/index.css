@@ -132,7 +132,7 @@ body {
   .confirmed-card, .confirmed-check, .confirmed-fold { animation: none; }
 }
 
-/* High-five (friends/HighFiveButton.tsx): gives under the finger, then the hand turns into a check and the text into "Sent". */
+/* Send button (friends/SendButton.tsx): gives under the finger, then the icon turns into a check and the text into "Sent". */
 .five { transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.3s ease-out, color 0.3s ease-out; }
 .five:active { transform: scale(0.94); transition-duration: 0.08s, 0.3s, 0.3s; }
 .five-swap { display: grid; place-items: center; }
@@ -140,14 +140,31 @@ body {
 .five-after { opacity: 0; transform: translateY(4px); }
 .five[data-done] .five-after { opacity: 1; transform: none; transition-duration: 0.2s; transition-delay: 0.1s; }
 .five[data-done] .five-before { opacity: 0; transform: scale(0.8); }
+/* In a sheet the icon flies off before the check is drawn. */
+.five-wide .five-swap:first-child > .five-before { transition: opacity 0.25s ease-in 0.05s, transform 0.3s cubic-bezier(0.5, 0, 0.9, 0.5); }
+.five-wide[data-done] .five-swap:first-child > .five-before { transform: translate(18px, -18px); }
 .five-check > path { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; transition: stroke-dashoffset 0.3s ease-out 0.1s; }
 /* "Sent" is the shorter word: on one line, bring it and the check together in the middle. */
 .five-line .five-check { transform: translateX(0.85em); }
 .five-line .five-after { margin-right: 0.8em; }
+.five-wide .five-check > path { transition-delay: 0.3s; }
 .five[data-done] .five-check > path { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .five, .five-swap > *, .five-check > path { transition: none; }
+  .five, .five-swap > *, .five-wide .five-swap:first-child > .five-before, .five-check > path { transition: none; }
   .five:active { transform: none; }
+}
+
+/* Holding a friend's ring (friends/useHold.ts): it gives while held, until the sheet opens. The mark for a sent cheer pops in. */
+.hold { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html.pressing, html.pressing * { -webkit-user-select: none !important; user-select: none !important; }
+.hold img { pointer-events: none; }
+.hold-ring { transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.hold[data-holding] .hold-ring { transform: scale(0.88); transition: transform 0.4s ease-out 0.08s; }
+@keyframes cheer-in { from { opacity: 0; transform: scale(0.3); } }
+.cheer-in { animation: cheer-in 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .hold-ring, .hold[data-holding] .hold-ring { transition: none; transform: none; }
+  .cheer-in { animation: none; }
 }
 
 /* Bottom sheets (sheet.tsx): the backdrop fades in and the panel slides up. */

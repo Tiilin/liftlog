@@ -54,7 +54,7 @@ test("notifications: enable from Settings, then choose which types to get", { ta
   await page.getByRole("button", { name: "Enable notifications" }).click();
 
   // All types turn on the first time; the device is registered with its time zone.
-  for (const name of ["Friend requests", "Streak reminders", "Friday summary"]) await expect(page.getByRole("switch", { name })).toBeChecked();
+  for (const name of ["Friends", "Streak reminders", "Friday summary"]) await expect(page.getByRole("switch", { name })).toBeChecked();
   expect(api.subscriptions).toEqual([{ endpoint: "https://web.push.apple.com/test-device", keys: { p256dh: "BKey", auth: "auth" }, timeZone: expect.any(String) }]);
   expect(api.prefs).toMatchObject({ friends: true, nudges: true, summary: true, timeZone: expect.any(String) });
 
@@ -70,7 +70,7 @@ test("notifications: enable from Settings, then choose which types to get", { ta
   // Turning on again keeps the choices made before.
   await page.getByRole("button", { name: "Enable notifications" }).click();
   await expect(page.getByRole("switch", { name: "Streak reminders" })).not.toBeChecked();
-  await expect(page.getByRole("switch", { name: "Friend requests" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Friends" })).toBeChecked();
 });
 
 test("notifications: a blocked permission explains where to allow it", { tag: "@android" }, async ({ page }) => {
@@ -101,6 +101,6 @@ test("notifications: on Android Chrome they work in the browser, without install
   await page.goto("/settings/notifications");
   await expect(page.getByText(/Home Screen/)).toHaveCount(0);
   await page.getByRole("button", { name: "Enable notifications" }).click();
-  await expect(page.getByRole("switch", { name: "Friend requests" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Friends" })).toBeChecked();
   expect(api.subscriptions).toHaveLength(1);
 });

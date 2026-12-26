@@ -14,7 +14,7 @@ import { blockedNotificationsHelp } from "./device";
 import { Button, Card, SWITCH } from "./ui";
 
 const TYPES: { type: NotificationType; title: string; text: string }[] = [
-  { type: "friends", title: "Friend requests", text: "When someone wants to be friends, or says yes to you." },
+  { type: "friends", title: "Friends", text: "Friend requests, shared routines, workouts together, and friends cheering you on." },
   { type: "nudges", title: "Streak reminders", text: "Wednesday or Saturday evening, only when your weekly goal or streak needs a workout." },
   { type: "summary", title: "Friday summary", text: "Your week's highlights on Friday afternoon." },
 ];
@@ -108,7 +108,7 @@ export function NotificationSettings() {
       )}
       {state.kind === "ready" && !state.enabledHere && (
         <>
-          <p className="text-sm text-muted">Friend requests, a nudge when your streak needs a workout, and a feel-good summary on Fridays.</p>
+          <p className="text-sm text-muted">News from friends, a nudge when your streak needs a workout, and a feel-good summary on Fridays.</p>
           <Button disabled={busy} onClick={() => void enable(state.publicKey, state.prefs)}>
             {busy ? "Turning on…" : "Enable notifications"}
           </Button>
