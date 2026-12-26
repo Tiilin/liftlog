@@ -1,15 +1,14 @@
-import { balanced, legTo, lerp, limb, pike, plank, plankToes, type Point, joints, pullArm, reach, straightArm, through, toes, type Pose } from "./poses";
-import { LENGTH as L } from "./figure";
+import { balanced, legTo, LENGTH as L, lerp, limb, pike, plank, plankToes, type Point, joints, pullArm, reach, straightArm, through, toes, type Pose } from "./poses";
 
 export type Prop = "bar" | "low-bar" | "parallel-bars" | "floor" | "wall" | "wall-behind" | "bench" | "step" | "rings" | "low-rings";
-export interface Animation {
+/** Into the hard position, staying there, back out, and the start position. Label and milliseconds. */
+export interface Timed { phases: [string, number][] }
+export interface Animation extends Timed {
   /** The library exercise it shows. */
   slug: string;
   prop: Prop;
   /** Top left corner and width of the bench, or of the box to step on. */
   seat?: { x: number; y: number; w: number };
-  /** Into the hard position, staying there, back out, and the start position. Label and milliseconds. */
-  phases: [string, number][];
   /** The pose for how far each body part has come. */
   pose: (body: Body) => Pose;
   /** How hard it is at the start; it is 1 in the hardest position. */
@@ -88,8 +87,7 @@ const leanToes = plankToes(over(3), 42);
 const pseudoToes = plankToes(over(24), 88);
 const ringToes = plankToes(ringTop, 62);
 
-const still = (k: number): Body => ({ k, head: k, legs: k, farLegs: k, feet: k, breath: 0, sway: 0, sway2: 0, swing: 0, into: 0 });
-
+/** Movements seen from the side. `side.ts` turns them into a body with a left and a right half. */
 export const ANIMATIONS: Animation[] = [
   { slug: "Calisthenics_Dead_Hang", prop: "bar", phases: [["Hang still", 3600], ["Hang still", 200], ["Hang still", 3600], ["Hang still", 200]], rest: 1,
     pose: (b) => ({ torso: lerp(1.6, -1.6, b.k), hip: lerp(-3, 3, b.legs), knee: 4 + 1.5 * b.sway2, point: 24 + 5 * b.feet, far: { hip: lerp(-1, 4, b.farLegs), knee: 7, point: 22 },
@@ -277,18 +275,14 @@ function turn(v: { x: number; y: number }) {
   return (Math.atan2(-v.x, v.y) * 180) / Math.PI;
 }
 
-const BY_SLUG = new Map(ANIMATIONS.map((a) => [a.slug, a]));
-/** The animation for a library exercise that has no pictures of its own. */
-export const animationFor = (e: { slug: string; imagePaths: string[] } | undefined) => (e && !e.imagePaths.length ? BY_SLUG.get(e.slug) : undefined);
-
 /** Muscle starts a movement briskly and brakes it softly, so the fastest part comes early. */
 const push = (t: number) => smooth(1 - (1 - t) ** 1.2);
 /** Lowering is held back: an even pace with soft ends. */
 const resist = (t: number) => lerp(smooth(t), t * t * t * (t * (6 * t - 15) + 10), 0.35);
-export const duration = (a: Animation) => a.phases.reduce((n, [, ms]) => n + ms, 0);
+export const duration = (a: Timed) => a.phases.reduce((n, [, ms]) => n + ms, 0);
 
 /** Which phase a moment falls in, and how far into the movement (0 to 1) it is. */
-export function moment(a: Animation, ms: number): { phase: string; k: number } {
+export function moment(a: Timed, ms: number): { phase: string; k: number } {
   const all = duration(a);
   let i = 0;
   let left = ((ms % all) + all) % all;
@@ -300,7 +294,7 @@ export function moment(a: Animation, ms: number): { phase: string; k: number } {
 }
 
 /** The whole body at a moment: each part follows the same movement with its own delay. Repeats every loop. */
-export function bodyAt(a: Animation, ms: number): Body {
+export function bodyAt(a: Timed, ms: number): Body {
   const all = duration(a);
   const late = (delay: number) => moment(a, ms - delay).k;
   const wave = (every: number, shift: number) => Math.sin(2 * Math.PI * ((ms / all) * Math.max(1, Math.round(all / every)) + shift));
@@ -318,5 +312,3 @@ export function bodyAt(a: Animation, ms: number): Body {
     into: part(since, 0, 450) * (1 - part(since, enter + 450, enter + 900)),
   };
 }
-/** The hardest position, standing still. */
-export const hardest = (a: Animation): Pose => a.pose(still(1));
