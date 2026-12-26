@@ -32,7 +32,7 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
   const over: Path2D[] = [];
   type Bin = Required<Pick<Part, "skin" | "pens" | "shade" | "light" | "blue">>;
   const fresh = (): Bin => ({ skin: [], pens: [], shade: [], light: [], blue: [] });
-  const body = fresh(), limbs: Bin[] = [], armBins: (Bin & { open: Path2D })[] = [];
+  const body = fresh(), limbs: Bin[] = [], foreBins: Bin[] = [], armBins: (Bin & { open: Path2D })[] = [], elbows = new Path2D();
   let { skin, pens, shade, light, blue } = body;
   /** What follows is drawn into this part. */
   const into = (b: Bin) => { ({ skin, pens, shade, light, blue } = b); };
@@ -121,12 +121,16 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
   for (const { i, s, A, F, W, G, E, dF, flex, lift, k } of sides) {
     const seen = clamp((Math.hypot(W[0] - E[0], W[1] - E[1]) / FORE - 0.55) / 0.3);
     const bulge = clamp(0.25 * k + 0.75 * flex);
-    const own = armsOver ? { ...fresh(), open: shape([A(-0.5, 12), A(0.12, 12), A(0.2, 0), A(0.12, -12), A(-0.5, -12)]) } : { ...body, open: new Path2D() };
+    // The forearm and hand are a part of their own, so that both keep their outline where the arm folds. Nothing is drawn between the two in the elbow.
+    const low = fresh(), own = armsOver ? { ...fresh(), open: shape([A(-0.5, 12), A(0.12, 12), A(0.2, 0), A(0.12, -12), A(-0.5, -12)]) } : { ...body, open: new Path2D() };
     if (armsOver) { armBins.push(own); body.skin.push(shape([A(-0.08, 1.5), A(0, 4.6), A(0.1, 7.5), A(0.2, 7), A(0.24, 0), A(0.14, -5.4), A(-0.1, -3)])); into(own); }
     // Upper arm: shoulder cap, dip, then biceps on one side and triceps on the other.
-    const upper = shape([A(front ? -0.08 : -0.16, 1.5), A(front ? 0 : -0.05, front ? 4.6 : 5.2), A(0.1, 7.5), A(0.27, 7.2), A(0.42, 5.5), A(0.54, 5.1 + 0.3 * bulge), A(0.7, 5.2 + 1.1 * bulge), A(0.87, 4.6 + 0.4 * bulge), A(0.98, 4.1), A(1.07, 2.4), A(1.09, 0), A(1.05, -3), A(0.96, -4.4), A(0.86, -4.8), A(0.7, -5.4), A(0.5, -6.2 - 0.3 * k), A(0.32, -6.2), A(0.14, -5.4), A(front ? -0.03 : -0.08, -3)]); skin.push(upper);
+    skin.push(shape([A(front ? -0.08 : -0.16, 1.5), A(front ? 0 : -0.05, front ? 4.6 : 5.2), A(0.1, 7.5), A(0.27, 7.2), A(0.42, 5.5), A(0.54, 5.1 + 0.3 * bulge), A(0.7, 5.2 + 1.1 * bulge), A(0.87, 4.6 + 0.4 * bulge), A(0.98, 4.1), A(1.07, 2.4), A(1.09, 0), A(1.05, -3), A(0.96, -4.4), A(0.86, -4.8), A(0.7, -5.4), A(0.5, -6.2 - 0.3 * k), A(0.32, -6.2), A(0.14, -5.4), A(front ? -0.03 : -0.08, -3)]));
     // Forearm: thick below the elbow, thin at the wrist.
-    const fore = shape([F(-0.12, 0), F(-0.08, 2.6), F(0.02, 4.2), F(0.2, 5.5 + 0.4 * k), F(0.36, 5.2 + 0.2 * k), F(0.56, 4), F(0.8, 3), F(1.05, 2.8), F(1.05, -2.8), F(0.8, -3.1), F(0.56, -4.2), F(0.36, -5.1), F(0.18, -5.3 - 0.4 * k), F(0.04, -4.8), F(-0.06, -3.8)]); skin.push(fore);
+    const fore = shape([F(-0.12, 0), F(-0.08, 2.6), F(0.02, 4.2), F(0.2, 5.5 + 0.4 * k), F(0.36, 5.2 + 0.2 * k), F(0.56, 4), F(0.8, 3), F(1.05, 2.8), F(1.05, -2.8), F(0.8, -3.1), F(0.56, -4.2), F(0.36, -5.1), F(0.18, -5.3 - 0.4 * k), F(0.04, -4.8), F(-0.06, -3.8)]); low.skin.push(fore);
+    if (armsOver) armBins.push({ ...low, open: shape([A(0.84, 3.6), A(1, 3.2), A(1.09, 0), A(1.02, -3.4), A(0.84, -3.8)]) });
+    else { foreBins.push(low); const t = lerp(0.2, 0.06, clamp(flex * 1.6)); elbows.addPath(shape([F(-0.12, 0), F(-0.08, 2.6), F(0.02, 4.2), F(t, 5.5 + 0.4 * k), F(t, -5.3 - 0.4 * k), F(0.04, -4.8), F(-0.06, -3.8)])); }
+    into(low);
     if (pose.arms[i].kind === "flat") {
       // The back of a hand flat on the floor, fingers spread a little.
       const dH = unit(add(unit(way(pose.arms[i].fingers ?? [0, 0, 1])), dF, 0.45)), nH: P = [s * dH[1], -s * dH[0]], M = (y: number, x: number): P => add(add(G, dH, y), nH, -x);
@@ -147,7 +151,12 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
     pens.push({ p: [M(-1.4, 1.7), M(-3.4, 1.3)], w: IN * 0.8 }, { p: [M(-1.6, -1), M(-3.8, -0.7)], w: IN * 0.8 }, { p: [M(-3.4, 3.6), M(-2, 4), M(-0.6, 4.6)], w: IN * 0.8 });
     }
 
-    // ---- Inner lines of the arm.
+    pens.push(
+      { p: [F(0.05, 1.6), F(0.24, 2.5 + 0.5 * k), F(0.48, 1.8), F(0.66, 0.6)], w: IN * seen }, { p: [F(0.14, -2.4), F(0.32, -2.2), F(0.5, -2.6)], w: IN * 0.9 * seen },
+      { p: [F(0.6, -1.2), F(0.78, -0.8), F(0.98, -1.1)], w: IN * 0.8 * seen }, { p: [F(0.72, 1.6), F(0.88, 1.2), F(1.02, 1.5)], w: IN * 0.7 * seen },
+    );
+    into(own);
+    // ---- Inner lines of the upper arm.
     pens.push(
       // The shoulder muscle: its two edges meet a third down the arm.
       { p: [A(0.52, 0.4), A(0.36, 2.6), A(0.14, 3.6), A(-0.04, 2.6)], w: IN },
@@ -155,13 +164,6 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
       // Biceps and triceps.
       { p: [A(0.58, 2.6), A(0.74, 2.8 + 0.8 * bulge), A(0.92, 1.6)], w: IN * lerp(0.8, 1.1, bulge) },
       { p: [A(0.46, -3.4), A(0.62, -2.6 - 0.6 * k), A(0.8, -2.2)], w: IN }, { p: [A(0.84, -3), A(0.94, -1.4), A(1.03, -1.2)], w: IN * 0.8 },
-      // A bent arm: the upper arm lies in front, so its edge runs on over the forearm and fades out at the elbow.
-      { p: [A(0.42, 5.9), A(0.54, 5.5 + 0.3 * bulge), A(0.7, 5.6 + 1.1 * bulge), A(0.87, 5 + 0.4 * bulge), A(0.97, 3.6), A(1, 1.6)], w: OUT * 1.05 * clamp((flex - 0.12) / 0.3), start: 1, on: fore },
-      // Forearm; fewer lines when it points away from us, and none on top of the upper arm.
-      ...[
-        { p: [F(0.05, 1.6), F(0.24, 2.5 + 0.5 * k), F(0.48, 1.8), F(0.66, 0.6)], w: IN * seen }, { p: [F(0.14, -2.4), F(0.32, -2.2), F(0.5, -2.6)], w: IN * 0.9 * seen },
-        { p: [F(0.6, -1.2), F(0.78, -0.8), F(0.98, -1.1)], w: IN * 0.8 * seen }, { p: [F(0.72, 1.6), F(0.88, 1.2), F(1.02, 1.5)], w: IN * 0.7 * seen },
-      ].map((l) => ({ ...l, behind: upper })),
     );
     into(body);
 
@@ -225,11 +227,12 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
       light.push(shape([T(s, 3, 50.6), T(s, 7, 50.8), T(s, 11.4, 52.4), T(s, 11, 50.2 + lift), T(s, 7, 48.4), T(s, 3.4, 48.6)]));
     }
     // The underside of the arm, and the light on the shoulder.
-    own.shade.push(shape([A(0.3, -7), A(0.5, -7), A(0.84, -5.4), A(0.98, -4.2), A(0.84, -3), A(0.62, -3.6), A(0.44, -4)]), shape([F(0.02, -5), F(0.2, -6), F(0.5, -5), F(0.84, -3.4), F(0.6, -2.4), F(0.36, -3), F(0.18, -3)]));
+    own.shade.push(shape([A(0.3, -7), A(0.5, -7), A(0.84, -5.4), A(0.98, -4.2), A(0.84, -3), A(0.62, -3.6), A(0.44, -4)]));
+    low.shade.push(shape([F(0.02, -5), F(0.2, -6), F(0.5, -5), F(0.84, -3.4), F(0.6, -2.4), F(0.36, -3), F(0.18, -3)]));
     own.light.push(shape([A(0.06, 4.8), A(0.2, 5.4), A(0.34, 4), A(0.24, 2.4), A(0.1, 2.8)]));
     // ---- Where it works.
     const e = clamp((effort[i]! - 0.16) / 0.7) ** 0.8;
-    const zone = (tint: string, p: P[], much = 1) => { const first = main.includes(tint); if (first || also.includes(tint)) (/shoulders|ceps|forearms/.test(tint) ? own : body).blue.push({ path: shape(p), a: e * (first ? 1 : 0.7) * much, tone: first ? colour.main : colour.also }); };
+    const zone = (tint: string, p: P[], much = 1) => { const first = main.includes(tint); if (first || also.includes(tint)) (tint === "forearms" ? low : /shoulders|ceps/.test(tint) ? own : body).blue.push({ path: shape(p), a: e * (first ? 1 : 0.7) * much, tone: first ? colour.main : colour.also }); };
     if (front) {
       zone("lats", [A(0.22, -4.6), T(s, 18.4, 41), T(s, 15.6, 30), T(s, 13.8, 22), T(s, 12.6, 24), T(s, 13.4, 34), T(s, 15, 41)]);
       zone("abdominals", [T(s, 0.6, 35), T(s, 4.4, 33), T(s, 6.4, 29), T(s, 6.6, 21), T(s, 5.4, 13), T(s, 3, 6), T(s, -0.6, 6), T(s, -0.6, 35)]);
@@ -245,13 +248,17 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
       zone("middle back", [T(s, 1.6, 49), T(s, 1.6, 36), T(s, 5, 39), T(s, 7.6, 47)]);
     }
     zone("biceps", [A(0.5, 1.6), A(0.68, 5.4), A(0.9, 4), A(0.86, 0.6)]);
+    // On a straight arm the blue of the forearm fades out over the elbow.
+    const past = low.blue.length;
     zone("forearms", [F(0.04, 3), F(0.24, 4.6), F(0.52, 3), F(0.5, -2.6), F(0.22, -4), F(0.06, -2.6)], 0.86);
+    for (const b of low.blue.slice(past)) own.blue.push({ ...b, a: b.a * clamp(1.3 - 2.6 * flex) });
   }
   if (front) pens.push({ p: [T(1, 0.2, 34.6), T(1, -0.2, 29), T(1, 0.1, 22.6)], w: IN * 1.1 }, { p: [T(1, 0, 21), T(1, 0.2, 15), T(1, 0, 9)], w: IN });
   else pens.push({ p: [T(1, 0, 51), T(1, 0.2, 41), T(1, 0, 30)], w: IN * 1.1 }, { p: [T(1, 0, 25.6), T(1, -0.2, 17), T(1, 0, 8)], w: IN * 1.1 });
 
-  if (layers === "under") { for (const b of limbs) layPart(ctx, b, scale, origin, colour); sheet("layer", width, height).setTransform(scale, 0, 0, scale, ...origin); }
-  paintSkin(c, body, scale, origin, colour);
+  const under = [...(layers === "under" ? limbs : []), ...foreBins];
+  if (under.length) { for (const b of under) layPart(ctx, b, scale, origin, colour); sheet("layer", width, height).setTransform(scale, 0, 0, scale, ...origin); }
+  paintSkin(c, { ...body, open: elbows }, scale, origin, colour);
 
   c.strokeStyle = colour.ink; c.lineWidth = OUT * 2;
   for (const p of over) { c.stroke(p); c.fillStyle = colour.skin; c.fill(p); c.save(); c.clip(p); c.fillStyle = "rgba(52,72,120,0.18)"; c.fill(shape([Hd(-8.6, 6), Hd(-5.8, 1), Hd(-4, -5), Hd(0, -8), Hd(4.6, -9), Hd(3, -12), Hd(-4, -13), Hd(-9, -6)])); c.fillStyle = "rgba(255,255,255,0.36)"; c.fill(shape([Hd(3.4, 9), Hd(5.8, 6), Hd(5.2, 2.4), Hd(2.8, 3.2), Hd(1.2, 6.4)])); c.restore(); }

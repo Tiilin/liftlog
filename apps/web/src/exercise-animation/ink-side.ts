@@ -85,14 +85,23 @@ export function drawSide(ctx: CanvasRenderingContext2D, pose: Pose3, view: View,
     }
     // Where the hand meets the wrist, for a hand that is laid down again on top of what it holds.
     const wrist = shape([M(-4, -6), M(-4, 6), M(0.4, 6), M(0.4, -6)]);
-    return { i, A, F, flex, cap, joint, hand, lines, wrist };
+    const heel = [M(0.8, 3.4), M(-1.2, 3), M(-2, 0), M(-1.2, -3), M(0.8, -3.4)];
+    return { i, A, F, flex, cap, joint, hand, lines, wrist, heel };
   };
   const arms = [armOf(0), armOf(1)] as const;
   const arm = ({ i, A, F, flex, cap, joint, hand, lines }: (typeof arms)[number]) => {
     const upper = shape([A(-0.2, 1.4), A(-0.12, 5.4), A(0.04, 7.2), A(0.22, 6.6), A(0.36, 5.4), A(0.54, 5.6 + flex), A(0.72, 5.2 + flex), A(0.9, 4.2), A(1.04, 3.4), A(1.09, 0), A(1.04, -3.6), A(0.9, -4.5), A(0.7, -5.5), A(0.48, -6.2), A(0.28, -6.1), A(0.1, -7), A(-0.1, -5.6), A(-0.2, -2)]);
     const fore = shape([F(-0.12, 0), F(-0.07, 3), F(0.06, 4.6), F(0.24, 5.2), F(0.42, 4.6), F(0.66, 3.4), F(0.88, 2.7), F(1.04, 2.7), F(1.04, -2.6), F(0.86, -2.7), F(0.62, -3.5), F(0.4, -4.4), F(0.18, -4.7), F(0, -4), F(-0.09, -2.4)]);
     const e = i === near ? 1 : 0.75;
-    lay({ skin: [cap, upper, fore, ...hand], fill: tone(i), ...(i === near ? { open: joint } : {}),
+    // The forearm and hand are a part of their own, so that both keep their outline where the arm folds. Nothing is drawn between the two in the elbow.
+    const working = zone(i, "forearms", [F(0.04, 3), F(0.26, 4), F(0.54, 2), F(0.36, -3), F(0.1, -2.6)], 0.86);
+    lay({ skin: [fore, ...hand], fill: tone(i),
+      pens: [{ p: [F(0.04, 1.8), F(0.26, 2.2), F(0.52, 0.8)], w: IN * e }, { p: [F(0.16, -1.8), F(0.38, -1.6), F(0.62, -0.8)], w: IN * 0.9 * e }, { p: [F(0.66, 1.2), F(0.82, 0.8), F(0.98, 1.2)], w: IN * 0.8 * e }, ...lines],
+      shade: [shape([F(0, -5), F(0.2, -5.6), F(0.5, -4.8), F(0.9, -3.4), F(0.62, -2), F(0.34, -2.6), F(0.14, -2.6)])],
+      blue: working });
+    const t = clamp(flex * 1.6), open = shape([F(-0.12, 0), F(-0.07, 3), F(lerp(0.06, 0.02, t), 4.6), F(lerp(0.24, 0.07, t), 5.2), F(lerp(0.18, 0.06, t), -4.7), F(0, -4), F(-0.09, -2.4)]);
+    if (i === near) open.addPath(joint);
+    lay({ skin: [cap, upper], fill: tone(i), open,
       pens: [
         // The shoulder muscle runs down to a point; its edges carry on the line around the arm.
         { p: [A(0, 6.6), A(0.14, 6), A(0.32, 3.8), A(0.5, 0.8)], w: IN * 1.3 }, { p: [A(0.02, -6.6), A(0.14, -5.8), A(0.32, -3.2), A(0.47, -0.4)], w: IN * 1.3 },
@@ -100,14 +109,12 @@ export function drawSide(ctx: CanvasRenderingContext2D, pose: Pose3, view: View,
         ...(i === near ? [{ p: [A(-0.02, 7), A(0.1, 7.5), A(0.22, 7.05), A(0.36, 5.8)], w: OUT, end: 1 }, { p: [A(-0.02, -7), A(0.1, -7.4), A(0.22, -6.8), A(0.34, -6.6)], w: OUT, end: 1 }] : []),
         { p: [A(0.02, 2.4), A(0.16, 1.6), A(0.3, 1.2)], w: IN * 0.8 * e }, { p: [A(0.06, -2.4), A(0.18, -2), A(0.3, -1)], w: IN * 0.7 * e },
         { p: [A(0.5, 1.8), A(0.7, 1.4), A(0.92, 1.8)], w: IN * e }, { p: [A(0.44, -2.8), A(0.62, -2), A(0.82, -2.6)], w: IN * e }, { p: [A(0.96, -2.2), A(1.02, -0.8), A(1, 0.8)], w: IN * 0.8 * e },
-        // The upper arm hides the lines of the forearm where it folds, and its edge runs on over it.
-        { p: [A(0.54, 6 + flex), A(0.72, 5.65 + flex), A(0.9, 4.6), A(1, 2.6)], w: OUT * clamp((flex - 0.15) / 0.3), start: 1, on: fore },
-        ...[{ p: [F(0.04, 1.8), F(0.26, 2.2), F(0.52, 0.8)], w: IN * e }, { p: [F(0.16, -1.8), F(0.38, -1.6), F(0.62, -0.8)], w: IN * 0.9 * e }, { p: [F(0.66, 1.2), F(0.82, 0.8), F(0.98, 1.2)], w: IN * 0.8 * e }].map((l) => ({ ...l, behind: upper })),
-        ...lines,
       ],
-      shade: [shape([A(0.3, -7), A(0.5, -7), A(0.8, -5.4), A(1.02, -4), A(0.84, -2.6), A(0.6, -3), A(0.42, -3.6)]), shape([F(0, -5), F(0.2, -5.6), F(0.5, -4.8), F(0.9, -3.4), F(0.62, -2), F(0.34, -2.6), F(0.14, -2.6)])],
+      shade: [shape([A(0.3, -7), A(0.5, -7), A(0.8, -5.4), A(1.02, -4), A(0.84, -2.6), A(0.6, -3), A(0.42, -3.6)])],
       light: [shape([A(0.02, 4.8), A(0.12, 5.4), A(0.26, 4), A(0.18, 2.4), A(0.05, 2.8)])],
-      blue: [...zone(i, "shoulders", [A(-0.08, 3), A(0.06, 5), A(0.24, 4), A(0.42, 0.4), A(0.24, -3.4), A(0.04, -4)]), ...zone(i, "biceps", [A(0.44, 4.6), A(0.66, 5), A(0.88, 3), A(0.66, 1.4)]), ...zone(i, "triceps", [A(0.32, -4), A(0.5, -5.4), A(0.8, -4.4), A(0.6, -1.6)]), ...zone(i, "forearms", [F(0.04, 3), F(0.26, 4), F(0.54, 2), F(0.36, -3), F(0.1, -2.6)], 0.86)] });
+      blue: [...zone(i, "shoulders", [A(-0.08, 3), A(0.06, 5), A(0.24, 4), A(0.42, 0.4), A(0.24, -3.4), A(0.04, -4)]), ...zone(i, "biceps", [A(0.44, 4.6), A(0.66, 5), A(0.88, 3), A(0.66, 1.4)]), ...zone(i, "triceps", [A(0.32, -4), A(0.5, -5.4), A(0.8, -4.4), A(0.6, -1.6)]),
+        // On a straight arm the blue of the forearm fades out over the elbow.
+        ...working.map((b) => ({ ...b, a: b.a * clamp(1.3 - 2.6 * flex) }))] });
   };
 
   // ---- Legs. w is out to the front of the thigh and the shin.
@@ -196,6 +203,13 @@ export function drawSide(ctx: CanvasRenderingContext2D, pose: Pose3, view: View,
   const depth = (q: Rod) => (q.a[0] + q.b[0]) * (near ? -1 : 1), lay2 = (test: (d: number) => boolean) => rods(ctx, list.filter((q) => test(depth(q))), flat, colour.ink, colour.metal);
   lay2((d) => d < -2); bar(-12, 0); arm(arms[far]); leg(legs[far]!); trunk(); leg(legs[near as 0 | 1]!); bar(0, 12); arm(arms[near as 0 | 1]);
   // Straps and rails on the near side pass outside the arm; only the hand closes over them.
-  if (list.some((q) => depth(q) > 2)) { lay2((d) => d > 2); const { hand, lines, wrist } = arms[near as 0 | 1]; lay({ skin: hand, pens: lines, open: wrist }); }
+  const outer = list.filter((q) => depth(q) > 2);
+  if (outer.length) {
+    lay2((d) => d > 2);
+    const { hand, lines, wrist, heel } = arms[near as 0 | 1], held = new Path2D();
+    for (const { a, b, r } of outer) { const p = flat(a), q = flat(b), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n: P = [((p[1] - q[1]) / l) * (r + 0.8), ((q[0] - p[0]) / l) * (r + 0.8)]; held.addPath(shape([add(p, n), add(q, n), add(q, n, -1), add(p, n, -1)])); }
+    // The heel of the hand has a line of its own only where it lies on a strap or a rail.
+    lay({ skin: hand, pens: [...lines, { p: heel, w: OUT, on: held }], open: wrist });
+  }
   if (hold !== "end") lay2((d) => Math.abs(d) <= 2);
 }

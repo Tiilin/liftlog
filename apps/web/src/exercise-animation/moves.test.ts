@@ -9,6 +9,15 @@ const find = (name: string) => MOVES.find((m) => m.slug === `Calisthenics_${name
 const moments = (m: Move, step: number) => Array.from({ length: Math.round(loop(m) / step) + 1 }, (_, i) => (i * step) % loop(m));
 
 describe("exercise animations", () => {
+  it.each(["Skin_the_Cat", "Ring_Push_Up"])("%s hangs each ring straight below its strap, at the hand", (name) => {
+    const m = find(name), { arms } = frame(m, hardest(m)).pose;
+    expect(m.scene!.rods.length).toBeGreaterThan(0);
+    for (const { a, b } of m.scene!.rods) {
+      expect(a[2]).toBeCloseTo(b[2]);
+      expect(Math.abs(a[2] - arms[0].hand[2])).toBeLessThan(1);
+    }
+  });
+
   it("cover every calisthenics exercise we added, once", () => {
     expect(MOVES.map((m) => m.slug).sort()).toEqual(CALISTHENICS_EXERCISES.map((e) => e.slug).sort());
   });
