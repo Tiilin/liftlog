@@ -1,5 +1,6 @@
-import { exerciseListResponseSchema } from "@liftlog/shared";
+import { exerciseListResponseSchema, type Exercise } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
+import { putRemoteExercises } from "./sync";
 
 const VERSION_KEY = "exercises.version";
 const CHECKED_KEY = "exercises.checkedAt";
@@ -47,11 +48,13 @@ export async function syncExercises(
   if (!res.ok) throw new Error(`Exercise sync failed: ${res.status}`);
   const body = exerciseListResponseSchema.parse(await res.json());
 
-  const deleted = body.exercises.filter((e) => e.deletedAt !== null).map((e) => e.id);
-  const live = body.exercises.filter((e) => e.deletedAt === null);
+  // A deleted own exercise stays, marked as deleted: past workouts and routines need its name.
+  const gone = (e: Exercise) => e.deletedAt !== null && !e.isCustom;
+  const deleted = body.exercises.filter(gone).map((e) => e.id);
+  const live = body.exercises.filter((e) => !gone(e));
 
   await db.transaction("rw", db.exercises, db.meta, async () => {
-    if (live.length) await db.exercises.bulkPut(live);
+    if (live.length) await putRemoteExercises(db, live);
     if (deleted.length) await db.exercises.bulkDelete(deleted);
     await db.meta.put({ key: VERSION_KEY, value: body.version });
     await db.meta.put({ key: CHECKED_KEY, value: String(now()) });

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "../data/db";
 import { json, localSetting } from "../data/local-setting";
 import { requestSync } from "../data/sync";
+import { inLibrary } from "../data/own-exercises";
 import { syncExercises } from "../data/sync-exercises";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { PageHeader } from "../profile/PageHeader";
@@ -47,7 +48,7 @@ export function ImportHevy({ userId }: { userId: string }) {
       }
       if (!library.length) throw new Error("The exercise library hasn't loaded yet. Check your connection and try again.");
       const remembered = await rememberedMatches.get();
-      const m = matchExercises(result.exerciseNames, library, remembered);
+      const m = matchExercises(result.exerciseNames, library.filter((e) => inLibrary(e, userId)), remembered);
       setMatches(m);
       // Confident matches are pre-chosen; unsure ones start on the best guess but are flagged for a look.
       setChoices(Object.fromEntries(result.exerciseNames.map((n) => [n, m.get(n)?.exerciseId ?? null])));

@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { animationFor } from "../exercise-animation/animations";
 import { ExerciseAnimation } from "../exercise-animation/ExerciseAnimation";
-import { ChevronLeft, ShareIcon } from "../icons";
+import { ChevronLeft, PencilIcon, ShareIcon } from "../icons";
 import { ExerciseHistory } from "../history/ExerciseHistory";
 import { navigate } from "../router";
 import { titleCase } from "./filter";
+import { OwnExerciseEditor } from "./OwnExerciseEditor";
 import { exerciseUrl, shareLink } from "./share";
 
 /**
@@ -31,6 +32,7 @@ export function ExerciseDetail({
   const overrides = useTrackingOverrides(db, userId);
   const frames = exercise?.imagePaths ?? [];
   const [frame, setFrame] = useState(0);
+  const [editing, setEditing] = useState(false);
   const [imagesFailed, setImagesFailed] = useState(false);
 
   // free-exercise-db has start/end positions: alternate them as a simple animation.
@@ -53,11 +55,13 @@ export function ExerciseDetail({
   }
 
   const animation = animationFor(exercise);
+  const mine = exercise.isCustom && exercise.ownerId === userId;
   const tags = [
+    mine && (exercise.deletedAt ? "Deleted" : "Yours"),
     exercise.equipment && titleCase(exercise.equipment),
     exercise.level && titleCase(exercise.level),
     exercise.mechanic && titleCase(exercise.mechanic),
-  ].filter(Boolean);
+  ].filter((t): t is string => !!t);
 
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
@@ -65,6 +69,12 @@ export function ExerciseDetail({
         <BackButton onClick={back} label={onBack ? "Back" : "Exercises"} />
         {/* Custom exercises are private to their owner, so a link would only say "not found". */}
         {!exercise.isCustom && <ShareButton id={exercise.id} name={exercise.name} />}
+        {mine && !exercise.deletedAt && (
+          <button onClick={() => setEditing(true)} aria-label="Edit exercise" className="-mr-2 flex items-center gap-1.5 p-2 text-accent">
+            <PencilIcon />
+            Edit
+          </button>
+        )}
       </div>
       <h1 className="mt-2 text-2xl font-bold">{exercise.name}</h1>
 
@@ -120,6 +130,7 @@ export function ExerciseDetail({
       )}
 
       <ExerciseHistory userId={userId} exerciseId={exercise.id} tracking={effectiveTracking(exercise, overrides)} />
+      {editing && <OwnExerciseEditor userId={userId} exercise={{ ...exercise, trackingType: effectiveTracking(exercise, overrides) }} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} onDeleted={back} />}
     </main>
   );
 }

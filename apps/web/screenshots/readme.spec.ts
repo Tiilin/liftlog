@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
-import { openRoutines, setMeta } from "../e2e/helpers";
+import { choose, openRoutines, setMeta } from "../e2e/helpers";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
 
 const OUT = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url));
@@ -293,6 +293,19 @@ test("exercise library and progress", async ({ page }) => {
   await settle(page);
   await page.waitForTimeout(800);
   await shot(page, "library");
+  await page.getByRole("button", { name: "Create exercise" }).click();
+  const editor = page.getByRole("dialog", { name: "New exercise" });
+  await editor.getByLabel("Exercise name").fill("Belt squat");
+  await choose(editor, "Equipment", "Machine");
+  for (const [row, muscles] of [["Main muscles", ["Quadriceps", "Glutes"]], ["Also worked", ["Adductors"]]] as const) {
+    await editor.getByRole("button", { name: new RegExp(`^${row}`) }).click();
+    const sheet = page.getByRole("dialog", { name: row });
+    for (const m of muscles) await sheet.getByRole("button", { name: m, exact: true }).click();
+    await sheet.getByRole("button", { name: "Done" }).click();
+  }
+  await settle(page);
+  await shot(page, "create-exercise");
+  await editor.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Calisthenics" }).click();
   await settle(page);
   await page.waitForTimeout(800);

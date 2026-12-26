@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { routineExerciseSchema, routineExerciseTargetSchema, routineSchema } from "./routine";
 import { bodyWeightSchema } from "./body-weight";
-import { exercisePrefSchema, exerciseSchema } from "./exercise";
+import { exercisePrefSchema, exerciseSchema, ownExerciseSchema } from "./exercise";
 import { exerciseGoalSchema } from "./exercise-goal";
 import { routineShareSchema } from "./routine-share";
 import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workout";
@@ -42,8 +42,16 @@ const changesShape = Object.fromEntries(
 export const syncChangesSchema = z.object(changesShape);
 export type SyncChanges = z.infer<typeof syncChangesSchema>;
 
+/**
+ * The user's own exercises sync beside the tables: they live with the library, have an owner
+ * instead of a `userId`, and the server fills in part of the row. In the push answer's `tables`.
+ */
+export const OWN_EXERCISES = "ownExercises";
+
 export const syncPushRequestSchema = z.object({
   changes: syncChangesSchema,
+  /** Applied before `changes`, whose rows may use them. */
+  ownExercises: z.array(ownExerciseSchema).max(2000).default([]),
   /** More of the same push follows, so a workout in it may still miss its sets. */
   more: z.boolean().optional(),
 });
@@ -74,6 +82,8 @@ export const syncPullResponseSchema = z.object({
    * the user receives has ended, the app drops that routine's rows. Missing from older APIs.
    */
   shares: z.array(routineShareSchema).optional(),
+  /** The user's own exercises, deleted ones too: history needs their names. Missing from older APIs. */
+  ownExercises: z.array(exerciseSchema).optional(),
   /**
    * Other users' custom exercises the user needs: used in a routine shared with them, or in
    * their own workouts. Missing from older APIs.

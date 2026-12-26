@@ -37,24 +37,25 @@ export function createSyncStore() {
     rows,
     async install(page: Page) {
       await page.route("**/api/sync/push", async (route) => {
-        const { changes } = route.request().postDataJSON() as { changes: Record<string, { id: string; updatedAt: string }[]> };
+        type Pushed = { id: string; updatedAt: string }[];
+        const { changes, ownExercises = [] } = route.request().postDataJSON() as { changes: Record<string, Pushed>; ownExercises?: Pushed };
         let applied = 0;
-        for (const table of SYNC_TABLES) {
-          for (const row of changes[table] ?? []) {
+        for (const table of [...SYNC_TABLES, "ownExercises"]) {
+          for (const row of table === "ownExercises" ? ownExercises : (changes[table] ?? [])) {
             const cur = rows.get(row.id);
             if (cur && cur.row.updatedAt >= row.updatedAt) continue;
             rows.set(row.id, { table, row: { ...row, userId: "u1" } as typeof row, syncedAt: ++clock });
             applied++;
           }
         }
-        await route.fulfill({ json: { applied, skipped: 0, tables: SYNC_TABLES } });
+        await route.fulfill({ json: { applied, skipped: 0, tables: [...SYNC_TABLES, "ownExercises"] } });
       });
       await page.route("**/api/sync/pull*", async (route) => {
         const since = new URL(route.request().url()).searchParams.get("since");
         const sinceN = since ? Date.parse(since) : 0;
-        const changes: Record<string, unknown[]> = Object.fromEntries(SYNC_TABLES.map((t) => [t, []]));
-        for (const r of rows.values()) if (r.syncedAt > sinceN) changes[r.table]!.push(r.row);
-        await route.fulfill({ json: { changes, cursor: new Date(clock).toISOString(), more: false } });
+        const { ownExercises, ...changes }: Record<string, unknown[]> = Object.fromEntries([...SYNC_TABLES, "ownExercises"].map((t) => [t, []]));
+        for (const r of rows.values()) if (r.syncedAt > sinceN) (r.table === "ownExercises" ? ownExercises! : changes[r.table]!).push(r.row);
+        await route.fulfill({ json: { changes, ownExercises, cursor: new Date(clock).toISOString(), more: false } });
       });
     },
   };

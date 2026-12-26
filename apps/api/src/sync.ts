@@ -1,10 +1,13 @@
 import { schema } from "@liftlog/db";
 import {
+  OWN_EXERCISES,
+  ownExerciseRow,
   SYNC_PAGE_SIZE,
   SYNC_TABLES,
   syncPullResponseSchema,
   syncPushRequestSchema,
   syncPushResponseSchema,
+  type OwnExercise,
   type SyncChanges,
   type SyncTable,
 } from "@liftlog/shared";
@@ -17,7 +20,7 @@ import type { AnyDb } from "./auth";
 import { toDbRow } from "./rows";
 import { askPartners, linkWorkouts } from "./partners";
 import { noPush, type Push } from "./push";
-import { displayName, loadShares, sharedExercises, sharedWith } from "./routine-shares";
+import { displayName, loadShares, sharedExercises, sharedWith, toExercise } from "./routine-shares";
 import { fromDb } from "./rows";
 
 /**
@@ -77,6 +80,26 @@ const PARENTS: Partial<Record<SyncTable, { key: string; table: typeof schema.rou
   routineExerciseTargets: { key: "routineExerciseId", table: schema.routineExercises },
 };
 
+/** Inserts or updates the user's own exercises, last write wins. Never a library row or someone else's. Returns how many were written. */
+async function saveOwnExercises(db: AnyDb, userId: string, list: OwnExercise[]): Promise<number> {
+  const e = schema.exercises;
+  if (!list.length) return 0;
+  const from = (col: { name: string }) => sql.raw(`excluded."${col.name}"`);
+  const written = await db
+    .insert(e)
+    .values(list.map((x) => ({ ...(toDbRow(e, ownExerciseRow(x, userId)) as typeof e.$inferInsert), syncedAt: sql`clock_timestamp()` })))
+    .onConflictDoUpdate({
+      target: e.id,
+      set: {
+        name: from(e.name), primaryMuscles: from(e.primaryMuscles), secondaryMuscles: from(e.secondaryMuscles), equipment: from(e.equipment), category: from(e.category),
+        instructions: from(e.instructions), trackingType: from(e.trackingType), updatedAt: from(e.updatedAt), deletedAt: from(e.deletedAt), syncedAt: sql`clock_timestamp()`,
+      },
+      setWhere: and(eq(e.ownerId, userId), sql`${e.updatedAt} < ${from(e.updatedAt)}`),
+    })
+    .returning({ id: e.id });
+  return written.length;
+}
+
 export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
   const app = new Hono<{ Variables: { userId: string; email: string; name: string } }>();
 
@@ -88,6 +111,9 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
     let applied = 0;
     let skipped = 0;
     await db.transaction(async (tx) => {
+      const own = body.data.ownExercises;
+      applied += await saveOwnExercises(tx, userId, own);
+      skipped += own.length - applied;
       for (const name of SYNC_TABLES) {
         let rows = body.data.changes[name] as Record<string, unknown>[];
         if (!rows.length) continue;
@@ -135,7 +161,7 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
     }
     // Then ask friends who don't have the workout yet (issue #116). Tried again on the next push if it fails.
     if (!body.data.more) await askPartners(db, push, me).catch((err: unknown) => console.warn("asking partners failed", err));
-    return c.json(syncPushResponseSchema.parse({ applied, skipped, tables: [...SYNC_TABLES] }));
+    return c.json(syncPushResponseSchema.parse({ applied, skipped, tables: [...SYNC_TABLES, OWN_EXERCISES] }));
   });
 
   app.get("/pull", compress(), async (c) => {
@@ -169,11 +195,13 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
     const cursor = new Date(more && pageCursor !== null ? pageCursor - 1 : started - CURSOR_OVERLAP_MS).toISOString();
     const { routineShares } = schema;
     const mine = or(eq(routineShares.ownerId, userId), eq(routineShares.friendId, userId));
-    const [shares, exercises] = await Promise.all([
+    const e = schema.exercises;
+    const [shares, exercises, own] = await Promise.all([
       loadShares(db, sinceDate ? and(mine, gt(routineShares.updatedAt, sinceDate)) : mine),
       sharedExercises(db, userId, sinceDate),
+      db.select().from(e).where(and(eq(e.ownerId, userId), sinceDate ? gt(e.syncedAt, sinceDate) : undefined)),
     ]);
-    return c.json(syncPullResponseSchema.parse({ changes: changes as SyncChanges, cursor, more, shares, sharedExercises: exercises }));
+    return c.json(syncPullResponseSchema.parse({ changes: changes as SyncChanges, cursor, more, shares, sharedExercises: exercises, ownExercises: own.map(toExercise) }));
   });
 
   return app;

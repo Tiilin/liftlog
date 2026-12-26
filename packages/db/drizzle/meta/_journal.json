@@ -169,6 +169,13 @@
       "when": 1798239833192,
       "tag": "0023_exercise_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798290813167,
+      "tag": "0024_exercises_synced_at",
+      "breakpoints": true
     }
   ]
 }

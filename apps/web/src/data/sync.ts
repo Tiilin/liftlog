@@ -1,8 +1,10 @@
 import {
   LEGACY_SYNC_TABLES,
+  OWN_EXERCISES,
   SYNC_TABLES,
   syncPullResponseSchema,
   syncPushResponseSchema,
+  type Exercise,
   type SyncChanges,
   type SyncTable,
 } from "@liftlog/shared";
@@ -57,10 +59,24 @@ async function remoteTx<T>(db: LiftlogDB, fn: () => Promise<T>): Promise<T> {
   });
 }
 
-const strip = ({ _dirty: _, ...row }: Row) => row;
+const strip = <T extends { _dirty?: number }>({ _dirty: _, ...row }: T) => row;
+
+/**
+ * The user's own exercises share a table with the library, so no hook marks them: writes in
+ * `own-exercises.ts` set the flag themselves.
+ */
+export type StoredExercise = Exercise & { _dirty?: number };
+const dirtyOwnExercises = (db: LiftlogDB, userId: string) =>
+  db.exercises.filter((e) => (e as StoredExercise)[DIRTY] === 1 && e.ownerId === userId).toArray() as Promise<StoredExercise[]>;
+
+/** Stores exercises from the server, but keeps a newer edit made here that wasn't pushed yet. Call inside a transaction. */
+export async function putRemoteExercises(db: LiftlogDB, remote: readonly Exercise[]) {
+  const local = (await db.exercises.bulkGet(remote.map((e) => e.id))) as (StoredExercise | undefined)[];
+  await db.exercises.bulkPut(remote.filter((e, i) => !(local[i]?.[DIRTY] === 1 && local[i].updatedAt >= e.updatedAt)));
+}
 
 export async function pendingCount(db: LiftlogDB, userId: string): Promise<number> {
-  let n = 0;
+  let n = (await dirtyOwnExercises(db, userId)).length;
   for (const t of Object.values(tables(db))) n += await t.filter((r) => r[DIRTY] === 1 && r.userId === userId).count();
   return n;
 }
@@ -70,19 +86,23 @@ export async function push(db: LiftlogDB, userId: string, fetchFn: FetchLike): P
   const dirty = {} as Record<SyncTable, Row[]>;
   for (const name of SYNC_TABLES) dirty[name] = await t[name].filter((r) => r[DIRTY] === 1 && r.userId === userId).toArray();
 
+  const own = await dirtyOwnExercises(db, userId);
+
   let sent = 0;
   // Batches keep parents before children (table order), so foreign keys hold.
   const queue = SYNC_TABLES.flatMap((name) => dirty[name].map((row) => ({ name, row })));
-  for (let i = 0; i < queue.length; i += PUSH_BATCH) {
+  for (let i = 0; i < queue.length || (i === 0 && own.length > 0); i += PUSH_BATCH) {
     const batch = queue.slice(i, i + PUSH_BATCH);
     const changes = Object.fromEntries(SYNC_TABLES.map((n) => [n, [] as unknown[]])) as unknown as SyncChanges;
+    // All in the first batch: the workouts and routines after them may use them.
+    const ownExercises = i === 0 ? own : [];
     for (const { name, row } of batch) (changes[name] as unknown[]).push(strip(row));
 
     const res = await fetchFn("/api/sync/push", {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ changes, ...(i + PUSH_BATCH < queue.length ? { more: true } : {}) }),
+      body: JSON.stringify({ changes, ...(ownExercises.length ? { ownExercises: ownExercises.map(strip) } : {}), ...(i + PUSH_BATCH < queue.length ? { more: true } : {}) }),
     });
     if (!res.ok) throw new Error(`Push failed: ${res.status}`);
     const ack = syncPushResponseSchema.parse(await res.json());
@@ -96,8 +116,13 @@ export async function push(db: LiftlogDB, userId: string, fetchFn: FetchLike): P
         // Only clear if not edited again while the request was in flight.
         if (current && current.updatedAt === row.updatedAt) await t[name].update(row.id, { [DIRTY]: 0 });
       }
+      for (const e of known.has(OWN_EXERCISES) ? ownExercises : []) {
+        await db.exercises.where("id").equals(e.id).modify((x) => {
+          if (x.updatedAt === e.updatedAt) delete (x as StoredExercise)[DIRTY];
+        });
+      }
     });
-    sent += batch.length;
+    sent += batch.length + ownExercises.length;
   }
   return sent;
 }
@@ -124,6 +149,7 @@ export async function pull(db: LiftlogDB, fetchFn: FetchLike, userId?: string): 
           received += 1;
         }
       }
+      if (body.ownExercises?.length) await putRemoteExercises(db, body.ownExercises);
       // Friends' routines (issue #81): exercises they use, and shares that started or ended.
       if (body.sharedExercises?.length) await db.exercises.bulkPut(body.sharedExercises);
       if (body.shares?.length) await applyShares(db, body.shares, userId);

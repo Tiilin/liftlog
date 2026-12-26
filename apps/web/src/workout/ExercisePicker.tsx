@@ -2,6 +2,7 @@ import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
+import { inLibrary } from "../data/own-exercises";
 import { recentExerciseIds } from "../data/workouts";
 import { CheckIcon, InfoIcon, SearchIcon } from "../icons";
 import { SheetSelect } from "../sheet";
@@ -9,6 +10,8 @@ import { ExerciseDetail } from "../library/ExerciseDetail";
 import { CategoryChips, useSessionCategory } from "../library/CategoryChips";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "../library/filter";
+import { CreateNamed } from "../library/Library";
+import { OwnExerciseEditor } from "../library/OwnExerciseEditor";
 import { PregnancyNote } from "../library/PregnancyNote";
 
 const PAGE = 60;
@@ -35,13 +38,17 @@ export function ExercisePicker({
   initialQuery?: string;
 }) {
   // Friends' custom exercises (used in routines they share) can't be added to your own workouts.
-  const all = useLiveQuery(() => db.exercises.filter((e) => !e.ownerId || e.ownerId === userId).toArray(), [userId]);
+  const all = useLiveQuery(() => db.exercises.filter((e) => inLibrary(e, userId)).toArray(), [userId]);
   const recentIds = useLiveQuery(() => recentExerciseIds(db, userId, 8), [userId]);
   const [filter, setFilter] = useState<LibraryFilter>({ ...EMPTY_FILTER, query: initialQuery });
   const [storedCategory, setCategory] = useSessionCategory("picker");
   const [selected, setSelected] = useState<string[]>([]);
   const [info, setInfo] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
+  /** The name to start a new exercise with; null = not creating. */
+  const [creating, setCreating] = useState<string | null>(null);
+  /** Created or chosen in the editor just now: listed on top, already picked. */
+  const [fresh, setFresh] = useState<string[]>([]);
 
   const options = useMemo(() => facets(all ?? []), [all]);
   // Ignore a remembered category the library no longer has, so the list can't get stuck empty.
@@ -51,7 +58,9 @@ export function ExercisePicker({
   const byId = useMemo(() => new Map((all ?? []).map((e) => [e.id, e])), [all]);
   // From the live filter (not the deferred one) so "Recent" hides as soon as you type.
   const unfiltered = !filter.query && !filter.muscle && !filter.equipment && !category;
-  const recent = unfiltered ? (recentIds ?? []).map((id) => byId.get(id)).filter((e): e is Exercise => !!e) : [];
+  const listed = (ids: string[]) => (unfiltered ? ids.map((id) => byId.get(id)).filter((e): e is Exercise => !!e) : []);
+  const recent = listed((recentIds ?? []).filter((id) => !fresh.includes(id)));
+  const justNow = listed(fresh);
 
   const list = useRef<HTMLUListElement>(null);
   const sentinel = useRef<HTMLLIElement>(null);
@@ -72,6 +81,14 @@ export function ExercisePicker({
     list.current?.scrollTo({ top: 0 });
   };
   const toggle = (id: string) => (single ? onAdd([id]) : setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])));
+  const addFromEditor = (id: string) => {
+    setCreating(null);
+    if (single) return onAdd([id]);
+    setSelected((s) => [...s.filter((x) => x !== id), id]);
+    setFresh((f) => [id, ...f.filter((x) => x !== id)]);
+    setCategory(null);
+    update(EMPTY_FILTER);
+  };
   const row = (e: Exercise) => <PickerRow key={e.id} exercise={e} picked={selected.includes(e.id)} onToggle={toggle} onInfo={setInfo} />;
 
   return (
@@ -81,7 +98,9 @@ export function ExercisePicker({
           Cancel
         </button>
         <h2 className="text-lg font-semibold">{title}</h2>
-        <span />
+        <button onClick={() => setCreating(filter.query.trim())} aria-label="Create exercise" className="justify-self-end rounded-full bg-surface px-4 py-2 text-accent active:bg-surface-2">
+          Create
+        </button>
       </header>
 
       <div className="flex flex-col gap-2 px-4 pb-3">
@@ -117,6 +136,12 @@ export function ExercisePicker({
             <PregnancyNote />
           </li>
         )}
+        {justNow.length > 0 && (
+          <>
+            <li className="px-4 pb-1 pt-2 text-sm font-semibold text-muted">Picked just now</li>
+            {justNow.map(row)}
+          </>
+        )}
         {recent.length > 0 && (
           <>
             <li className="px-4 pb-1 pt-2 text-sm font-semibold text-muted">Recent Exercises</li>
@@ -127,6 +152,7 @@ export function ExercisePicker({
         {results.slice(0, limit).map(row)}
         {results.length > limit && <li ref={sentinel} className="h-1" />}
         {all && results.length === 0 && <li className="px-4 py-10 text-center text-muted">No exercises match. Try another search or filter.</li>}
+        {all && filter.query.trim() && results.length <= limit && <li><CreateNamed name={filter.query.trim()} onCreate={setCreating} /></li>}
       </ul>
 
       {selected.length > 0 && (
@@ -136,6 +162,8 @@ export function ExercisePicker({
           </button>
         </div>
       )}
+
+      {creating !== null && <OwnExerciseEditor userId={userId} initialName={creating} onClose={() => setCreating(null)} onSaved={addFromEditor} onPick={addFromEditor} />}
 
       {info && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }}>
@@ -161,7 +189,7 @@ function PickerRow({ exercise: e, picked, onToggle, onInfo }: { exercise: Exerci
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[17px] font-medium">{e.name}</span>
-          <span className="block truncate text-muted">{titleCase(e.primaryMuscles[0] ?? e.category)}</span>
+          <span className="block truncate text-muted">{titleCase(e.primaryMuscles[0] ?? e.category)}{e.isCustom && " · Yours"}</span>
         </span>
       </button>
       <button

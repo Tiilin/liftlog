@@ -36,12 +36,13 @@ describe("syncExercises", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
 
     now += EXERCISE_CHECK_INTERVAL_MS + 1;
-    expect(await syncExercises(db, fetchFn, () => now)).toEqual({ skipped: false, updated: 0, removed: 1 });
+    expect(await syncExercises(db, fetchFn, () => now)).toEqual({ skipped: false, updated: 1, removed: 0 });
     expect(fetchFn).toHaveBeenLastCalledWith(
       `/api/exercises?since=${encodeURIComponent("2026-12-17T20:56:00.000Z")}`,
       expect.anything(),
     );
-    expect((await db.exercises.toArray()).map((e) => e.name)).toEqual(["Squat"]);
+    // Kept for its name in past workouts, but marked as deleted.
+    expect((await db.exercises.get(custom.id))?.deletedAt).toBe("2026-12-18T10:00:00.000Z");
   });
 
   it("checks again at once after an app update, even within the check interval", async () => {
