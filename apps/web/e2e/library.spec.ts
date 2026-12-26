@@ -178,11 +178,14 @@ test("an exercise without photos shows an animation that can be paused", async (
   // The list shows a still of it; without an animation there are initials.
   const thumbs = page.getByRole("main").getByTestId("exercise-thumb");
   await expect(thumbs.filter({ hasText: "BS" })).toHaveCount(1);
-  await expect(thumbs.locator("svg")).toHaveCount(1);
+  const still = thumbs.locator("canvas");
+  await expect(still).toHaveCount(1);
+  const drawn = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0);
+  await expect.poll(() => still.evaluate(drawn)).toBe(true);
 
   await page.getByRole("button", { name: /^Front Lever/ }).click();
   const figure = page.getByRole("img", { name: "Front Lever demonstration" });
-  const pose = () => figure.innerHTML();
+  const pose = () => figure.evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const start = await pose();
   await expect.poll(pose).not.toBe(start);
   await page.getByRole("button", { name: "Pause animation" }).click();

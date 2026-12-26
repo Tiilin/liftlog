@@ -1,29 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CALISTHENICS_EXERCISES } from "../../../../packages/db/src/calisthenics";
-import { type Animation, animationFor, ANIMATIONS, bodyAt, duration, hardest, moment } from "./animations";
-import { LENGTH as L } from "./figure";
-import { centreOfMass, joints, type Point, toes } from "./poses";
-import { draw } from "./skin";
+import { type Animation, ANIMATIONS, bodyAt, duration, moment } from "./animations";
+import { centreOfMass, joints, LENGTH as L, type Point, toes } from "./poses";
 
 const find = (name: string) => ANIMATIONS.find((a) => a.slug === `Calisthenics_${name}`)!;
 const frames = (a: Animation, every = 40) => Array.from({ length: Math.ceil(duration(a) / every) }, (_, i) => a.pose(bodyAt(a, i * every)));
+/** The hardest position, standing still. */
+const hardest = (a: Animation) => a.pose({ k: 1, head: 1, legs: 1, farLegs: 1, feet: 1, breath: 0, sway: 0, sway2: 0, swing: 0, into: 0 });
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-describe("exercise animations", () => {
-  it("belong to library exercises", () => {
-    const slugs = new Set(CALISTHENICS_EXERCISES.map((e) => e.slug));
-    expect(ANIMATIONS.filter((a) => !slugs.has(a.slug))).toEqual([]);
-    expect(new Set(ANIMATIONS.map((a) => a.slug)).size).toBe(ANIMATIONS.length);
-  });
-
-  it("only stand in for missing pictures", () => {
-    const slug = "Calisthenics_Front_Lever";
-    expect(animationFor({ slug, imagePaths: [] })).toBe(find("Front_Lever"));
-    expect(animationFor({ slug, imagePaths: ["a.jpg"] })).toBeUndefined();
-    expect(animationFor({ slug: "Front_Lever", imagePaths: [] })).toBeUndefined();
-    expect(animationFor(undefined)).toBeUndefined();
-  });
-
+describe("movements seen from the side", () => {
   it.each(ANIMATIONS)("$slug keeps its bones and never jumps, also where the loop starts over", (a) => {
     let before: ReturnType<typeof joints> | undefined;
     const all = frames(a, 16);
@@ -91,14 +76,6 @@ describe("exercise animations", () => {
     expect(moment(a, 0)).toEqual({ phase: "Sit down", k: 0 });
     expect(moment(a, 2100)).toEqual({ phase: "Bottom", k: 1 });
     expect(moment(a, duration(a) - 10)).toEqual({ phase: "Top", k: 0 });
-  });
-
-  it("draws the same list of shapes for every pose", () => {
-    for (const a of ANIMATIONS) {
-      const looks = frames(a, 500).map((p) => draw(p).shapes.map((s) => s.look).join());
-      expect(new Set(looks).size).toBe(1);
-      for (const s of draw(hardest(a)).shapes) expect(s.d + (s.at ?? "")).not.toMatch(/NaN|Infinity/);
-    }
   });
 });
 

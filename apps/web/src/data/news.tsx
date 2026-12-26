@@ -18,6 +18,7 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   { id: "programs", date: "2026-12-27", icon: <HouseIcon />, title: "Find a program", text: "Answer three questions under Routines and get a week of workouts that fits what you have at home or at the gym, down to the weights." },
+  { id: "exercise-animations-drawn", date: "2026-12-27", icon: <DumbbellIcon />, title: "Redrawn animations", text: "All 36 of our calisthenics exercises now have an animation, hand-drawn and easier to follow. New are human flag, archer pull-up and four more." },
   { id: "cheers", date: "2026-12-26", icon: <MegaphoneIcon />, title: "Cheer your friends on", text: "Press and hold a friend under This week and send them some encouragement, once a day." },
   { id: "activities", date: "2026-12-26", icon: <RunIcon />, title: "Run, ride and walk", text: "Start workout now has Activity: start the clock, stop when you are done and enter the distance." },
   { id: "own-exercises", date: "2026-12-26", icon: <DumbbellIcon />, title: "Create your own exercises", text: "Missing a machine or a variation? Tap Create in the exercise list and add it yourself." },
