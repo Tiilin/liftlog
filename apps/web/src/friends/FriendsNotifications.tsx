@@ -42,7 +42,7 @@ export function FriendsNotifications({ userId }: { userId: string }) {
 
       {cheers.length > 0 && (
         <section aria-label="Cheers" className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">Cheering you on</h2>
+          <h2 className="text-lg font-bold">Cheers</h2>
           {cheers.map((c) => (
             <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
               <span className="text-accent"><MegaphoneIcon /></span>

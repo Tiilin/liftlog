@@ -114,8 +114,8 @@ describe("friends", () => {
     expect(await cheer(tim, { cheer: "together", day: day() })).toBe(201); // the second one the same day changes nothing
 
     expect(pushed.map((p) => [p.userId, p.type, p.payload.title, p.payload.body])).toEqual([
-      [annaId, "friends", "tim is cheering you on", "I'm rooting for you"],
-      [annaId, "friends", "tim is cheering you on", "You've got this!"],
+      [annaId, "friends", "tim is cheering for you", "I'm rooting for you"],
+      [annaId, "friends", "tim is cheering for you", "You've got this!"],
     ]);
     expect((await friends(tim)).friends.find((f) => f.name === "anna")!.lastCheer).toEqual({ cheer: "got-this", day: day() });
     expect((await friends(anna)).friends[0]!.lastCheer).toBeNull();

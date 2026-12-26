@@ -89,8 +89,15 @@ export const CHEERS = {
   "rooting": "I'm rooting for you",
   "keep-it-up": "Keep it up!",
   "together": "Want to train together?",
+  "nicely-done": "Nicely done!",
+  "crushed-it": "You crushed it this week",
+  "impressed": "I'm impressed",
+  "same-again": "Same again next week?",
 } as const;
 export type CheerId = keyof typeof CHEERS;
+/** What to pick from for a friend on the way to their weekly goal, and for one who has reached it. */
+export const CHEERS_ON_THE_WAY: readonly CheerId[] = ["got-this", "rooting", "keep-it-up", "together"];
+export const CHEERS_GOAL_REACHED: readonly CheerId[] = ["nicely-done", "crushed-it", "impressed", "same-again"];
 export const CHEER_IDS = Object.keys(CHEERS) as [CheerId, ...CheerId[]];
 
 export const friendSchema = z.object({

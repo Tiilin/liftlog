@@ -192,15 +192,16 @@ test("hold a friend to cheer them on, once a day", { tag: "@android" }, async ({
   await signedIn(page);
   let lastCheer: { cheer: string; day: string } | null = null;
   let online = false;
+  let thisWeek = 1;
   await page.route("**/api/friends", (r) =>
-    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [], lastCheer }], incoming: [], outgoing: [], highFives: [], feed } }),
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: { ...annaSummary, thisWeek }, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [], lastCheer }], incoming: [], outgoing: [], highFives: [], feed } }),
   );
   await page.route(`**/api/friends/${ANNA}/cheers`, async (r) => {
     if (online) lastCheer = r.request().postDataJSON() as typeof lastCheer;
     await r.fulfill(online ? { status: 201, json: { ok: true } } : { status: 500, json: { error: "no" } });
   });
   await page.goto("/friends");
-  const anna = page.getByRole("button", { name: /^Anna: 3 of 3/ });
+  const anna = page.getByRole("button", { name: /^Anna: \d of 3/ });
   const sheet = page.getByRole("dialog", { name: "Cheer Anna on" });
   const hint = page.getByText("Hold a friend to cheer them on");
   await expect(hint).toBeVisible();
@@ -245,6 +246,17 @@ test("hold a friend to cheer them on, once a day", { tag: "@android" }, async ({
   await expect(sheet.getByRole("button", { name: "Sent" })).toBeDisabled();
   await expect(sheet).toContainText("You can send a new one tomorrow");
   await page.keyboard.press("Escape");
+
+  // With the weekly goal reached there are congratulations to pick from instead.
+  thisWeek = 3;
+  lastCheer = null;
+  await page.reload();
+  const congratulate = page.getByRole("dialog", { name: "Congratulate Anna" });
+  await finger(() => expect(congratulate).toBeVisible());
+  await congratulate.getByRole("radio", { name: "Nicely done!" }).click();
+  await congratulate.getByRole("button", { name: "Send" }).click();
+  await expect(congratulate).toBeHidden();
+  expect(lastCheer).toEqual({ cheer: "nicely-done", day: "2026-12-16" });
 
   await anna.click(); // a tap still opens the page
   await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();

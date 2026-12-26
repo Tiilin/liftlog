@@ -1,4 +1,4 @@
-import { CHEER_IDS, CHEERS, type CheerId, type Friend } from "@liftlog/shared";
+import { CHEERS, CHEERS_GOAL_REACHED, CHEERS_ON_THE_WAY, type CheerId, type Friend } from "@liftlog/shared";
 import { useState } from "react";
 import { localDayKey } from "../data/profile-stats";
 import { CheckIcon, SendIcon } from "../icons";
@@ -13,16 +13,18 @@ const SENT_MS = 1_100;
 export const cheerToday = (f: Friend, now = new Date()): CheerId | null => (f.lastCheer?.day === localDayKey(now) ? f.lastCheer.cheer : null);
 
 /**
- * Cheer a friend on: pick what to say, then send it. Once a day. The sheet closes by itself once
+ * Cheer a friend on, or congratulate one who has reached their weekly goal: pick what to say, then send it. Once a day. The sheet closes by itself once
  * the button has said "Sent"; opened again the same day it shows what was sent.
  */
-export function CheerSheet({ userId, friend: f, onClose }: { userId: string; friend: Friend; onClose: () => void }) {
+export function CheerSheet({ userId, friend: f, goalReached, onClose }: { userId: string; friend: Friend; goalReached: boolean; onClose: () => void }) {
   const today = cheerToday(f);
   const [chosen, setChosen] = useState<CheerId | null>(today);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
   const done = sending || today !== null;
-  const title = `Cheer ${f.name} on`;
+  // What was sent earlier today may be from before they reached it.
+  const congratulate = today ? CHEERS_GOAL_REACHED.includes(today) : goalReached;
+  const title = congratulate ? `Congratulate ${f.name}` : `Cheer ${f.name} on`;
 
   async function send() {
     if (!chosen) return;
@@ -38,7 +40,7 @@ export function CheerSheet({ userId, friend: f, onClose }: { userId: string; fri
   return (
     <Sheet label={title} title={title} onClose={onClose}>
       <div role="radiogroup" aria-label="What to say" className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
-        {CHEER_IDS.map((id) => (
+        {(congratulate ? CHEERS_GOAL_REACHED : CHEERS_ON_THE_WAY).map((id) => (
           <button key={id} type="button" role="radio" aria-checked={chosen === id} disabled={done} onClick={() => setChosen(id)} className={`flex min-h-12 items-center gap-3 px-4 py-3 text-left text-base transition-colors ${done && chosen !== id ? "text-muted" : "active:bg-border"}`}>
             <span className="min-w-0 flex-1">{CHEERS[id]}</span>
             {chosen === id && <span className={`shrink-0 ${done ? "text-good" : "text-accent"}`}><CheckIcon /></span>}

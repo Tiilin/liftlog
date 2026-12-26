@@ -22,6 +22,7 @@ export function WeekTogether({ userId, friends, onAdd }: { userId: string; frien
   const week = currentWeekKey(now);
   const [cheering, setCheering] = useState<string | null>(null);
   const cheered = friends.find((f) => f.userId === cheering);
+  const goalReached = (f: Friend) => !!f.summary && summaryAsOf(f.summary, week).thisWeek >= f.summary.weeklyGoal;
   return (
     <div>
       <h2 className="mb-2 text-lg font-bold">This week</h2>
@@ -51,7 +52,7 @@ export function WeekTogether({ userId, friends, onAdd }: { userId: string; frien
           Hold a friend to cheer them on
         </p>
       )}
-      {cheered && <CheerSheet userId={userId} friend={cheered} onClose={() => setCheering(null)} />}
+      {cheered && <CheerSheet userId={userId} friend={cheered} goalReached={goalReached(cheered)} onClose={() => setCheering(null)} />}
     </div>
   );
 }

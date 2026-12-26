@@ -263,7 +263,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     const saved = await db.insert(cheers).values({ fromUserId: me, toUserId: to, ...body.data }).onConflictDoNothing().returning({ id: cheers.id });
     if (saved.length) {
       const name = displayName(c.get("name"), c.get("email"));
-      notifyLater(push.notify(to, "friends", { title: `${name} is cheering you on`, body: CHEERS[body.data.cheer], url: "/friends/notifications", tag: `cheer-${me}` }));
+      notifyLater(push.notify(to, "friends", { title: `${name} is cheering for you`, body: CHEERS[body.data.cheer], url: "/friends/notifications", tag: `cheer-${me}` }));
     }
     return c.json({ ok: true }, 201);
   });
