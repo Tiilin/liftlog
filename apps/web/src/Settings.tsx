@@ -10,6 +10,7 @@ import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
 import { setPlateCalculator, setRestWarning, setRewards, setShowRpe, usePlateCalculator, useRestWarning, useRewards, useShowRpe } from "./data/settings";
 import { setProgression, useProgression } from "./data/progression";
 import { PLATE_CHOICES_KG, setBarKg, setPlatesKg, usePlateSettings } from "./data/plates";
+import { usePlaces } from "./data/places";
 import { publishSummary, updateSettings, useSharingSettings } from "./data/social";
 import { useThemeChoice, type ThemeChoice } from "./theme";
 import { getSyncStatus, pendingCount, syncNow } from "./data/sync";
@@ -28,7 +29,7 @@ type Props = { email: string; userId: string };
 
 /** The groups on the Settings menu, each its own page at /settings/<slug>. */
 const SECTIONS = [
-  { slug: "workouts", title: "Workouts", hint: "Goal, rest timer, RPE, plates", icon: <DumbbellIcon /> },
+  { slug: "workouts", title: "Workouts", hint: "Goal, equipment, rest timer, RPE", icon: <DumbbellIcon /> },
   { slug: "friends", title: "Friends & privacy", hint: "What friends see, invites", icon: <UsersIcon /> },
   { slug: "notifications", title: "Notifications", hint: "Requests, reminders, summary", icon: <BellIcon /> },
   { slug: "appearance", title: "Appearance", hint: "Light or dark", icon: <MoonIcon /> },
@@ -168,6 +169,7 @@ function WorkoutSettings({ userId }: { userId: string }) {
   const defaultRest = useLiveQuery(() => getDefaultRest(db), []);
   const plates = usePlateSettings(db);
   const platesOn = usePlateCalculator();
+  const places = usePlaces();
   return (
     <>
       <Card>
@@ -184,6 +186,13 @@ function WorkoutSettings({ userId }: { userId: string }) {
           </SheetSelect>
         </Row>
       </Card>
+      <button onClick={() => navigate("/places")} className="flex items-center gap-4 rounded-2xl bg-surface p-5 text-left active:bg-surface-2">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Where you train</span>
+          <span className="block text-sm text-muted">{places?.length ? places.map((p) => p.name).join(", ") : "Your equipment and weights, at home and at the gym."}</span>
+        </span>
+        <span className="shrink-0 text-muted"><ChevronRight /></span>
+      </button>
       <Card className="flex flex-col gap-4">
         <Row id="default-rest" title="Default rest timer" text="Starts when you complete a set. Change it per exercise with the Rest chip.">
           <SheetSelect
@@ -216,7 +225,7 @@ function WorkoutSettings({ userId }: { userId: string }) {
         <Row id="plate-calculator" title="Plate calculator" text="Tap the plate icon on a barbell set to see what to load.">
           <input id="plate-calculator" type="checkbox" role="switch" checked={platesOn} onChange={(e) => void setPlateCalculator(e.target.checked)} className={SWITCH} />
         </Row>
-        {platesOn && plates && (
+        {platesOn && plates && !places?.some((p) => p.gear.includes("barbell")) && (
           <>
             <Row id="bar-weight" title="Bar weight" text="In kg, used by the plate calculator.">
               <input

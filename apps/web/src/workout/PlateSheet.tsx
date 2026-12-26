@@ -1,5 +1,7 @@
 import { db } from "../data/db";
 import { BAR_CHOICES, calculatePlates, PLATE_CHOICES_KG, plateLook, setBarKg, setPlatesKg, usePlateSettings } from "../data/plates";
+import { barPlace, savePlace } from "../data/places";
+import { useLiveQuery } from "dexie-react-hooks";
 import { Sheet } from "../sheet";
 import { formatKg } from "./format";
 
@@ -7,9 +9,13 @@ import { formatKg } from "./format";
  * Bottom sheet showing which plates to load on each side of the bar: a drawn sleeve with the
  * plates, a summary per side, and the bar and plates this device has, editable in place.
  */
-export function PlateSheet({ weightKg, onClose }: { weightKg: number; onClose: () => void }) {
-  const settings = usePlateSettings(db);
-  if (!settings) return null;
+export function PlateSheet({ weightKg, userId, onClose }: { weightKg: number; userId: string; onClose: () => void }) {
+  const device = usePlateSettings(db);
+  const place = useLiveQuery(() => barPlace(userId), [userId]);
+  if (!device || place === undefined) return null;
+  const settings = place ?? device;
+  const changePlates = (kg: number[]) => (place ? savePlace({ ...place, platesKg: [...kg].sort((a, b) => b - a) }) : setPlatesKg(db, kg));
+  const changeBar = (kg: number) => (place ? savePlace({ ...place, barKg: kg }) : setBarKg(db, kg));
   const load = calculatePlates(weightKg, settings.barKg, settings.platesKg);
   const perSideKg = load ? (load.totalKg - settings.barKg) / 2 : 0;
   const bars = BAR_CHOICES.some((b) => b.kg === settings.barKg) ? BAR_CHOICES : [...BAR_CHOICES, { kg: settings.barKg, label: "Custom" }];
@@ -57,7 +63,7 @@ export function PlateSheet({ weightKg, onClose }: { weightKg: number; onClose: (
       )}
 
       <section aria-labelledby="plate-equipment" className="mt-6 border-t border-border pb-1 pt-4">
-        <h3 id="plate-equipment" className="font-semibold">Your equipment</h3>
+        <h3 id="plate-equipment" className="font-semibold">{place ? `Bar and plates at ${place.name}` : "Your equipment"}</h3>
         <p id="plate-sizes" className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Plates (kg)</p>
         <div role="group" aria-labelledby="plate-sizes" className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1">
           {PLATE_CHOICES_KG.map((p) => {
@@ -67,7 +73,7 @@ export function PlateSheet({ weightKg, onClose }: { weightKg: number; onClose: (
                 key={p}
                 aria-pressed={on}
                 aria-label={`${formatKg(p)} kg plate`}
-                onClick={() => void setPlatesKg(db, on ? settings.platesKg.filter((x) => x !== p) : [...settings.platesKg, p])}
+                onClick={() => void changePlates(on ? settings.platesKg.filter((x) => x !== p) : [...settings.platesKg, p])}
                 className={`flex shrink-0 items-center gap-1.5 rounded-full py-1.5 pl-1.5 pr-3 text-sm font-semibold tabular-nums ${on ? "bg-surface-2 text-fg ring-2 ring-accent" : "bg-surface-2 text-muted opacity-60"}`}
               >
                 <PlateDot kg={p} />
@@ -84,7 +90,7 @@ export function PlateSheet({ weightKg, onClose }: { weightKg: number; onClose: (
               <button
                 key={b.kg}
                 aria-pressed={on}
-                onClick={() => void setBarKg(db, b.kg)}
+                onClick={() => void changeBar(b.kg)}
                 aria-label={`${b.label} ${formatKg(b.kg)} kg`}
                 className={`flex flex-col items-center rounded-2xl px-2 py-2 ${on ? "bg-accent text-white" : "bg-surface-2 text-fg"}`}
               >
@@ -94,7 +100,7 @@ export function PlateSheet({ weightKg, onClose }: { weightKg: number; onClose: (
             );
           })}
         </div>
-        <p className="mt-3 text-xs text-muted">Saved on this device. A custom bar weight can be set in Settings → Workouts.</p>
+        <p className="mt-3 text-xs text-muted">{place ? "Change the rest under Settings → Workouts → Where you train." : "Saved on this device. A custom bar weight can be set in Settings → Workouts."}</p>
       </section>
     </Sheet>
   );

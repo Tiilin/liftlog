@@ -2,6 +2,7 @@ import { formatKg, formatTime, isWorkingSet, type Exercise, type TargetSet, type
 import type { LiftlogDB } from "./db";
 import { exerciseGoals, followGoal, WINDOW, type Goal } from "./goals";
 import { bool, localSetting } from "./local-setting";
+import { placeOfRoutine, weightsAt } from "./places";
 import { exercisesForVariant, finishedRoutineWorkouts, getRoutineFull, plannedSets, type RoutineFull } from "./routines";
 import { effectiveTracking, trackingOverrides } from "./tracking";
 import { listSets } from "./workouts";
@@ -66,6 +67,9 @@ export function weightStep(exercise: Pick<Exercise, "equipment" | "primaryMuscle
   return 2.5;
 }
 
+/** Reps to reach at `kg` before `low` reps at the next weight are within reach (Epley). */
+export const repsToJump = (low: number, kg: number, nextKg: number): number => Math.min(20, Math.ceil(30 * ((nextKg * (1 + low / 30)) / kg - 1)));
+
 const roundTo = (kg: number, step: number) => Math.round(kg / step) * step;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const signed = (n: number) => `${n > 0 ? "+" : "−"}${formatKg(Math.abs(n))} kg`;
@@ -84,7 +88,7 @@ function evenPlan(plan: TargetSet[]): TargetSet[] | null {
   return working.length && weights.size === 1 && working.every((s) => s.setType !== "dropset") ? working : null;
 }
 
-export function nextStep(sessions: Session[], plan: TargetSet[], exercise: Exercise | undefined, tracking: TrackingType): NextStep | null {
+export function nextStep(sessions: Session[], plan: TargetSet[], exercise: Exercise | undefined, tracking: TrackingType, /** The weights there are, when they are few. */ weights: number[] | null = null): NextStep | null {
   const working = evenPlan(plan);
   const last = sessions[0];
   if (!last?.sets.length || !working) return null;
@@ -105,13 +109,16 @@ export function nextStep(sessions: Session[], plan: TargetSet[], exercise: Exerc
   const weighted = tracking === "weight_reps";
   const weightKg = weighted ? Math.max(...last.sets.map((s) => s.weightKg ?? 0)) : null;
   if (weighted && !weightKg) return null;
-  const step = weightStep(exercise, weightKg ?? 0);
+  const heavier = weights?.find((w) => w > (weightKg ?? 0));
+  const heaviest = !!weights && heavier === undefined;
+  const step = heavier !== undefined ? heavier - weightKg! : weightStep(exercise, weightKg ?? 0);
   // From 8 to 10 kg is a big jump: earn it with extra reps first.
-  const bigJump = weighted && step / weightKg! > 0.1;
+  const bigJump = weighted && !heaviest && step / weightKg! > 0.1;
   const lastRpe = last.sets.at(-1)?.rpe;
   const easy = lastRpe != null && lastRpe <= EASY_RPE;
   const fixed = working.at(-1)!.repsMax == null && !bigJump;
-  const extra = (i: number) => (bigJump ? EXTRA_REPS : fixed && !easy && i === working.length - 1 ? 1 : 0);
+  const jumpReps = (s: TargetSet) => (weights ? Math.max(0, repsToJump(s.reps!, weightKg!, weightKg! + step) - (s.repsMax ?? s.reps!)) : EXTRA_REPS);
+  const extra = (i: number) => (bigJump ? jumpReps(working[i]!) : fixed && !easy && i === working.length - 1 ? 1 : 0);
   const need = working.map((s, i) => ({ low: s.reps!, top: (s.repsMax ?? s.reps!) + extra(i) }));
   // A set with less weight than the heaviest one doesn't count towards it.
   const repsOf = (session: Session) => {
@@ -138,6 +145,9 @@ export function nextStep(sessions: Session[], plan: TargetSet[], exercise: Exerc
     return { ...base, need, weightKg, goals, kind: "reps", change: "+1 rep", reason: `You did ${reps.join(", ")} last time. Aim for one more.` };
   }
 
+  if (reached(last, "top") && heaviest) {
+    return { ...base, need, weightKg, goals: reps.map((r) => r + 1), kind: "reps", change: "+1 rep", reason: `${formatKg(weightKg)} kg is the heaviest you have here, so go for one more rep.` };
+  }
   if (reached(last, "top")) {
     const why = easy ? `All your reps at ${formatKg(weightKg)} kg, with some to spare (RPE ${lastRpe}).` : fixed ? `You had an extra rep in you at ${formatKg(weightKg)} kg.` : `You got all your reps at ${formatKg(weightKg)} kg last time.`;
     return { ...base, need, weightKg: weightKg! + step, goals: lows, kind: "up", change: signed(step), reason: why };
@@ -149,7 +159,7 @@ export function nextStep(sessions: Session[], plan: TargetSet[], exercise: Exerc
     return { ...base, need, weightKg, goals, kind: "reps", change: `+${plural(more, "rep")}`, reason: why };
   }
   if (before && beforeKg === weightKg && !reached(before, "low")) {
-    const lighter = Math.min(roundTo(weightKg! * 0.9, step), weightKg! - step);
+    const lighter = weights ? ([...weights].reverse().find((w) => w <= weightKg! * 0.95) ?? weightKg!) : Math.min(roundTo(weightKg! * 0.9, step), weightKg! - step);
     return { ...base, need, weightKg: lighter, goals: lows, kind: "lighter", change: signed(lighter - weightKg!), reason: `${formatKg(weightKg)} kg has been tough twice in a row. A lighter day, then build up past it.` };
   }
   return { ...base, need, weightKg, goals: lows, kind: "same", change: null, reason: `So close at ${formatKg(weightKg)} kg. Same weight again.` };
@@ -196,6 +206,7 @@ async function sessionsOf(db: LiftlogDB, workouts: Workout[], exerciseId: string
 /** The next step for every exercise of one day of a routine, by exercise id. The user's own data, also for a friend's routine. */
 async function stepsFor(db: LiftlogDB, userId: string, full: RoutineFull, day: Variant, goals: ReadonlyMap<string, Goal>): Promise<Map<string, NextStep>> {
   const steps = new Map<string, NextStep>();
+  const place = await placeOfRoutine(full.routine.id, db);
   const overrides = await trackingOverrides(db, userId);
   const done = await finishedRoutineWorkouts(db, full.routine.id);
   const on = (v: Variant) => done.filter((w) => (w.variant ?? "heavy") === v);
@@ -211,7 +222,7 @@ async function stepsFor(db: LiftlogDB, userId: string, full: RoutineFull, day: V
       if (step) steps.set(re.exerciseId, step);
       continue;
     }
-    const step = nextStep(sessions, plannedSets(target), exercise, tracking);
+    const step = nextStep(sessions, plannedSets(target), exercise, tracking, weightsAt(place, exercise));
     if (step) steps.set(re.exerciseId, tracking === "weight_reps" ? followGoal(step, goals.get(re.exerciseId) ?? null, history) : step);
   }
   return steps;

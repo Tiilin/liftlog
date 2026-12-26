@@ -215,7 +215,7 @@ export function SetRow(props: {
       >
         ✓
       </button>
-      {platesOpen && plateWeight != null && <PlateSheet weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
+      {platesOpen && plateWeight != null && <PlateSheet userId={set.userId} weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
     </div>
   );
   if (!props.partners?.length) return row;

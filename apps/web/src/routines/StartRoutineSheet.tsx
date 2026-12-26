@@ -10,6 +10,7 @@ import { Button } from "../ui";
 import { createPortal } from "react-dom";
 import { Sheet } from "../sheet";
 import { setWorkoutPartners } from "../data/partners";
+import { placeOfRoutine } from "../data/places";
 import { requestSync } from "../data/sync";
 import { useFriendsToTag } from "../friends/store";
 import { PartnerPicker } from "../workout/PartnerPicker";
@@ -51,7 +52,9 @@ export function StartRoutineSheet({
   const setCount = exercises.reduce((n, e) => n + (e.targets[day] ? plannedSets(e.targets[day]).length : 0), 0);
   /** The last time this day was done, for how long it takes. */
   const lastDone = done?.find((w) => !routine.variantsEnabled || w.variant === variant);
+  const place = useLiveQuery(() => placeOfRoutine(routine.id), [routine.id]);
   const facts = [
+    ...(place ? [place.name] : []),
     `${exercises.length} ${exercises.length === 1 ? "exercise" : "exercises"}`,
     `${setCount} ${setCount === 1 ? "set" : "sets"}`,
     ...(lastDone?.finishedAt ? [`${formatWorkoutDuration(Date.parse(lastDone.finishedAt) - Date.parse(lastDone.startedAt))} last time`] : []),

@@ -2,7 +2,8 @@ import type { Exercise, TargetSet } from "@liftlog/shared";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { describeSets, effectiveTracking } from "../data/tracking";
-import { SwapIcon } from "../icons";
+import type { Place } from "../data/places";
+import { ChevronDown, SwapIcon } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { ExerciseSummary } from "../library/ExerciseSummary";
 import { choices, Sheet, SheetSelect } from "../sheet";
@@ -15,10 +16,12 @@ export interface DayEntry {
   options: Exercise[];
   list: TargetSet[];
   rest: number;
+  /** Why the reps differ, when the weights at the place decide. */
+  note: string | null;
 }
 
 /** One workout of a suggested program: tap an exercise to read about it, or swap it for one that does the same job. */
-export function DaySheet({ name, minutes, entries, userId, onSwap, onClose }: { name: string; minutes: number; entries: DayEntry[]; userId: string; onSwap: (key: string, slug: string) => void; onClose: () => void }) {
+export function DaySheet({ name, minutes, entries, place, places, onPlace, userId, onSwap, onClose }: { place: Place; places: Place[]; onPlace: (id: string) => void; name: string; minutes: number; entries: DayEntry[]; userId: string; onSwap: (key: string, slug: string) => void; onClose: () => void }) {
   const [info, setInfo] = useState<string | null>(null);
   const sets = entries.reduce((n, e) => n + e.list.length, 0);
   const taken = new Set(entries.map((e) => e.exercise.id));
@@ -27,13 +30,22 @@ export function DaySheet({ name, minutes, entries, userId, onSwap, onClose }: { 
       <div className="px-1">
         <h2 className="text-2xl font-bold">{name}</h2>
         <p className="mt-0.5 text-sm text-muted">{entries.length} exercises · {sets} sets · about {minutes} min</p>
+        <SheetSelect
+          label="Train this day at"
+          title="Train this day at"
+          sections={[{ items: choices(places.map((p) => p.id), place.id, (id) => places.find((p) => p.id === id)!.name) }]}
+          onSelect={onPlace}
+          className="mt-3 inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-2 text-sm font-semibold active:bg-border"
+        >
+          At: {place.name}<ChevronDown />
+        </SheetSelect>
         <ul aria-label="Exercises" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
           {entries.map((e) => {
             const options = e.options.filter((o) => o.id === e.exercise.id || !taken.has(o.id));
             return (
               <li key={e.key} className="flex items-stretch">
                 <button onClick={() => setInfo(e.exercise.id)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left active:bg-border">
-                  <ExerciseSummary exercise={e.exercise} parts={describeSets(e.list, effectiveTracking(e.exercise, undefined))} />
+                  <ExerciseSummary exercise={e.exercise} parts={describeSets(e.list, effectiveTracking(e.exercise, undefined))} note={e.note && <span className="mt-0.5 block text-sm text-note">{e.note}</span>} />
                 </button>
                 {options.length > 1 && (
                   <SheetSelect

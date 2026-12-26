@@ -29,6 +29,7 @@ import { WeekPage } from "./profile/WeekPage";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
 import { RoutinesPage } from "./routines/RoutinesPage";
+import { PlacesPage } from "./places/PlacesPage";
 import { ProgramFinder } from "./programs/ProgramFinder";
 import { usePath } from "./router";
 import { TabBar } from "./TabBar";
@@ -128,6 +129,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
           fromWorkoutId={routineMatch === "new" ? new URLSearchParams(location.search).get("from") : null}
           copyFromId={routineMatch === "new" ? new URLSearchParams(location.search).get("copy") : null}
         />
+      ) : path.startsWith("/places") ? (
+        <PlacesPage />
       ) : path.startsWith("/programs") ? (
         <ProgramFinder userId={userId} path={path} />
       ) : path.startsWith("/routines") ? (

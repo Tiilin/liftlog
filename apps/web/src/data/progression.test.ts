@@ -201,3 +201,16 @@ describe("from the database", () => {
     sub.unsubscribe();
   });
 });
+
+describe("where the weights are few", () => {
+  const plan = Array.from({ length: 2 }, () => ({ setType: "normal" as const, reps: 8, repsMax: 10, weightKg: null, durationSeconds: null, distanceM: null }));
+  const curl = { equipment: "dumbbell", primaryMuscles: ["biceps"] } as Exercise;
+  const did = (kg: number, reps: number) => [{ startedAt: "2026-12-20T10:00:00.000Z", sets: [0, 1].map(() => ({ setType: "normal", weightKg: kg, reps, rpe: null }) as WorkoutSet) }];
+  it("goes to the next weight there is, after enough reps", () => {
+    expect(nextStep(did(10, 10), plan, curl, "weight_reps", [10, 16])).toMatchObject({ kind: "reps", weightKg: 10 });
+    expect(nextStep(did(10, 20), plan, curl, "weight_reps", [10, 16])).toMatchObject({ kind: "up", weightKg: 16 });
+  });
+  it("adds a rep at the heaviest", () => {
+    expect(nextStep(did(16, 10), plan, curl, "weight_reps", [10, 16])).toMatchObject({ kind: "reps", weightKg: 16, change: "+1 rep", goals: [11, 11] });
+  });
+});

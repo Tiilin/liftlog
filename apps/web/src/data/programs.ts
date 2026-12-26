@@ -1,11 +1,12 @@
-import { estimatedOneRepMax, isWorkingSet, suggestLight, targetFromSets, type Exercise, type TargetSet } from "@liftlog/shared";
+import { estimatedOneRepMax, formatKg, isWorkingSet, suggestLight, targetFromSets, type Exercise, type TargetSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
-import { weightStep } from "./progression";
+import { weightsAt, type Gear, type Place } from "./places";
+import { repsToJump, weightStep } from "./progression";
 import type { RoutineDraft, RoutineFull } from "./routines";
 import { effectiveTracking } from "./tracking";
 
 /**
- * Ready-made programs: goal, days per week and equipment give a week of routines. Everything is
+ * Ready-made programs: goal, days per week and where you train give a week of routines. Everything is
  * picked by the rules below on the phone, and becomes ordinary routines when it is added.
  *
  * Every big muscle group is trained at least twice a week, in 2 to 4 sets that end with a few
@@ -16,109 +17,68 @@ export const GOALS = ["strength", "muscle", "fitness"] as const;
 export type ProgramGoal = (typeof GOALS)[number];
 export const DAYS = [2, 3, 4, 5] as const;
 export type ProgramDays = (typeof DAYS)[number];
-export const EQUIPMENT = ["gym", "barbell", "dumbbells", "none"] as const;
-export type ProgramEquipment = (typeof EQUIPMENT)[number];
-
 export interface Answers {
   goal: ProgramGoal;
   days: ProgramDays;
-  equipment: ProgramEquipment;
 }
 
-/** Exercises that can stand in for each other, by equipment, first choice first. */
+/**
+ * Exercises that can stand in for each other, first choice first, with what each one needs. A place
+ * gets the ones it has the equipment for, so a gym starts at the top and a bare floor at the end.
+ */
 const MOVES = {
-  squat: {
-    gym: ["Barbell_Squat", "Leg_Press", "Hack_Squat", "Dumbbell_Squat"],
-    barbell: ["Barbell_Squat", "Front_Squat_Clean_Grip"],
-    dumbbells: ["Dumbbell_Squat", "Plie_Dumbbell_Squat", "Dumbbell_Step_Ups"],
-    none: ["Calisthenics_Bulgarian_Split_Squat_Bodyweight", "Bodyweight_Squat", "Calisthenics_Cossack_Squat"],
-  },
-  hinge: {
-    gym: ["Romanian_Deadlift", "Barbell_Deadlift", "Stiff-Legged_Dumbbell_Deadlift"],
-    barbell: ["Romanian_Deadlift", "Barbell_Deadlift", "Stiff-Legged_Barbell_Deadlift"],
-    dumbbells: ["Stiff-Legged_Dumbbell_Deadlift", "Single_Leg_Glute_Bridge"],
-    none: ["Single_Leg_Glute_Bridge", "Butt_Lift_Bridge", "Floor_Glute-Ham_Raise"],
-  },
-  legCurl: {
-    gym: ["Lying_Leg_Curls", "Seated_Leg_Curl", "Standing_Leg_Curl"],
-    barbell: ["Stiff-Legged_Barbell_Deadlift", "Romanian_Deadlift"],
-    dumbbells: ["Single_Leg_Glute_Bridge", "Stiff-Legged_Dumbbell_Deadlift"],
-    none: ["Butt_Lift_Bridge", "Single_Leg_Glute_Bridge", "Floor_Glute-Ham_Raise"],
-  },
-  lunge: {
-    gym: ["Dumbbell_Lunges", "Split_Squat_with_Dumbbells", "Leg_Extensions"],
-    barbell: ["Barbell_Lunge", "Barbell_Step_Ups", "Barbell_Walking_Lunge"],
-    dumbbells: ["Dumbbell_Lunges", "Split_Squat_with_Dumbbells", "Dumbbell_Rear_Lunge"],
-    none: ["Bodyweight_Walking_Lunge", "Step-up_with_Knee_Raise", "Calisthenics_Cossack_Squat"],
-  },
-  bench: {
-    gym: ["Barbell_Bench_Press_-_Medium_Grip", "Dumbbell_Bench_Press", "Machine_Bench_Press", "Pushups"],
-    barbell: ["Barbell_Bench_Press_-_Medium_Grip", "Wide-Grip_Barbell_Bench_Press", "Pushups"],
-    dumbbells: ["Dumbbell_Bench_Press", "Dumbbell_Bench_Press_with_Neutral_Grip", "Pushups"],
-    none: ["Pushups", "Push-Up_Wide", "Incline_Push-Up", "Calisthenics_Knee_Push_Up"],
-  },
-  incline: {
-    gym: ["Incline_Dumbbell_Press", "Barbell_Incline_Bench_Press_-_Medium_Grip", "Smith_Machine_Incline_Bench_Press"],
-    barbell: ["Barbell_Incline_Bench_Press_-_Medium_Grip", "Push-Ups_With_Feet_Elevated"],
-    dumbbells: ["Incline_Dumbbell_Press", "Incline_Dumbbell_Flyes", "Push-Ups_With_Feet_Elevated"],
-    none: ["Push-Ups_With_Feet_Elevated", "Push-Up_Wide", "Incline_Push-Up"],
-  },
-  press: {
-    gym: ["Standing_Military_Press", "Dumbbell_Shoulder_Press", "Machine_Shoulder_Military_Press"],
-    barbell: ["Standing_Military_Press", "Seated_Barbell_Military_Press"],
-    dumbbells: ["Dumbbell_Shoulder_Press", "Arnold_Dumbbell_Press"],
-    none: ["Calisthenics_Pike_Push_Up", "Calisthenics_Pseudo_Planche_Push_Up"],
-  },
-  row: {
-    gym: ["Bent_Over_Barbell_Row", "Seated_Cable_Rows", "One-Arm_Dumbbell_Row"],
-    barbell: ["Bent_Over_Barbell_Row", "Reverse_Grip_Bent-Over_Rows"],
-    dumbbells: ["One-Arm_Dumbbell_Row", "Bent_Over_Two-Dumbbell_Row", "Dumbbell_Incline_Row"],
-    none: ["Inverted_Row", "Bodyweight_Mid_Row"],
-  },
-  pull: {
-    gym: ["Wide-Grip_Lat_Pulldown", "Pullups", "Chin-Up", "Close-Grip_Front_Lat_Pulldown"],
-    barbell: ["Pullups", "Chin-Up", "Calisthenics_Negative_Pull_Up"],
-    dumbbells: ["Dumbbell_Incline_Row", "Bent_Over_Two-Dumbbell_Row_With_Palms_In", "One-Arm_Dumbbell_Row"],
-    none: ["Pullups", "Chin-Up", "Calisthenics_Negative_Pull_Up"],
-  },
-  sideDelt: {
-    gym: ["Side_Lateral_Raise", "Cable_Seated_Lateral_Raise"],
-    barbell: ["Upright_Barbell_Row"],
-    dumbbells: ["Side_Lateral_Raise", "Seated_Side_Lateral_Raise"],
-    none: [],
-  },
-  rearDelt: {
-    gym: ["Face_Pull", "Reverse_Machine_Flyes", "Reverse_Flyes"],
-    barbell: ["Barbell_Rear_Delt_Row"],
-    dumbbells: ["Reverse_Flyes", "Seated_Bent-Over_Rear_Delt_Raise"],
-    none: [],
-  },
-  biceps: {
-    gym: ["Dumbbell_Bicep_Curl", "Hammer_Curls", "Barbell_Curl", "Standing_Biceps_Cable_Curl"],
-    barbell: ["Barbell_Curl", "Close-Grip_Standing_Barbell_Curl"],
-    dumbbells: ["Dumbbell_Bicep_Curl", "Hammer_Curls", "Incline_Dumbbell_Curl"],
-    none: ["Chin-Up"],
-  },
-  triceps: {
-    gym: ["Triceps_Pushdown", "Triceps_Overhead_Extension_with_Rope", "Triceps_Pushdown_-_Rope_Attachment"],
-    barbell: ["Close-Grip_Barbell_Bench_Press", "Standing_Overhead_Barbell_Triceps_Extension"],
-    dumbbells: ["Standing_Dumbbell_Triceps_Extension", "Seated_Triceps_Press"],
-    none: ["Push-Ups_-_Close_Triceps_Position", "Bench_Dips"],
-  },
-  calves: {
-    gym: ["Standing_Calf_Raises", "Seated_Calf_Raise", "Calf_Press_On_The_Leg_Press_Machine"],
-    barbell: ["Standing_Barbell_Calf_Raise", "Barbell_Seated_Calf_Raise"],
-    dumbbells: ["Standing_Dumbbell_Calf_Raise", "Dumbbell_Seated_One-Leg_Calf_Raise"],
-    none: ["Calisthenics_Single_Leg_Calf_Raise_Bodyweight"],
-  },
-  core: {
-    gym: ["Plank", "Cable_Crunch", "Hanging_Leg_Raise", "Dead_Bug"],
-    barbell: ["Plank", "Hanging_Leg_Raise", "Dead_Bug"],
-    dumbbells: ["Plank", "Dead_Bug", "Side_Bridge"],
-    none: ["Plank", "Hanging_Leg_Raise", "Calisthenics_Hollow_Body_Hold", "Dead_Bug"],
-  },
-} satisfies Record<string, Record<ProgramEquipment, string[]>>;
+  squat: [
+    ["Barbell_Squat", "barbell", "rack"], ["Leg_Press", "machines"], ["Hack_Squat", "machines"], ["Front_Squat_Clean_Grip", "barbell", "rack"], ["Dumbbell_Squat", "dumbbells"], ["Goblet_Squat", "kettlebells"],
+    ["Plie_Dumbbell_Squat", "dumbbells"], ["Squats_-_With_Bands", "bands"], ["Calisthenics_Bulgarian_Split_Squat_Bodyweight"], ["Bodyweight_Squat"], ["Calisthenics_Cossack_Squat"],
+  ],
+  hinge: [
+    ["Romanian_Deadlift", "barbell"], ["Barbell_Deadlift", "barbell"], ["Stiff-Legged_Dumbbell_Deadlift", "dumbbells"], ["Kettlebell_One-Legged_Deadlift", "kettlebells"], ["One-Arm_Kettlebell_Swings", "kettlebells"],
+    ["Single_Leg_Glute_Bridge"], ["Butt_Lift_Bridge"],
+  ],
+  legCurl: [
+    ["Lying_Leg_Curls", "machines"], ["Seated_Leg_Curl", "machines"], ["Stiff-Legged_Barbell_Deadlift", "barbell"], ["Stiff-Legged_Dumbbell_Deadlift", "dumbbells"], ["Kettlebell_One-Legged_Deadlift", "kettlebells"],
+    ["Butt_Lift_Bridge"], ["Single_Leg_Glute_Bridge"],
+  ],
+  lunge: [
+    ["Dumbbell_Lunges", "dumbbells"], ["Split_Squat_with_Dumbbells", "dumbbells"], ["Leg_Extensions", "machines"], ["Barbell_Lunge", "barbell", "rack"], ["Barbell_Step_Ups", "barbell", "rack", "bench"],
+    ["Bodyweight_Walking_Lunge"], ["Step-up_with_Knee_Raise"], ["Calisthenics_Cossack_Squat"],
+  ],
+  bench: [
+    ["Barbell_Bench_Press_-_Medium_Grip", "barbell", "rack", "bench"], ["Dumbbell_Bench_Press", "dumbbells", "bench"], ["Machine_Bench_Press", "machines"], ["Dumbbell_Floor_Press", "dumbbells"], ["One-Arm_Kettlebell_Floor_Press", "kettlebells"],
+    ["Pushups"], ["Push-Up_Wide"], ["Incline_Push-Up"], ["Calisthenics_Knee_Push_Up"],
+  ],
+  incline: [
+    ["Incline_Dumbbell_Press", "dumbbells", "bench"], ["Barbell_Incline_Bench_Press_-_Medium_Grip", "barbell", "rack", "bench"], ["Smith_Machine_Incline_Bench_Press", "machines"], ["Dumbbell_Floor_Press", "dumbbells"],
+    ["Push-Ups_With_Feet_Elevated"], ["Push-Up_Wide"], ["Incline_Push-Up"],
+  ],
+  press: [
+    ["Standing_Military_Press", "barbell"], ["Dumbbell_Shoulder_Press", "dumbbells"], ["Machine_Shoulder_Military_Press", "machines"], ["Arnold_Dumbbell_Press", "dumbbells"], ["Two-Arm_Kettlebell_Military_Press", "kettlebells"], ["Shoulder_Press_-_With_Bands", "bands"],
+    ["Calisthenics_Pike_Push_Up"], ["Calisthenics_Pseudo_Planche_Push_Up"],
+  ],
+  row: [
+    ["Bent_Over_Barbell_Row", "barbell"], ["Seated_Cable_Rows", "cables"], ["One-Arm_Dumbbell_Row", "dumbbells", "bench"], ["Bent_Over_Two-Dumbbell_Row", "dumbbells"], ["Reverse_Grip_Bent-Over_Rows", "barbell"], ["One-Arm_Kettlebell_Row", "kettlebells"], ["Two-Arm_Kettlebell_Row", "kettlebells"],
+    ["Inverted_Row", "barbell", "rack"], ["Bodyweight_Mid_Row", "pullupBar"],
+  ],
+  pull: [
+    ["Wide-Grip_Lat_Pulldown", "cables"], ["Pullups", "pullupBar"], ["Chin-Up", "pullupBar"], ["Close-Grip_Front_Lat_Pulldown", "cables"], ["Calisthenics_Negative_Pull_Up", "pullupBar"], ["Dumbbell_Incline_Row", "dumbbells", "bench"], ["Bent_Over_Two-Dumbbell_Row_With_Palms_In", "dumbbells"], ["Two-Arm_Kettlebell_Row", "kettlebells"],
+  ],
+  sideDelt: [["Side_Lateral_Raise", "dumbbells"], ["Cable_Seated_Lateral_Raise", "cables"], ["Upright_Barbell_Row", "barbell"], ["Lateral_Raise_-_With_Bands", "bands"]],
+  rearDelt: [["Face_Pull", "cables"], ["Reverse_Machine_Flyes", "machines"], ["Reverse_Flyes", "dumbbells", "bench"], ["Seated_Bent-Over_Rear_Delt_Raise", "dumbbells"], ["Barbell_Rear_Delt_Row", "barbell"], ["Band_Pull_Apart", "bands"]],
+  biceps: [["Dumbbell_Bicep_Curl", "dumbbells"], ["Hammer_Curls", "dumbbells"], ["Barbell_Curl", "barbell"], ["Standing_Biceps_Cable_Curl", "cables"], ["Chin-Up", "pullupBar"]],
+  triceps: [
+    ["Triceps_Pushdown", "cables"], ["Triceps_Overhead_Extension_with_Rope", "cables"], ["Standing_Dumbbell_Triceps_Extension", "dumbbells"], ["Close-Grip_Barbell_Bench_Press", "barbell", "rack", "bench"], ["Dips_-_Triceps_Version", "dipBars"], ["Speed_Band_Overhead_Triceps", "bands"],
+    ["Push-Ups_-_Close_Triceps_Position"], ["Bench_Dips"],
+  ],
+  calves: [["Standing_Calf_Raises", "machines"], ["Seated_Calf_Raise", "machines"], ["Standing_Dumbbell_Calf_Raise", "dumbbells"], ["Standing_Barbell_Calf_Raise", "barbell", "rack"], ["Calisthenics_Single_Leg_Calf_Raise_Bodyweight"]],
+  core: [["Plank"], ["Cable_Crunch", "cables"], ["Hanging_Leg_Raise", "pullupBar"], ["Dead_Bug"], ["Calisthenics_Hollow_Body_Hold"], ["Side_Bridge"]],
+} satisfies Record<string, [slug: string, ...needs: Gear[]][]>;
 type Move = keyof typeof MOVES;
+
+/** The exercises for a movement that can be done at a place. */
+function optionsAt(place: Place, move: Move): string[] {
+  const all: [string, ...Gear[]][] = MOVES[move];
+  return all.filter(([, ...needs]) => needs.every((n) => place.gear.includes(n))).map(([slug]) => slug);
+}
 
 /** How much a slot matters: the big lifts, the ones that support them, and small extras left out when the goal is to stay fit. */
 type Role = "main" | "support" | "extra" | "core";
@@ -167,6 +127,7 @@ export interface ProgramExercise {
 export interface ProgramDay {
   name: string;
   weekday: number;
+  place: Place;
   exercises: ProgramExercise[];
 }
 export interface Program {
@@ -174,47 +135,92 @@ export interface Program {
   why: string;
   goal: ProgramGoal;
   days: ProgramDay[];
+  /** Nothing at any of the places trains the back. */
+  noBack: boolean;
 }
 
-export function buildProgram({ goal, days, equipment }: Answers): Program {
+/** A day shorter than this is filled up, when the place leaves many slots empty. */
+const FEWEST = 4;
+const FILL: Slot[] = [["core", "core", 2], ["bench", "support", 1], ["lunge", "support", 1], ["triceps", "support"], ["squat", "support", 1]];
+
+const trainsBack = (place: Place) => optionsAt(place, "row").length > 0 || optionsAt(place, "pull").length > 0;
+
+/** `placeAt` gives where each day is trained. */
+export function buildProgram({ goal, days }: Answers, placeAt: (day: number) => Place): Program {
   const week = WEEKS[days];
   return {
     title: week.title,
     why: week.why,
     goal,
-    days: week.plans.map((plan, d) => {
+    noBack: week.plans.every((_, d) => !trainsBack(placeAt(d))),
+    days: week.plans.map((planned, d) => {
+      const place = placeAt(d);
+      // There is no pull day without something to pull.
+      const plan = planned === PULL && !trainsBack(place) ? { ...FULL[0]!, name: "Full body" } : planned;
       const used = new Set<string>();
       const exercises: ProgramExercise[] = [];
-      for (const [move, role, choice = 0] of plan.slots) {
-        if (role === "extra" && goal === "fitness") continue;
-        const options: string[] = MOVES[move][equipment];
+      const add = ([move, role, choice = 0]: Slot) => {
+        const options = optionsAt(place, move);
         // From the slot's own choice on, skipping what the day already has.
         const slug = options.map((_, i) => options[(choice + i) % options.length]!).find((s) => !used.has(s));
-        if (!slug) continue;
+        if (!slug) return;
         used.add(slug);
         exercises.push({ slug, options, role });
-      }
-      return { name: plan.name, weekday: week.weekdays[d]!, exercises };
+      };
+      plan.slots.filter(([, role]) => role !== "extra" || goal !== "fitness").forEach(add);
+      for (const slot of FILL) if (exercises.length < FEWEST) add(slot);
+      return { name: plan.name, weekday: week.weekdays[d]!, place, exercises };
     }),
   };
 }
 
-export const programSlugs = (): string[] => [...new Set(Object.values(MOVES).flatMap((m) => Object.values(m).flat()))];
+export const programSlugs = (): string[] => [...new Set(Object.values(MOVES).flatMap((m) => m.map(([slug]) => slug)))];
 
-/** The planned sets of an exercise and the rest between them. `best` is the estimated one-rep max from the log. */
-export function doseFor(goal: ProgramGoal, role: Role, exercise: Exercise, best: number | undefined): { list: TargetSet[]; rest: number } {
+/** Beyond this many reps the weight is too light to plan with. */
+const MOST_REPS = 25;
+
+/**
+ * The planned sets of an exercise and the rest between them. `best` is the estimated one-rep max
+ * from the log. Where the weights are few, the reps make up for it, and `note` says why.
+ */
+export function doseFor(goal: ProgramGoal, role: Role, exercise: Exercise, best: number | undefined, place: Place): { list: TargetSet[]; rest: number; note: string | null } {
   const dose: Dose = role === "core" ? { sets: 3, reps: [10, 15], rest: 60 } : DOSES[goal][role];
   const tracking = effectiveTracking(exercise, undefined);
   const set: TargetSet = { setType: "normal", reps: null, repsMax: null, weightKg: null, durationSeconds: null, distanceM: null };
+  let note: string | null = null;
   if (tracking === "duration") set.durationSeconds = HOLD_SECONDS;
-  else [set.reps, set.repsMax] = tracking === "reps_only" ? BODY_REPS : dose.reps;
-  if (tracking === "weight_reps" && best) {
+  else [set.reps, set.repsMax] = tracking === "reps_only" || exercise.equipment === "bands" ? BODY_REPS : dose.reps;
+  if (tracking === "weight_reps" && exercise.equipment !== "bands") {
+    const [low, top] = dose.reps;
+    const weights = weightsAt(place, exercise);
     // The top of the range with two reps left.
-    const kg = best / (1 + (dose.reps[1] + 2) / 30);
-    const step = weightStep(exercise, kg);
-    set.weightKg = Math.floor(kg / step) * step || null;
+    const ideal = best ? best / (1 + (top + 2) / 30) : null;
+    if (!weights) {
+      const step = ideal ? weightStep(exercise, ideal) : 1;
+      set.weightKg = ideal ? Math.floor(ideal / step) * step || null : null;
+    } else if (!best || !ideal) {
+      const few = exercise.equipment !== "barbell";
+      if (few) set.repsMax = Math.max(top, 15);
+      note = few ? "Start with one you can lift with 2 reps left" : null;
+    } else {
+      const kg = [...weights].reverse().find((w) => w <= ideal) ?? weights[0]!;
+      const next = weights.find((w) => w > kg);
+      set.weightKg = kg;
+      /** Reps possible at this weight with two left. */
+      const reps = Math.min(MOST_REPS, Math.max(1, Math.floor(30 * (best / kg - 1)) - 2));
+      if (kg > ideal) {
+        if (reps < low) [set.reps, set.repsMax] = [Math.max(1, reps - 2), reps];
+        note = `${formatKg(kg)} kg is the lightest here`;
+      } else if (next === undefined && reps > top) {
+        [set.reps, set.repsMax] = [Math.max(low, reps - 4), reps];
+        note = `${formatKg(kg)} kg is the heaviest here, so more reps`;
+      } else if (next !== undefined && repsToJump(low, kg, next) > top + 1) {
+        set.repsMax = repsToJump(low, kg, next);
+        note = `Next weight is ${formatKg(next)} kg, so build up reps first`;
+      }
+    }
   }
-  return { list: Array.from({ length: dose.sets }, () => ({ ...set })), rest: dose.rest };
+  return { list: Array.from({ length: dose.sets }, () => ({ ...set })), rest: dose.rest, note };
 }
 
 /** Best estimated one-rep max of the last three months, by exercise id. */
