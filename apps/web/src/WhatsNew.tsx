@@ -27,7 +27,7 @@ export function UpdateScreen() {
       <span className="mb-2 text-accent"><SparklesIcon size={56} strokeWidth={1.5} /></span>
       <h1 className="text-2xl font-bold">Time for a new version</h1>
       <p className="max-w-xs text-muted">Update to keep using Liftlog. Takes a second, and your workouts are safe.</p>
-      <Button className="mt-4 max-w-xs" autoFocus onClick={applyUpdate}>Update</Button>
+      <Button className="mt-4 max-w-xs" onClick={applyUpdate}>Update</Button>
     </main>
   );
 }
