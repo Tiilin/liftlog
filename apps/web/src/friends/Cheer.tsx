@@ -34,13 +34,7 @@ export function Cheer({ userId, friend: f, left }: { userId: string; friend: Fri
   return (
     <div className="border-t border-border py-3">
       {sentToday ? (
-        <div role="status" className="flex flex-col items-end gap-1.5">
-          <p className={`max-w-[85%] rounded-2xl rounded-br-md bg-accent px-3.5 py-2 font-medium text-white ${justSent ? "cheer-in" : ""}`}>{CHEERS[last.cheer]}</p>
-          <p className="flex items-center gap-1 text-xs text-muted">
-            <span className="text-good [&_svg]:h-3.5 [&_svg]:w-3.5"><CheckIcon /></span>
-            Sent today. You can cheer again tomorrow.
-          </p>
-        </div>
+        <Sent cheer={last.cheer} arriving={justSent} />
       ) : (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -60,6 +54,22 @@ export function Cheer({ userId, friend: f, left }: { userId: string; friend: Fri
         </div>
       )}
       {open && <CheerSheet name={f.name} onSend={send} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** What was sent today, in the row where the button was. */
+function Sent({ cheer, arriving }: { cheer: CheerId; arriving: boolean }) {
+  return (
+    <div role="status" className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className={`truncate font-semibold ${arriving ? "cheer-in" : ""}`}>{CHEERS[cheer]}</p>
+        <p className="text-xs text-muted">Next one tomorrow</p>
+      </div>
+      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-sm font-semibold text-muted">
+        <span className="text-good [&_svg]:h-4 [&_svg]:w-4"><CheckIcon /></span>
+        Sent
+      </span>
     </div>
   );
 }

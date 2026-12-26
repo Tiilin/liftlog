@@ -155,8 +155,8 @@ body {
 }
 
 /* The cheer that was just sent slides into the friend's page (friends/Cheer.tsx). */
-@keyframes cheer-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
-.cheer-in { transform-origin: bottom right; animation: cheer-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes cheer-in { from { opacity: 0; transform: translateY(8px); } }
+.cheer-in { animation: cheer-in 0.35s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .cheer-in { animation: none; }
 }
