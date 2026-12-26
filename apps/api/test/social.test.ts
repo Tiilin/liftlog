@@ -1,6 +1,10 @@
-import { friendsBadgeResponseSchema, friendsResponseSchema, profileSettingsSchema, summaryAsOf, type ProfileSummary } from "@liftlog/shared";
+import { friendsBadgeResponseSchema, friendsResponseSchema, profileSettingsSchema, summaryAsOf, type ProfileSummary, type PushPayload } from "@liftlog/shared";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { Push } from "../src/push";
 import { setup } from "./helpers";
+
+const pushed: { userId: string; type: string; payload: PushPayload }[] = [];
+const fakePush: Push = { publicKey: null, notify: async (userId, type, payload) => (pushed.push({ userId, type, payload }), 1), sendToUser: async () => 0 };
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 let tim: string;
@@ -8,7 +12,7 @@ let anna: string;
 let bo: string;
 
 beforeAll(async () => {
-  ctx = await setup("tim@example.com, anna@example.com, bo@example.com");
+  ctx = await setup("tim@example.com, anna@example.com, bo@example.com", "", () => ({ push: fakePush }));
   tim = (await ctx.signIn("tim@example.com"))!;
   anna = (await ctx.signIn("anna@example.com"))!;
   bo = (await ctx.signIn("bo@example.com"))!;
@@ -51,7 +55,7 @@ describe("friends", () => {
 
   it("the other person accepts; only friends see the shared summary", async () => {
     expect((await friends(tim)).outgoing.map((r) => r.email)).toEqual(["anna@example.com"]);
-    expect(await badge(anna)).toEqual({ incoming: 1, highFives: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
+    expect(await badge(anna)).toEqual({ incoming: 1, highFives: 0, cheers: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
     const incoming = (await friends(anna)).incoming;
     expect(incoming).toMatchObject([{ name: "tim", email: "tim@example.com" }]);
     // Tim can't accept his own request.
@@ -91,10 +95,35 @@ describe("friends", () => {
     expect((await ctx.app.request(`/api/friends/${annaId}/high-fives`, req(bo, "POST", five))).status).toBe(403); // bo and anna aren't friends
 
     expect((await friends(tim)).friends.find((f) => f.name === "anna")!.givenHighFives).toEqual([five]);
-    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 1, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
+    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 1, cheers: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
     expect((await friends(anna)).highFives).toMatchObject([{ fromName: "tim", kind: "streak" }]);
     await ctx.app.request("/api/friends/high-fives/seen", req(anna, "POST"));
-    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
+    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 0, cheers: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
+  });
+
+  it("cheers: friends only, one a day with one push, then marked seen", async () => {
+    const annaId = (await friends(tim)).friends.find((f) => f.name === "anna")!.userId;
+    const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const cheer = async (cookie: string, body: unknown) => (await ctx.app.request(`/api/friends/${annaId}/cheers`, req(cookie, "POST", body))).status;
+    pushed.length = 0;
+    expect(await cheer(bo, { cheer: "got-this", day: day() })).toBe(403); // bo and anna aren't friends
+    expect(await cheer(tim, { cheer: "You're behind", day: day() })).toBe(400); // only the ready-made ones
+    expect(await cheer(tim, { cheer: "got-this", day: day(3) })).toBe(400); // not ahead of time
+    expect(await cheer(tim, { cheer: "rooting", day: day(-1) })).toBe(201);
+    expect(await cheer(tim, { cheer: "got-this", day: day() })).toBe(201);
+    expect(await cheer(tim, { cheer: "together", day: day() })).toBe(201); // the second one the same day changes nothing
+
+    expect(pushed.map((p) => [p.userId, p.type, p.payload.title, p.payload.body])).toEqual([
+      [annaId, "friends", "tim is cheering you on", "I'm rooting for you"],
+      [annaId, "friends", "tim is cheering you on", "You've got this!"],
+    ]);
+    expect((await friends(tim)).friends.find((f) => f.name === "anna")!.lastCheer).toEqual({ cheer: "got-this", day: day() });
+    expect((await friends(anna)).friends[0]!.lastCheer).toBeNull();
+    expect((await badge(anna)).cheers).toBe(2);
+    expect((await friends(anna)).cheers).toMatchObject([{ fromName: "tim", cheer: "got-this" }, { fromName: "tim", cheer: "rooting" }]);
+    await ctx.app.request("/api/friends/high-fives/seen", req(anna, "POST"));
+    expect((await badge(anna)).cheers).toBe(0);
+    expect((await friends(anna)).cheers).toEqual([]);
   });
 
   it("the feed has friends' last two weeks, without what they don't share", async () => {

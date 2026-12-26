@@ -105,6 +105,7 @@ const friends = (library: Awaited<ReturnType<typeof loadLibrary>>, notifications
   incoming: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0001", name: "Kim", email: "kim@example.com", createdAt: "2026-12-17T06:00:00.000Z" }] : [],
   outgoing: [],
   highFives: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0002", fromName: "Sam", kind: "streak", createdAt: "2026-12-17T07:30:00.000Z" }] : [],
+  cheers: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0003", fromName: "Robin", cheer: "got-this", createdAt: "2026-12-17T07:40:00.000Z" }] : [],
   routineInvites: notifications ? [LEG_DAY] : [],
   feed: feed(library),
 });
@@ -385,6 +386,10 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await page.goto("/friends");
   await settle(page);
   await shot(page, "friends");
+  await page.getByRole("button", { name: /^Robin: / }).click({ delay: 700 });
+  await page.getByRole("radio", { name: "I'm rooting for you" }).click();
+  await settle(page);
+  await shot(page, "cheer");
 });
 
 test("friends' notifications", async ({ page }) => {

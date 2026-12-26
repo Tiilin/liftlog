@@ -156,6 +156,7 @@ body {
 
 /* Holding a friend's ring (friends/useHold.ts): it gives while held, until the sheet opens. The mark for a sent cheer pops in. */
 .hold { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html.pressing, html.pressing * { -webkit-user-select: none !important; user-select: none !important; }
 .hold img { pointer-events: none; }
 .hold-ring { transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .hold[data-holding] .hold-ring { transform: scale(0.88); transition: transform 0.4s ease-out 0.08s; }

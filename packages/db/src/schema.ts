@@ -416,6 +416,27 @@ export const highFives = pgTable(
   (t) => [uniqueIndex("high_fives_once_idx").on(t.fromUserId, t.toUserId, t.kind, t.ref), index("high_fives_to_idx").on(t.toUserId)],
 );
 
+/** A friend cheering another on with one of the ready-made phrases (`CHEERS` in shared), at most once a day. Server-only. */
+export const cheers = pgTable(
+  "cheers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Id of the phrase. */
+    cheer: text("cheer").notNull(),
+    /** The sender's local day, YYYY-MM-DD. */
+    day: text("day").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("cheers_once_a_day_idx").on(t.fromUserId, t.toUserId, t.day), index("cheers_to_idx").on(t.toUserId)],
+);
+
 /**
  * A routine shared with a friend (issue #81). The friend subscribes to the owner's routine: once
  * accepted, its rows sync to the friend's devices read-only and follow the owner's edits. Server-only

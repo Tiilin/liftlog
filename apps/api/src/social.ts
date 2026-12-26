@@ -1,6 +1,8 @@
 import { schema } from "@liftlog/db";
 import {
   addFriendRequestSchema,
+  cheerRequestSchema,
+  CHEERS,
   friendsBadgeResponseSchema,
   friendsResponseSchema,
   highFiveRequestSchema,
@@ -9,7 +11,7 @@ import {
   type ProfileSettings,
   type ProfileSummary,
 } from "@liftlog/shared";
-import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
 import type { AnyDb } from "./auth";
@@ -18,7 +20,7 @@ import { noPush, type Push } from "./push";
 import { countInvites, loadFriends, loadInvites, trainedWith, workoutsTogether } from "./partners";
 import { displayName, endSharesBetween, loadShares, pendingInvitesFor } from "./routine-shares";
 
-const { user, profiles, friendships, highFives, userAvatars } = schema;
+const { user, profiles, friendships, highFives, cheers, userAvatars } = schema;
 type Vars = { Variables: { userId: string; email: string; name: string } };
 
 const DEFAULTS: ProfileSettings = { weeklyGoal: 3, shareProfile: true, shareRecords: true };
@@ -62,7 +64,7 @@ const accepted = (name: string) => ({ title: `${name} accepted your friend reque
 /** Pushes are sent in the background; a slow or failing push service never delays or fails the request. */
 const notifyLater = (p: Promise<unknown>) => void p.catch((err: unknown) => console.warn("push failed", err));
 
-/** Friend requests, friends' shared summaries and high-fives. */
+/** Friend requests, friends' shared summaries, high-fives and cheers. */
 export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
   const app = new Hono<Vars>();
 
@@ -96,6 +98,14 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
           .where(and(eq(highFives.fromUserId, me), inArray(highFives.toUserId, ids), gte(highFives.createdAt, new Date(Date.now() - 60 * 86400000))))
       : [];
 
+    const cheered = ids.length
+      ? await db
+          .select({ to: cheers.toUserId, cheer: cheers.cheer, day: cheers.day })
+          .from(cheers)
+          .where(and(eq(cheers.fromUserId, me), inArray(cheers.toUserId, ids), gte(cheers.createdAt, new Date(Date.now() - 60 * 86400000))))
+          .orderBy(desc(cheers.day))
+      : [];
+
     const pending = await db
       .select({ id: friendships.id, requesterId: friendships.requesterId, addresseeId: friendships.addresseeId, createdAt: friendships.createdAt })
       .from(friendships)
@@ -114,6 +124,14 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
       .innerJoin(user, eq(user.id, highFives.fromUserId))
       .where(and(eq(highFives.toUserId, me), isNull(highFives.seenAt)))
       .orderBy(sql`${highFives.createdAt} desc`)
+      .limit(20);
+
+    const receivedCheers = await db
+      .select({ id: cheers.id, cheer: cheers.cheer, createdAt: cheers.createdAt, name: user.name, email: user.email })
+      .from(cheers)
+      .innerJoin(user, eq(user.id, cheers.fromUserId))
+      .where(and(eq(cheers.toUserId, me), isNull(cheers.seenAt)))
+      .orderBy(desc(cheers.createdAt))
       .limit(20);
 
     const routineInvites = await loadShares(db, pendingInvitesFor(me));
@@ -142,6 +160,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
               summary,
               updatedAt: summary && p.updatedAt ? p.updatedAt.toISOString() : null,
               givenHighFives: given.filter((g) => g.to === p.id).map((g) => ({ kind: g.kind, ref: g.ref })),
+              lastCheer: cheered.find((x) => x.to === p.id) ?? null,
               avatarHash: p.avatarHash,
               workoutsTogether: together.get(p.id) ?? 0,
               lastWorkoutWith: summary?.lastWorkout ? withWhom.get(summary.lastWorkout.id) : undefined,
@@ -151,6 +170,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         incoming: pending.filter((p) => p.addresseeId === me).map(request),
         outgoing: pending.filter((p) => p.requesterId === me).map(request),
         highFives: received.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), kind: r.kind, createdAt: r.createdAt.toISOString() })),
+        cheers: receivedCheers.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), cheer: r.cheer, createdAt: r.createdAt.toISOString() })),
         routineInvites,
         workoutInvites: await loadInvites(db, me),
         feed: buildFeed(people.map((p) => ({ userId: p.id, summary: shared.get(p.id) ?? null })), withWhom),
@@ -163,8 +183,9 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     const me = c.get("userId");
     const [req] = await db.select({ n: sql<number>`count(*)::int` }).from(friendships).where(and(eq(friendships.addresseeId, me), isNull(friendships.acceptedAt)));
     const [hf] = await db.select({ n: sql<number>`count(*)::int` }).from(highFives).where(and(eq(highFives.toUserId, me), isNull(highFives.seenAt)));
+    const [ch] = await db.select({ n: sql<number>`count(*)::int` }).from(cheers).where(and(eq(cheers.toUserId, me), isNull(cheers.seenAt)));
     const [ri] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.routineShares).where(pendingInvitesFor(me));
-    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, routineInvites: ri?.n ?? 0, workoutInvites: await countInvites(db, me), partners: await loadFriends(db, me) }));
+    return c.json(friendsBadgeResponseSchema.parse({ incoming: req?.n ?? 0, highFives: hf?.n ?? 0, cheers: ch?.n ?? 0, routineInvites: ri?.n ?? 0, workoutInvites: await countInvites(db, me), partners: await loadFriends(db, me) }));
   });
 
   /**
@@ -231,8 +252,27 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     return c.json({ ok: true }, 201);
   });
 
+  /** Once per friend and day (the sender's local day); only the first one is saved and pushed. */
+  app.post("/:userId/cheers", async (c) => {
+    const me = c.get("userId");
+    const to = c.req.param("userId");
+    const body = cheerRequestSchema.safeParse(await c.req.json().catch(() => null));
+    // Local days are at most one away from the UTC day; anything else would get around the limit.
+    if (!body.success || Math.abs(Date.parse(body.data.day) - Date.parse(new Date().toISOString().slice(0, 10))) > 86400000) return c.json({ error: "Invalid cheer" }, 400);
+    if (!(await friendIds(me)).includes(to)) return c.json({ error: "You can only cheer friends on" }, 403);
+    const saved = await db.insert(cheers).values({ fromUserId: me, toUserId: to, ...body.data }).onConflictDoNothing().returning({ id: cheers.id });
+    if (saved.length) {
+      const name = displayName(c.get("name"), c.get("email"));
+      notifyLater(push.notify(to, "friends", { title: `${name} is cheering you on`, body: CHEERS[body.data.cheer], url: "/friends/notifications", tag: `cheer-${me}` }));
+    }
+    return c.json({ ok: true }, 201);
+  });
+
+  /** The notifications page has shown the high-fives and cheers. */
   app.post("/high-fives/seen", async (c) => {
-    await db.update(highFives).set({ seenAt: new Date() }).where(and(eq(highFives.toUserId, c.get("userId")), isNull(highFives.seenAt)));
+    const now = new Date();
+    await db.update(highFives).set({ seenAt: now }).where(and(eq(highFives.toUserId, c.get("userId")), isNull(highFives.seenAt)));
+    await db.update(cheers).set({ seenAt: now }).where(and(eq(cheers.toUserId, c.get("userId")), isNull(cheers.seenAt)));
     return c.json({ ok: true });
   });
 

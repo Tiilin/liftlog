@@ -119,23 +119,25 @@ test("the bell holds what waits for an answer, and confirms what you accept", as
         friends: [friend(ANNA, "Anna"), ...(server.accepted ? [friend("user-bo", "Bo")] : [])],
         incoming: server.accepted ? [] : [{ id: "00000000-0000-4000-8000-000000000001", name: "Bo", email: "bo@example.com", createdAt: "2026-12-16T08:00:00.000Z" }],
         outgoing: [],
+        cheers: server.seen ? [] : [{ id: "00000000-0000-4000-8000-000000000003", fromName: "Bo", cheer: "got-this", createdAt: "2026-12-16T09:00:00.000Z" }],
         highFives: server.seen ? [] : [{ id: "00000000-0000-4000-8000-000000000002", fromName: "Anna", kind: "streak", createdAt: "2026-12-16T09:00:00.000Z" }],
       },
     }),
   );
-  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: server.accepted ? 0 : 1, highFives: server.seen ? 0 : 1 } }));
+  await page.route("**/api/friends/badge", (r) => r.fulfill({ json: { incoming: server.accepted ? 0 : 1, highFives: server.seen ? 0 : 1, cheers: server.seen ? 0 : 1 } }));
 
   await page.goto("/");
   const tab = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /Friends/ });
-  await expect(tab.getByLabel("2 new")).toBeVisible();
+  await expect(tab.getByLabel("3 new")).toBeVisible();
   await tab.click();
   await expect(page.getByRole("region", { name: "Your friends" })).toContainText("Not sharing");
   await expect(page.getByRole("region", { name: "Friend requests" })).toHaveCount(0);
   expect(server.seen).toBe(false);
-  await page.getByRole("button", { name: "Notifications, 2 new" }).click();
+  await page.getByRole("button", { name: "Notifications, 3 new" }).click();
 
   // Opening the page is what marks high-fives as seen; they stay there to read.
   await expect(page.getByRole("region", { name: "High-fives" })).toContainText("Anna high-fived your streak");
+  await expect(page.getByRole("region", { name: "Cheers" })).toContainText("You've got this!");
   await expect.poll(() => server.seen).toBe(true);
   await expect(tab.getByLabel("1 new")).toBeVisible();
 
@@ -183,4 +185,67 @@ test("your summary is published after a workout, and the sharing switches update
   await page.getByLabel("Share with friends").click();
   await expect(page.getByLabel("Include personal records")).toBeDisabled();
   await expect.poll(() => social.settingsPuts.at(-1)?.shareProfile).toBe(false);
+});
+
+test("hold a friend to cheer them on, once a day", { tag: "@android" }, async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T12:00:00") });
+  await signedIn(page);
+  let lastCheer: { cheer: string; day: string } | null = null;
+  let online = false;
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [], lastCheer }], incoming: [], outgoing: [], highFives: [], feed } }),
+  );
+  await page.route(`**/api/friends/${ANNA}/cheers`, async (r) => {
+    if (online) lastCheer = r.request().postDataJSON() as typeof lastCheer;
+    await r.fulfill(online ? { status: 201, json: { ok: true } } : { status: 500, json: { error: "no" } });
+  });
+  await page.goto("/friends");
+  const anna = page.getByRole("button", { name: /^Anna: 3 of 3/ });
+  const sheet = page.getByRole("dialog", { name: "Cheer Anna on" });
+  const hint = page.getByText("Hold a friend to cheer them on");
+  await expect(hint).toBeVisible();
+
+  const cdp = await page.context().newCDPSession(page);
+  const finger = async (during: () => Promise<void>, dx = 0) => {
+    const box = (await anna.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + 30];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    if (dx) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y }] });
+    await during();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  const hold = () =>
+    finger(async () => {
+      await expect(sheet).toBeVisible();
+      // iOS would otherwise select the text the finger is on by now.
+      await expect(sheet.getByRole("heading")).toHaveCSS("user-select", "none");
+    });
+
+  await finger(() => page.waitForTimeout(700), -40); // scrolling the row
+  await expect(sheet).toBeHidden();
+
+  await hold();
+  await page.waitForTimeout(200); // lifting the finger must not close it
+  await expect(sheet).toBeVisible();
+  const send = sheet.getByRole("button", { name: "Send" });
+  await expect(send).toBeDisabled();
+  await sheet.getByRole("radio", { name: "I'm rooting for you" }).click();
+  await send.click();
+  await expect(sheet.getByRole("alert")).toContainText("Couldn't reach the server");
+  online = true;
+  await send.click();
+  await expect(sheet.getByRole("button", { name: "Sent" })).toBeDisabled();
+  await expect(sheet).toBeHidden();
+  expect(lastCheer).toEqual({ cheer: "rooting", day: "2026-12-16" });
+  await expect(page.getByRole("button", { name: /^Anna: .*cheered on today/ })).toBeVisible();
+  await expect(hint).toBeHidden();
+
+  await hold();
+  await expect(sheet.getByRole("radio", { name: "I'm rooting for you" })).toBeChecked();
+  await expect(sheet.getByRole("button", { name: "Sent" })).toBeDisabled();
+  await expect(sheet).toContainText("You can send a new one tomorrow");
+  await page.keyboard.press("Escape");
+
+  await anna.click(); // a tap still opens the page
+  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
 });
