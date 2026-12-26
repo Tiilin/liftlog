@@ -2,6 +2,7 @@ import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../data/db";
+import { inLibrary } from "../data/own-exercises";
 import { ChevronDown, ChevronLeft, SearchIcon } from "../icons";
 import { SheetSelect } from "../sheet";
 import { navigate } from "../router";
@@ -9,16 +10,19 @@ import { StatusBarFill } from "../ui";
 import { CategoryChips, useSessionCategory } from "./CategoryChips";
 import { ExerciseThumb } from "./ExerciseImage";
 import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "./filter";
+import { OwnExerciseEditor } from "./OwnExerciseEditor";
 import { PregnancyNote } from "./PregnancyNote";
 
 const PAGE = 50;
 
 export function Library({ syncing, syncError, userId }: { syncing: boolean; syncError: string | null; userId: string }) {
   // Friends' custom exercises (used in routines they share) are not part of your library.
-  const all = useLiveQuery(() => db.exercises.filter((e) => !e.ownerId || e.ownerId === userId).toArray(), [userId]);
+  const all = useLiveQuery(() => db.exercises.filter((e) => inLibrary(e, userId)).toArray(), [userId]);
   const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
   const [storedCategory, setCategory] = useSessionCategory("library");
   const [limit, setLimit] = useState(PAGE);
+  /** The name to start a new exercise with; null = not creating. */
+  const [creating, setCreating] = useState<string | null>(null);
 
   const options = useMemo(() => facets(all ?? []), [all]);
   // Ignore a remembered category the library no longer has, so the list can't get stuck empty.
@@ -51,7 +55,10 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
         <button onClick={() => (history.length > 1 ? history.back() : navigate("/"))} className="-ml-2 flex items-center text-accent" aria-label="Back">
           <ChevronLeft />
         </button>
-        <h1 className="text-2xl font-bold">Exercises</h1>
+        <h1 className="flex-1 text-2xl font-bold">Exercises</h1>
+        <button onClick={() => setCreating("")} aria-label="Create exercise" className="rounded-full bg-surface px-4 py-2 font-semibold text-accent active:bg-surface-2">
+          + Create
+        </button>
       </header>
 
       <StatusBarFill />
@@ -120,9 +127,30 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
           {results.length === 0 && (
             <p className="mt-6 text-center text-muted">No exercises match. Try another search or filter.</p>
           )}
+          {filter.query.trim() && results.length <= limit && <CreateNamed name={filter.query.trim()} onCreate={setCreating} />}
         </>
       )}
+      {creating !== null && (
+        <OwnExerciseEditor
+          userId={userId}
+          initialName={creating}
+          onClose={() => setCreating(null)}
+          onSaved={(id) => navigate(`/exercises/${id}`)}
+          onPick={(id) => navigate(`/exercises/${id}`)}
+        />
+      )}
     </main>
+  );
+}
+
+/** Below the search results, for when what you searched for isn't there. */
+export function CreateNamed({ name, onCreate }: { name: string; onCreate: (name: string) => void }) {
+  return (
+    <div className="px-4 py-5 text-center">
+      <button onClick={() => onCreate(name)} className="max-w-full rounded-full bg-surface-2 px-5 py-3 font-semibold text-accent active:bg-border">
+        + Create “{name}”
+      </button>
+    </div>
   );
 }
 
@@ -138,6 +166,7 @@ function ExerciseRow({ exercise: e }: { exercise: Exercise }) {
           <span className="block truncate font-medium">{e.name}</span>
           <span className="block truncate text-sm text-muted">
             {titleCase(e.primaryMuscles.join(", ") || e.category)}
+            {e.isCustom && " · Yours"}
           </span>
         </span>
       </button>

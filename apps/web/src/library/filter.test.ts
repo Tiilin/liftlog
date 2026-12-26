@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
-import { CALISTHENICS_CHIP, categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP } from "./filter";
+import { CALISTHENICS_CHIP, categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises, OWN_CHIP, PREGNANCY_CHIP } from "./filter";
 
 const list = [
   makeExercise({ name: "Barbell Bench Press - Medium Grip", primaryMuscles: ["chest"], equipment: "barbell" }),
@@ -127,5 +127,13 @@ describe("calisthenics chip", () => {
   it("shows flagged exercises across categories, which stay in their own category too", () => {
     expect(names(filterExercises(list, { ...EMPTY_FILTER, category: CALISTHENICS_CHIP }))).toEqual(["Handstand (Adho Mukha Vrksasana)", "Pullups"]);
     expect(names(filterExercises(list, { ...EMPTY_FILTER, category: "strength" }))).toEqual(["Barbell Squat", "Pullups"]);
+  });
+
+  it("own exercises get a chip of their own, first, only when there are any", () => {
+    const own = makeExercise({ name: "Belt squat", isCustom: true, ownerId: "u1" });
+    const squat = makeExercise({ name: "Squat" });
+    expect(facets([squat]).categories).not.toContain(OWN_CHIP);
+    expect(facets([squat, own]).categories[0]).toBe(OWN_CHIP);
+    expect(filterExercises([squat, own], { ...EMPTY_FILTER, category: OWN_CHIP })).toEqual([own]);
   });
 });

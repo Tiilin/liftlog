@@ -106,6 +106,54 @@ describe("sync", () => {
   });
 });
 
+describe("own exercises", () => {
+  const OWN = "dddddddd-0000-4000-8000-000000000001";
+  const own = (updatedAt: string, more: object = {}) => ({
+    id: OWN, name: "Belt squat", primaryMuscles: ["quadriceps"], secondaryMuscles: ["glutes"], equipment: "machine", category: "strength",
+    trackingType: "weight_reps", instructions: ["Belt low"], updatedAt, deletedAt: null, ...more,
+  });
+  const send = (cookie: string, ownExercises: unknown[], changes: SyncChanges = empty()) =>
+    ctx.app.request("/api/sync/push", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ changes, ownExercises }) });
+
+  it("arrive with the workout that uses them, private to their owner and without what only the library may set", async () => {
+    const changes = workoutChanges("2026-12-20T11:00:00.000Z", 80);
+    const id = <T extends { id: string }>(r: T, n: number): T => ({ ...r, id: `dddddddd-0000-4000-8000-00000000010${n}` });
+    changes.workouts = changes.workouts.map((w) => id(w, 1));
+    changes.workoutExercises = changes.workoutExercises.map((w) => ({ ...id(w, 2), workoutId: changes.workouts[0]!.id, exerciseId: OWN })) as typeof changes.workoutExercises;
+    changes.workoutSets = [];
+    const before = (await pull(tim)).cursor;
+    const res = await send(tim, [own("2026-12-20T10:00:00.000Z", { slug: "Barbell_Squat", imagePaths: ["x.jpg"], ownerId: null, isCustom: false, calisthenics: true })], changes);
+    expect(await res.json()).toMatchObject({ applied: 3, skipped: 0, tables: expect.arrayContaining(["ownExercises"]) });
+
+    const [got] = (await pull(tim)).ownExercises!;
+    expect(got).toMatchObject({ name: "Belt squat", slug: `own-${OWN}`, imagePaths: [], isCustom: true, calisthenics: false, equipment: "machine", instructions: ["Belt low"] });
+    expect(got!.ownerId).toBeTruthy();
+    // Pulled by when the server got it: made offline long ago, it still reaches the other phone.
+    expect((await pull(tim, before)).ownExercises).toHaveLength(1);
+    expect((await pull(friend)).ownExercises).toEqual([]);
+    const library = (await (await ctx.app.request("/api/exercises", { headers: { cookie: friend } })).json()) as { exercises: { id: string }[] };
+    expect(library.exercises.some((e) => e.id === OWN)).toBe(false);
+  });
+
+  it("the last edit wins, and nobody can change someone else's or the library's", async () => {
+    expect(await (await send(tim, [own("2026-12-20T09:00:00.000Z", { name: "Older" })])).json()).toMatchObject({ applied: 0, skipped: 1 });
+    expect(await (await send(friend, [own("2027-01-01T00:00:00.000Z", { name: "Stolen" })])).json()).toMatchObject({ applied: 0, skipped: 1 });
+    expect(await (await send(tim, [own("2027-01-01T00:00:00.000Z", { id: SQUAT_ID, name: "Mine now" })])).json()).toMatchObject({ applied: 0, skipped: 1 });
+    expect((await pull(tim)).ownExercises!.map((e) => e.name)).toEqual(["Belt squat"]);
+  });
+
+  it("a deleted one still comes along, so a new phone can name it in history", async () => {
+    await send(tim, [own("2026-12-21T10:00:00.000Z", { deletedAt: "2026-12-21T10:00:00.000Z" })]);
+    expect((await pull(tim)).ownExercises).toMatchObject([{ name: "Belt squat", deletedAt: "2026-12-21T10:00:00.000Z" }]);
+  });
+
+  it("don't move the library's version, whatever the phone's clock says", async () => {
+    await send(tim, [own("2030-01-01T00:00:00.000Z")]);
+    const { version } = (await (await ctx.app.request("/api/exercises", { headers: { cookie: tim } })).json()) as { version: string };
+    expect(version < "2030").toBe(true);
+  });
+});
+
 describe("sync round trip", () => {
   // One full row per synced table (parents first). Typed by table, so a new synced table
   // fails typecheck until it gets a row here, and every column (timestamps included) is checked.

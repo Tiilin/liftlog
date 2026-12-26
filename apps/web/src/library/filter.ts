@@ -32,8 +32,10 @@ export const PREGNANCY_CHIP = "pregnancy";
  * some yoga). Shown right after Strength, and only when the synced library has flagged exercises.
  */
 export const CALISTHENICS_CHIP = "calisthenics";
+/** Not a category: the exercises the user created. Shown first, and only when there are any. */
+export const OWN_CHIP = "own";
 /** Display labels where title case isn't right. */
-const CATEGORY_LABELS: Record<string, string> = {};
+const CATEGORY_LABELS: Record<string, string> = { [OWN_CHIP]: "Yours" };
 
 export const categoryGroup = (category: string) => CATEGORY_GROUPS[category] ?? category;
 export const categoryLabel = (group: string) => CATEGORY_LABELS[group] ?? titleCase(group);
@@ -45,6 +47,7 @@ const normalize = (s: string) =>
 const ALIASES: Record<string, string> = { db: "dumbbell", bb: "barbell", kb: "kettlebell", ohp: "overhead", rdl: "romanian" };
 
 function inCategory(e: Exercise, chip: string) {
+  if (chip === OWN_CHIP) return e.isCustom;
   if (chip === PREGNANCY_CHIP) return !!e.pregnancyFriendly;
   if (chip === CALISTHENICS_CHIP) return !!e.calisthenics;
   return categoryGroup(e.category) === chip;
@@ -83,7 +86,9 @@ export function facets(list: readonly Exercise[]) {
   const equipment = new Set<string>();
   const categories = new Set<string>();
   let pregnancy = false;
+  let own = false;
   for (const e of list) {
+    if (e.isCustom) own = true;
     if (e.pregnancyFriendly) pregnancy = true;
     if (e.calisthenics) categories.add(CALISTHENICS_CHIP);
     categories.add(categoryGroup(e.category));
@@ -93,7 +98,7 @@ export function facets(list: readonly Exercise[]) {
   return {
     muscles: [...muscles].sort(),
     equipment: [...equipment].sort(),
-    categories: [...[...categories].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)), ...(pregnancy ? [PREGNANCY_CHIP] : [])],
+    categories: [...(own ? [OWN_CHIP] : []), ...[...categories].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)), ...(pregnancy ? [PREGNANCY_CHIP] : [])],
   };
 }
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TRACKING_TYPES, type TrackingType } from "./enums";
+import { MUSCLE_GROUPS } from "./muscles";
 
 export const EXERCISE_IMAGE_BASE =
   "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/";
@@ -32,6 +33,25 @@ export const exerciseSchema = z.object({
   deletedAt: z.iso.datetime().nullable(),
 });
 export type Exercise = z.infer<typeof exerciseSchema>;
+
+/**
+ * An exercise the user created, as the app pushes it (issue #161). The server decides the rest:
+ * the owner, the slug, no images and no library flags.
+ */
+export const ownExerciseSchema = exerciseSchema
+  .pick({ id: true, equipment: true, category: true, trackingType: true, updatedAt: true, deletedAt: true })
+  .extend({
+    name: z.string().trim().min(1).max(200),
+    primaryMuscles: z.array(z.enum(MUSCLE_GROUPS)),
+    secondaryMuscles: z.array(z.enum(MUSCLE_GROUPS)),
+    instructions: z.array(z.string().max(5000)).max(500),
+  });
+export type OwnExercise = z.infer<typeof ownExerciseSchema>;
+
+/** The whole exercise row from what its owner filled in. */
+export const ownExerciseRow = (e: OwnExercise, ownerId: string): Exercise => ({
+  ...e, slug: `own-${e.id}`, level: null, force: null, mechanic: null, imagePaths: [], pregnancyFriendly: false, calisthenics: false, isCustom: true, ownerId,
+});
 
 export const exerciseListResponseSchema = z.object({
   exercises: z.array(exerciseSchema),

@@ -106,7 +106,9 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   });
 
   /**
-   * Library + the user's own custom exercises. Incremental via ?since=<ISO>.
+   * Library + the user's own custom exercises. Incremental via ?since=<ISO>. The version is the
+   * library's alone: a phone whose clock is ahead must not hide later library changes. Own
+   * exercises also come with every sync pull.
    * Clients call this on first launch and then rarely (see SPEC: bandwidth rules).
    */
   app.get("/exercises", compress(), async (c) => {
@@ -119,7 +121,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
 
     const [rows, [latest]] = await Promise.all([
       db.select().from(e).where(where),
-      db.select({ v: max(e.updatedAt) }).from(e).where(visible),
+      db.select({ v: max(e.updatedAt) }).from(e).where(isNull(e.ownerId)),
     ]);
 
     const exercises: Exercise[] = rows.filter((r) => query.since || r.deletedAt === null).map(toExercise);

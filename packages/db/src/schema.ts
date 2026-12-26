@@ -157,6 +157,8 @@ export const exercises = pgTable(
     isCustom: boolean("is_custom").notNull().default(false),
     ownerId: text("owner_id").references(() => user.id, { onDelete: "cascade" }),
     ...timestamps,
+    /** Only read for users' own exercises (issue #161); library rows go by `updated_at`. */
+    ...synced,
   },
   (t) => [
     unique("exercises_slug_owner_uq").on(t.slug, t.ownerId).nullsNotDistinct(),

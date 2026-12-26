@@ -97,9 +97,9 @@ export function sharedExercisesQuery(db: AnyDb, userId: string, since: Date | nu
   const viaShare = sql`exists (select 1 from ${re} join ${s} on ${s.routineId} = ${re.routineId} and ${s.ownerId} = ${re.userId}
     where ${re.exerciseId} = ${exercises.id} and ${re.deletedAt} is null and ${s.friendId} = ${userId}
     and ${s.acceptedAt} is not null and ${s.endedAt} is null
-    ${at ? sql`and (${exercises.updatedAt} > ${at} or ${re.syncedAt} > ${at} or ${s.updatedAt} > ${at})` : sql``})`;
+    ${at ? sql`and (${exercises.syncedAt} > ${at} or ${re.syncedAt} > ${at} or ${s.updatedAt} > ${at})` : sql``})`;
   const viaWorkout = sql`exists (select 1 from ${we} where ${we.exerciseId} = ${exercises.id} and ${we.userId} = ${userId}
-    ${at ? sql`and (${exercises.updatedAt} > ${at} or ${we.syncedAt} > ${at})` : sql``})`;
+    ${at ? sql`and (${exercises.syncedAt} > ${at} or ${we.syncedAt} > ${at})` : sql``})`;
   return db
     .select()
     .from(exercises)
