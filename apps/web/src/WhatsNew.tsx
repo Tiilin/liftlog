@@ -1,25 +1,34 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect } from "react";
 import { applyUpdate, useUpdateReady } from "./data/app-update";
+import { db } from "./data/db";
 import { markNewsSeen, NEWS, seenNews, unseenNews, type NewsItem } from "./data/news";
 import { lastSummary } from "./data/rewards";
+import { getActiveWorkout } from "./data/workouts";
+import { SparklesIcon } from "./icons";
 import { navigate } from "./router";
 import { Sheet } from "./sheet";
 import { Button } from "./ui";
 
-/** Shown on the start page when a newer build is ready. Left alone, the next start of the app uses it anyway. */
-export function UpdateCard() {
-  if (!useUpdateReady()) return null;
+/**
+ * True when a newer build is ready and nothing would be interrupted: not during a workout, and not
+ * before the finish page is closed. `false` while that is still being read.
+ */
+export function useMustUpdate(userId: string): boolean {
+  const ready = useUpdateReady();
+  const busy = useLiveQuery(async () => !!(await getActiveWorkout(db, userId)) || !!(await lastSummary.get()), [userId], true);
+  return ready && !busy;
+}
+
+/** Takes the place of the whole app until Update is tapped (App.tsx). The new build is already downloaded, so it works offline too. */
+export function UpdateScreen() {
   return (
-    <div role="status" className="flex items-center justify-between gap-4 rounded-2xl bg-surface py-3 pl-5 pr-3">
-      <span className="flex min-w-0 flex-col">
-        <span className="font-semibold">New version ready</span>
-        <span className="text-sm text-muted">Takes a second.</span>
-      </span>
-      <button onClick={applyUpdate} className="min-h-11 shrink-0 rounded-xl bg-accent px-4 font-semibold text-white active:bg-accent-strong">
-        Update
-      </button>
-    </div>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-8 text-center">
+      <span className="mb-2 text-accent"><SparklesIcon size={56} strokeWidth={1.5} /></span>
+      <h1 className="text-2xl font-bold">Time for a new version</h1>
+      <p className="max-w-xs text-muted">Update to keep using Liftlog. Takes a second, and your workouts are safe.</p>
+      <Button className="mt-4 max-w-xs" onClick={applyUpdate}>Update</Button>
+    </main>
   );
 }
 
@@ -77,7 +86,6 @@ export function WhatsNewPage() {
   const days = [...new Set(NEWS.map((n) => n.date))];
   return (
     <>
-      <UpdateCard />
       {days.map((d) => (
         <section key={d} aria-label={dayTitle(d)} className="flex flex-col gap-2">
           <h2 className="px-1 text-sm font-semibold text-muted">{dayTitle(d)}</h2>

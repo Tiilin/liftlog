@@ -129,7 +129,7 @@ export async function openExercises(page: Page) {
  * Log one finished workout of Barbell Squat with the given [kg, reps] sets via the UI. Closes the
  * finish page afterwards unless `keepFinishPage` is set.
  */
-export async function logSquatWorkout(page: Page, sets: [string, string][], { keepFinishPage = false } = {}) {
+export async function logSquatWorkout(page: Page, sets: [string, string][], { keepFinishPage = false, beforeFinish }: { keepFinishPage?: boolean; beforeFinish?: () => Promise<void> } = {}) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
   await startEmptyWorkout(page);
   await page.getByRole("button", { name: "+ Add exercises" }).click();
@@ -147,6 +147,7 @@ export async function logSquatWorkout(page: Page, sets: [string, string][], { ke
   }
   const timer = page.getByRole("timer", { name: "Rest timer" });
   if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
+  await beforeFinish?.();
   await page.getByRole("button", { name: "Finish" }).click();
   await startButton(page).waitFor();
   if (!keepFinishPage) await dismissCelebration(page);

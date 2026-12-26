@@ -411,6 +411,13 @@ test("settings menu and workout settings", async ({ page }) => {
 
 test("what's new after an update", async ({ page }) => {
   await open(page);
+  // Service workers are blocked here: play the first install and then a new build taking over.
+  await page.evaluate(() => {
+    for (let i = 0; i < 2; i++) navigator.serviceWorker.dispatchEvent(new Event("controllerchange"));
+  });
+  await page.getByRole("button", { name: "Update", exact: true }).waitFor();
+  await settle(page);
+  await shot(page, "update");
   await setMeta(page, "news.seen", JSON.stringify(["set-by-set", "friends-feed", "workout-page", "muscle-map", "finish-page"]));
   await page.reload();
   await page.getByRole("dialog", { name: "What's new" }).waitFor();

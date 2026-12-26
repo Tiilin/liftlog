@@ -116,9 +116,10 @@ The gear on the Profile opens a short menu, Hevy style, where each group has its
 
 ### Always the latest version
 
-When a new version is out, a card on the Workout page lets you update with one tap, never in the middle of a workout. Afterwards *What's new* shows what changed since last time, once. Every earlier update is listed in Settings → What's new.
+When a new version is out, Liftlog asks you to update: one tap and a second later you have it. It never asks in the middle of a workout or while you edit a routine. Afterwards *What's new* shows what changed since last time, once. Every earlier update is listed in Settings → What's new.
 
 <p align="center">
+  <img src="docs/screenshots/update.png" width="250" alt="Time for a new version: a full screen with an Update button">
   <img src="docs/screenshots/whats-new.png" width="250" alt="What's new sheet listing the latest features after an update">
 </p>
 

@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "update-screen", date: "2026-12-26", icon: <SparklesIcon />, title: "Always up to date", text: "Liftlog now asks you to update when there is a new version, but never during a workout." },
   { id: "smart-progression", date: "2026-12-26", icon: <TargetIcon />, title: "Set a goal, get a plan", text: "Set goals on your profile. Your routines then suggest today's weight and reps, at a pace that lasts." },
   { id: "exercise-animations-2", date: "2026-12-25", icon: <DumbbellIcon />, title: "13 more animations", text: "See how the bar muscle-up, skin the cat, shrimp squat and ten more calisthenics exercises are done." },
   { id: "exercise-animations", date: "2026-12-25", icon: <DumbbellIcon />, title: "See how it's done", text: "Front lever, pistol squat and 15 more calisthenics exercises now have an animation." },

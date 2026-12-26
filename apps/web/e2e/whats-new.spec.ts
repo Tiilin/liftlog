@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { getMeta, setMeta, signedIn, startButton, startEmptyWorkout } from "./helpers";
+import { getMeta, logSquatWorkout, openRoutines, setMeta, signedIn, startButton } from "./helpers";
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: "What's new" });
 const updateButton = (page: Page) => page.getByRole("button", { name: "Update", exact: true });
@@ -58,33 +58,74 @@ test.describe("a new build", () => {
     server.close();
   });
 
-  test("is offered when the app is resumed, not during a workout @android", async ({ page }) => {
+  test("has to be installed before going on, on any page @android", async ({ page }) => {
     await signedIn(page);
-    await page.goto(url);
-    await expect(startButton(page)).toBeVisible();
+    await page.goto(`${url}profile`);
     // The first service worker taking over is the install, not an update.
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await expect(updateButton(page)).toHaveCount(0);
 
+    // Resumed six minutes later, after a deploy.
     deployed = true;
     await page.evaluate(() => {
       const now = Date.now;
       Date.now = () => now() + 6 * 60_000;
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect(updateButton(page)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Time for a new version" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
 
-    await startEmptyWorkout(page);
-    await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
-    await expect(updateButton(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Discard workout" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Discard workout" }).click();
-
-    // Update loads the page again, on the new build.
+    // Update loads the app again, on the new build.
     const loaded = page.waitForEvent("load");
     await updateButton(page).click();
     await loaded;
     await expect(startButton(page)).toBeVisible();
     await expect(updateButton(page)).toHaveCount(0);
+  });
+});
+
+/**
+ * When the update waits. The takeover is played here (the test above has a real one): Chromium decides
+ * when a new service worker replaces one in use, which can take longer than a test.
+ */
+test.describe("an update waits", () => {
+  test.use({ serviceWorkers: "block" });
+
+  const takeOver = (page: Page) => page.evaluate(() => void navigator.serviceWorker.dispatchEvent(new Event("controllerchange")));
+  async function open(page: Page) {
+    await signedIn(page);
+    await page.goto("/");
+    await expect(page.getByRole("main")).toBeVisible();
+    await takeOver(page); // the install
+  }
+
+  test("for the workout and its finish page", async ({ page }) => {
+    await open(page);
+    await logSquatWorkout(page, [["100", "5"]], {
+      keepFinishPage: true,
+      beforeFinish: async () => {
+        await takeOver(page);
+        await expect(updateButton(page)).toHaveCount(0);
+      },
+    });
+    const finish = page.getByRole("dialog", { name: "Workout complete" });
+    await expect(finish).toBeVisible();
+    await expect(updateButton(page)).toHaveCount(0);
+    await finish.getByRole("button", { name: "Done" }).click();
+    await expect(updateButton(page)).toBeVisible();
+  });
+
+  test("while a routine is being edited", async ({ page }) => {
+    await open(page);
+    await openRoutines(page);
+    await page.getByRole("button", { name: "+ New routine" }).click();
+    const name = page.getByRole("textbox").first();
+    await name.fill("Push");
+    await takeOver(page);
+    await expect(name).toHaveValue("Push");
+    await expect(updateButton(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(updateButton(page)).toBeVisible();
   });
 });
