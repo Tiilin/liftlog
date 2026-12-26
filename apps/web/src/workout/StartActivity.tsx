@@ -1,6 +1,6 @@
 import type { Exercise, WorkoutSet } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ACTIVITIES, activityFor, formatKm, formatRate, lastResult, startActivity, type Activity } from "../data/activities";
+import { activityExercises, formatKm, formatRate, lastResult, startActivity, type Activity } from "../data/activities";
 import { db } from "../data/db";
 import { ChevronRight } from "../icons";
 import { Sheet } from "../sheet";
@@ -14,9 +14,8 @@ const describe = (activity: Activity, s: WorkoutSet) =>
 /** Run, trail run, mountain bike, ride or walk, each with last time's result. */
 export function ActivityPicker({ userId, onPick, onClose }: { userId: string; onPick: (activity: Activity, exercise: Exercise) => void; onClose: () => void }) {
   const rows = useLiveQuery(async () => {
-    const bySlug = new Map((await db.exercises.filter((e) => !e.isCustom && !e.deletedAt && activityFor(e) !== null).toArray()).map((e) => [e.slug, e]));
-    const found = ACTIVITIES.map((activity) => ({ activity, exercise: bySlug.get(activity.slug) }));
-    return Promise.all(found.flatMap(({ activity, exercise }) => (exercise ? [lastResult(db, userId, exercise.id).then((last) => ({ activity, exercise, last }))] : [])));
+    const found = await activityExercises(db);
+    return Promise.all(found.map(async (a) => ({ ...a, last: await lastResult(db, userId, a.exercise.id) })));
   }, [userId]);
   return (
     <Sheet label="Start activity" title="Start activity" onClose={onClose}>

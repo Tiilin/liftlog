@@ -81,3 +81,13 @@ test("discarding a ride saves nothing, and a normal workout still starts", async
   await startEmptyWorkout(page);
   await expect(page.getByText("Add your first exercise")).toBeVisible();
 });
+
+test("a run can be started before the new library rows have arrived", async ({ page }) => {
+  await signedIn(page); // its library has no activities
+  await page.goto("/");
+  await start(page, "Run");
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("dialog", { name: "Run done" }).getByRole("button", { name: "Save" }).click();
+  await page.getByRole("dialog", { name: "Workout complete" }).getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: /Run/ })).toBeVisible();
+});

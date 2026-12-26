@@ -1,6 +1,7 @@
 export * from "./enums";
 export * from "./api";
 export * from "./exercise";
+export * from "./activities";
 export * from "./auth";
 export * from "./workout";
 export * from "./routine";
