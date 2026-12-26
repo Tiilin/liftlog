@@ -1,4 +1,9 @@
-import { LENGTH as L } from "./figure";
+/**
+ * Joint to joint, in cm on a 185 cm person, with the usual body proportions. `torso` is hip to shoulder,
+ * `grip` wrist to a held bar, `sole` ankle to floor.
+ */
+export const LENGTH = { shin: 46, thigh: 46, torso: 54, upper: 33, fore: 27, grip: 8, sole: 6.5 } as const;
+const L = LENGTH;
 
 export interface Point { x: number; y: number }
 interface Leg {
@@ -123,22 +128,6 @@ export function pullArm(below: number, behind: number) {
   const cos = Math.max(-1, Math.min(1, (below - HELD + 1) / L.upper));
   const elbow = { x: 15 * Math.sqrt(1 - cos * cos), y: -L.upper * cos };
   return { elbow, hand: sub({ x: behind, y: -below }, elbow) };
-}
-
-/** Where a point of the straight torso ends up when the back is rounded. Hip and shoulder stay in place. */
-export function spine(x: number, y: number, curl: number): Point {
-  if (Math.abs(curl) < 0.05) return { x, y };
-  const c = curl * RAD;
-  const chord = (2 / c) * Math.sin(c / 2);
-  const u = -y / L.torso;
-  const v = Math.max(0, Math.min(1, u));
-  const a = c * (v - 0.5);
-  const s = L.torso / chord;
-  const along = (u - v) * L.torso;
-  return {
-    x: (s * (Math.cos(c / 2) - Math.cos(a))) / c + x * Math.cos(a) + along * Math.sin(a),
-    y: (-s * (Math.sin(a) + Math.sin(c / 2))) / c + x * Math.sin(a) - along * Math.cos(a),
-  };
 }
 
 export function joints(p: Pose) {

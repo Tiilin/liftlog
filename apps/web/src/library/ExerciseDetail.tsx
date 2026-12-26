@@ -3,8 +3,8 @@ import { exerciseImageUrl, FLATICON_CREDITS, isIllustration } from "@liftlog/sha
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
-import { animationFor } from "../exercise-animation/animations";
 import { ExerciseAnimation } from "../exercise-animation/ExerciseAnimation";
+import { animationFor } from "../exercise-animation/moves";
 import { ChevronLeft, PencilIcon, ShareIcon } from "../icons";
 import { ExerciseHistory } from "../history/ExerciseHistory";
 import { navigate } from "../router";
@@ -54,7 +54,7 @@ export function ExerciseDetail({
     );
   }
 
-  const animation = animationFor(exercise);
+  const move = animationFor(exercise);
   const mine = exercise.isCustom && exercise.ownerId === userId;
   const tags = [
     mine && (exercise.deletedAt ? "Deleted" : "Yours"),
@@ -78,8 +78,8 @@ export function ExerciseDetail({
       </div>
       <h1 className="mt-2 text-2xl font-bold">{exercise.name}</h1>
 
-      {animation && (
-        <ExerciseAnimation key={exercise.id} animation={animation} name={exercise.name} primaryMuscles={exercise.primaryMuscles} secondaryMuscles={exercise.secondaryMuscles} />
+      {move && (
+        <ExerciseAnimation key={exercise.id} move={move} name={exercise.name} primaryMuscles={exercise.primaryMuscles} secondaryMuscles={exercise.secondaryMuscles} />
       )}
       {frames.length > 0 && !imagesFailed && (
         <div className="relative mt-4 aspect-[3/2] overflow-hidden rounded-2xl bg-surface-2">
