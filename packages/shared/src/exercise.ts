@@ -26,6 +26,8 @@ export const exerciseSchema = z.object({
   pregnancyFriendly: z.boolean().optional(),
   /** Shown under the Calisthenics chip, whatever the category. Missing on rows cached before the field existed. */
   calisthenics: z.boolean().optional(),
+  /** Shown under the CrossFit chip, whatever the category. Missing on rows cached before the field existed. */
+  crossfit: z.boolean().optional(),
   isCustom: z.boolean(),
   ownerId: z.string().nullable(),
   updatedAt: z.iso.datetime(),
@@ -50,7 +52,7 @@ export type OwnExercise = z.infer<typeof ownExerciseSchema>;
 
 /** The whole exercise row from what its owner filled in. */
 export const ownExerciseRow = (e: OwnExercise, ownerId: string): Exercise => ({
-  ...e, slug: `own-${e.id}`, level: null, force: null, mechanic: null, imagePaths: [], pregnancyFriendly: false, calisthenics: false, isCustom: true, ownerId,
+  ...e, slug: `own-${e.id}`, level: null, force: null, mechanic: null, imagePaths: [], pregnancyFriendly: false, calisthenics: false, crossfit: false, isCustom: true, ownerId,
 });
 
 export const exerciseListResponseSchema = z.object({

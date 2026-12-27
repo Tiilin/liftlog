@@ -218,6 +218,13 @@
       "when": 1798376448735,
       "tag": "0030_swimming",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798393504569,
+      "tag": "0031_crossfit",
+      "breakpoints": true
     }
   ]
 }

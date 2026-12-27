@@ -2,6 +2,7 @@ import { ACTIVITY_EXERCISES, freeExerciseDbRecordSchema, inferTrackingType } fro
 import { z } from "zod";
 import type { exercises } from "./schema";
 import { CALISTHENICS_EXERCISES, CALISTHENICS_SLUGS } from "./calisthenics";
+import { CROSSFIT_EXERCISES, CROSSFIT_SLUGS } from "./crossfit";
 import { isPregnancyFriendly } from "./pregnancy";
 import { uuidV5, YOGA_NAMESPACE } from "./uuid";
 import { YOGA_IMAGES, YOGA_POSES } from "./yoga-poses";
@@ -30,6 +31,7 @@ export function toExerciseRows(raw: unknown): ExerciseInsert[] {
     trackingType: inferTrackingType({ name: r.name, category: r.category, equipment: r.equipment ?? null }),
     pregnancyFriendly: isPregnancyFriendly(r.id),
     calisthenics: CALISTHENICS_SLUGS.has(r.id),
+    crossfit: CROSSFIT_SLUGS.has(r.id),
     isCustom: false,
     ownerId: null,
   }));
@@ -56,6 +58,7 @@ export function toYogaRows(): ExerciseInsert[] {
     trackingType: "duration",
     pregnancyFriendly: isPregnancyFriendly(p.slug),
     calisthenics: CALISTHENICS_SLUGS.has(p.slug),
+    crossfit: CROSSFIT_SLUGS.has(p.slug),
     isCustom: false,
     ownerId: null,
   }));
@@ -70,6 +73,21 @@ export function toCalisthenicsRows(): ExerciseInsert[] {
     imagePaths: [],
     pregnancyFriendly: false,
     calisthenics: true,
+    crossfit: CROSSFIT_SLUGS.has(e.slug),
+    isCustom: false,
+    ownerId: null,
+  }));
+}
+
+/** Thrusters, wall balls and other CrossFit exercises that free-exercise-db lacks (issue #202). No images. */
+export function toCrossfitRows(): ExerciseInsert[] {
+  return CROSSFIT_EXERCISES.map((e) => ({
+    ...e,
+    id: uuidV5(e.slug),
+    mechanic: "compound",
+    crossfit: true,
+    imagePaths: [],
+    pregnancyFriendly: false,
     isCustom: false,
     ownerId: null,
   }));
@@ -77,11 +95,11 @@ export function toCalisthenicsRows(): ExerciseInsert[] {
 
 /** Outdoor running, walking and mountain biking (issue #164). No images. */
 export function toActivityRows(): ExerciseInsert[] {
-  return ACTIVITY_EXERCISES.map((e) => ({ ...e }));
+  return ACTIVITY_EXERCISES.map((e) => ({ ...e, crossfit: CROSSFIT_SLUGS.has(e.slug) }));
 }
 
 /** The whole library from free-exercise-db's JSON and our own additions, which win where both have an exercise. */
 export function toLibraryRows(raw: unknown): ExerciseInsert[] {
-  const rows = [...toExerciseRows(raw), ...toYogaRows(), ...toCalisthenicsRows(), ...toActivityRows()];
+  const rows = [...toExerciseRows(raw), ...toYogaRows(), ...toCalisthenicsRows(), ...toCrossfitRows(), ...toActivityRows()];
   return [...new Map(rows.map((r) => [r.id, r])).values()];
 }

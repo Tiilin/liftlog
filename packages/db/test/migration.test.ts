@@ -11,8 +11,9 @@ import { MIGRATIONS_FOLDER } from "../src/migrate";
 import * as schema from "../src/schema";
 import { libraryExerciseCount, upsertLibraryExercises } from "../src/seed-exercises";
 import { CALISTHENICS_SLUGS } from "../src/calisthenics";
+import { CROSSFIT_SLUGS } from "../src/crossfit";
 import { uuidV5 } from "../src/uuid";
-import { toActivityRows, toCalisthenicsRows, toExerciseRows, toLibraryRows, toYogaRows } from "../src/exercise-import";
+import { toActivityRows, toCalisthenicsRows, toExerciseRows, toCrossfitRows, toLibraryRows, toYogaRows } from "../src/exercise-import";
 import { PREGNANCY_FRIENDLY_LIBRARY } from "../src/pregnancy";
 import { YOGA_IMAGES } from "../src/yoga-poses";
 
@@ -221,13 +222,13 @@ describe("migrations", () => {
 
     const added = toCalisthenicsRows();
     const library = await db.select().from(schema.exercises).where(isNull(schema.exercises.ownerId));
-    // 0025 adds the outdoor activities after it.
-    expect(library).toHaveLength(old.length + added.length + toActivityRows().length);
+    // 0025 adds the outdoor activities after it, 0031 the CrossFit exercises.
+    expect(library).toHaveLength(old.length + added.length + toActivityRows().length + toCrossfitRows().length);
     for (const r of old) {
       const got = library.find((x) => x.id === r.id)!;
       expect(got.calisthenics, r.slug).toBe(CALISTHENICS_SLUGS.has(r.slug));
-      // Only changed rows are pulled by clients.
-      expect(got.updatedAt.getTime() > past.getTime(), r.slug).toBe(got.calisthenics);
+      // Only changed rows are pulled by clients. 0031 flags the CrossFit ones after it.
+      expect(got.updatedAt.getTime() > past.getTime(), r.slug).toBe(got.calisthenics || got.crossfit);
     }
     for (const r of added) expect(library.find((x) => x.id === r.id), r.slug).toMatchObject(r);
     const [custom] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, customId));
@@ -237,19 +238,19 @@ describe("migrations", () => {
   it("0025 adds outdoor running, walking and mountain biking", async () => {
     const db = drizzle(new PGlite(), { schema });
     await migrate(db, { migrationsFolder: migrationsBefore("0025") });
-    const old = toExerciseRows(sample);
+    const old = toExerciseRows([{ ...sample[0]!, id: "Leg_Press", name: "Leg Press" }]);
     const past = new Date("2026-01-01T00:00:00Z");
     await insertOldRows(db, old, past);
 
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
     const library = await db.select().from(schema.exercises);
-    // 0030 adds the swims.
-    expect(library).toHaveLength(old.length + toActivityRows().length);
+    // 0030 adds the swims, 0031 the CrossFit exercises.
+    expect(library).toHaveLength(old.length + toActivityRows().length + toCrossfitRows().length);
     for (const r of toActivityRows()) expect(r.id).toBe(uuidV5(r.slug));
     for (const r of toActivityRows()) expect(library.find((x) => x.id === r.id), r.slug).toMatchObject(r);
     // Only the new rows are pulled by clients.
-    expect(library.find((x) => x.slug === "Barbell_Squat")!.updatedAt.getTime()).toBe(past.getTime());
+    expect(library.find((x) => x.slug === "Leg_Press")!.updatedAt.getTime()).toBe(past.getTime());
   }, 30_000);
 
   it("0030 adds the swims, and nothing to an empty library", async () => {
@@ -257,18 +258,47 @@ describe("migrations", () => {
     await migrate(db, { migrationsFolder: migrationsBefore("0030") });
     const past = new Date("2026-01-01T00:00:00Z");
     await insertOldRows(db, toExerciseRows(sample), past);
-    const before = await db.select().from(schema.exercises);
 
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
     const after = await db.select().from(schema.exercises);
     const swims = toActivityRows().filter((r) => r.slug.startsWith("Swimming_"));
-    expect(after).toHaveLength(before.length + 2);
+    expect(after).toHaveLength(1 + 2 + toCrossfitRows().length); // 0031 adds those
     for (const r of swims) expect(after.find((x) => x.id === r.id), r.slug).toMatchObject(r);
 
     const empty = drizzle(new PGlite(), { schema });
     await migrate(empty, { migrationsFolder: MIGRATIONS_FOLDER });
     expect(await empty.select().from(schema.exercises)).toHaveLength(0);
+  }, 30_000);
+
+  it("0031 adds the missing CrossFit exercises and flags the existing ones", async () => {
+    const db = drizzle(new PGlite(), { schema });
+    await migrate(db, { migrationsFolder: migrationsBefore("0031") });
+    const ours = [...toCalisthenicsRows(), ...toActivityRows()];
+    const known = new Set(ours.map((r) => r.slug));
+    const flagged = [...CROSSFIT_SLUGS].filter((slug) => !known.has(slug)).map((id) => ({ ...sample[0]!, id, name: id.replace(/_/g, " ") }));
+    const old = [...toExerciseRows([{ ...sample[0]!, id: "Leg_Press", name: "Leg Press" }, ...flagged]), ...ours];
+    const past = new Date("2026-01-01T00:00:00Z");
+    await insertOldRows(db, old, past);
+
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    const added = toCrossfitRows();
+    expect(added).toHaveLength(12);
+    const library = await db.select().from(schema.exercises);
+    expect(library).toHaveLength(old.length + added.length);
+    expect(library.filter((r) => r.crossfit)).toHaveLength(CROSSFIT_SLUGS.size + added.length);
+    for (const r of old) {
+      const got = library.find((x) => x.id === r.id)!;
+      expect(got.crossfit, r.slug).toBe(CROSSFIT_SLUGS.has(r.slug));
+      // Only changed rows are pulled by clients.
+      expect(got.updatedAt.getTime() > past.getTime(), r.slug).toBe(got.crossfit);
+    }
+    for (const r of added) expect(library.find((x) => x.id === r.id), r.slug).toMatchObject(r);
+
+    const empty = drizzle(new PGlite(), { schema });
+    await migrate(empty, { migrationsFolder: MIGRATIONS_FOLDER });
+    expect(await libraryExerciseCount(empty)).toBe(0);
   }, 30_000);
 
   it("seeds an exercise once when free-exercise-db has one of our own too", async () => {

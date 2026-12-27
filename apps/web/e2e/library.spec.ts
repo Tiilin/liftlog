@@ -135,6 +135,32 @@ test("browse yoga poses and pregnancy-friendly picks, with the advice note", asy
   await expect(page.getByRole("heading", { name: "Warrior II (Virabhadrasana II)" })).toBeVisible();
 });
 
+test("the CrossFit chip lists flagged exercises across categories, in the library and the picker", async ({ page }) => {
+  const exercises = [
+    { ...ex(1, "Leg Press", "quadriceps", "machine") },
+    { ...ex(2, "Barbell Thruster", "quadriceps", "barbell"), crossfit: true, imagePaths: [] },
+    { ...ex(3, "Double-Unders", "calves", "other"), category: "cardio", trackingType: "reps_only", crossfit: true, imagePaths: [] },
+  ];
+  await signedIn(page);
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises, version: "2026-12-28T00:00:00.000Z" } }));
+  await page.goto("/exercises");
+  const chips = page.getByRole("group", { name: "Category" });
+  await expect(chips.getByRole("button")).toHaveText(["All", "Strength", "CrossFit", "Cardio"]);
+  await chips.getByRole("button", { name: "CrossFit" }).click();
+  await expect(page.getByText("2 exercises")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Leg Press/ })).toHaveCount(0);
+
+  await page.goto("/");
+  await startEmptyWorkout(page);
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  const picker = page.getByRole("dialog", { name: "Add exercises" });
+  await picker.getByRole("group", { name: "Category" }).getByRole("button", { name: "CrossFit" }).click();
+  await expect(picker.getByRole("button", { name: /Leg Press/ })).toHaveCount(0);
+  await picker.getByRole("button", { name: /^Double-Unders/ }).click();
+  await picker.getByRole("button", { name: "Add 1 exercise" }).click();
+  await expect(page.getByRole("table", { name: "Double-Unders sets" })).toBeVisible();
+});
+
 test("the Calisthenics chip lists flagged exercises across categories, in the library and the picker", async ({ page }) => {
   const exercises = [
     { ...ex(1, "Barbell Squat", "quadriceps", "barbell") },

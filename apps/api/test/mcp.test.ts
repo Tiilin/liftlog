@@ -108,9 +108,12 @@ describe("mcp", () => {
     await upsertLibraryExercises(ctx.db, [
       { id: "22222222-2222-5222-8222-222222222222", slug: "Yoga_Warrior_II", name: "Warrior II (Virabhadrasana II)", category: "yoga", trackingType: "duration", pregnancyFriendly: true },
       { id: "33333333-3333-5333-8333-333333333333", slug: "Calisthenics_Front_Lever", name: "Front Lever", category: "strength", trackingType: "duration", calisthenics: true },
+      { id: "44444444-4444-5444-8444-444444444444", slug: "Wall_Ball", name: "Wall Ball", category: "strength", crossfit: true },
     ]);
     const calisthenics = text(await client.callTool({ name: "search_exercises", arguments: { calisthenics: true } }));
     expect(calisthenics).toEqual([expect.objectContaining({ name: "Front Lever", category: "strength", calisthenics: true })]);
+    const crossfit = text(await client.callTool({ name: "search_exercises", arguments: { crossfit: true } }));
+    expect(crossfit).toEqual([expect.objectContaining({ name: "Wall Ball", crossfit: true })]);
     const safe = text(await client.callTool({ name: "search_exercises", arguments: { pregnancyFriendly: true } }));
     expect(safe).toEqual([expect.objectContaining({ name: "Warrior II (Virabhadrasana II)", category: "yoga", pregnancyFriendly: true })]);
     expect(text(await client.callTool({ name: "search_exercises", arguments: { category: "yoga" } }))).toHaveLength(1);
