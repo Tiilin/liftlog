@@ -1,10 +1,12 @@
 import { bodyAt, duration, moment } from "./animations";
 import { add, bend, FORE, GRIP, hipOf, mix, type Pose3, project, SHIN, shoulderOf, SOLE, THIGH, UPPER, unit, type V } from "./body";
+import { renderLift } from "./gym";
 import { drawTube, YOGA_WEAR } from "./ink";
 import { drawCalm } from "./ink-calm";
 import { drawFront } from "./ink-front";
 import { drawSide } from "./ink-side";
-import { type Box, type Drawn, frame, hardest, isCalm, loop } from "./moves";
+import { type Box, type Drawn, frame, hardest, isCalm, isLift, loop, type Move } from "./moves";
+import type { Calm } from "./yoga-front";
 import { yogaBox } from "./yoga-side";
 
 export interface Muscles { primaryMuscles: string[]; secondaryMuscles: string[] }
@@ -28,8 +30,8 @@ function pieces(p: Pose3): { a: V; ra: number; b: V; rb: number }[] {
 
 /** The part of the picture the figure needs, for a whole loop or only for the given moments. */
 export function boundsOf(m: Drawn, pad = 8, times?: number[]): Box {
-  // A yoga picture always holds the mat and the disc, also as a small still.
-  if (isCalm(m)) return m.box;
+  // Yoga and strength pictures always hold the mat and what stands around it, also as a small still.
+  if (isCalm(m) || isLift(m)) return m.box;
   if (m.yoga) return m.yoga.box ?? yogaBox(Array.from({ length: 24 }, (_, i) => frame(m, (i / 24) * loop(m)).pose), frame(m, hardest(m)).pose);
   const at = project(m.view);
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
@@ -54,7 +56,7 @@ function mat(ctx: CanvasRenderingContext2D, box: Box, k: number, light: boolean)
   ctx.beginPath(); ctx.roundRect(x - box.w * 0.47, 0, box.w * 0.94, 3.6, 1.8); ctx.fill(); ctx.stroke();
 }
 /** One moment of a yoga pose. */
-function renderYoga(ctx: CanvasRenderingContext2D, m: Drawn, ms: number, box: Box, scale: number, origin: [number, number], light: boolean, { primaryMuscles: main, secondaryMuscles: also }: Muscles) {
+function renderYoga(ctx: CanvasRenderingContext2D, m: Move | Calm, ms: number, box: Box, scale: number, origin: [number, number], light: boolean, { primaryMuscles: main, secondaryMuscles: also }: Muscles) {
   const one = duration(m), t = ms % one, { k } = moment(m, t);
   mat(ctx, box, k, light);
   if (isCalm(m)) { drawCalm(ctx, m.pose(bodyAt(m, t)), 0.2 + 0.8 * k, scale, origin, { main, also }, YOGA_WEAR, !!m.alternate && ms % (2 * one) >= one); return; }
@@ -71,6 +73,7 @@ export function render(canvas: HTMLCanvasElement, m: Drawn, ms: number, box: Box
   ctx.clearRect(0, 0, w, h);
   ctx.setTransform(scale, 0, 0, scale, ...origin);
   ctx.lineCap = ctx.lineJoin = "round";
+  if (isLift(m)) { renderLift(ctx, m, ms, scale, origin, light, { main: muscles.primaryMuscles, also: muscles.secondaryMuscles }); return moment(m, ms % duration(m)).phase; }
   if (isCalm(m) || m.yoga) { renderYoga(ctx, m, ms, box, scale, origin, light, muscles); return moment(m, ms % duration(m)).phase; }
 
   const { pose, phase, effort } = frame(m, ms), at = project(m.view), above = m.view.pitch > 0, low = m.sink ?? 0;

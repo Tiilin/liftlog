@@ -2,13 +2,48 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALISTHENICS_EXERCISES } from "../../../../packages/db/src/calisthenics";
 import { YOGA_POSES } from "../../../../packages/db/src/yoga-poses";
 import { bodyAt, duration } from "./animations";
-import { bend, FORE, GRIP, hipOf, len, SHIN, shoulderOf, sub, THIGH, UPPER, type V } from "./body";
+import { bend, FORE, GRIP, hipOf, len, mirror, type Pose3, SHIN, shoulderOf, sub, THIGH, UPPER, type V } from "./body";
 import type { P } from "./ink";
 import { animationFor, DRAWN, type Drawn, frame, hardest, isCalm, loop, MOVES } from "./moves";
 import { boundsOf, render } from "./picture";
+import { HOP, type Lift, LIFTS, travel } from "./strength";
 
-const LIBRARY = [...CALISTHENICS_EXERCISES, ...YOGA_POSES];
+/** Strength exercises as they are in free-exercise-db. */
+const STRENGTH = [
+  { slug: "Barbell_Squat", primaryMuscles: ["quadriceps"], secondaryMuscles: ["calves", "glutes", "hamstrings", "lower back"] },
+  { slug: "Barbell_Bench_Press_-_Medium_Grip", primaryMuscles: ["chest"], secondaryMuscles: ["shoulders", "triceps"] },
+  { slug: "Romanian_Deadlift", primaryMuscles: ["hamstrings"], secondaryMuscles: ["calves", "glutes", "lower back"] },
+  { slug: "Barbell_Curl", primaryMuscles: ["biceps"], secondaryMuscles: ["forearms"] },
+  { slug: "Dumbbell_Shoulder_Press", primaryMuscles: ["shoulders"], secondaryMuscles: ["triceps"] },
+  { slug: "Dumbbell_Bicep_Curl", primaryMuscles: ["biceps"], secondaryMuscles: ["forearms"] },
+  { slug: "Hammer_Curls", primaryMuscles: ["biceps"], secondaryMuscles: [] },
+  { slug: "Standing_Dumbbell_Triceps_Extension", primaryMuscles: ["triceps"], secondaryMuscles: [] },
+  { slug: "Dumbbell_Side_Bend", primaryMuscles: ["abdominals"], secondaryMuscles: [] },
+  { slug: "Standing_Dumbbell_Calf_Raise", primaryMuscles: ["calves"], secondaryMuscles: [] },
+  { slug: "Dumbbell_Lunges", primaryMuscles: ["quadriceps"], secondaryMuscles: ["calves", "glutes", "hamstrings"] },
+  { slug: "Kettlebell_Thruster", primaryMuscles: ["shoulders"], secondaryMuscles: ["quadriceps", "triceps"] },
+  { slug: "Dumbbell_Bench_Press", primaryMuscles: ["chest"], secondaryMuscles: ["shoulders", "triceps"] },
+  { slug: "Incline_Dumbbell_Press", primaryMuscles: ["chest"], secondaryMuscles: ["shoulders", "triceps"] },
+  { slug: "Barbell_Hip_Thrust", primaryMuscles: ["glutes"], secondaryMuscles: ["calves", "hamstrings"] },
+  { slug: "Bent_Over_Barbell_Row", primaryMuscles: ["middle back"], secondaryMuscles: ["biceps", "lats", "shoulders"] },
+  { slug: "Triceps_Pushdown_-_Rope_Attachment", primaryMuscles: ["triceps"], secondaryMuscles: [] },
+  { slug: "Straight-Arm_Pulldown", primaryMuscles: ["lats"], secondaryMuscles: [] },
+  { slug: "Seated_Cable_Rows", primaryMuscles: ["middle back"], secondaryMuscles: ["biceps", "lats", "shoulders"] },
+  { slug: "Cable_Crunch", primaryMuscles: ["abdominals"], secondaryMuscles: [] },
+  { slug: "Sit-Up", primaryMuscles: ["abdominals"], secondaryMuscles: [] },
+  { slug: "Air_Bike", primaryMuscles: ["abdominals"], secondaryMuscles: [] },
+  { slug: "Russian_Twist", primaryMuscles: ["abdominals"], secondaryMuscles: ["lower back"] },
+  { slug: "Superman", primaryMuscles: ["lower back"], secondaryMuscles: ["glutes", "hamstrings"] },
+  { slug: "Front_Box_Jump", primaryMuscles: ["hamstrings"], secondaryMuscles: ["abductors", "adductors", "calves", "glutes", "quadriceps"] },
+  { slug: "Frog_Hops", primaryMuscles: ["quadriceps"], secondaryMuscles: ["calves", "glutes", "hamstrings"] },
+];
+const LIBRARY = [...CALISTHENICS_EXERCISES, ...YOGA_POSES, ...STRENGTH];
 const find = (name: string) => MOVES.find((m) => m.slug === `Calisthenics_${name}`)!;
+/** Every body in three dimensions, and its pose at a moment of the loop. */
+const BODIES: { slug: string; m: Drawn; at: (t: number) => Pose3 }[] = [
+  ...MOVES.map((m) => ({ slug: m.slug, m, at: (t: number) => frame(m, t).pose })),
+  ...LIFTS.map((m: Lift) => ({ slug: m.slug, m, at: (t: number) => { const one = duration(m), { pose } = m.pose(bodyAt(m, t % one), t % one); return t < one ? pose : mirror(pose); } })),
+];
 /** Moments a step apart over one loop, the last one back at the start. */
 const moments = (m: Drawn, step: number) => Array.from({ length: Math.round(loop(m) / step) + 1 }, (_, i) => (i * step) % loop(m));
 
@@ -22,7 +57,7 @@ describe("exercise animations", () => {
     }
   });
 
-  it("cover every calisthenics exercise we added and every yoga pose, once", () => {
+  it("cover every calisthenics exercise we added, every yoga pose and the first strength exercises, once", () => {
     expect(DRAWN.map((m) => m.slug).sort()).toEqual(LIBRARY.map((e) => e.slug).sort());
   });
 
@@ -33,10 +68,12 @@ describe("exercise animations", () => {
     expect(animationFor(undefined)).toBeUndefined();
   });
 
-  it.each(MOVES)("$slug never jumps, also where it changes side or starts over", (m) => {
+  it.each(BODIES)("$slug never jumps, also where it changes side or starts over", ({ slug, m, at }) => {
+    // Arms are thrown fast in a hop, so look twice as often: speed then gives half the step, a jump the same.
+    const step = /Jump|Hops/.test(slug) ? 10 : 20;
     let before: V[] | undefined;
-    for (const t of moments(m, 20)) {
-      const { pose: p } = frame(m, t);
+    for (const t of moments(m, step)) {
+      const p = at(t);
       const now = [p.hips, p.shoulders, ...p.arms.map((a) => a.hand), ...p.legs.map((l) => l.ankle)];
       if (before) now.forEach((q, i) => expect(len(sub(q, before![i]!))).toBeLessThan(13));
       before = now;
@@ -54,9 +91,9 @@ describe("exercise animations", () => {
     }
   });
 
-  it.each(MOVES)("$slug reaches with its hands and feet", (m) => {
+  it.each(BODIES)("$slug reaches with its hands and feet", ({ m, at }) => {
     for (const t of moments(m, 100)) {
-      const { pose: p } = frame(m, t);
+      const p = at(t);
       for (const i of [0, 1] as const) {
         const arm = p.arms[i];
         // An open hand only points somewhere.
@@ -64,6 +101,23 @@ describe("exercise animations", () => {
         expect(bend(hipOf(p, i), p.legs[i].ankle, THIGH, SHIN, p.legs[i].knee).miss).toBeLessThan(4);
       }
     }
+  });
+
+  it.each(LIFTS)("$slug keeps the bar and the cable in the hands", (m) => {
+    for (const t of moments(m, 100).filter((t) => t < duration(m))) {
+      const { pose, load } = m.pose(bodyAt(m, t), t), [left, right] = pose.arms.map((a) => a.hand) as [V, V];
+      // A bar lies straight across the body: both hands are on its line.
+      if (load.kind === "bar" || (load.kind === "cable" && load.end === "bar")) for (const h of [left, right]) expect(Math.hypot(h[1] - load.at[1], h[2] - load.at[2])).toBeLessThan(0.5);
+      if (load.kind === "single" || (load.kind === "cable" && load.end !== "bar")) expect(Math.abs(len(sub(left, load.at)) - len(sub(right, load.at)))).toBeLessThan(0.5);
+    }
+  });
+
+  it("follows a frog hop as far as it goes, so the next one starts in the same place", () => {
+    const m = LIFTS.find((l) => l.slug === "Frog_Hops")!, feet = (t: number) => m.pose(bodyAt(m, t), t).pose.legs[0].ankle[2];
+    expect(feet(0) - feet(duration(m) - 1)).toBeCloseTo(0, 0);
+    expect(Math.abs(feet(1000) - feet(0) - HOP)).toBeLessThan(1);
+    expect(travel(0)).toBe(0);
+    expect(travel(duration(m))).toBe(1);
   });
 
   it("does every other rep to the other side", () => {
@@ -100,7 +154,7 @@ describe("the picture", () => {
     const pen = () => {
       const canvas = { width: 300, height: 200 };
       return new Proxy({ canvas } as Record<string, unknown>, {
-        get: (own, key: string) => own[key] ?? ((...args: unknown[]) => { note(...args); return key === "createRadialGradient" ? { addColorStop: () => undefined } : undefined; }),
+        get: (own, key: string) => own[key] ?? ((...args: unknown[]) => { note(...args); return key.endsWith("Gradient") ? { addColorStop: () => undefined } : undefined; }),
       });
     };
     const context = vi.fn(function (this: HTMLCanvasElement) { return pen(); });

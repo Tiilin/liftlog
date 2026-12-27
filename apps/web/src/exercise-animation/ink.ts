@@ -87,7 +87,7 @@ export function areaOf({ width, height }: { width: number; height: number }, ski
  * Sheets to draw on before a part lands in the picture. All figures share them. Only the corner a part needs is emptied and copied,
  * and a sheet is no larger than the largest part so far: phones with a weak GPU can't keep up with many layers as large as the picture.
  */
-const sheets: Partial<Record<"layer" | "soft" | "tone", CanvasRenderingContext2D>> = {};
+const sheets: Partial<Record<"layer" | "limb" | "soft" | "tone", CanvasRenderingContext2D>> = {};
 export function sheet(name: keyof typeof sheets, width: number, height: number): CanvasRenderingContext2D {
   const c = (sheets[name] ??= document.createElement("canvas").getContext("2d")!), { canvas } = c;
   // Grows in steps, so that a moving part doesn't ask for a new sheet for every picture.

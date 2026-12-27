@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "strength-animations", date: "2026-12-27", icon: <DumbbellIcon />, title: "Strength in motion", text: "Squat, bench press, deadlift, curls and 22 more now have an animation that shows the whole rep and which muscles work." },
   { id: "swimming", date: "2026-12-27", icon: <SwimIcon />, title: "Swimming", text: "Activity now has pool and open water swims. Enter metres, or count lengths of the pool and let Liftlog do the maths." },
   { id: "invite-friends", date: "2026-12-27", icon: <UsersIcon />, title: "Invite your friends", text: "Everyone can now invite friends to Liftlog, under Friends & privacy in Settings." },
   { id: "sign-in-code", date: "2026-12-27", icon: <UserIcon />, title: "Sign in with a code", text: "New phone or no Face ID? Get a 6-digit code by email and type it into the app. You can also delete your account in Settings." },

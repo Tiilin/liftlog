@@ -422,10 +422,11 @@ test("exercise library and progress", async ({ page }) => {
   await page.getByPlaceholder("Search exercise").fill("");
   await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "All" }).click();
   await page.getByPlaceholder("Search exercise").fill("squat");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: /^Barbell Squat/ }).first().click();
   await settle(page);
-  await page.waitForTimeout(800);
   await shot(page, "exercise");
+  await page.emulateMedia({ reducedMotion: null });
   await page.getByRole("region", { name: "History" }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70));
   await settle(page);
   await shot(page, "progress");

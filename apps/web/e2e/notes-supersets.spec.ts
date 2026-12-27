@@ -26,10 +26,10 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await page.getByLabel("Dumbbell Bench Press notes").fill("Total weight, one per hand");
   await choose(page, "Dumbbell Bench Press options", "Superset with next");
   await expect(page.getByText("Superset A")).toHaveCount(2);
-  // Each exercise shows a thumbnail (initials when it has no image).
+  // Each exercise shows a thumbnail, here a still of its animation.
   const editorList = page.getByRole("list", { name: "Routine exercises" });
   await expect(editorList.getByTestId("exercise-thumb")).toHaveCount(2);
-  await expect(editorList.getByTestId("exercise-thumb").first()).toHaveText("DB");
+  await expect(editorList.getByTestId("exercise-thumb").first().locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
 
   // Reopen: everything was saved.
@@ -43,7 +43,7 @@ test("routine notes, exercise notes and supersets carry into the workout", async
   await expect(bench.getByLabel("Dumbbell Bench Press notes")).toHaveValue("Total weight, one per hand");
   await expect(bench).toContainText("Superset A");
   await expect(bench.getByTestId("exercise-thumb")).toBeVisible();
-  await expect(squat.getByTestId("exercise-thumb")).toHaveText("BS");
+  await expect(squat.getByTestId("exercise-thumb").locator("canvas")).toBeVisible();
   await expect(bench).toContainText("Rest after the last exercise in the superset");
 
   // Completing a set in the first exercise goes straight on – no rest timer.
