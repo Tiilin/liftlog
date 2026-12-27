@@ -36,7 +36,7 @@ export function StartWorkout({ userId }: { userId: string }) {
               <span className="text-accent"><RunIcon /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Activity</span>
-                <span className="block text-sm text-muted">Run, ride or walk against the clock</span>
+                <span className="block text-sm text-muted">Run, ride, walk or swim against the clock</span>
               </span>
             </button>
             {routines && routines.own.length === 0 && (

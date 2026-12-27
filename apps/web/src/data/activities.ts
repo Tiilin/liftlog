@@ -5,7 +5,7 @@ import { json, localSetting } from "./local-setting";
 import { getActiveWorkout, getPreviousSets, listSets, listWorkoutExercises } from "./workouts";
 
 /**
- * Running, riding and other activities done against the clock: start it, stop it, type in the
+ * Running, riding, swimming and other activities done against the clock: start it, stop it, type in the
  * distance. Saved as a normal workout with one exercise and one set, so the weekly goal, streak,
  * calendar, history and friends count it like any other workout.
  */
@@ -16,6 +16,8 @@ export const ACTIVITIES = [
   { slug: "Mountain_Biking", label: "Mountain bike", icon: "mountain", rate: "speed" },
   { slug: "Bicycling", label: "Ride", icon: "bike", rate: "speed" },
   { slug: "Walking_Outdoor", label: "Walk", icon: "walk", rate: "pace" },
+  { slug: "Swimming_Pool", label: "Pool swim", icon: "swim", rate: "per100" },
+  { slug: "Swimming_Open_Water", label: "Open water swim", icon: "waves", rate: "per100" },
 ] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
@@ -50,7 +52,7 @@ export const resumeClock = (db: LiftlogDB, c: ActivityClock, now = Date.now()) =
 export const clearClock = (db: LiftlogDB) => clock.clear(db);
 
 /**
- * The exercise behind each activity. Run, mountain bike and walk come with the app until the
+ * The exercise behind each activity. Run, mountain bike, walk and swims come with the app until the
  * library has been fetched, which takes a while when the server is asleep (issue #166).
  */
 export async function activityExercises(db: LiftlogDB): Promise<{ activity: Activity; exercise: Exercise }[]> {
@@ -120,12 +122,23 @@ export async function lastResult(db: LiftlogDB, userId: string, exerciseId: stri
   return (await getPreviousSets(db, userId, exerciseId)).find(isWorkingSet) ?? null;
 }
 
+/** Swims are measured in metres, everything else in kilometres. */
+export const inMetres = (activity: Pick<Activity, "rate">) => activity.rate === "per100";
+export const formatDistance = (activity: Pick<Activity, "rate">, m: number) => (inMetres(activity) ? `${Math.round(m).toLocaleString()} m` : formatKm(m));
+export const rateLabel = (activity: Pick<Activity, "rate">) => (activity.rate === "speed" ? "Average speed" : "Pace");
+
+/** How a pool swim's distance was last typed in: metres, or lengths of a pool. */
+const poolSchema = z.object({ by: z.enum(["metres", "lengths"]), poolM: z.number().positive() });
+export type PoolEntry = z.infer<typeof poolSchema>;
+export const poolEntry = localSetting<PoolEntry>("activity.pool", { by: "metres", poolM: 25 }, json(poolSchema));
+
 export const formatKm = (m: number) => `${formatKg(Math.round(m / 10) / 100)} km`;
 
-/** "5:23 /km" for running and walking, "18.4 km/h" for riding; null without a distance or time. */
+/** "5:23 /km" for running and walking, "18.4 km/h" for riding, "2:05 /100 m" for swimming; null without a distance or time. */
 export function formatRate(activity: Pick<Activity, "rate">, distanceM: number | null, seconds: number | null): string | null {
   if (!distanceM || !seconds) return null;
   if (activity.rate === "speed") return `${(distanceM / 1000 / (seconds / 3600)).toFixed(1)} km/h`;
-  const perKm = Math.round(seconds / (distanceM / 1000));
-  return `${Math.floor(perKm / 60)}:${String(perKm % 60).padStart(2, "0")} /km`;
+  const [per, unit] = inMetres(activity) ? [100, "/100 m"] : [1000, "/km"];
+  const pace = Math.round(seconds / (distanceM / per));
+  return `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, "0")} ${unit}`;
 }

@@ -1,5 +1,6 @@
 import { MUSCLE_GROUPS, formatClock, formatKg, VARIANTS, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { z } from "zod";
+import { activityFor, inMetres } from "./activities";
 import type { LiftlogDB } from "./db";
 import { exerciseHistory } from "./history";
 import { json, localSetting } from "./local-setting";
@@ -20,8 +21,8 @@ const isWarmup = (s: WorkoutSet | undefined) => s?.setType === "warmup";
 const kg = (n: number) => `${formatKg(n)} kg`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** The "↑ +2.5 kg"-style label when `set` beats `previous`, otherwise null. */
-export function beatsPrevious(set: WorkoutSet, previous: WorkoutSet | undefined, tracking: TrackingType): string | null {
+/** The "↑ +2.5 kg"-style label when `set` beats `previous`, otherwise null. `metres`: a swim, so "+100 m" instead of "+0.1 km". */
+export function beatsPrevious(set: WorkoutSet, previous: WorkoutSet | undefined, tracking: TrackingType, metres = false): string | null {
   if (!previous || !set.completedAt || isWarmup(set) || isWarmup(previous)) return null;
   const gt = (a: number | null, b: number | null) => a != null && b != null && a > b;
   const gte = (a: number | null, b: number | null) => a != null && b != null && a >= b;
@@ -44,7 +45,10 @@ export function beatsPrevious(set: WorkoutSet, previous: WorkoutSet | undefined,
     case "duration":
       return gt(set.durationSeconds, previous.durationSeconds) ? `+${formatClock(set.durationSeconds! - previous.durationSeconds!)}` : null;
     case "distance_duration": {
-      if (gt(set.distanceM, previous.distanceM)) return `+${Math.round(set.distanceM! - previous.distanceM!) / 1000} km`;
+      if (gt(set.distanceM, previous.distanceM)) {
+        const more = Math.round(set.distanceM! - previous.distanceM!);
+        return metres ? `+${more.toLocaleString()} m` : `+${more / 1000} km`;
+      }
       if (set.distanceM != null && set.distanceM === previous.distanceM && gt(previous.durationSeconds, set.durationSeconds) && set.durationSeconds! > 0) {
         return `−${formatClock(previous.durationSeconds! - set.durationSeconds!)}`;
       }
@@ -75,7 +79,7 @@ export async function exerciseBests(db: LiftlogDB, userId: string, exerciseId: s
  * every set completed before it in this workout, so the bar keeps rising within a session.
  * Nothing counts as a PR for an exercise without history (there is nothing to beat yet).
  */
-export function rewardsFor(sets: WorkoutSet[], previous: (WorkoutSet | undefined)[], tracking: TrackingType, bests: Bests): Map<string, Reward> {
+export function rewardsFor(sets: WorkoutSet[], previous: (WorkoutSet | undefined)[], tracking: TrackingType, bests: Bests, metres = false): Map<string, Reward> {
   const out = new Map<string, Reward>();
   let running = bests;
   const order = sets
@@ -91,7 +95,7 @@ export function rewardsFor(sets: WorkoutSet[], previous: (WorkoutSet | undefined
       out.set(s.id, { kind: "pr", metrics: beaten.map((m) => m.id), label: beaten.map((m) => m.label).join(" · ") });
       continue;
     }
-    const beat = beatsPrevious(s, previous[i], tracking);
+    const beat = beatsPrevious(s, previous[i], tracking, metres);
     if (beat) out.set(s.id, { kind: "beat", label: beat });
   }
   return out;
@@ -123,7 +127,8 @@ export async function workoutRewards(db: LiftlogDB, workout: Workout): Promise<R
     const previous = await previousForWorkout(db, workout, we.exerciseId);
     const bests = await exerciseBests(db, workout.userId, we.exerciseId, tracking);
     const name = exercise?.name ?? "Exercise";
-    const rewards = rewardsFor(sets, previous, tracking, bests);
+    const activity = activityFor(exercise);
+    const rewards = rewardsFor(sets, previous, tracking, bests, activity !== null && inMetres(activity));
     for (const s of sets) {
       const r = rewards.get(s.id);
       if (r?.kind === "pr") {

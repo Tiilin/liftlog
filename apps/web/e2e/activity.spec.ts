@@ -91,3 +91,41 @@ test("a run can be started before the new library rows have arrived", async ({ p
   await page.getByRole("dialog", { name: "Workout complete" }).getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("button", { name: /Run/ })).toBeVisible();
 });
+
+test("a pool swim counted in lengths, and a longer one in metres next time", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await start(page, "Pool swim");
+  await page.getByRole("button", { name: "Stop" }).click();
+  const sheet = page.getByRole("dialog", { name: "Pool swim done" });
+  await sheet.getByLabel("Distance (m)").fill("1000");
+  await sheet.getByRole("radio", { name: "Lengths" }).click();
+  const lengths = sheet.getByRole("textbox", { name: "Lengths" });
+  await expect(lengths).toHaveValue("40");
+  await sheet.getByRole("radio", { name: "50 m pool" }).click();
+  await expect(sheet.getByText("= 2,000 m")).toBeVisible();
+  await sheet.getByRole("radio", { name: "25 m pool" }).click();
+  await lengths.fill("70");
+  await sheet.getByLabel("Minutes").fill("38");
+  await sheet.getByLabel("Seconds").fill("5");
+  await expect(sheet.getByLabel("Pace")).toContainText("2:11 /100 m");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  const finish = page.getByRole("dialog", { name: "Workout complete" });
+  await expect(finish.getByText("1,750 m", { exact: true })).toBeVisible();
+  await finish.getByRole("button", { name: "Done" }).click();
+
+  // The choice is remembered.
+  await page.getByRole("button", { name: /Pool swim.*1,750 m · 38 min · 2:11 \/100 m/ }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit pool swim" });
+  await expect(edit.getByRole("textbox", { name: "Lengths" })).toHaveValue("70");
+  await edit.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
+  await start(page, "Pool swim");
+  await page.getByRole("button", { name: "Stop" }).click();
+  await sheet.getByRole("radio", { name: "Metres" }).click();
+  await sheet.getByLabel("Distance (m)").fill("1850");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(finish.getByText("+100 m vs last time")).toBeVisible();
+});

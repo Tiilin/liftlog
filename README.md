@@ -14,7 +14,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Log a workout, even offline
 
-*Start workout* asks what to train: an empty workout, an [activity](#run-ride-and-walk) such as a run, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
+*Start workout* asks what to train: an empty workout, an [activity](#run-ride-walk-and-swim) such as a run, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Smart progression:** when you train a routine, each exercise says what to aim for today, such as 97.5 kg × 5 with +2.5 kg, based on how last time went and on the [2026 ACSM guidelines](https://acsm.org/science-spotlight-acsm-releases-new-position-stand-on-resistance-training/) for strength training. Tap it to see why, or to repeat last time instead. Turn it off in Settings and the *Previous* column is back
 - **Goals:** pick one or several exercises on the Profile, a weight and a pace, and the suggestions follow that plan so the weight doesn't run away. Or choose to keep your level
@@ -37,15 +37,16 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
   <img src="docs/screenshots/exercise-menu.png" width="250" alt="Exercise menu sheet with Log as choices, Superset with next and Remove exercise">
 </p>
 
-### Run, ride and walk
+### Run, ride, walk and swim
 
-*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride or walk. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Liftlog works out your pace (min/km) or average speed (km/h); time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
+*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride, walk, pool swim or open water swim. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Liftlog works out your pace (min/km) or average speed (km/h); swims are in metres with pace per 100 m, and a pool swim can be entered as lengths of a 25 or 50 m pool; time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
 
-**From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides and walks are there when you open Liftlog, with average heart rate and climb. An activity you also timed in Liftlog gets the watch's numbers instead of showing up twice. Garmin's keys are for your own data and non-commercial use, so for now only the admin of an installation can connect.
+**From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides, walks and swims are there when you open Liftlog, with average heart rate and climb. An activity you also timed in Liftlog gets the watch's numbers instead of showing up twice. Garmin's keys are for your own data and non-commercial use, so for now only the admin of an installation can connect.
 
 <p align="center">
   <img src="docs/screenshots/activity-clock.png" width="250" alt="A run in progress: a large clock at 48:30 with Pause and Stop">
   <img src="docs/screenshots/activity-result.png" width="250" alt="Run done: 9.2 km in 48 min 30 s, a pace of 5:16 per km">
+  <img src="docs/screenshots/swim-result.png" width="250" alt="Pool swim done: 70 lengths of a 25 m pool make 1,750 m, a pace of 2:11 per 100 m">
   <img src="docs/screenshots/garmin.png" width="250" alt="Garmin connected: two runs and a ride from the last 30 days to choose from">
 </p>
 

@@ -1,6 +1,6 @@
 import type { Exercise, WorkoutSet } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { activityExercises, formatKm, formatRate, lastResult, startActivity, type Activity } from "../data/activities";
+import { activityExercises, formatDistance, formatRate, inMetres, lastResult, startActivity, type Activity } from "../data/activities";
 import { db } from "../data/db";
 import { ChevronRight } from "../icons";
 import { Sheet } from "../sheet";
@@ -9,9 +9,9 @@ import { ActivityIcon } from "./ActivityIcon";
 import { formatElapsed } from "./format";
 
 const describe = (activity: Activity, s: WorkoutSet) =>
-  [s.distanceM && formatKm(s.distanceM), s.durationSeconds && formatElapsed(s.durationSeconds * 1000), formatRate(activity, s.distanceM, s.durationSeconds)].filter(Boolean).join(" · ");
+  [s.distanceM && formatDistance(activity, s.distanceM), s.durationSeconds && formatElapsed(s.durationSeconds * 1000), formatRate(activity, s.distanceM, s.durationSeconds)].filter(Boolean).join(" · ");
 
-/** Run, trail run, mountain bike, ride or walk, each with last time's result. */
+/** Run, trail run, mountain bike, ride, walk or swim, each with last time's result. */
 export function ActivityPicker({ userId, onPick, onClose }: { userId: string; onPick: (activity: Activity, exercise: Exercise) => void; onClose: () => void }) {
   const rows = useLiveQuery(async () => {
     const found = await activityExercises(db);
@@ -44,7 +44,7 @@ export function ReadySheet({ activity, exercise, userId, onClose }: { activity: 
       <div className="flex flex-col items-center px-1 pb-1 pt-2 text-center">
         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-2 text-accent"><ActivityIcon activity={activity} size={40} /></span>
         <h2 className="mt-3 text-2xl font-bold">{activity.label}</h2>
-        <p className="mt-1 text-sm text-muted">The clock keeps going when the phone is locked. You enter the distance afterwards.</p>
+        <p className="mt-1 text-sm text-muted">{inMetres(activity) ? "Leave the phone on land, the clock keeps going. Afterwards you enter the distance and can correct the time." : "The clock keeps going when the phone is locked. You enter the distance afterwards."}</p>
         <Button className="mt-5" onClick={() => void startActivity(db, userId, exercise.id)}>Start clock</Button>
         <button onClick={onClose} className="mt-1 w-full py-3 font-semibold text-accent">Cancel</button>
       </div>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
+import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
 import { json, localSetting } from "./local-setting";
 
 /**
@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "swimming", date: "2026-12-27", icon: <SwimIcon />, title: "Swimming", text: "Activity now has pool and open water swims. Enter metres, or count lengths of the pool and let Liftlog do the maths." },
   { id: "invite-friends", date: "2026-12-27", icon: <UsersIcon />, title: "Invite your friends", text: "Everyone can now invite friends to Liftlog, under Friends & privacy in Settings." },
   { id: "sign-in-code", date: "2026-12-27", icon: <UserIcon />, title: "Sign in with a code", text: "New phone or no Face ID? Get a 6-digit code by email and type it into the app. You can also delete your account in Settings." },
   { id: "yoga-animations", date: "2026-12-27", icon: <DumbbellIcon />, title: "Yoga in motion", text: "All 47 yoga poses now have a calm animation that shows the way in, the pose and the way out, and which muscles work." },

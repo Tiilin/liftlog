@@ -117,7 +117,7 @@ function GarminLink({ userId }: { userId: string }) {
     <button onClick={() => navigate("/settings/garmin")} className="flex items-center gap-4 rounded-2xl bg-surface p-5 text-left active:bg-surface-2">
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Garmin</span>
-        <span className="block text-sm text-muted">Get runs, rides and walks from your watch.</span>
+        <span className="block text-sm text-muted">Get runs, rides, walks and swims from your watch.</span>
       </span>
       <span className="shrink-0 text-muted"><ChevronRight /></span>
     </button>

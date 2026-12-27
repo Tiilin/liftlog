@@ -56,6 +56,7 @@ describe("beatsPrevious", () => {
   it("distance_duration: longer distance, or the same distance faster", () => {
     const p = set({ distanceM: 2000, durationSeconds: 480 });
     expect(beatsPrevious(set({ distanceM: 2500, durationSeconds: 600 }), p, "distance_duration")).toBe("+0.5 km");
+    expect(beatsPrevious(set({ distanceM: 2500, durationSeconds: 600 }), p, "distance_duration", true)).toBe("+500 m");
     expect(beatsPrevious(set({ distanceM: 2000, durationSeconds: 460 }), p, "distance_duration")).toBe("−0:20");
     expect(beatsPrevious(set({ distanceM: 2000, durationSeconds: 500 }), p, "distance_duration")).toBeNull();
     expect(beatsPrevious(set({ distanceM: 1500, durationSeconds: 300 }), p, "distance_duration")).toBeNull();
