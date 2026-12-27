@@ -21,7 +21,7 @@ const CATEGORY_GROUPS: Record<string, string> = {
   strongman: "strength",
 };
 /** Chip order for known groups; unknown groups follow alphabetically. */
-const CATEGORY_ORDER = ["strength", "calisthenics", "stretching", "cardio", "plyometrics"];
+const CATEGORY_ORDER = ["strength", "calisthenics", "crossfit", "stretching", "cardio", "plyometrics"];
 /**
  * Not a category: a chip for exercises curated as pregnancy-friendly (issue #15), across
  * categories. Shown last, and only when the synced library has flagged exercises.
@@ -32,10 +32,12 @@ export const PREGNANCY_CHIP = "pregnancy";
  * some yoga). Shown right after Strength, and only when the synced library has flagged exercises.
  */
 export const CALISTHENICS_CHIP = "calisthenics";
+/** Not a category either: moves common in CrossFit, across categories (issue #202). Same rules as Calisthenics. */
+export const CROSSFIT_CHIP = "crossfit";
 /** Not a category: the exercises the user created. Shown first, and only when there are any. */
 export const OWN_CHIP = "own";
 /** Display labels where title case isn't right. */
-const CATEGORY_LABELS: Record<string, string> = { [OWN_CHIP]: "Yours" };
+const CATEGORY_LABELS: Record<string, string> = { [OWN_CHIP]: "Yours", [CROSSFIT_CHIP]: "CrossFit" };
 
 export const categoryGroup = (category: string) => CATEGORY_GROUPS[category] ?? category;
 export const categoryLabel = (group: string) => CATEGORY_LABELS[group] ?? titleCase(group);
@@ -50,6 +52,7 @@ function inCategory(e: Exercise, chip: string) {
   if (chip === OWN_CHIP) return e.isCustom;
   if (chip === PREGNANCY_CHIP) return !!e.pregnancyFriendly;
   if (chip === CALISTHENICS_CHIP) return !!e.calisthenics;
+  if (chip === CROSSFIT_CHIP) return !!e.crossfit;
   return categoryGroup(e.category) === chip;
 }
 
@@ -91,6 +94,7 @@ export function facets(list: readonly Exercise[]) {
     if (e.isCustom) own = true;
     if (e.pregnancyFriendly) pregnancy = true;
     if (e.calisthenics) categories.add(CALISTHENICS_CHIP);
+    if (e.crossfit) categories.add(CROSSFIT_CHIP);
     categories.add(categoryGroup(e.category));
     e.primaryMuscles.forEach((m) => muscles.add(m));
     equipment.add(e.equipment ?? "other");

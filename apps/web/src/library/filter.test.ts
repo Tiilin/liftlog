@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
-import { CALISTHENICS_CHIP, categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises, OWN_CHIP, PREGNANCY_CHIP } from "./filter";
+import { CALISTHENICS_CHIP, CROSSFIT_CHIP, categoryGroup, categoryLabel, EMPTY_FILTER, facets, filterExercises, OWN_CHIP, PREGNANCY_CHIP } from "./filter";
 
 const list = [
   makeExercise({ name: "Barbell Bench Press - Medium Grip", primaryMuscles: ["chest"], equipment: "barbell" }),
@@ -135,5 +135,22 @@ describe("calisthenics chip", () => {
     expect(facets([squat]).categories).not.toContain(OWN_CHIP);
     expect(facets([squat, own]).categories[0]).toBe(OWN_CHIP);
     expect(filterExercises([squat, own], { ...EMPTY_FILTER, category: OWN_CHIP })).toEqual([own]);
+  });
+});
+
+describe("CrossFit chip", () => {
+  const list = [
+    makeExercise({ name: "Barbell Squat", crossfit: true }),
+    makeExercise({ name: "Leg Press" }),
+    makeExercise({ name: "Pullups", calisthenics: true, crossfit: true }),
+    makeExercise({ name: "Rowing, Stationary", category: "cardio", crossfit: true }),
+  ];
+  it("gathers flagged exercises across categories, after Calisthenics", () => {
+    expect(facets(list).categories).toEqual(["strength", CALISTHENICS_CHIP, CROSSFIT_CHIP, "cardio"]);
+    expect(names(filterExercises(list, { ...EMPTY_FILTER, category: CROSSFIT_CHIP }))).toEqual(["Barbell Squat", "Pullups", "Rowing, Stationary"]);
+    expect(categoryLabel(CROSSFIT_CHIP)).toBe("CrossFit");
+  });
+  it("is hidden until the library has flagged exercises", () => {
+    expect(facets(list.map((e) => ({ ...e, crossfit: undefined }))).categories).not.toContain(CROSSFIT_CHIP);
   });
 });

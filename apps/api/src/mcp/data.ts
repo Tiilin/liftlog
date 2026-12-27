@@ -76,6 +76,7 @@ export const searchExercisesInput = z.object({
     .boolean()
     .optional()
     .describe("true = only calisthenics: strength moves with your own body as the load (bars, rings, floor), across categories"),
+  crossfit: z.boolean().optional().describe("true = only exercises common in CrossFit workouts (thruster, wall ball, clean, snatch, burpees, rowing), across categories"),
   limit: z.number().int().min(1).max(30).default(15),
 });
 
@@ -87,6 +88,7 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
   if (input.category) conds.push(eq(exercises.category, input.category.toLowerCase()));
   if (input.pregnancyFriendly) conds.push(eq(exercises.pregnancyFriendly, true));
   if (input.calisthenics) conds.push(eq(exercises.calisthenics, true));
+  if (input.crossfit) conds.push(eq(exercises.crossfit, true));
   const [rows, overrides] = await Promise.all([
     db.select().from(exercises).where(and(...conds)).orderBy(asc(exercises.name)).limit(input.limit),
     trackingOverrides(db, userId),
@@ -102,6 +104,7 @@ export async function searchExercises(db: AnyDb, userId: string, input: z.infer<
     trackingType: effectiveTracking(e, overrides),
     pregnancyFriendly: e.pregnancyFriendly,
     calisthenics: e.calisthenics,
+    crossfit: e.crossfit,
   }));
 }
 
@@ -125,6 +128,7 @@ export async function getExercise(db: AnyDb, userId: string, exerciseId: string)
     trackingType: effectiveTracking(e, overrides),
     pregnancyFriendly: e.pregnancyFriendly,
     calisthenics: e.calisthenics,
+    crossfit: e.crossfit,
     instructions: e.instructions,
   };
 }

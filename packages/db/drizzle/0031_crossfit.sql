@@ -1,0 +1,80 @@
+ALTER TABLE "exercises" ADD COLUMN "crossfit" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+-- CrossFit (issue #202): the exercises free-exercise-db lacks, and the flag behind the chip.
+-- On an empty database this inserts nothing and the seed adds everything instead. Rows match
+-- toCrossfitRows() and CROSSFIT_SLUGS; packages/db/test/migration.test.ts checks that.
+INSERT INTO "exercises" ("id", "slug", "name", "primary_muscles", "secondary_muscles", "equipment", "category", "level", "force", "mechanic", "instructions", "tracking_type", "calisthenics", "crossfit")
+SELECT v.id::uuid, v.slug, v.name, v.primary_muscles, v.secondary_muscles, v.equipment, v.category, v.level, v.force, 'compound', v.instructions, v.tracking_type::"tracking_type", v.calisthenics, true
+FROM (VALUES
+  ('d23c6d74-d550-541a-ad4c-ee44bfc88b0c', 'Barbell_Thruster', 'Barbell Thruster', ARRAY['quadriceps', 'shoulders'], ARRAY['abdominals', 'glutes', 'hamstrings', 'triceps'], 'barbell', 'strength', 'intermediate', 'push', ARRAY['Hold the bar on the front of your shoulders with the elbows high.', 'Squat down until your hips are below your knees, chest up.', 'Stand up fast and use the speed to press the bar overhead in one movement.', 'Lower the bar to your shoulders and go straight into the next squat.'], 'weight_reps', false),
+  ('c4d442a3-5c5c-540a-87c1-e569268d25f0', 'Dumbbell_Thruster', 'Dumbbell Thruster', ARRAY['quadriceps', 'shoulders'], ARRAY['abdominals', 'glutes', 'hamstrings', 'triceps'], 'dumbbell', 'strength', 'beginner', 'push', ARRAY['Hold a dumbbell at each shoulder with the palms facing each other.', 'Squat down until your hips are below your knees, chest up.', 'Stand up fast and use the speed to press the dumbbells overhead.', 'Lower them to your shoulders and go straight into the next squat.'], 'weight_reps', false),
+  ('70b42668-973d-5d60-84cf-155b6478c9ce', 'Hang_Power_Clean', 'Hang Power Clean', ARRAY['hamstrings'], ARRAY['calves', 'forearms', 'glutes', 'lower back', 'quadriceps', 'shoulders', 'traps'], 'barbell', 'olympic weightlifting', 'intermediate', 'pull', ARRAY['Stand tall with the bar at your thighs and your hands just outside your legs.', 'Push your hips back and let the bar slide down to just above the knees, back flat.', 'Extend the hips and knees fast, shrug and pull yourself under the bar.', 'Catch it on your shoulders with the elbows high and the knees slightly bent, then stand up.'], 'weight_reps', false),
+  ('5c50bdf1-c62f-5261-8363-0f8619666f31', 'Dumbbell_Snatch', 'Dumbbell Snatch', ARRAY['hamstrings', 'shoulders'], ARRAY['glutes', 'lower back', 'quadriceps', 'traps', 'triceps'], 'dumbbell', 'strength', 'intermediate', 'pull', ARRAY['Stand over a dumbbell with your feet hip-width apart and grip it with one hand, back flat.', 'Stand up fast and pull the dumbbell up close to your body.', 'Turn the wrist over and punch up, so that you catch it overhead with a straight arm.', 'Lower it under control and switch hands.'], 'weight_reps', false),
+  ('2183718a-4a51-5d04-893b-6664d6366b5a', 'Two-Arm_Kettlebell_Swings', 'Two-Arm Kettlebell Swings', ARRAY['hamstrings', 'glutes'], ARRAY['abdominals', 'forearms', 'lower back', 'shoulders'], 'kettlebells', 'strength', 'beginner', 'pull', ARRAY['Stand with your feet a little wider than your hips and hold the kettlebell with both hands.', 'Push your hips back and swing the kettlebell between your legs, back flat.', 'Drive the hips forward and let the kettlebell float up to eye level, or overhead for the American swing.', 'Let it fall back between your legs and go straight into the next swing.'], 'weight_reps', false),
+  ('1896c55e-14a3-5d88-8ea5-a5d21b4a812b', 'Wall_Ball', 'Wall Ball', ARRAY['quadriceps', 'shoulders'], ARRAY['abdominals', 'glutes', 'hamstrings', 'triceps'], 'medicine ball', 'strength', 'beginner', 'push', ARRAY['Stand an arm''s length from a wall with a medicine ball in front of your chest.', 'Squat down until your hips are below your knees, chest up.', 'Stand up fast and throw the ball at a target about 3 m up.', 'Catch the ball in front of your face and go straight into the next squat.'], 'weight_reps', false),
+  ('7491d58b-bf8c-52a6-b6ae-ccb9f5faf5f3', 'Kipping_Pull-Up', 'Kipping Pull-Up', ARRAY['lats'], ARRAY['abdominals', 'biceps', 'forearms', 'middle back', 'shoulders'], 'body only', 'strength', 'intermediate', 'pull', ARRAY['Hang from a bar with your hands just outside your shoulders. Be able to do a few strict pull-ups first.', 'Swing from the shoulders: chest forward with the legs behind you, then hollow with the legs in front.', 'From the hollow position, drive the hips up and pull until your chin is over the bar.', 'Push away from the bar and swing straight into the next one.'], 'reps_only', true),
+  ('4f1b1b6d-3347-5405-9e74-0351fd1bf694', 'Chest-to-Bar_Pull-Up', 'Chest-to-Bar Pull-Up', ARRAY['lats'], ARRAY['biceps', 'forearms', 'middle back', 'shoulders'], 'body only', 'strength', 'expert', 'pull', ARRAY['Hang from a bar with your hands just outside your shoulders.', 'Pull your elbows down and back until your chest touches the bar, below the collarbones.', 'Lower to straight arms.'], 'reps_only', true),
+  ('a0416dc6-7056-5415-9632-6e9793a795ca', 'Wall_Walk', 'Wall Walk', ARRAY['shoulders'], ARRAY['abdominals', 'chest', 'triceps'], 'body only', 'strength', 'intermediate', 'push', ARRAY['Lie face down with your feet against a wall and your hands beside your chest.', 'Push up and walk your feet up the wall while your hands walk towards it.', 'Stop when your chest is close to the wall, body straight and tight.', 'Walk back down under control until your chest is on the floor.'], 'reps_only', true),
+  ('0cf31f72-5e7e-58ae-8e7a-a34f45b2f403', 'Box_Jump_Over', 'Box Jump Over', ARRAY['quadriceps'], ARRAY['calves', 'glutes', 'hamstrings'], 'other', 'plyometrics', 'intermediate', 'push', ARRAY['Stand facing a sturdy box, about a foot''s length away.', 'Swing your arms and jump up, landing softly with both feet on the box.', 'Step or jump down on the other side.', 'Turn around and jump back over for the next rep.'], 'reps_only', false),
+  ('f3cd6424-6611-59c4-bc80-f85d7d3d2fb0', 'Double-Unders', 'Double-Unders', ARRAY['calves'], ARRAY['forearms', 'quadriceps', 'shoulders'], 'other', 'cardio', 'intermediate', 'push', ARRAY['Hold the rope with your hands by your hips and your elbows close to your body.', 'Find a rhythm with a few ordinary jumps.', 'Jump a little higher with a straight body and flick the wrists, so that the rope passes twice under your feet.', 'Land softly on the balls of your feet and jump again.'], 'reps_only', false),
+  ('f70d0f6f-62e8-5027-9bc3-e41af3591a43', 'SkiErg', 'SkiErg', ARRAY['lats'], ARRAY['abdominals', 'hamstrings', 'shoulders', 'triceps'], 'machine', 'cardio', 'beginner', 'pull', ARRAY['Stand facing the machine with your feet hip-width apart and hold the handles just above your head.', 'Pull down by bending at the hips and pressing the handles past your thighs.', 'Let your body do the work, not only the arms.', 'Stand up tall again as the handles go back up.'], 'distance_duration', false)
+) AS v(id, slug, name, primary_muscles, secondary_muscles, equipment, category, level, force, instructions, tracking_type, calisthenics)
+WHERE EXISTS (SELECT 1 FROM "exercises" WHERE "owner_id" IS NULL)
+ON CONFLICT ("id") DO NOTHING;--> statement-breakpoint
+UPDATE "exercises" SET "crossfit" = true, "updated_at" = now()
+WHERE "owner_id" IS NULL AND "slug" IN (
+  'Barbell_Deadlift',
+  'Sumo_Deadlift',
+  'Barbell_Squat',
+  'Front_Barbell_Squat',
+  'Overhead_Squat',
+  'Barbell_Walking_Lunge',
+  'Standing_Military_Press',
+  'Push_Press',
+  'Power_Jerk',
+  'Split_Jerk',
+  'Clean',
+  'Power_Clean',
+  'Hang_Clean',
+  'Clean_and_Jerk',
+  'Snatch',
+  'Power_Snatch',
+  'Hang_Snatch',
+  'Dumbbell_Clean',
+  'Dumbbell_Step_Ups',
+  'Alternating_Renegade_Row',
+  'Goblet_Squat',
+  'Kettlebell_Thruster',
+  'Kettlebell_Sumo_High_Pull',
+  'One-Arm_Kettlebell_Swings',
+  'One-Arm_Kettlebell_Snatch',
+  'One-Arm_Kettlebell_Clean_and_Jerk',
+  'Kettlebell_Turkish_Get-Up_Lunge_style',
+  'Kettlebell_Turkish_Get-Up_Squat_style',
+  'Overhead_Slam',
+  'Pullups',
+  'Muscle_Up',
+  'Kipping_Muscle_Up',
+  'Calisthenics_Bar_Muscle_Up',
+  'Calisthenics_Toes_to_Bar',
+  'Rope_Climb',
+  'Ring_Dips',
+  'Pushups',
+  'Handstand_Push-Ups',
+  'Calisthenics_Handstand_Hold_Wall',
+  'Bodyweight_Squat',
+  'Bodyweight_Walking_Lunge',
+  'Calisthenics_Pistol_Squat',
+  'Sit-Up',
+  'Calisthenics_L_Sit',
+  'Calisthenics_Hollow_Body_Hold',
+  'Burpees',
+  'Front_Box_Jump',
+  'Rope_Jumping',
+  'Rowing_Stationary',
+  'Fan_Bike',
+  'Running_Outdoor',
+  'Farmers_Walk',
+  'Sled_Push',
+  'Tire_Flip',
+  'Sandbag_Load'
+);

@@ -35,6 +35,7 @@ export async function upsertLibraryExercises(db: AnyPgDb, rows: (typeof exercise
           trackingType: sql`excluded.tracking_type`,
           pregnancyFriendly: sql`excluded.pregnancy_friendly`,
           calisthenics: sql`excluded.calisthenics`,
+          crossfit: sql`excluded.crossfit`,
           updatedAt: sql`now()`,
         },
       });

@@ -123,6 +123,7 @@ export function toExercise(r: typeof exercises.$inferSelect): Exercise {
     trackingType: r.trackingType,
     pregnancyFriendly: r.pregnancyFriendly,
     calisthenics: r.calisthenics,
+    crossfit: r.crossfit,
     isCustom: r.isCustom,
     ownerId: r.ownerId,
     updatedAt: r.updatedAt.toISOString(),
