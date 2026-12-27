@@ -22,6 +22,7 @@ import { workoutVolume } from "../data/workout-badges";
 import { confirmDialog } from "../dialog";
 import { AddedWorkout } from "../friends/Confirmed";
 import { useFriendsToTag } from "../friends/store";
+import { WodLogged } from "../wod/WodLogged";
 import { ActivityDetail } from "./ActivityDetail";
 import { PartnerChip } from "../workout/PartnerChip";
 import { PartnerSession } from "../workout/PartnerSession";
@@ -47,6 +48,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     );
   }
   const { workout, exercises } = detail;
+  if (workout.wod?.result) return <WodLogged workout={workout} wod={workout.wod} result={workout.wod.result} partners={partners} onBack={back} />;
   if (logged) return <ActivityDetail workout={workout} logged={logged} partners={partners} onBack={back} />;
   const tagged = workoutPartners(workout);
   const volume = workoutVolume(exercises.flatMap((e) => e.sets));

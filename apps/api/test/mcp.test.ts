@@ -190,6 +190,21 @@ describe("mcp", () => {
     expect(future.isError).toBe(true);
   });
 
+  it("tells what a WOD was and how it went", async () => {
+    const row = {
+      id: "eeeeeeee-0000-4000-8000-0000000000aa", userId: "x", routineId: null, variant: null, notes: null, startedAt: "2026-11-03T18:00:00.000Z", finishedAt: "2026-11-03T18:04:32.000Z", createdAt: "2026-11-03T18:00:00.000Z", updatedAt: "2026-11-03T18:05:00.000Z", deletedAt: null,
+      wod: {
+        id: "fran", name: "Fran", format: "time", minutes: null, rounds: 3, scheme: [21, 15, 9], alternate: false, level: "rx", day: null, result: { seconds: 272, rounds: 0, reps: 0, parts: null, splits: [] },
+        moves: [{ slug: "Barbell_Thruster", name: "Thrusters", amount: null, unit: "reps", kg: 42.5 }, { slug: "Pullups", name: "Pull-ups", amount: null, unit: "reps", kg: null }],
+      },
+    };
+    await ctx.app.request("/api/sync/push", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ changes: { workouts: [row] } }) });
+    const client = await connect(await authorize("openid offline_access liftlog:read"));
+    const wod = { name: "Fran", format: "21-15-9 for time", level: "rx", moves: ["Thrusters 42.5 kg", "Pull-ups"], result: "4:32" };
+    expect(text(await client.callTool({ name: "list_workouts", arguments: { from: "2026-11-03", to: "2026-11-03" } }))).toMatchObject([{ wod, exercises: [] }]);
+    expect(text(await client.callTool({ name: "get_workout", arguments: { workoutId: row.id } }))).toMatchObject({ wod });
+  });
+
   it("reads exercises the way the user logs them (their own Log as choice)", async () => {
     const PULL_UP = "33333333-3333-5333-8333-333333333333";
     await upsertLibraryExercises(ctx.db, [{ id: PULL_UP, slug: "Weighted_Pull_Up", name: "Weighted Pull Up", category: "strength", trackingType: "weight_reps" }]);

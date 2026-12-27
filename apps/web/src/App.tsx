@@ -35,6 +35,7 @@ import { ProgramFinder } from "./programs/ProgramFinder";
 import { usePath } from "./router";
 import { TabBar } from "./TabBar";
 import { UpdateScreen, useMustUpdate } from "./WhatsNew";
+import { WodsPage } from "./wod/WodsPage";
 import { Workout } from "./Workout";
 import { RestTimerBar } from "./workout/RestTimerBar";
 
@@ -136,6 +137,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         />
       ) : path.startsWith("/places") ? (
         <PlacesPage userId={userId} />
+      ) : path.startsWith("/wods") ? (
+        <WodsPage userId={userId} path={path} />
       ) : path.startsWith("/programs") ? (
         <ProgramFinder userId={userId} path={path} />
       ) : path.startsWith("/routines") ? (

@@ -1,4 +1,4 @@
-import { isLinkedToNext, isTaggedFriend, supersetPositions, workoutPartners, type Workout } from "@liftlog/shared";
+import { formatElapsed, isLinkedToNext, isTaggedFriend, supersetPositions, workoutPartners, type Workout } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { db } from "../data/db";
@@ -15,7 +15,6 @@ import { VariantBadge } from "../routines/VariantBadge";
 import { Button, StatusBarFill } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
-import { formatElapsed } from "./format";
 import { PartnerPicker } from "./PartnerPicker";
 import { usePartnerLastSets } from "./usePartnerLastSets";
 import { useWakeLock } from "./useWakeLock";

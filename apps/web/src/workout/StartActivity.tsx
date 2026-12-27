@@ -1,4 +1,4 @@
-import type { Exercise, WorkoutSet } from "@liftlog/shared";
+import { formatElapsed, type Exercise, type WorkoutSet } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { activityExercises, formatDistance, formatRate, inMetres, lastResult, startActivity, type Activity } from "../data/activities";
 import { db } from "../data/db";
@@ -6,7 +6,6 @@ import { ChevronRight } from "../icons";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
 import { ActivityIcon } from "./ActivityIcon";
-import { formatElapsed } from "./format";
 
 const describe = (activity: Activity, s: WorkoutSet) =>
   [s.distanceM && formatDistance(activity, s.distanceM), s.durationSeconds && formatElapsed(s.durationSeconds * 1000), formatRate(activity, s.distanceM, s.durationSeconds)].filter(Boolean).join(" · ");

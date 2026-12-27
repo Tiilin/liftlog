@@ -1,3 +1,4 @@
+import { formatWodResult } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDistance, formatRate, workoutActivity } from "../data/activities";
 import { db } from "../data/db";
@@ -20,14 +21,15 @@ export function WorkoutCard({ summary: { workout, exerciseCount, setCount, volum
         {new Date(workout.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}
         {workout.variant && <VariantBadge variant={workout.variant} />}
       </span>
-      {(logged || routineName || partners) && (
-        <span className="block text-sm">{[logged?.activity.label, routineName, partners].filter(Boolean).join(" · ")}</span>
+      {(workout.wod || logged || routineName || partners) && (
+        <span className="block text-sm">{[workout.wod?.name, logged?.activity.label, routineName, partners].filter(Boolean).join(" · ")}</span>
       )}
       <span className="mt-1 block text-sm text-muted">
         {[
+          workout.wod?.result && formatWodResult(workout.wod, workout.wod.result),
           logged?.set.distanceM && formatDistance(logged.activity, logged.set.distanceM),
           formatWorkoutDuration(Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)),
-          ...(logged
+          ...(workout.wod ? [] : logged
             ? [formatRate(logged.activity, logged.set.distanceM, logged.set.durationSeconds)]
             : [`${exerciseCount} ${exerciseCount === 1 ? "exercise" : "exercises"}`, `${setCount} ${setCount === 1 ? "set" : "sets"}`]),
         ].filter(Boolean).join(" · ")}

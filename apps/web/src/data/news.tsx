@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, ClipboardIcon, DumbbellIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
+import { ChartIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
 import { json, localSetting } from "./local-setting";
 
 /**
@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "wod", date: "2026-12-27", icon: <FlameIcon />, title: "Workout of the day", text: "Start workout now has WOD: a new one every day, the same for everyone. Pick Beginner, Intermediate or Rx, build a streak and compare with your friends." },
   { id: "set-records", date: "2026-12-27", icon: <TrophyIcon size={24} />, title: "Records in your history", text: "Open a past workout and a trophy shows which sets were your best yet: weight, volume or 1RM." },
   { id: "crossfit-exercises", date: "2026-12-27", icon: <DumbbellIcon />, title: "CrossFit exercises", text: "The exercise list has a CrossFit filter, with 12 new ones like thruster, wall ball, double-unders and SkiErg." },
   { id: "strength-animations", date: "2026-12-27", icon: <DumbbellIcon />, title: "Strength in motion", text: "Squat, bench press, deadlift, curls and 22 more now have an animation that shows the whole rep and which muscles work." },

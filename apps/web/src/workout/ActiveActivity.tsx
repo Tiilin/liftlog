@@ -1,4 +1,4 @@
-import type { Workout } from "@liftlog/shared";
+import { formatElapsed, type Workout } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { clearClock, clockMs, pauseClock, resumeClock, saveActivity, workoutActivity, type ActivityClock, type ActivityResult } from "../data/activities";
@@ -12,7 +12,6 @@ import { confirmDialog } from "../dialog";
 import { Button } from "../ui";
 import { ActivityIcon } from "./ActivityIcon";
 import { ActivityResultSheet } from "./ActivityResultSheet";
-import { formatElapsed } from "./format";
 
 /** A run or ride in progress: just the clock. The distance is entered after Stop. */
 export function ActiveActivity({ workout, clock }: { workout: Workout; clock: ActivityClock }) {

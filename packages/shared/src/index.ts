@@ -23,3 +23,4 @@ export * from "./routine-share";
 export * from "./muscles";
 export * from "./partner";
 export * from "./garmin";
+export * from "./wod";

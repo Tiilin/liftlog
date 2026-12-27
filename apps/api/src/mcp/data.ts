@@ -8,12 +8,17 @@ import {
   buildWorkoutRows,
   countsForMuscles,
   effectiveTracking,
+  formatKg,
   formatNames,
   formatSet,
+  formatWodResult,
+  moveAmount,
+  wodFormatLine,
   workoutPartners,
   workoutVolume,
   metricsFor,
   WEEK_PARITIES,
+  type LoggedWod,
   type TargetValues,
   type TrackingType,
   type WorkoutSet,
@@ -199,6 +204,12 @@ const withNames = (w: Parameters<typeof workoutPartners>[0]) => {
   return names.length ? { with: formatNames(names) } : {};
 };
 
+/** A workout of the day has a result and moves instead of sets. */
+const wodInfo = (w: LoggedWod | null) =>
+  w?.result
+    ? { wod: { name: w.name, format: wodFormatLine(w), ...(w.level ? { level: w.level } : {}), moves: w.moves.map((m) => [moveAmount(w, m), m.name, m.kg !== null && `${formatKg(m.kg)} kg`].filter(Boolean).join(" ")), result: formatWodResult(w, w.result) } }
+    : {};
+
 export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(30).default(10).describe("Max workouts to return (newest first)") });
 
 export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typeof listWorkoutsInput>) {
@@ -210,6 +221,7 @@ export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typ
     routine: routineName,
     variant: w.variant,
     ...withNames(w),
+    ...wodInfo(w.wod),
     volumeKg: Math.round(workoutVolume(ex.flatMap((e) => e.sets))),
     exercises: ex.map((e) => ({ name: e.name, sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
   }));
@@ -225,6 +237,7 @@ export async function getWorkout(db: AnyDb, userId: string, workoutId: string) {
     routine: w.routineName,
     variant: w.workout.variant,
     ...withNames(w.workout),
+    ...wodInfo(w.workout.wod),
     notes: w.workout.notes,
     exercises: w.exercises.map((e) => ({
       exerciseId: e.we.exerciseId,

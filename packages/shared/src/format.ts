@@ -79,3 +79,12 @@ export function formatSets(sets: readonly FormatSetInput[], tracking: TrackingTy
 
 /** Two people's total: "12.4 t", or "840 kg" below a tonne. */
 export const formatTogether = (kg: number): string => (Math.round(kg) >= 1000 ? `${Math.round(kg / 100) / 10} t` : `${Math.round(kg)} kg`);
+
+/** A clock: "4:32", "1:02:05". */
+export function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}

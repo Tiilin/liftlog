@@ -1,4 +1,4 @@
-import { bodyPartSets, countsForMuscles, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { bodyPartSets, countsForMuscles, formatWodResult, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { activityOf, formatDistance, type Activity } from "./activities";
 import type { LiftlogDB } from "./db";
 import { loadFinishedHistory } from "./history";
@@ -23,7 +23,7 @@ export interface WorkoutFacts {
   /** Reps done at that heaviest weight (the most, if several sets tie). */
   bestRepsByExercise: Record<string, number>;
   /** Set when the workout is a run, ride, walk or swim of its own. */
-  activity?: { label: Activity["label"]; distance: string | null } | null;
+  activity?: { label: Activity["label"] | (string & {}); distance: string | null } | null;
   /** Personal records set in this workout, at most one per exercise. */
   records: ExerciseRecord[];
 }
@@ -76,7 +76,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     const blocks = byWorkout.get(workout.id)!.map((we) => ({ exercise: exercises.get(we.exerciseId), sets: setsByWorkoutExercise.get(we.id)! }));
     const activity = activityOf(workout, blocks);
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, records });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, records });
   }
   return out.reverse();
 }

@@ -20,6 +20,7 @@ import { createRoutineShareRoutes, toExercise } from "./routine-shares";
 import { avatarHash, createAvatarRoutes } from "./avatars";
 import { createPartnerRoutes } from "./partners";
 import { createGarminRoutes } from "./garmin";
+import { createWodRoutes } from "./wods";
 import { createJobRoutes, createNotificationRoutes } from "./notifications";
 import { noPush, type Push } from "./push";
 
@@ -145,6 +146,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/friends", createFriendRoutes(db, push));
   app.route("/routine-shares", createRoutineShareRoutes(db, push));
   app.route("/partners", createPartnerRoutes(db));
+  app.route("/wods", createWodRoutes(db));
   app.route("/garmin", createGarminRoutes(db, access, String(auth.options.secret), opts.garminFetch));
   app.route("/notifications", createNotificationRoutes(db, push));
 

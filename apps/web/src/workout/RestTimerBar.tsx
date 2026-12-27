@@ -1,9 +1,9 @@
+import { formatElapsed } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
 import { adjustTimer, clearTimer, getTimer, remainingMs, shouldWarn } from "../data/rest";
 import { useRestWarning } from "../data/settings";
-import { formatElapsed } from "./format";
 import { playChime, playWarning } from "./sound";
 
 /** The timer (by `startedAt`) that already played its warning; module-level so a remount doesn't repeat it. */
