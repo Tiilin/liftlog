@@ -4,6 +4,7 @@ import { createAccess } from "./access";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import { loadEnv } from "./env";
+import { proxiedFetch } from "./garmin";
 import { createMailer } from "./mailer";
 import { createPush, createWebPushSender } from "./push";
 
@@ -34,6 +35,8 @@ const vapid =
     : null;
 const push = createPush(db, vapid && createWebPushSender(vapid), vapid?.publicKey);
 
-serve({ fetch: createApp(db, auth, { access, mailer, appUrl: env.WEB_ORIGIN, push, jobSecret: env.NOTIFY_JOB_SECRET }).fetch, port: env.PORT }, (info) => {
+const garminFetch = env.GARMIN_PROXY_URL ? proxiedFetch(env.GARMIN_PROXY_URL) : undefined;
+
+serve({ fetch: createApp(db, auth, { access, mailer, appUrl: env.WEB_ORIGIN, push, jobSecret: env.NOTIFY_JOB_SECRET, garminFetch }).fetch, port: env.PORT }, (info) => {
   console.log(`Liftlog API listening on :${info.port}`);
 });

@@ -1,6 +1,9 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { schema } from "@liftlog/db";
 import { garminResponseSchema, garminTypeSlug } from "@liftlog/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { proxiedFetch } from "../src/garmin";
 import { ORIGIN, setup } from "./helpers";
 
 const KEY = "garmin-key-123";
@@ -175,4 +178,33 @@ describe("garminTypeSlug", () => {
     expect(of("lap_swimming", "swimming", "open_water_swimming")).toEqual(["Swimming_Pool", "Swimming_Pool", "Swimming_Open_Water"]);
     expect(new Set(of("motorcycling", "strength_training", "yoga", "horseback_riding", "resort_skiing", "multi_sport"))).toEqual(new Set([null]));
   });
+});
+
+describe("the proxy", () => {
+  it("is asked for a tunnel, never sees the key, and isn't bypassed when it refuses", async () => {
+    const seen: string[] = [];
+    const proxy = createServer().on("connect", (req, socket) => {
+      seen.push(`${req.method} ${req.url} ${JSON.stringify(req.rawHeaders)}`);
+      socket.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
+    });
+    await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const garminFetch = proxiedFetch(`http://fixie:s3cret@127.0.0.1:${(proxy.address() as AddressInfo).port}`);
+      const { app, signIn } = await setup("tim@example.com", "tim@example.com", () => ({ garminFetch }));
+      const cookie = (await signIn("tim@example.com"))!;
+      const res = await app.request("/api/garmin", { method: "PUT", headers: { cookie, "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ key: KEY }) });
+      expect(res.status).toBe(502);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toContain("CONNECT personal.connectapi.garmin.com:443");
+      expect(seen[0]).toContain(Buffer.from("fixie:s3cret").toString("base64"));
+      expect(seen[0]).not.toContain(KEY);
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).toContain("407");
+      expect(logged).not.toMatch(/s3cret|garmin-key/);
+    } finally {
+      warn.mockRestore();
+      proxy.close();
+    }
+  }, 30_000);
 });

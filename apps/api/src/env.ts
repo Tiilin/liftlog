@@ -20,6 +20,8 @@ const envSchema = z.object({
   VAPID_SUBJECT: z.string().optional(),
   /** Shared secret the hourly GitHub Actions job sends to POST /api/jobs/notify. */
   NOTIFY_JOB_SECRET: z.string().min(32).optional(),
+  /** Proxy with an address of its own for requests to Garmin, http://user:password@host:port. Unset = direct. */
+  GARMIN_PROXY_URL: z.url({ protocol: /^https?$/ }).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

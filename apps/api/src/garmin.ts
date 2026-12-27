@@ -3,6 +3,7 @@ import { schema } from "@liftlog/db";
 import { garminActivitySchema, garminAnswerRequestSchema, garminAutoRequestSchema, garminKeyRequestSchema, garminResponseSchema, garminTypeSlug, type GarminActivity, type GarminResponse } from "@liftlog/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
+import { fetch as undiciFetch, ProxyAgent } from "undici";
 import { z } from "zod";
 import type { Access } from "./access";
 import type { AnyDb } from "./auth";
@@ -91,6 +92,13 @@ function toActivity(raw: unknown): GarminActivity | null {
   );
 }
 
+/** A fetch through a proxy. HTTPS is tunnelled, so the proxy can't read the key. */
+export function proxiedFetch(proxyUrl: string): typeof fetch {
+  const dispatcher = new ProxyAgent(proxyUrl);
+  // Undici's own fetch: Node's has another version of undici inside, and the two don't always mix.
+  return ((url: string, init: object) => undiciFetch(url, { ...init, dispatcher })) as unknown as typeof fetch;
+}
+
 function createGarminClient(fetchFn: typeof fetch) {
   let pausedUntil = 0;
 
@@ -161,7 +169,13 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
     return `Garmin is limiting requests from Liftlog right now. Your key may be fine: try again in about ${wait}.`;
   };
   /** The message only: the request it came from carries the key. */
-  const warn = (err: unknown) => console.warn("garmin failed:", err instanceof Error ? err.message : "unknown error");
+  const warn = (err: unknown) => {
+    if (!(err instanceof Error)) return console.warn("garmin failed: unknown error");
+    // What went wrong on the way, such as a proxy that refused, is in the innermost cause.
+    let cause: Error = err;
+    while (cause.cause instanceof Error) cause = cause.cause;
+    console.warn("garmin failed:", err.message, cause === err ? "" : `(${cause.message})`);
+  };
 
   const connection = async (userId: string) => (await db.select().from(garminConnections).where(eq(garminConnections.userId, userId)))[0];
 
