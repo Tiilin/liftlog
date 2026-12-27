@@ -3,13 +3,11 @@
  * The inner lines are the edges of muscles and move with them.
  */
 import { add as addV, bend, FORE, GRIP, hipOf, lerp, type Pose3, project, SHIN, shoulderOf, THIGH, TORSO, UPPER, type V, type View } from "./body";
-import { add, clamp, COLOURS, IN, layPart, mix, OUT, type P, paintSkin, type Part, type Pen, shape, sheet, stroke, unit, type Worked } from "./ink";
+import { add, areaOf, clamp, COLOURS, IN, land, layer, layPart, mix, OUT, type P, paintSkin, type Part, type Pen, shape, stroke, unit, type Worked } from "./ink";
 
 export interface Look { /** The legs in front of the trunk or behind it, each a part of its own. */ legs?: "over" | "under"; /** The arms lie in front of the chest. */ armsOver?: boolean; /** Seen from the front instead of from behind. */ front?: boolean; /** Straight at what the hands hold: up at a bar, sideways at a pole. */ grip: P }
 
 export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View, effort: number[], scale: number, origin: P, { front = false, grip, main, also, legs: layers, armsOver = false }: Look & Worked, colour = COLOURS) {
-  const { width, height } = ctx.canvas, c = sheet("layer", width, height);
-  c.setTransform(scale, 0, 0, scale, ...origin);
   const cam = project(view), flat = (v: V): P => { const q = cam(v); return [q[0], q[1]]; };
   const way = (a: V): P => { const o = flat([0, 0, 0]), q = flat(a); return [q[0] - o[0], q[1] - o[1]]; };
 
@@ -257,14 +255,17 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
   else pens.push({ p: [T(1, 0, 51), T(1, 0.2, 41), T(1, 0, 30)], w: IN * 1.1 }, { p: [T(1, 0, 25.6), T(1, -0.2, 17), T(1, 0, 8)], w: IN * 1.1 });
 
   const under = [...(layers === "under" ? limbs : []), ...foreBins];
-  if (under.length) { for (const b of under) layPart(ctx, b, scale, origin, colour); sheet("layer", width, height).setTransform(scale, 0, 0, scale, ...origin); }
-  paintSkin(c, { ...body, open: elbows }, scale, origin, colour);
+  for (const b of under) layPart(ctx, b, scale, origin, colour);
+  // The shorts are laid on the same sheet and are wider than the legs.
+  const loose = layers ? [] : legs.flatMap(({ s, L }) => [shape([L(0.6, 14), L(0.6, -14), T(s, 0, -14), T(s, 20, -4), T(s, 18, 12), T(s, 0, 12)])]);
+  const area = areaOf(ctx.canvas, [...body.skin, ...over, ...loose], body.pens, scale, origin), { c, from } = layer(area, scale, origin);
+  paintSkin(c, { ...body, open: elbows }, scale, from, colour, area);
 
   c.strokeStyle = colour.ink; c.lineWidth = OUT * 2;
   for (const p of over) { c.stroke(p); c.fillStyle = colour.skin; c.fill(p); c.save(); c.clip(p); c.fillStyle = "rgba(52,72,120,0.18)"; c.fill(shape([Hd(-8.6, 6), Hd(-5.8, 1), Hd(-4, -5), Hd(0, -8), Hd(4.6, -9), Hd(3, -12), Hd(-4, -13), Hd(-9, -6)])); c.fillStyle = "rgba(255,255,255,0.36)"; c.fill(shape([Hd(3.4, 9), Hd(5.8, 6), Hd(5.2, 2.4), Hd(2.8, 3.2), Hd(1.2, 6.4)])); c.restore(); }
 
   if (layers) {
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c.canvas, 0, 0); ctx.restore();
+    land(ctx, c, area);
     if (layers === "over") for (const b of limbs) layPart(ctx, b, scale, origin, colour);
     // Shorts in pieces, a seat and two legs, so that the thighs can point any way.
     const tube = ({ L }: (typeof legs)[number]) => shape([L(-0.1, 6), L(0.05, 9.6), L(0.28, 10.2), L(0.44, 10), L(0.5, 9.4), L(0.52, 8), L(0.54, 0), L(0.52, -9.4), L(0.5, -11.4), L(0.42, -12.8), L(0.2, -13), L(0, -10.6), L(-0.1, -4)]);
@@ -302,5 +303,5 @@ export function drawFront(ctx: CanvasRenderingContext2D, pose: Pose3, view: View
   for (const { s, L } of legs) clothPens.push({ p: [T(s, 11.4, 3.4), T(s, 12, 0.4), T(s, 10.8, -3)], w: IN }, { p: [T(s, 6, 3), T(s, 6.6, 0.6), T(s, 5.6, -1.6)], w: IN * 0.9 }, { p: [add(crotch, upP, 4.6), mix(add(crotch, upP, 5.6), T(s, 8, 0), 0.5), T(s, 7, -1.6)], w: IN * 1.1 }, { p: [add(add(crotch, upP, 2.6), T(s, 1.6, 0), 0), L(0.24, -3.4), L(0.2, 0.6)], w: IN }, { p: [L(0.38, -5.4), L(0.36, -2.6), L(0.4, 0.4)], w: IN }, { p: [L(0.51, 6.6), L(0.4, 7.4), L(0.26, 5.8)], w: IN, start: 0.6 }, { p: [L(0.52, -2.4), L(0.46, -1.2), L(0.42, -2)], w: IN, start: 0.6 });
   c.fillStyle = colour.ink; for (const p of clothPens) stroke(c, p);
 
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c.canvas, 0, 0); ctx.restore();
+  land(ctx, c, area);
 }
