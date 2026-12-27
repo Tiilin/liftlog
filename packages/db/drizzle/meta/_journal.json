@@ -225,6 +225,13 @@
       "when": 1798393504569,
       "tag": "0031_crossfit",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798394683758,
+      "tag": "0032_garmin_token",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,9 @@ services:
       # Shared with the hourly GitHub Actions job (.github/workflows/notify.yml).
       - key: NOTIFY_JOB_SECRET
         sync: false
+      # Proxy with a static address for requests to Garmin (issue #207). Has a password in it.
+      - key: GARMIN_PROXY_URL
+        sync: false
 
   - type: web
     name: liftlog-web

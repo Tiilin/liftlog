@@ -1,6 +1,9 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { schema } from "@liftlog/db";
 import { garminResponseSchema, garminTypeSlug } from "@liftlog/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { proxiedFetch } from "../src/garmin";
 import { ORIGIN, setup } from "./helpers";
 
 const KEY = "garmin-key-123";
@@ -86,6 +89,25 @@ describe("garmin", () => {
     expect(calls("/token")).toHaveLength(2);
   });
 
+  it("keeps the token over a restart, encrypted, and forgets it with the key", async () => {
+    await connect();
+    const [row] = await ctx.db.select().from(schema.garminConnections);
+    expect(row!.token).toBeTruthy();
+    for (const token of watch.tokens) expect(row!.token).not.toContain(token);
+    const restarted = await import("../src/app").then(({ createApp }) => createApp(ctx.db, ctx.auth, { access: ctx.access, garminFetch: garmin as unknown as typeof fetch }));
+    expect((await restarted.request("/api/garmin", { headers: { cookie: tim } })).status).toBe(200);
+    expect(calls("/token")).toHaveLength(1);
+  });
+
+  it("connects with a token alone, and gets the activities at the next check", async () => {
+    const real = garmin.getMockImplementation()!;
+    garmin.mockImplementation(async (url, init) => (url.endsWith("/token") ? real(url, init) : new Response("", { status: 503 })));
+    expect(await (await connect()).json()).toMatchObject({ status: "on", activities: [] });
+    garmin.mockImplementation(real);
+    expect((await get()).activities).toHaveLength(1);
+    expect(calls("/token")).toHaveLength(1);
+  });
+
   it("says when the key no longer works, and a new one keeps the choices", async () => {
     await connect();
     await send(tim, "PUT", "/auto", { auto: false });
@@ -107,7 +129,7 @@ describe("garmin", () => {
     garmin.mockImplementationOnce(async () => new Response("error code: 1015", { status: 429, headers: { "retry-after": "60", server: "cloudflare" } }));
     for (let i = 0; i < 2; i++) {
       const res = await connect();
-      expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([502, expect.stringContaining("Garmin is limiting requests")]);
+      expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([502, expect.stringMatching(/limiting requests .*in about a minute\.$/)]);
     }
     expect(garmin).toHaveBeenCalledTimes(1);
     const log = JSON.stringify(warned.mock.calls);
@@ -156,4 +178,33 @@ describe("garminTypeSlug", () => {
     expect(of("lap_swimming", "swimming", "open_water_swimming")).toEqual(["Swimming_Pool", "Swimming_Pool", "Swimming_Open_Water"]);
     expect(new Set(of("motorcycling", "strength_training", "yoga", "horseback_riding", "resort_skiing", "multi_sport"))).toEqual(new Set([null]));
   });
+});
+
+describe("the proxy", () => {
+  it("is asked for a tunnel, never sees the key, and isn't bypassed when it refuses", async () => {
+    const seen: string[] = [];
+    const proxy = createServer().on("connect", (req, socket) => {
+      seen.push(`${req.method} ${req.url} ${JSON.stringify(req.rawHeaders)}`);
+      socket.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
+    });
+    await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const garminFetch = proxiedFetch(`http://fixie:s3cret@127.0.0.1:${(proxy.address() as AddressInfo).port}`);
+      const { app, signIn } = await setup("tim@example.com", "tim@example.com", () => ({ garminFetch }));
+      const cookie = (await signIn("tim@example.com"))!;
+      const res = await app.request("/api/garmin", { method: "PUT", headers: { cookie, "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ key: KEY }) });
+      expect(res.status).toBe(502);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toContain("CONNECT personal.connectapi.garmin.com:443");
+      expect(seen[0]).toContain(Buffer.from("fixie:s3cret").toString("base64"));
+      expect(seen[0]).not.toContain(KEY);
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).toContain("407");
+      expect(logged).not.toMatch(/s3cret|garmin-key/);
+    } finally {
+      warn.mockRestore();
+      proxy.close();
+    }
+  }, 30_000);
 });

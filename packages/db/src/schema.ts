@@ -638,6 +638,8 @@ export const garminConnections = pgTable("garmin_connections", {
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
   key: text("key").notNull(),
+  /** Garmin's access token, encrypted too. Lasts a day, and Garmin limits how often a new one may be fetched. */
+  token: text("token"),
   /** Add new activities without asking. */
   auto: boolean("auto").notNull().default(true),
   /** When the user first chose what to bring over; nothing is added by itself before that. */
