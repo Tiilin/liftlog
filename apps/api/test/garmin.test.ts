@@ -102,6 +102,26 @@ describe("garmin", () => {
     expect((await get()).status).toBe("expired");
   });
 
+  it("leaves Garmin alone after a 429 for as long as it asks, and says so", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    garmin.mockImplementationOnce(async () => new Response("error code: 1015", { status: 429, headers: { "retry-after": "60", server: "cloudflare" } }));
+    for (let i = 0; i < 2; i++) {
+      const res = await connect();
+      expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([502, expect.stringContaining("Garmin is limiting requests")]);
+    }
+    expect(garmin).toHaveBeenCalledTimes(1);
+    const log = JSON.stringify(warned.mock.calls);
+    expect(log).toMatch(/retry-after=60 server=cloudflare .*error code: 1015/);
+    expect(log).not.toContain(KEY);
+    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ["Date"] });
+    try {
+      expect((await connect()).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+      warned.mockRestore();
+    }
+  });
+
   it("a hiccup at Garmin isn't an expired key", async () => {
     await connect();
     watch.down = true;

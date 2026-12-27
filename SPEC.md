@@ -235,7 +235,7 @@ Runs, rides, walks and swims from a Garmin watch (issue #192; `apps/api/src/garm
 - **Never twice:** the workout keeps Garmin's id, and the server leaves out activities that are a workout already (deleted ones too) or were turned down. Ids of the new rows are derived from the user and Garmin's id, so two phones adding the same activity make one workout
 - **Logged by hand too:** an activity that overlaps at least half of the shorter one gets the watch's times and numbers and keeps its note. While Liftlog's clock is running, activities from that time wait
 - **Heart rate and climb** are shown on the activity's page (`history/ActivityDetail.tsx`). They aren't shared with friends, exported or returned by the MCP tools
-- **When the key stops working** (Garmin answers 401 or 403 for it), a card on the Workout page asks for a new one; choices are kept. Other errors are silent until the next time
+- **When the key stops working** (Garmin answers 401 or 403 for it), a card on the Workout page asks for a new one; choices are kept. When Garmin answers 429, the server leaves it alone for as long as it asks (15 minutes when it doesn't say, a day at most) and logs who refused. Other errors are silent until the next time
 
 ## Muscle distribution
 

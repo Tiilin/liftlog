@@ -27,6 +27,11 @@ const MAX_SKIPPED = 500;
 
 /** Garmin refused the key: revoked, expired or never right. */
 class KeyRefused extends Error {}
+/** Garmin answers 429, for this server and not necessarily because of the key. */
+class Limited extends Error {}
+/** How long to leave Garmin alone after a 429 that doesn't say, and at most. */
+const PAUSE_MS = 15 * 60_000;
+const MAX_PAUSE_MS = DAY;
 
 /** The key is encrypted with one derived from the server's secret, and tied to its user. */
 function createVault(secret: string) {
@@ -85,9 +90,20 @@ function toActivity(raw: unknown): GarminActivity | null {
 function createGarminClient(fetchFn: typeof fetch) {
   /** Per user, in memory: a restart just asks for a new one. */
   const tokens = new Map<string, { key: string; token: string; expiresAt: number }>();
-  // Never follow a redirect: the key must not travel anywhere else.
-  const get = (url: string, method: string, authorization: string) =>
-    fetchFn(url, { method, headers: { accept: "*/*", authorization }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+  let pausedUntil = 0;
+
+  async function get(url: string, method: string, authorization: string): Promise<Response> {
+    if (Date.now() < pausedUntil) throw new Limited("paused after a 429");
+    // Never follow a redirect: the key must not travel anywhere else.
+    const res = await fetchFn(url, { method, headers: { accept: "*/*", authorization, "user-agent": "Liftlog/1.0" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    if (res.status !== 429) return res;
+    const seconds = Number(res.headers.get("retry-after"));
+    pausedUntil = Date.now() + (seconds > 0 ? Math.min(seconds * 1000, MAX_PAUSE_MS) : PAUSE_MS);
+    // Tells a limit at Garmin from one at Cloudflare in front of it. The request is left out: it has the key.
+    const about = ["retry-after", "server", "cf-mitigated", "cf-ray", "content-type"].map((h) => `${h}=${res.headers.get(h) ?? "-"}`).join(" ");
+    const code = /error code: \d+/i.exec(await res.text().catch(() => ""))?.[0] ?? "no error code";
+    throw new Limited(`HTTP 429 from ${new URL(url).pathname}: ${about} (${code})`);
+  }
 
   async function newToken(userId: string, key: string): Promise<string> {
     const res = await get(TOKEN_URL, "POST", `ApiKey ${key}`);
@@ -134,6 +150,7 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
   const garmin = createGarminClient(fetchFn);
   const nothing: GarminResponse = { status: "off", auto: true, started: false, activities: [] };
   const TRY_LATER = "Couldn't reach Garmin right now. Try again in a moment.";
+  const LIMITED = "Garmin is limiting requests from Liftlog right now. Your key may be fine: try again in a while.";
   /** The message only: the request it came from carries the key. */
   const warn = (err: unknown) => console.warn("garmin failed:", err instanceof Error ? err.message : "unknown error");
 
@@ -160,7 +177,7 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
     } catch (err) {
       if (err instanceof KeyRefused) return c.json({ status: "expired", auto: row.auto, started: row.startedAt !== null, activities: [] } satisfies GarminResponse);
       warn(err);
-      return c.json({ error: TRY_LATER }, 502);
+      return c.json({ error: err instanceof Limited ? LIMITED : TRY_LATER }, 502);
     }
   });
 
@@ -180,7 +197,7 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
     } catch (err) {
       if (err instanceof KeyRefused) return c.json({ error: "Garmin didn't accept the key. Copy it again and try once more." }, 400);
       warn(err);
-      return c.json({ error: TRY_LATER }, 502);
+      return c.json({ error: err instanceof Limited ? LIMITED : TRY_LATER }, 502);
     }
   });
 
