@@ -33,6 +33,20 @@ export async function applyShares(db: LiftlogDB, shares: RoutineShare[], userId:
   }
 }
 
+/**
+ * Shares with someone who is no longer a friend have ended. Usually the server has said so in a pull,
+ * but when someone deletes their account the shares themselves are gone and no pull can mention them.
+ */
+export async function endSharesWithout(db: LiftlogDB, userId: string, friendIds: string[]) {
+  await db.transaction("rw", [db.routineShares, db.routines, db.routineExercises, db.routineExerciseTargets], async () => {
+    const gone = await db.routineShares
+      .filter((s) => routineShareState(s) !== "ended" && !friendIds.includes(s.ownerId === userId ? s.friendId : s.ownerId))
+      .toArray();
+    const endedAt = new Date().toISOString();
+    if (gone.length) await applyShares(db, gone.map((s) => ({ ...s, endedAt })), userId);
+  });
+}
+
 export interface SharedRoutine {
   full: RoutineFull;
   share: RoutineShare;

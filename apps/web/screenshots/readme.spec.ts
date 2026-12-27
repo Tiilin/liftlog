@@ -513,3 +513,38 @@ test("your week", async ({ page }) => {
   await settle(page);
   await shot(page, "week");
 });
+
+test("signing in with a code, invites and deleting the account", async ({ page }) => {
+  const at = (day: number) => `2026-12-${day}T10:00:00.000Z`;
+  await page.route("**/api/invites", (r) =>
+    r.fulfill({
+      json: {
+        canInvite: true,
+        maxPending: 5,
+        invites: [
+          { id: "00000000-0000-4000-8000-0000000000a1", email: "robin@example.com", createdAt: at(17), joinedAt: null },
+          { id: "00000000-0000-4000-8000-0000000000a2", email: "kim@example.com", createdAt: at(15), joinedAt: null },
+          { id: "00000000-0000-4000-8000-0000000000a3", email: "sam@example.com", createdAt: at(10), joinedAt: at(11) },
+        ],
+      },
+    }),
+  );
+  await open(page, "/settings/friends");
+  await page.getByRole("region", { name: "Invite friends" }).waitFor();
+  await settle(page);
+  await shot(page, "invite-friends");
+
+  await page.goto("/settings/account/delete");
+  await page.getByRole("button", { name: "Delete my account" }).waitFor();
+  await settle(page);
+  await shot(page, "delete-account");
+
+  await page.route("**/api/auth/get-session", (r) => r.fulfill({ status: 200, body: "null", contentType: "application/json" }));
+  await page.route("**/api/auth/email-otp/send-verification-otp", (r) => r.fulfill({ json: { success: true } }));
+  await page.goto("/");
+  await page.getByPlaceholder("you@example.com").fill("alex@example.com");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("Code from the email").fill("4829");
+  await settle(page);
+  await shot(page, "sign-in-code");
+});

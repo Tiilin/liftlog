@@ -39,6 +39,10 @@ def button(label, href):
 <td bgcolor="#2563eb" style="background-color:#2563eb;border-radius:12px;">
 <a href="{href}" target="_blank" style="display:inline-block;padding-top:15px;padding-bottom:15px;padding-left:28px;padding-right:28px;font-family:{FONT};font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">{label}</a>
 </td></tr></table>"""
+def code_box(t):
+    return f"""<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;"><tr>
+<td align="center" bgcolor="#eef0f3" style="background-color:#eef0f3;border-radius:12px;padding-top:18px;padding-bottom:18px;font-family:{FONT};font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:#0f1115;">{t}</td>
+</tr></table>"""
 def fallback(href):
     return p(f'Button not working? Copy this link into your browser:<br><a href="{href}" style="color:#2563eb;text-decoration:underline;word-break:break-all;">{href}</a>', color="#6b7280", size=13, top=26)
 
@@ -48,6 +52,21 @@ def steps(items):
 <td valign="top" style="padding-top:14px;font-family:{FONT};font-size:15px;line-height:22px;color:#3a414d;">{t}</td>
 </tr>""" for i, t in enumerate(items, 1))
     return f'<table cellpadding="0" cellspacing="0" border="0" style="margin-top:10px;">{rows}</table>'
+
+code = shell(
+    "Your Liftlog code. It works for {{{EXPIRES_MINUTES}}} minutes.",
+    h1("Your Liftlog code")
+    + p("Enter it in the app to continue as <strong style=\"color:#0f1115;\">{{{USER_EMAIL_ADDRESS}}}</strong>.")
+    + code_box("{{{CODE}}}")
+    + p("The code works once, for {{{EXPIRES_MINUTES}}} minutes.", color="#6b7280", size=14, top=20)
+    + p("Didn't ask for it? Ignore this email, and don't share the code with anyone.", color="#8b93a1", size=13, top=20),
+)
+code_text = """Your Liftlog code is {{{CODE}}}
+
+Enter it in the app to continue as {{{USER_EMAIL_ADDRESS}}}.
+It works once, for {{{EXPIRES_MINUTES}}} minutes.
+
+Didn't ask for it? Ignore this email, and don't share the code with anyone."""
 
 magic = shell(
     "Your Liftlog sign-in link. It expires in {{{EXPIRES_MINUTES}}} minutes.",
@@ -73,8 +92,8 @@ invite = shell(
     + p("Getting started takes a minute:", top=20)
     + steps([
         "Open Liftlog on your phone.",
-        "Enter <strong style=\"color:#0f1115;\">{{{INVITEE_EMAIL}}}</strong> and tap <em>Email me a sign-in link</em>.",
-        "Share → <em>Add to Home Screen</em>, then set up Face ID under Profile.",
+        "Share → <em>Add to Home Screen</em>, then open it from there.",
+        "Enter <strong style=\"color:#0f1115;\">{{{INVITEE_EMAIL}}}</strong> and tap <em>Email me a code</em>.",
     ])
     + button("Open Liftlog", "{{{APP_URL}}}")
     + fallback("{{{APP_URL}}}")
@@ -85,16 +104,16 @@ invite_text = """You're invited to Liftlog
 {{{INVITER_NAME}}} invited you to Liftlog, a simple workout tracker.
 
 1. Open {{{APP_URL}}} on your phone.
-2. Enter {{{INVITEE_EMAIL}}} and tap "Email me a sign-in link".
-3. Share -> Add to Home Screen, then set up Face ID under Profile.
+2. Share -> Add to Home Screen, then open it from there.
+3. Enter {{{INVITEE_EMAIL}}} and tap "Email me a code".
 
 Weren't expecting this? You can safely ignore this email."""
 
-for name, html, txt in [("magic", magic, magic_text), ("invite", invite, invite_text)]:
+for name, html, txt in [("code", code, code_text), ("magic", magic, magic_text), ("invite", invite, invite_text)]:
     open(f"{ {"magic": "magic-link"}.get(name, name)}.html", "w").write(html)
     open(f"{ {"magic": "magic-link"}.get(name, name)}.txt", "w").write(txt)
     sample = (html.replace("{{{SIGN_IN_URL}}}", "https://liftlog.lindb.se/api/auth/magic-link/verify?token=abc123")
-        .replace("{{{USER_EMAIL_ADDRESS}}}", "tim@example.com").replace("{{{EXPIRES_MINUTES}}}", "15")
+        .replace("{{{CODE}}}", "482913").replace("{{{USER_EMAIL_ADDRESS}}}", "tim@example.com").replace("{{{EXPIRES_MINUTES}}}", "15")
         .replace("{{{INVITER_NAME}}}", "Timothy").replace("{{{APP_URL}}}", "https://liftlog.lindb.se").replace("{{{INVITEE_EMAIL}}}", "anna@example.com"))
     open(f"{name}-preview.html", "w").write(sample)
-print(len(magic), len(invite))
+print(len(code), len(magic), len(invite))

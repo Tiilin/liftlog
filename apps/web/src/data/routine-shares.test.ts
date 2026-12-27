@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { SYNC_TABLES, type Exercise, type RoutineShare, type SyncChanges } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
-import { copyDraft, endShare, incomingShare, listSharedRoutines, routineNameFor, sharesOf } from "./routine-shares";
+import { copyDraft, endShare, endSharesWithout, incomingShare, listSharedRoutines, routineNameFor, sharesOf } from "./routine-shares";
 import { getRoutineFull, saveRoutine } from "./routines";
 import { pendingCount, pull, push, type FetchLike } from "./sync";
 
@@ -125,5 +125,15 @@ describe("shared routines", () => {
     expect(copy.exercises.every((e) => e.re.id !== RE)).toBe(true);
     // The friend's original is unchanged.
     expect((await getRoutineFull(db, R))!.routine.userId).toBe(TIM);
+  });
+
+  it("ends shares with someone who is no longer a friend, and only those", async () => {
+    await pull(db, server([{ changes: routineRows(), shares: [share()], sharedExercises: [custom] }]).fetchFn, ME);
+    await endSharesWithout(db, ME, [TIM]);
+    expect(await listSharedRoutines(db, ME)).toHaveLength(1);
+    await endSharesWithout(db, ME, []);
+    expect(await listSharedRoutines(db, ME)).toHaveLength(0);
+    expect(await db.routines.get(R)).toBeUndefined();
+    expect(await routineNameFor(db, R)).toBe("Push day");
   });
 });

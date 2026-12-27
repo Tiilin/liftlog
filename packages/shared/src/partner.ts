@@ -219,3 +219,6 @@ export const partnerInviteDetailSchema = partnerInviteSchema.extend({
   ),
 });
 export type PartnerInviteDetail = z.infer<typeof partnerInviteDetailSchema>;
+
+/** Name on a workout for someone who has deleted their account. */
+export const FORMER_FRIEND = "Former friend";

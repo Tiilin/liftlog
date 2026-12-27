@@ -6,11 +6,13 @@ import { schema } from "@liftlog/db";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { emailOTP } from "better-auth/plugins/email-otp";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { jwt } from "better-auth/plugins/jwt";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { createAccess } from "./access";
-import { MAGIC_LINK_MINUTES, type Mailer } from "./mailer";
+import { createLimiter } from "./limit";
+import { CODE_MINUTES, MAGIC_LINK_MINUTES, type Mailer } from "./mailer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyDb = PgDatabase<PgQueryResultHKT, any>;
@@ -30,6 +32,8 @@ export const MCP_SCOPES = ["openid", "profile", "email", "offline_access", "lift
 
 export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
   const access = createAccess(db, config);
+  // Every address shares the daily email quota, so one address can only use a little of it.
+  const mayMail = createLimiter(5, CODE_MINUTES * 60_000);
 
   return betterAuth({
     appName: "Liftlog",
@@ -74,11 +78,23 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
       },
     },
     plugins: [
+      // Codes are typed into the app: on iPhone a link opens Safari, not the Home Screen app.
+      emailOTP({
+        otpLength: 6,
+        expiresIn: CODE_MINUTES * 60,
+        storeOTP: "hashed",
+        sendVerificationOTP: async ({ email, otp, type }) => {
+          // Silently skip others: don't leak who is invited, don't send spam.
+          if (type !== "sign-in" || !(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
+          await mailer.sendCode(email, otp);
+        },
+      }),
+      // For app versions from before the codes (issue #188).
       magicLink({
         expiresIn: MAGIC_LINK_MINUTES * 60,
         sendMagicLink: async ({ email, url }) => {
           // Silently skip non-invited emails: don't leak who is invited, don't send spam.
-          if (!(await access.mayJoin(email))) return;
+          if (!(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
           await mailer.sendMagicLink(email, url);
         },
       }),

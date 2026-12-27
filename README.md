@@ -159,9 +159,19 @@ Follows the system theme, or pick light or dark in Settings → Appearance.
   <img src="docs/screenshots/workout-detail-dark.png" width="250" alt="Workout detail in dark theme: exercises with sets, reps and weight in words, one opened to its sets">
 </p>
 
+### Invite friends, leave when you want
+
+Liftlog is by invitation only. Everyone can invite friends by email, up to five unanswered invites at a time. The admin sees who invited whom and can turn invites off. You can also delete your account: everything in it goes at once, friends keep the workouts you did together under "Former friend", and you can export your workouts first.
+
+<p align="center">
+  <img src="docs/screenshots/sign-in-code.png" width="250" alt="Signing in with a 6-digit code from the email">
+  <img src="docs/screenshots/invite-friends.png" width="250" alt="Invite friends: two of five invites waiting, one friend joined">
+  <img src="docs/screenshots/delete-account.png" width="250" alt="Delete account: what is deleted, what friends keep and an export to take along">
+</p>
+
 ### And more
 
-- **Sign in with Face ID** (passkeys, fingerprint on Android), with a magic link as fallback. Sign-up is invite only
+- **Sign in with Face ID** (passkeys, fingerprint on Android), with a code by email as fallback, so there is no password to forget
 - **Android:** install from Settings → *Install app* in Chrome; notifications work in Chrome without installing
 - **Import from Hevy:** bring your history over from Hevy's CSV export (Settings → Data)
 - **Export your data:** all workouts as a CSV file in Hevy's format, saved through the phone's share sheet. Importing that file into another account brings back each workout's heavy/light tag and links it to the routine with the same name
@@ -175,7 +185,7 @@ Follows the system theme, or pick light or dark in Settings → Appearance.
 | Frontend | React + Vite PWA, Tailwind CSS, Dexie (IndexedDB) |
 | API | Hono on Node |
 | Database | Postgres via Drizzle ORM and postgres.js |
-| Auth | Better Auth (passkeys + magic link) |
+| Auth | Better Auth (passkeys + email codes) |
 | Shared | Zod schemas in `packages/shared` |
 | Tests | Vitest and Playwright |
 | Hosting | Render (static site + web service), Postgres on Neon |

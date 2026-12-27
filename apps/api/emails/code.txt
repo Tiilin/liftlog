@@ -1,0 +1,6 @@
+Your Liftlog code is {{{CODE}}}
+
+Enter it in the app to continue as {{{USER_EMAIL_ADDRESS}}}.
+It works once, for {{{EXPIRES_MINUTES}}} minutes.
+
+Didn't ask for it? Ignore this email, and don't share the code with anyone.

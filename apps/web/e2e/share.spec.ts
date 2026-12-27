@@ -62,15 +62,20 @@ test("no share button on a custom exercise", async ({ page }) => {
 
 test("a shared link opened while signed out asks to sign in and returns to the exercise", async ({ page }) => {
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ status: 200, body: "null", contentType: "application/json" }));
-  let callbackURL: string | undefined;
-  await page.route("**/api/auth/sign-in/magic-link", async (r) => {
-    callbackURL = (r.request().postDataJSON() as { callbackURL: string }).callbackURL;
-    await r.fulfill({ status: 200, body: '{"status":true}', contentType: "application/json" });
-  });
   await page.goto(`/exercises/${squatId}`);
   await expect(page.getByText("Sign in to see this exercise.")).toBeVisible();
+
+  await page.unroute("**/api/auth/get-session");
+  await signedIn(page);
+  let session = false;
+  await page.route("**/api/auth/get-session", (r) => (session ? r.fallback() : r.fulfill({ status: 200, body: "null", contentType: "application/json" })));
+  await page.route("**/api/auth/email-otp/send-verification-otp", (r) => r.fulfill({ json: { success: true } }));
+  await page.route("**/api/auth/sign-in/email-otp", async (r) => {
+    session = true;
+    await r.fulfill({ json: { token: "t", user: { id: "u1", email: "tim@example.com", name: "Tim" } } });
+  });
   await page.getByPlaceholder("you@example.com").fill("tim@example.com");
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("status")).toContainText("tim@example.com");
-  expect(callbackURL).toBe(`/exercises/${squatId}`);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("Code from the email").fill("482913");
+  await expect(page.getByRole("heading", { name: "Barbell Squat" })).toBeVisible();
 });
