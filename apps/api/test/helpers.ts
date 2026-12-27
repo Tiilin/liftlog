@@ -22,7 +22,8 @@ export async function setup(allowedEmails = "tim@example.com, Friend@Example.com
     { id: SQUAT_ID, slug: "Barbell_Squat", name: "Barbell Squat", category: "strength", equipment: "barbell", primaryMuscles: ["quadriceps"], imagePaths: ["Barbell_Squat/0.jpg"] },
   ]);
   const auth = createAuth(db, { secret: "test-secret-test-secret-test-secret-123", baseURL: ORIGIN, webOrigin: ORIGIN, rpID: "localhost", allowedEmails, adminEmails }, mailer);
-  const app = createApp(db, auth, { access: createAccess(db, { allowedEmails, adminEmails }), mailer, appUrl: ORIGIN, ...extra(db) });
+  const access = createAccess(db, { allowedEmails, adminEmails });
+  const app = createApp(db, auth, { access, mailer, appUrl: ORIGIN, ...extra(db) });
 
   async function signIn(email: string): Promise<string | null> {
     const before = sent.length;
@@ -48,5 +49,5 @@ export async function setup(allowedEmails = "tim@example.com, Friend@Example.com
     });
     return codes[before]?.code ?? null;
   }
-  return { app, db, signIn, getCode, invitesSent };
+  return { app, db, auth, access, signIn, getCode, invitesSent };
 }

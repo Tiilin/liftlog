@@ -86,6 +86,25 @@ describe("garmin", () => {
     expect(calls("/token")).toHaveLength(2);
   });
 
+  it("keeps the token over a restart, encrypted, and forgets it with the key", async () => {
+    await connect();
+    const [row] = await ctx.db.select().from(schema.garminConnections);
+    expect(row!.token).toBeTruthy();
+    for (const token of watch.tokens) expect(row!.token).not.toContain(token);
+    const restarted = await import("../src/app").then(({ createApp }) => createApp(ctx.db, ctx.auth, { access: ctx.access, garminFetch: garmin as unknown as typeof fetch }));
+    expect((await restarted.request("/api/garmin", { headers: { cookie: tim } })).status).toBe(200);
+    expect(calls("/token")).toHaveLength(1);
+  });
+
+  it("connects with a token alone, and gets the activities at the next check", async () => {
+    const real = garmin.getMockImplementation()!;
+    garmin.mockImplementation(async (url, init) => (url.endsWith("/token") ? real(url, init) : new Response("", { status: 503 })));
+    expect(await (await connect()).json()).toMatchObject({ status: "on", activities: [] });
+    garmin.mockImplementation(real);
+    expect((await get()).activities).toHaveLength(1);
+    expect(calls("/token")).toHaveLength(1);
+  });
+
   it("says when the key no longer works, and a new one keeps the choices", async () => {
     await connect();
     await send(tim, "PUT", "/auto", { auto: false });
@@ -107,7 +126,7 @@ describe("garmin", () => {
     garmin.mockImplementationOnce(async () => new Response("error code: 1015", { status: 429, headers: { "retry-after": "60", server: "cloudflare" } }));
     for (let i = 0; i < 2; i++) {
       const res = await connect();
-      expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([502, expect.stringContaining("Garmin is limiting requests")]);
+      expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([502, expect.stringMatching(/limiting requests .*in about a minute\.$/)]);
     }
     expect(garmin).toHaveBeenCalledTimes(1);
     const log = JSON.stringify(warned.mock.calls);

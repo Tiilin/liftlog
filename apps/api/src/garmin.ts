@@ -28,12 +28,16 @@ const MAX_SKIPPED = 500;
 /** Garmin refused the key: revoked, expired or never right. */
 class KeyRefused extends Error {}
 /** Garmin answers 429, for this server and not necessarily because of the key. */
-class Limited extends Error {}
+class Limited extends Error {
+  constructor(message: string, readonly until: number) {
+    super(message);
+  }
+}
 /** How long to leave Garmin alone after a 429 that doesn't say, and at most. */
 const PAUSE_MS = 15 * 60_000;
 const MAX_PAUSE_MS = DAY;
 
-/** The key is encrypted with one derived from the server's secret, and tied to its user. */
+/** The key and token are encrypted with a key derived from the server's secret, and tied to their user. */
 function createVault(secret: string) {
   const key = Buffer.from(hkdfSync("sha256", secret, "", "liftlog garmin key", 32));
   return {
@@ -88,12 +92,10 @@ function toActivity(raw: unknown): GarminActivity | null {
 }
 
 function createGarminClient(fetchFn: typeof fetch) {
-  /** Per user, in memory: a restart just asks for a new one. */
-  const tokens = new Map<string, { key: string; token: string; expiresAt: number }>();
   let pausedUntil = 0;
 
   async function get(url: string, method: string, authorization: string): Promise<Response> {
-    if (Date.now() < pausedUntil) throw new Limited("paused after a 429");
+    if (Date.now() < pausedUntil) throw new Limited("paused after a 429", pausedUntil);
     // Never follow a redirect: the key must not travel anywhere else.
     const res = await fetchFn(url, { method, headers: { accept: "*/*", authorization, "user-agent": "Liftlog/1.0" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
     if (res.status !== 429) return res;
@@ -102,36 +104,38 @@ function createGarminClient(fetchFn: typeof fetch) {
     // Tells a limit at Garmin from one at Cloudflare in front of it. The request is left out: it has the key.
     const about = ["retry-after", "server", "cf-mitigated", "cf-ray", "content-type"].map((h) => `${h}=${res.headers.get(h) ?? "-"}`).join(" ");
     const code = /error code: \d+/i.exec(await res.text().catch(() => ""))?.[0] ?? "no error code";
-    throw new Limited(`HTTP 429 from ${new URL(url).pathname}: ${about} (${code})`);
+    throw new Limited(`HTTP 429 from ${new URL(url).pathname}: ${about} (${code})`, pausedUntil);
   }
 
-  async function newToken(userId: string, key: string): Promise<string> {
+  async function newToken(key: string): Promise<string> {
     const res = await get(TOKEN_URL, "POST", `ApiKey ${key}`);
     if (res.status === 401 || res.status === 403) throw new KeyRefused();
     if (!res.ok) throw new Error(`Garmin token: HTTP ${res.status}`);
-    const token = (await res.text()).trim();
-    tokens.set(userId, { key, token, expiresAt: expiryOf(token) });
-    return token;
+    return (await res.text()).trim();
   }
 
   return {
-    async activities(userId: string, key: string): Promise<GarminActivity[]> {
-      const known = tokens.get(userId);
-      const cached = known?.key === key && known.expiresAt - Date.now() > TOKEN_MARGIN_MS ? known.token : null;
+    /** `saved` is the token from last time; `keep` gets a new one as soon as there is one, since Garmin limits how many it gives out. */
+    async activities(key: string, saved: string | null, keep: (token: string) => Promise<unknown>): Promise<GarminActivity[]> {
+      const fresh = async () => {
+        const token = await newToken(key);
+        await keep(token);
+        return token;
+      };
+      const cached = saved && expiryOf(saved) - Date.now() > TOKEN_MARGIN_MS ? saved : null;
       // Garmin's dates are the watch's local ones, so ask for a day more on the late side.
       const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
       const url = `${ACTIVITIES_URL}?startDate=${day(-DAYS)}&endDate=${day(1)}`;
-      let res = await get(url, "GET", `Bearer ${cached ?? (await newToken(userId, key))}`);
-      if (res.status === 401 && cached) res = await get(url, "GET", `Bearer ${await newToken(userId, key)}`);
+      let res = await get(url, "GET", `Bearer ${cached ?? (await fresh())}`);
+      if (res.status === 401 && cached) res = await get(url, "GET", `Bearer ${await fresh()}`);
       if (res.status === 401) throw new KeyRefused();
       if (!res.ok) throw new Error(`Garmin activities: HTTP ${res.status}`);
       return z.array(z.unknown()).parse(await res.json()).flatMap((a) => toActivity(a) ?? []);
     },
-    forget: (userId: string) => tokens.delete(userId),
   };
 }
 
-/** The token is a JWT with its own expiry; one that can't be read is used once. */
+/** The token is a JWT with its own expiry; one that can't be read counts as expired the next time. */
 function expiryOf(token: string): number {
   try {
     return z.object({ exp: z.number() }).parse(JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"))).exp * 1000;
@@ -150,7 +154,12 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
   const garmin = createGarminClient(fetchFn);
   const nothing: GarminResponse = { status: "off", auto: true, started: false, activities: [] };
   const TRY_LATER = "Couldn't reach Garmin right now. Try again in a moment.";
-  const LIMITED = "Garmin is limiting requests from Liftlog right now. Your key may be fine: try again in a while.";
+  const refusal = (err: unknown) => {
+    if (!(err instanceof Limited)) return TRY_LATER;
+    const minutes = Math.max(1, Math.ceil((err.until - Date.now()) / 60_000));
+    const wait = minutes > 90 ? `${Math.ceil(minutes / 60)} hours` : minutes === 1 ? "a minute" : `${minutes} minutes`;
+    return `Garmin is limiting requests from Liftlog right now. Your key may be fine: try again in about ${wait}.`;
+  };
   /** The message only: the request it came from carries the key. */
   const warn = (err: unknown) => console.warn("garmin failed:", err instanceof Error ? err.message : "unknown error");
 
@@ -173,11 +182,13 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
     try {
       const key = vault.open(userId, row.key);
       if (key === null) throw new KeyRefused();
-      return c.json(await answer(userId, await garmin.activities(userId, key)));
+      return c.json(await answer(userId, await garmin.activities(key, row.token && vault.open(userId, row.token), (token) =>
+        // Not if the key was replaced or removed meanwhile.
+        db.update(garminConnections).set({ token: vault.seal(userId, token) }).where(and(eq(garminConnections.userId, userId), eq(garminConnections.key, row.key))))));
     } catch (err) {
       if (err instanceof KeyRefused) return c.json({ status: "expired", auto: row.auto, started: row.startedAt !== null, activities: [] } satisfies GarminResponse);
       warn(err);
-      return c.json({ error: err instanceof Limited ? LIMITED : TRY_LATER }, 502);
+      return c.json({ error: refusal(err) }, 502);
     }
   });
 
@@ -189,21 +200,23 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
     // A key with spaces or line breaks inside can't be sent, so it can't be right either.
     if (!body.success || !/^[\x21-\x7e]+$/.test(body.data.key)) return c.json({ error: "That doesn't look like a Garmin key. Copy it again and try once more." }, 400);
     const userId = c.get("userId");
+    let fetched: string | null = null;
+    let activities: GarminActivity[] = [];
     try {
-      const activities = await garmin.activities(userId, body.data.key);
-      const key = vault.seal(userId, body.data.key);
-      await db.insert(garminConnections).values({ userId, key }).onConflictDoUpdate({ target: garminConnections.userId, set: { key, updatedAt: new Date() } });
-      return c.json(await answer(userId, activities));
+      activities = await garmin.activities(body.data.key, null, async (token) => (fetched = token));
     } catch (err) {
       if (err instanceof KeyRefused) return c.json({ error: "Garmin didn't accept the key. Copy it again and try once more." }, 400);
       warn(err);
-      return c.json({ error: err instanceof Limited ? LIMITED : TRY_LATER }, 502);
+      // With a token the key is right, so keep both: the activities come at the next check.
+      if (!fetched) return c.json({ error: refusal(err) }, 502);
     }
+    const saved = { key: vault.seal(userId, body.data.key), token: fetched && vault.seal(userId, fetched) };
+    await db.insert(garminConnections).values({ userId, ...saved }).onConflictDoUpdate({ target: garminConnections.userId, set: { ...saved, updatedAt: new Date() } });
+    return c.json(await answer(userId, activities));
   });
 
   app.delete("/", async (c) => {
     await db.delete(garminConnections).where(eq(garminConnections.userId, c.get("userId")));
-    garmin.forget(c.get("userId"));
     return c.json({ ok: true });
   });
 
