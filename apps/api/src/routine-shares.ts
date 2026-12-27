@@ -1,6 +1,6 @@
 import { schema } from "@liftlog/db";
 import { routineSharePreviewSchema, routineSharesResponseSchema, shareRoutineRequestSchema, type Exercise, type RoutineShare } from "@liftlog/shared";
-import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
@@ -78,7 +78,7 @@ export const sharedWith = (userId: string, routineId: SQL.Aliased | SQL | unknow
 
 /**
  * Other users' custom exercises the user needs: used in a routine shared with them, or in their
- * own workouts (so history keeps its names after a share ends). With `since`, only those that
+ * own workouts (so history keeps its names after a share ends, or after the owner deleted their account). With `since`, only those that
  * changed or became needed after it.
  */
 export async function sharedExercises(db: AnyDb, userId: string, since: Date | null): Promise<Exercise[]> {
@@ -103,7 +103,7 @@ export function sharedExercisesQuery(db: AnyDb, userId: string, since: Date | nu
   return db
     .select()
     .from(exercises)
-    .where(and(isNotNull(exercises.ownerId), sql`${exercises.ownerId} <> ${userId}`, or(viaShare, viaWorkout)));
+    .where(and(eq(exercises.isCustom, true), or(isNull(exercises.ownerId), ne(exercises.ownerId, userId)), or(viaShare, viaWorkout)));
 }
 
 export function toExercise(r: typeof exercises.$inferSelect): Exercise {

@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 
 export interface Mailer {
+  sendCode(to: string, code: string): Promise<void>;
   sendMagicLink(to: string, url: string): Promise<void>;
   /** Returns false when no mail service is configured (the admin shares the link instead). */
   sendInvite?(to: string, inviter: string, appUrl: string): Promise<boolean>;
@@ -12,11 +13,16 @@ export interface Mailer {
  * nobody is ever locked out by a template problem.
  */
 export const TEMPLATES = {
+  code: "liftlog-code",
   magicLink: "liftlog-magic-link",
   invite: "liftlog-invite",
 } as const;
 
 export const MAGIC_LINK_MINUTES = 15;
+export const CODE_MINUTES = 15;
+
+/** Users choose their own name, and it ends up in an email to someone else: keep it a name, not a message or markup. */
+export const nameForEmail = (name: string) => name.replace(/[^\p{L}\p{M}\p{N} '-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim() || "A friend";
 
 type SendArgs = Parameters<Resend["emails"]["send"]>;
 export interface EmailClient {
@@ -26,6 +32,9 @@ export interface EmailClient {
 export function createMailer(apiKey: string | undefined, from: string, client?: EmailClient): Mailer {
   if (!apiKey && !client) {
     return {
+      async sendCode(to, code) {
+        console.log(`[dev] Code for ${to}: ${code}`);
+      },
       async sendMagicLink(to, url) {
         console.log(`[dev] Magic link for ${to}: ${url}`);
       },
@@ -50,6 +59,16 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
   }
 
   return {
+    async sendCode(to, code) {
+      await sendWithFallback(
+        { id: TEMPLATES.code, variables: { CODE: code, USER_EMAIL_ADDRESS: to, EXPIRES_MINUTES: CODE_MINUTES } },
+        {
+          subject: `${code} is your Liftlog code`,
+          text: `Your Liftlog code is ${code}\n\nEnter it in the app. It works for ${CODE_MINUTES} minutes. If you didn't ask for this, ignore this email and don't share the code.`,
+        },
+        to,
+      );
+    },
     async sendMagicLink(to, url) {
       const token = new URL(url).searchParams.get("token") ?? url;
       await sendWithFallback(
@@ -62,12 +81,13 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
         `magic-link/${token}`,
       );
     },
-    async sendInvite(to, inviter, appUrl) {
+    async sendInvite(to, name, appUrl) {
+      const inviter = nameForEmail(name);
       await sendWithFallback(
         { id: TEMPLATES.invite, variables: { INVITER_NAME: inviter, APP_URL: appUrl, INVITEE_EMAIL: to } },
         {
           subject: `${inviter} invited you to Liftlog`,
-          text: `${inviter} invited you to Liftlog, a simple workout tracker.\n\nOpen ${appUrl} on your phone, enter this email address (${to}) and tap "Email me a sign-in link". Then add the app to your Home Screen and set up Face ID.\n\nIf you weren't expecting this, you can ignore this email.`,
+          text: `${inviter} invited you to Liftlog, a simple workout tracker.\n\nOpen ${appUrl} on your phone and add it to your Home Screen. Open it from there, enter this email address (${to}) and tap "Email me a code".\n\nIf you weren't expecting this, you can ignore this email.`,
         },
         to,
       );

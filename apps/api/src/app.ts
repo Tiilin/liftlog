@@ -1,7 +1,7 @@
 import { createFriendRoutes, createProfileRoutes } from "./social";
 import { exerciseListResponseSchema, meResponseSchema, type Exercise } from "@liftlog/shared";
 import { schema } from "@liftlog/db";
-import { and, gt, isNull, or, eq, max, type SQL } from "drizzle-orm";
+import { and, gt, max, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
@@ -10,7 +10,9 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { mcpResource, type AnyDb, type Auth } from "./auth";
 import { buildMcpServer } from "./mcp/server";
 import { createAccess, type Access } from "./access";
-import { createAdminRoutes } from "./admin";
+import { createAccountRoutes } from "./account";
+import { createAdminRoutes, createInviteRoutes } from "./admin";
+import { inLibrary, visibleExercises } from "./exercises";
 import { createConnectedAppsRoutes, hasConsent } from "./connected-apps";
 import type { Mailer } from "./mailer";
 import { createSyncRoutes } from "./sync";
@@ -36,7 +38,7 @@ export interface AppOptions {
 
 export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   const access = opts.access ?? createAccess(db, {});
-  const mailer = opts.mailer ?? { async sendMagicLink() {} };
+  const mailer = opts.mailer ?? { async sendCode() {}, async sendMagicLink() {} };
   const appUrl = opts.appUrl ?? String(auth.options.baseURL);
   const push = opts.push ?? noPush;
   const app = new Hono<{ Variables: Vars }>().basePath("/api");
@@ -116,12 +118,12 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
     const userId = c.get("userId");
     const e = schema.exercises;
 
-    const visible = or(isNull(e.ownerId), eq(e.ownerId, userId))!;
+    const visible = visibleExercises(userId);
     const where: SQL = query.since ? and(visible, gt(e.updatedAt, new Date(query.since)))! : visible;
 
     const [rows, [latest]] = await Promise.all([
       db.select().from(e).where(where),
-      db.select({ v: max(e.updatedAt) }).from(e).where(isNull(e.ownerId)),
+      db.select({ v: max(e.updatedAt) }).from(e).where(inLibrary()),
     ]);
 
     const exercises: Exercise[] = rows.filter((r) => query.since || r.deletedAt === null).map(toExercise);
@@ -133,6 +135,8 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/", createAvatarRoutes(db));
   app.route("/sync", createSyncRoutes(db, push));
   app.route("/connected-apps", createConnectedAppsRoutes(db));
+  app.route("/me", createAccountRoutes(db, auth));
+  app.route("/invites", createInviteRoutes(db, access, mailer, appUrl));
   app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));
   app.route("/profile", createProfileRoutes(db));
   app.route("/friends", createFriendRoutes(db, push));

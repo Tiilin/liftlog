@@ -2,6 +2,8 @@ import { friendsBadgeResponseSchema, friendsResponseSchema, partnerSchema, type 
 import { useEffect, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { api, type Method } from "../data/api";
+import { db } from "../data/db";
+import { endSharesWithout } from "../data/routine-shares";
 
 /**
  * Friends data, shared by the list, a friend's page and the tab dot. Fetched when a friends
@@ -40,8 +42,9 @@ function readPartners(userId: string): Partner[] {
   }
 }
 
-/** Keeps the same array while nothing changed, so effects that depend on it don't run again. */
+/** The server's list of friends. Keeps the same array while nothing changed, so effects that depend on it don't run again. */
 function keepPartners(userId: string, partners: Partner[]): Partner[] {
+  void endSharesWithout(db, userId, partners.map((p) => p.userId)).catch(() => undefined);
   const text = JSON.stringify(partners);
   if (text === JSON.stringify(state.partners)) return state.partners;
   try {

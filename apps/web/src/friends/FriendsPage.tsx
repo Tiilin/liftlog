@@ -102,6 +102,9 @@ function AddFriend({ userId }: { userId: string }) {
         </p>
       )}
       <p className="text-xs text-muted">They need to accept before either of you sees anything.</p>
+      <button type="button" onClick={() => navigate("/settings/friends")} className="self-start text-sm font-semibold text-accent">
+        Not on Liftlog yet? Invite them
+      </button>
     </section>
   );
 }

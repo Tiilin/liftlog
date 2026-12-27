@@ -4,6 +4,7 @@ Branded emails are stored as **Resend templates** and sent by alias from `src/ma
 
 | Alias | File | Variables |
 |---|---|---|
+| `liftlog-code` | `code.html` / `.txt` | `CODE` (required), `USER_EMAIL_ADDRESS`, `EXPIRES_MINUTES` |
 | `liftlog-magic-link` | `magic-link.html` / `.txt` | `SIGN_IN_URL` (required), `USER_EMAIL_ADDRESS`, `EXPIRES_MINUTES` |
 | `liftlog-invite` | `invite.html` / `.txt` | `APP_URL`, `INVITEE_EMAIL` (required), `INVITER_NAME` |
 

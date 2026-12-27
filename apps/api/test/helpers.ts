@@ -10,8 +10,10 @@ export const SQUAT_ID = "11111111-1111-5111-8111-111111111111";
 
 export async function setup(allowedEmails = "tim@example.com, Friend@Example.com", adminEmails = "", extra: (db: Awaited<ReturnType<typeof migratedDb>>) => Partial<AppOptions> = () => ({})) {
   const sent: { to: string; url: string }[] = [];
+  const codes: { to: string; code: string }[] = [];
   const invitesSent: string[] = [];
   const mailer: Mailer = {
+    async sendCode(to, code) { codes.push({ to, code }); },
     async sendMagicLink(to, url) { sent.push({ to, url }); },
     async sendInvite(to) { invitesSent.push(to); return true; },
   };
@@ -36,5 +38,15 @@ export async function setup(allowedEmails = "tim@example.com, Friend@Example.com
     const cookie = res.headers.get("set-cookie");
     return cookie ? cookie.split(";")[0]! : null;
   }
-  return { app, db, signIn, invitesSent };
+  /** Asks for a code by email. Null when none was sent. */
+  async function getCode(email: string): Promise<string | null> {
+    const before = codes.length;
+    await app.request("/api/auth/email-otp/send-verification-otp", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ email, type: "sign-in" }),
+    });
+    return codes[before]?.code ?? null;
+  }
+  return { app, db, signIn, getCode, invitesSent };
 }

@@ -20,7 +20,31 @@ export const inviteSchema = z.object({
 });
 export type Invite = z.infer<typeof inviteSchema>;
 
-export const invitesResponseSchema = z.object({ invites: z.array(inviteSchema) });
+/** How many invites nobody has answered yet a user may have at a time. Admins have no limit. */
+export const MAX_PENDING_INVITES = 5;
+
+/** Counts removed invites too, so removing and inviting again can't use up the email quota. */
+export const MAX_INVITES_PER_DAY = 10;
+
+/** Your own invites. `canInvite` is false for everyone but admins while an admin has turned invites off. */
+export const invitesResponseSchema = z.object({
+  invites: z.array(inviteSchema),
+  canInvite: z.boolean(),
+  /** Null = no limit. */
+  maxPending: z.number().int().nullable(),
+});
+export type InvitesResponse = z.infer<typeof invitesResponseSchema>;
+
+/** Everyone's invites, for admins. */
+export const allInvitesResponseSchema = z.object({
+  invites: z.array(inviteSchema.extend({ /** Null once that account is deleted. */ invitedBy: z.string().nullable() })),
+  friendsCanInvite: z.boolean(),
+});
+export const inviteSettingsSchema = z.object({ friendsCanInvite: z.boolean() });
+
+/** Deleting an account takes a code sent to its email. */
+export const deleteAccountRequestSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
+export type AllInvitesResponse = z.infer<typeof allInvitesResponseSchema>;
 
 export const createInviteRequestSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
 

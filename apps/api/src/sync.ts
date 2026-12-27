@@ -81,6 +81,14 @@ const PARENTS: Partial<Record<SyncTable, { key: string; table: typeof schema.rou
   routineExerciseTargets: { key: "routineExerciseId", table: schema.routineExercises },
 };
 
+/** A friend's shared routine goes for good when they delete their account; workouts from it that arrive later stay. */
+async function withoutGoneRoutines(db: AnyDb, rows: Record<string, unknown>[]) {
+  const ids = [...new Set(rows.flatMap((r) => (r.routineId as string | null) ?? []))];
+  if (!ids.length) return rows;
+  const there = new Set((await db.select({ id: schema.routines.id }).from(schema.routines).where(inArray(schema.routines.id, ids))).map((r) => r.id));
+  return rows.map((r) => (r.routineId && !there.has(r.routineId as string) ? { ...r, routineId: null } : r));
+}
+
 /** Inserts or updates the user's own exercises, last write wins. Never a library row or someone else's. Returns how many were written. */
 async function saveOwnExercises(db: AnyDb, userId: string, list: OwnExercise[]): Promise<number> {
   const e = schema.exercises;
@@ -129,6 +137,7 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
           rows = allowed;
           if (!rows.length) continue;
         }
+        if (name === "workouts") rows = await withoutGoneRoutines(tx, rows);
         const table = TABLES[name];
         const cols = getTableColumns(table);
         const set: Record<string, SQL> = {};

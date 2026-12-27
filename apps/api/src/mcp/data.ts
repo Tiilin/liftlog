@@ -21,6 +21,7 @@ import {
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AnyDb } from "../auth";
+import { visibleExercises } from "../exercises";
 import { toDbRow } from "../rows";
 import { loadShares } from "../routine-shares";
 
@@ -79,7 +80,7 @@ export const searchExercisesInput = z.object({
 });
 
 export async function searchExercises(db: AnyDb, userId: string, input: z.infer<typeof searchExercisesInput>) {
-  const conds = [or(isNull(exercises.ownerId), eq(exercises.ownerId, userId)), isNull(exercises.deletedAt)];
+  const conds = [visibleExercises(userId), isNull(exercises.deletedAt)];
   for (const word of (input.query ?? "").trim().split(/\s+/).filter(Boolean)) conds.push(ilike(exercises.name, `%${word}%`));
   if (input.muscle) conds.push(sql`${input.muscle.toLowerCase()} = any(${exercises.primaryMuscles})`);
   if (input.equipment) conds.push(eq(exercises.equipment, input.equipment.toLowerCase()));
@@ -108,7 +109,7 @@ export async function getExercise(db: AnyDb, userId: string, exerciseId: string)
   const [e] = await db
     .select()
     .from(exercises)
-    .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
+    .where(and(eq(exercises.id, exerciseId), visibleExercises(userId)));
   if (!e) return null;
   const overrides = await trackingOverrides(db, userId);
   return {
@@ -498,7 +499,7 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
   const known = await db
     .select({ id: exercises.id })
     .from(exercises)
-    .where(and(inArray(exercises.id, ids), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
+    .where(and(inArray(exercises.id, ids), visibleExercises(userId)));
   const missing = ids.filter((id) => !known.some((k) => k.id === id));
   if (missing.length) throw new Error(`Unknown exerciseId: ${missing.join(", ")}. Use search_exercises to find IDs.`);
 
@@ -584,7 +585,7 @@ export async function logWorkout(db: AnyDb, userId: string, input: z.infer<typeo
   const known = await db
     .select({ id: exercises.id })
     .from(exercises)
-    .where(and(inArray(exercises.id, ids), or(isNull(exercises.ownerId), eq(exercises.ownerId, userId))));
+    .where(and(inArray(exercises.id, ids), visibleExercises(userId)));
   const missing = ids.filter((id) => !known.some((k) => k.id === id));
   if (missing.length) throw new Error(`Unknown exerciseId: ${missing.join(", ")}. Use search_exercises to find IDs.`);
 

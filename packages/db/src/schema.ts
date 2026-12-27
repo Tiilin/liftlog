@@ -156,6 +156,7 @@ export const exercises = pgTable(
     /** Library exercises under the Calisthenics chip, across categories (issue #147). */
     calisthenics: boolean("calisthenics").notNull().default(false),
     isCustom: boolean("is_custom").notNull().default(false),
+    /** Null for the library, and for an own exercise whose owner deleted their account (then `is_custom` and deleted). */
     ownerId: text("owner_id").references(() => user.id, { onDelete: "cascade" }),
     ...timestamps,
     /** Only read for users' own exercises (issue #161); library rows go by `updated_at`. */
@@ -335,6 +336,13 @@ export const invites = pgTable(
   },
   (t) => [uniqueIndex("invites_email_idx").on(t.email)],
 );
+
+/** Settings for the whole app, changed by admins. A missing row means the default. */
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // ---------------------------------------------------------------------------
 // Social: per-user profile settings + published summary, friendships, high-fives.

@@ -1,11 +1,11 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useState } from "react";
 import { authClient } from "./auth-client";
 import { db } from "./data/db";
 import { getActivityClock } from "./data/activities";
 import { getActiveWorkout, recentWorkouts } from "./data/workouts";
-import { capitalized, deviceName, unlockName } from "./device";
-import { Button, Card } from "./ui";
+import { unlockName } from "./device";
+import { PasskeySetup } from "./PasskeySetup";
+import { Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
 import { ActiveActivity } from "./workout/ActiveActivity";
 import { FinishPage } from "./workout/FinishPage";
@@ -15,23 +15,17 @@ import { ClipboardIcon, SearchIcon } from "./icons";
 import { navigate } from "./router";
 import { WhatsNewSheet } from "./WhatsNew";
 
-export function Workout({ userId }: { userId: string }) {
+export function Workout({ userId, email }: { userId: string; email: string }) {
   const active = useLiveQuery(() => getActiveWorkout(db, userId), [userId]);
   const clock = useLiveQuery(() => getActivityClock(db), []);
   const recent = useLiveQuery(() => recentWorkouts(db, userId, 3), [userId]);
   const passkeys = authClient.useListPasskeys();
-  const [message, setMessage] = useState<string | null>(null);
   const unlock = unlockName();
   const needsPasskey = !passkeys.isPending && !passkeys.error && (passkeys.data?.length ?? 0) === 0;
 
   if (active === undefined || clock === undefined) return null;
   if (active && clock?.workoutId === active.id) return <ActiveActivity workout={active} clock={clock} />;
   if (active) return <ActiveWorkout workout={active} />;
-
-  async function addPasskey() {
-    const res = await authClient.passkey.addPasskey({ name: deviceName() });
-    setMessage(res?.error ? (res.error.message ?? `Could not add ${unlock}`) : `${capitalized(unlock)} sign-in is set up.`);
-  }
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
@@ -41,11 +35,10 @@ export function Workout({ userId }: { userId: string }) {
       {needsPasskey && (
         <Card className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Use {unlock} next time</h2>
-          <p className="text-sm text-muted">Skip the email link and sign in with a passkey on this device.</p>
-          <Button onClick={addPasskey}>Set up {unlock}</Button>
+          <p className="text-sm text-muted">Skip the email code and sign in with a passkey on this device.</p>
+          <PasskeySetup email={email} label={`Set up ${unlock}`} />
         </Card>
       )}
-      {message && <p role="status" className="text-sm text-muted">{message}</p>}
 
       <StartWorkout userId={userId} />
 

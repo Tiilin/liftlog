@@ -42,3 +42,24 @@ test("on Android, a new passkey is named after Android and set up as fingerprint
   await page.getByRole("button", { name: "Set up fingerprint on this device" }).click();
   await expect.poll(() => name).toMatch(/^Android · /);
 });
+
+test("a passkey asks for a code first when it's been a while since sign-in", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [] }));
+  let fresh = false;
+  let tries = 0;
+  await page.route("**/api/auth/passkey/generate-register-options*", async (r) => {
+    tries++;
+    await r.fulfill(fresh ? { status: 400, json: { message: "stop here" } } : { status: 403, json: { code: "SESSION_NOT_FRESH", message: "Session is not fresh" } });
+  });
+  await page.route("**/api/auth/email-otp/send-verification-otp", (r) => r.fulfill({ json: { success: true } }));
+  await page.route("**/api/auth/sign-in/email-otp", async (r) => {
+    fresh = true;
+    await r.fulfill({ json: { token: "t", user: { id: "u1", email: "tim@example.com", name: "Tim" } } });
+  });
+  await page.goto("/settings/account");
+  await page.getByRole("button", { name: "Set up Face ID on this device" }).click();
+  await page.getByLabel("Code from the email").fill("482913");
+  // Carries on by itself after the code.
+  await expect.poll(() => tries).toBe(2);
+});
