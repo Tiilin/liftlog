@@ -20,7 +20,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 - **Goals:** pick one or several exercises on the Profile, a weight and a pace, and the suggestions follow that plan so the weight doesn't run away. Or choose to keep your level
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
 - **Finish page:** finishing a workout opens a full-screen recap: a headline such as *Weekly goal reached* or *2 new PRs*, time, total lifted and sets, what you lifted compared with a real object (about a hippo, say), how much more than last time on the same routine and day, the weekly goal ring filling up, and any badge you just unlocked. It only ever shows what went well
-- **Past workouts at a glance:** each exercise in a finished workout is one line (4 sets, 8 reps, 72.5 kg); tap it for every set
+- **Past workouts at a glance:** each exercise in a finished workout is one line (4 sets, 8 reps, 72.5 kg); tap it for every set. A trophy marks the sets that were personal records, for weight, volume or estimated 1RM
 - **Muscle map:** a front and back figure on the finish page and on every past workout shows which muscles you trained, main ones in full colour and the ones that helped in a lighter tint
 - **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings → Workouts). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
 - **Plate calculator** on barbell lifts draws the bar with the plates for each side, colour-coded by size, and lets you pick your bar and the plates your gym has right in the sheet (turn it off in Settings if you don't need it)
@@ -160,7 +160,7 @@ Follows the system theme, or pick light or dark in Settings → Appearance.
 
 <p align="center">
   <img src="docs/screenshots/profile-dark.png" width="250" alt="Profile in dark theme">
-  <img src="docs/screenshots/workout-detail-dark.png" width="250" alt="Workout detail in dark theme: exercises with sets, reps and weight in words, one opened to its sets">
+  <img src="docs/screenshots/workout-detail-dark.png" width="250" alt="Workout detail in dark theme: exercises with sets, reps and weight in words, one opened to its sets with a trophy for its records">
 </p>
 
 ### Invite friends, leave when you want

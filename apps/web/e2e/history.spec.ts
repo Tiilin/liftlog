@@ -32,10 +32,13 @@ test("history list, workout detail and exercise progress chart", async ({ page }
   // Muscle map: names match the exercise's muscles.
   await expect(page.getByRole("region", { name: "Muscles trained" })).toContainText("Quadriceps");
 
+  // Records: heavier than before (105), and a bigger set (90 × 8). Closed, the exercise shows them together.
+  await expect(squat.getByRole("button", { name: /^Barbell Squat/ })).toContainText("New records:WeightVolume1RM");
+
   // Exercise detail → history with chart and metric toggle.
   await squat.getByRole("button", { name: /^Barbell Squat/ }).click();
-  await expect(squat.getByRole("row").nth(1)).toHaveText("11055"); // set 1: 105 kg, 5 reps
-  await expect(squat.getByRole("row").nth(2)).toHaveText("2908");
+  await expect(squat.getByRole("row").nth(1)).toHaveText("11055New records:Weight1RM"); // set 1: 105 kg, 5 reps
+  await expect(squat.getByRole("row").nth(2)).toHaveText("2908New records:Volume");
   await squat.getByRole("button", { name: "Exercise history" }).click();
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByRole("img", { name: "Est. 1RM over 3 sessions" })).toBeVisible();

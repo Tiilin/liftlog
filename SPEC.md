@@ -256,7 +256,7 @@ A radar chart and a list on the Statistics page (issue #113, `profile/MuscleDist
 One definition for the whole app, in `apps/web/src/data/records.ts` (issue #96):
 
 - **A record** is a completed working set that beats the all-time best of every earlier finished workout (heavy and light together) on a per-set metric of the exercise's tracking type, the user's own *Log as* included: est. 1RM, heaviest or best set (weight & reps), most reps, longest time, and heaviest or longest distance (weight & distance). Distance & time exercises have no per-set best, so no records. The first time an exercise is done there is nothing to beat
-- **Counting:** at most one PR per exercise and workout, however many sets or metrics it covers. Used by the finish page, the achievements, Your week and the Friday summary (`WorkoutFacts.records`, from replaying the history in order). Only the live badge marks each record set
+- **Counting:** at most one PR per exercise and workout, however many sets or metrics it covers. Used by the finish page, the achievements, Your week and the Friday summary (`WorkoutFacts.records`, from replaying the history in order). The live badge marks every set that raised the bar as it was logged; a finished workout marks each metric once, on the set with the best value (`recordsBySet`)
 - Derived, never stored: changing the rule, or an exercise's *Log as*, re-evaluates old workouts and the badges with them. A celebration still only shows for a badge dated after the device started watching
 - The records friends see on a profile are something else: the heaviest set on the most-trained lifts
 
@@ -393,7 +393,7 @@ What to aim for next time in a routine, and goals to steer it (issue #156). Ever
 
 ## Finished workout
 
-The detail page (`/workouts/<id>`, `history/WorkoutDetail.tsx`) lists the exercises in the same style as a routine (`LoggedExercises.tsx`): what was done in words, warm-ups counted apart. Tapping one opens a table of its sets (with RPE if any was logged) and a link to the exercise's history; *Show all sets* opens them all.
+The detail page (`/workouts/<id>`, `history/WorkoutDetail.tsx`) lists the exercises in the same style as a routine (`LoggedExercises.tsx`): what was done in words, warm-ups counted apart. Tapping one opens a table of its sets (with RPE if any was logged) and a link to the exercise's history; *Show all sets* opens them all. [Personal records](#personal-records) are marked with a trophy and one word each, below the set that made them: *Weight*, *Volume* (the best single set, kg × reps), *1RM*, *Reps*, *Time* or *Distance*. A closed exercise shows the same marks for all its sets.
 
 ## Save workout as routine
 
