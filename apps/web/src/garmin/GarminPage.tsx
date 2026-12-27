@@ -42,7 +42,7 @@ export function GarminPage({ userId }: { userId: string }) {
           <span className="shrink-0 text-emerald-500"><CircleCheckIcon size={36} strokeWidth={2} /></span>
           <div role="status">
             <p className="font-semibold">{message ?? "Garmin is connected"}</p>
-            <p className="text-sm text-muted">New runs, rides and walks come in when you open Liftlog.</p>
+            <p className="text-sm text-muted">New runs, rides, walks and swims come in when you open Liftlog.</p>
           </div>
         </Card>
       )}
@@ -106,7 +106,7 @@ function Connect({ userId, renew }: { userId: string; renew: boolean }) {
       <Card className="flex items-center gap-4">
         <span className="shrink-0 text-accent"><WatchIcon size={36} /></span>
         <div>
-          <p className="font-semibold">{renew ? "Time for a new key" : "Runs, rides and walks from your watch"}</p>
+          <p className="font-semibold">{renew ? "Time for a new key" : "Runs, rides, walks and swims from your watch"}</p>
           <p className="text-sm text-muted">{renew ? "Garmin keys last a year at most. Make a new one the same way and paste it here." : "Distance, time, heart rate and climb come in by themselves. Strength workouts you keep logging here."}</p>
         </div>
       </Card>

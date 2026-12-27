@@ -214,6 +214,24 @@ test("a run against the clock", async ({ page }) => {
   await shot(page, "activity-result");
 });
 
+test("a pool swim counted in lengths", async ({ page }) => {
+  await demo(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start workout", exact: true }).click();
+  await page.getByRole("button", { name: /^Activity/ }).click();
+  await page.getByRole("dialog", { name: "Start activity" }).getByRole("button", { name: /^Pool swim/ }).click();
+  await page.getByRole("button", { name: "Start clock" }).click();
+  await page.getByRole("timer", { name: "Elapsed time" }).waitFor();
+  await page.clock.fastForward("38:05");
+  await page.getByRole("button", { name: "Stop" }).click();
+  const sheet = page.getByRole("dialog", { name: "Pool swim done" });
+  await sheet.getByRole("radio", { name: "Lengths" }).click();
+  await sheet.getByLabel("Seconds").fill("5");
+  await sheet.getByRole("textbox", { name: "Lengths" }).fill("70");
+  await sheet.getByText("2:11 /100 m").waitFor();
+  await shot(page, "swim-result");
+});
+
 test("activities from a Garmin watch", async ({ page }) => {
   await demo(page);
   const activity = (id: string, slug: string, startedAt: string, durationSeconds: number, distanceM: number) => ({ id, slug, startedAt, durationSeconds, distanceM, avgHeartRate: 150, climbM: 60 });

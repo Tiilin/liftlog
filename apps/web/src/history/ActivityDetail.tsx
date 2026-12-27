@@ -1,6 +1,6 @@
 import { workoutPartners, type Workout } from "@liftlog/shared";
 import { useState } from "react";
-import { formatKm, formatRate, saveActivity, type LoggedActivity } from "../data/activities";
+import { formatDistance, formatRate, inMetres, rateLabel, saveActivity, type LoggedActivity } from "../data/activities";
 import { db } from "../data/db";
 import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
@@ -14,7 +14,7 @@ import { ActivityResultSheet } from "../workout/ActivityResultSheet";
 import { formatElapsed } from "../workout/format";
 import { PartnerChip } from "../workout/PartnerChip";
 
-/** A finished run, ride or walk. */
+/** A finished run, ride, walk or swim. */
 export function ActivityDetail({ workout, logged, partners, onBack }: { workout: Workout; logged: LoggedActivity; partners: ReturnType<typeof useFriendsToTag>; onBack: () => void }) {
   const [editing, setEditing] = useState(false);
   const { activity, set } = logged;
@@ -43,14 +43,14 @@ export function ActivityDetail({ workout, logged, partners, onBack }: { workout:
       </p>
       <dl className="mt-4 rounded-2xl bg-surface p-5">
         <dt className="text-sm text-muted">Distance</dt>
-        <dd className="text-5xl font-bold tabular-nums">{set.distanceM ? formatKm(set.distanceM) : "–"}</dd>
+        <dd className="text-5xl font-bold tabular-nums">{set.distanceM ? formatDistance(activity, set.distanceM) : "–"}</dd>
         <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4">
           <div>
             <dt className="text-sm text-muted">Time</dt>
             <dd className="text-xl font-semibold tabular-nums">{formatElapsed((set.durationSeconds ?? 0) * 1000)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">{activity.rate === "pace" ? "Pace" : "Average speed"}</dt>
+            <dt className="text-sm text-muted">{rateLabel(activity)}</dt>
             <dd className="text-xl font-semibold tabular-nums">{formatRate(activity, set.distanceM, set.durationSeconds) ?? "–"}</dd>
           </div>
           {workout.avgHeartRate != null && (
@@ -59,7 +59,7 @@ export function ActivityDetail({ workout, logged, partners, onBack }: { workout:
               <dd className="text-xl font-semibold tabular-nums">{workout.avgHeartRate} bpm</dd>
             </div>
           )}
-          {workout.climbM != null && (
+          {workout.climbM != null && !inMetres(activity) && (
             <div>
               <dt className="text-sm text-muted">Climb</dt>
               <dd className="text-xl font-semibold tabular-nums">{workout.climbM} m</dd>

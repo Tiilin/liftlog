@@ -1,6 +1,6 @@
 import { isWorkingSet, type Workout } from "@liftlog/shared";
 import { computeAchievements } from "./achievements";
-import { formatKm, formatRate, workoutActivity } from "./activities";
+import { formatDistance, formatRate, inMetres, workoutActivity } from "./activities";
 import type { LiftlogDB } from "./db";
 import { workoutDetail } from "./history";
 import { progressionOn, stepText, workoutSteps } from "./progression";
@@ -56,10 +56,11 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
     activity: logged
       ? {
           label: logged.activity.label,
-          distance: logged.set.distanceM ? formatKm(logged.set.distanceM) : null,
+          distance: logged.set.distanceM ? formatDistance(logged.activity, logged.set.distanceM) : null,
           time: formatElapsed((logged.set.durationSeconds ?? 0) * 1000),
-          rate: formatRate(logged.activity, logged.set.distanceM, logged.set.durationSeconds),
-          rateLabel: logged.activity.rate === "pace" ? "Pace" : "Speed",
+          // "/100 m" doesn't fit beside the number, so it goes in the label.
+          rate: formatRate(logged.activity, logged.set.distanceM, logged.set.durationSeconds)?.replace(" /100 m", "") ?? null,
+          rateLabel: logged.activity.rate === "speed" ? "Speed" : inMetres(logged.activity) ? "Pace /100 m" : "Pace",
         }
       : undefined,
     achievements,

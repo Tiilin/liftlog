@@ -43,5 +43,8 @@ const TYPES: readonly (readonly [RegExp, string])[] = [
   [/^(mountain_biking|downhill_biking|enduro_mtb|e_bike_mountain)$/, "Mountain_Biking"],
   [/(^|_)(cycling|biking|ride)$|^(cyclocross|bmx|e_bike_fitness)$/, "Bicycling"],
   [/(^|_)(walking|hiking)$/, "Walking_Outdoor"],
+  // The API docs don't list the type names, so both match loosely.
+  [/(^|_)open_water(_swimming|_swim)?$/, "Swimming_Open_Water"],
+  [/(^|_)(swimming|swim)$/, "Swimming_Pool"],
 ];
 export const garminTypeSlug = (typeKey: string): string | null => TYPES.find(([type]) => type.test(typeKey))?.[1] ?? null;

@@ -1,6 +1,6 @@
 import type { Exercise } from "./exercise";
 
-// Outdoor activities behind Start workout → Activity (issue #164): run, walk and mountain bike.
+// Activities behind Start workout → Activity (issue #164): run, walk, mountain bike and swims.
 // Here and not in packages/db because the app carries them too: they can be started before the
 // library has been fetched (issue #166). free-exercise-db has since added the first two under the
 // same ids; ours win when seeding, so every database ends up with the same rows. Instructions are
@@ -61,6 +61,38 @@ export const ACTIVITY_EXERCISES: readonly Omit<Exercise, "updatedAt" | "deletedA
       "Stay seated on climbs and pick an easy gear before the hill starts.",
       "On descents, stand on level pedals with bent arms and knees and look ahead.",
       "Brake before the turn rather than in it.",
+    ],
+  },
+  {
+    ...common,
+    id: "5db6b76c-8137-5632-b178-dcaba8248982",
+    slug: "Swimming_Pool",
+    name: "Swimming, Pool",
+    equipment: "other",
+    primaryMuscles: ["lats"],
+    secondaryMuscles: ["shoulders", "triceps", "calves"],
+    force: "pull",
+    instructions: [
+      "Warm up with a few easy lengths.",
+      "Keep your body long and flat near the surface.",
+      "Breathe out under water, so you only breathe in when you turn your head.",
+      "Rest at the wall when your technique slips.",
+    ],
+  },
+  {
+    ...common,
+    id: "4a3dcd22-bb6e-5a0c-9e3d-288654464e57",
+    slug: "Swimming_Open_Water",
+    name: "Swimming, Open Water",
+    equipment: "other",
+    primaryMuscles: ["lats"],
+    secondaryMuscles: ["shoulders", "triceps", "calves"],
+    force: "pull",
+    instructions: [
+      "Wear a bright cap, tow a float and never swim alone.",
+      "Get used to the cold before you start swimming.",
+      "Look up every few strokes to keep your direction.",
+      "Follow the shore instead of heading straight out.",
     ],
   },
 ];

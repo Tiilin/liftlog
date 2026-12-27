@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
-import { activityExercises, activityOf, ACTIVITIES, clockMs, formatRate, getActivityClock, lastResult, pauseClock, resumeClock, saveActivity, startActivity, workoutActivity } from "./activities";
+import { activityExercises, activityOf, ACTIVITIES, clockMs, formatDistance, formatRate, getActivityClock, lastResult, pauseClock, resumeClock, saveActivity, startActivity, workoutActivity } from "./activities";
 import { LiftlogDB } from "./db";
 import { finishHeadline, finishPageFacts, finishSubtitle } from "./finish-page";
 import { bodyPartStats, workoutFacts } from "./profile-stats";
@@ -52,7 +52,7 @@ describe("before the library has been fetched", () => {
   beforeEach(() => db.exercises.clear());
 
   it("offers and starts the activities the app carries", async () => {
-    expect((await activityExercises(db)).map((a) => a.activity.label)).toEqual(["Run", "Mountain bike", "Walk"]);
+    expect((await activityExercises(db)).map((a) => a.activity.label)).toEqual(["Run", "Mountain bike", "Walk", "Pool swim", "Open water swim"]);
     const { exercise } = (await activityExercises(db))[0]!;
     await startActivity(db, U, exercise.id, T);
     expect((await workoutActivity(db, (await getActiveWorkout(db, U))!.id))?.activity.label).toBe("Run");
@@ -119,6 +119,12 @@ describe("formatRate", () => {
     expect(formatRate(pace, 9200, 48 * 60 + 30)).toBe("5:16 /km");
     expect(formatRate(pace, 1000, 299.6)).toBe("5:00 /km");
     expect(formatRate(speed, 18_000, 3600)).toBe("18.0 km/h");
+  });
+  it("shows pace per 100 m and metres for swims", () => {
+    const swim = ACTIVITIES.find((a) => a.slug === "Swimming_Pool")!;
+    expect(formatRate(swim, 1750, 38 * 60 + 5)).toBe("2:11 /100 m");
+    expect(formatDistance(swim, 950)).toBe("950 m");
+    expect(formatDistance(pace, 950)).toBe("0.95 km");
   });
   it("is empty without a distance or time", () => {
     expect(formatRate(pace, null, 600)).toBeNull();

@@ -8,7 +8,7 @@ import { json, localSetting } from "./local-setting";
 import { getSyncStatus, requestSync } from "./sync";
 
 /**
- * Runs, rides and walks from a Garmin watch (issue #192). The server talks to Garmin and says what
+ * Runs, rides, walks and swims from a Garmin watch (issue #192). The server talks to Garmin and says what
  * is new; here they become normal activities, written to Dexie and synced like anything else.
  */
 

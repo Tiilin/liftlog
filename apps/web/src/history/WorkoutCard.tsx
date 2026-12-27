@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { formatKm, formatRate, workoutActivity } from "../data/activities";
+import { formatDistance, formatRate, workoutActivity } from "../data/activities";
 import { db } from "../data/db";
 import { withPartners } from "../data/partners";
 import { routineNameFor } from "../data/routine-shares";
@@ -25,7 +25,7 @@ export function WorkoutCard({ summary: { workout, exerciseCount, setCount, volum
       )}
       <span className="mt-1 block text-sm text-muted">
         {[
-          logged?.set.distanceM && formatKm(logged.set.distanceM),
+          logged?.set.distanceM && formatDistance(logged.activity, logged.set.distanceM),
           formatWorkoutDuration(Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)),
           ...(logged
             ? [formatRate(logged.activity, logged.set.distanceM, logged.set.durationSeconds)]
