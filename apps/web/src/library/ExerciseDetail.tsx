@@ -30,7 +30,9 @@ export function ExerciseDetail({
 }) {
   const exercise = useLiveQuery(async () => (await db.exercises.get(id)) ?? null, [id]);
   const overrides = useTrackingOverrides(db, userId);
-  const frames = exercise?.imagePaths ?? [];
+  const move = animationFor(exercise ?? undefined);
+  // An animation takes the place of pictures.
+  const frames = move ? [] : exercise?.imagePaths ?? [];
   const [frame, setFrame] = useState(0);
   const [editing, setEditing] = useState(false);
   const [imagesFailed, setImagesFailed] = useState(false);
@@ -54,7 +56,6 @@ export function ExerciseDetail({
     );
   }
 
-  const move = animationFor(exercise);
   const mine = exercise.isCustom && exercise.ownerId === userId;
   const tags = [
     mine && (exercise.deletedAt ? "Deleted" : "Yours"),

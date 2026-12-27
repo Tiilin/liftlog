@@ -26,7 +26,7 @@ export const turned = (f: Frame, axis: V, deg: number): Frame => ({ side: spin(f
 export const { upper: UPPER, fore: FORE, grip: GRIP, thigh: THIGH, shin: SHIN, torso: TORSO, sole: SOLE } = L;
 const SHOULDER = 18, HIP = 9.5;
 
-export interface Arm { hand: V; /** Which way the elbow points. */ elbow: V; kind: "grip" | "flat" | "free" | "open"; /** Direction of what it holds, from the little finger's side, so the back of the hand stays where it is. */ along?: V; /** Fingers, for a flat hand. */ fingers?: V }
+export interface Arm { hand: V; /** Which way the elbow points. */ elbow: V; kind: "grip" | "flat" | "free" | "open" | /** Fingers laced with the other hand. */ "clasp"; /** How far the fingers are laced, 0 to 1. */ lace?: number; /** Direction of what it holds, from the little finger's side, so the back of the hand stays where it is. */ along?: V; /** Fingers, for a flat hand. */ fingers?: V }
 export interface Leg { ankle: V; knee: V; /** Which way the toes point and which way the sole faces. */ toes: V; sole: V }
 export interface Pose3 {
   hips: V; pelvis: Frame; chest: Frame; /** Middle between the shoulders. */ shoulders: V; head?: V; shrug?: [number, number];

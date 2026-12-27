@@ -382,6 +382,14 @@ test("exercise library and progress", async ({ page }) => {
   await settle(page);
   await page.waitForTimeout(800);
   await shot(page, "library-yoga");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByPlaceholder("Search exercise").fill("tree pose");
+  await page.getByRole("button", { name: /^Tree Pose/ }).click();
+  await settle(page);
+  await shot(page, "yoga-animation");
+  await page.emulateMedia({ reducedMotion: null });
+  await page.getByRole("button", { name: "Exercises" }).first().click();
+  await page.getByPlaceholder("Search exercise").fill("");
   await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "All" }).click();
   await page.getByPlaceholder("Search exercise").fill("squat");
   await page.getByRole("button", { name: /^Barbell Squat/ }).first().click();

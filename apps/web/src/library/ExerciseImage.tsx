@@ -16,7 +16,7 @@ export type Pictured = Pick<Exercise, "slug" | "imagePaths" | "primaryMuscles" |
 
 /**
  * Thumbnail from jsDelivr (never our own hosting; cached on view by the SW).
- * Exercises with an animation instead of photos show its hardest position.
+ * Exercises with an animation show its hardest position.
  * Falls back to the exercise's initials when it has no image or it fails to load.
  */
 export function ExerciseThumb({ exercise, name, className = "" }: { exercise: Pictured | undefined; name?: string; className?: string }) {
