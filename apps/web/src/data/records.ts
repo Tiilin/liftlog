@@ -71,6 +71,21 @@ export function exerciseRecord(exerciseId: string, sets: WorkoutSet[], tracking:
   return values.length ? { exerciseId, tracking, values } : null;
 }
 
+const SHORT: Partial<Record<MetricId, string>> = { heaviest: "Weight", bestSetVolume: "Volume", e1rm: "1RM", bestReps: "Reps", longest: "Time", heaviestCarry: "Weight", longestCarry: "Distance" };
+
+/** One word per record for a finished workout, heaviest weight first: "Weight", "Volume", "1RM". */
+export function recordLabels(values: readonly RecordValue[]): string[] {
+  const made = new Set(values.map((v) => v.metric.id));
+  return (Object.entries(SHORT) as [MetricId, string][]).filter(([id]) => made.has(id)).map(([, label]) => label);
+}
+
+/** A workout's records by the set that made each one, so every metric is marked on a single set. */
+export function recordsBySet(records: readonly ExerciseRecord[]): Map<string, RecordValue[]> {
+  const out = new Map<string, RecordValue[]>();
+  for (const v of records.flatMap((r) => r.values)) out.set(v.set.id, [...(out.get(v.set.id) ?? []), v]);
+  return out;
+}
+
 /** Later records of the same exercise on top of earlier ones: the newest value, compared with the oldest previous. */
 export function mergeRecords(earlier: ExerciseRecord, later: ExerciseRecord): ExerciseRecord {
   const values = new Map(earlier.values.map((v) => [v.metric.id, v]));
