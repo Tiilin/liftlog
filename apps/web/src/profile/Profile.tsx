@@ -14,6 +14,9 @@ import { CalendarIcon, ChartIcon, ChevronRight, ClockIcon, GearIcon, ListIcon, P
 import { navigate } from "../router";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { WeeklyChart, type WeeklyMetric } from "./WeeklyChart";
+import { TrainingLink } from "../training/WeekCards";
+import { activitiesOf, isEndurance, mainActivity, useTrainingProfile } from "../data/training-profile";
+import { SPORT_TEXT } from "../training/text";
 import { promptDialog } from "../dialog";
 
 const METRICS: { id: WeeklyMetric; label: string }[] = [
@@ -31,11 +34,18 @@ export function Profile({ userId, email, name }: { userId: string; email: string
   const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
   const recent = useLiveQuery(() => recentWorkouts(db, userId, 3), [userId]);
   const latestWeight = useLiveQuery(async () => (await listBodyWeights(db, userId))[0] ?? null, [userId]);
-  const [metric, setMetric] = useState<WeeklyMetric>("duration");
+  const training = useTrainingProfile();
+  const [picked, setMetric] = useState<WeeklyMetric | null>(null);
+  // What the main kind of training is measured in comes first.
+  const main = training?.sports[0];
+  const distance = mainActivity(training);
+  const lifter = main === "strength";
+  const metrics = distance ? [{ id: "distance" as const, label: "Distance" }, ...METRICS] : lifter ? [METRICS[1]!, METRICS[0]!, METRICS[2]!] : METRICS;
+  const metric = picked && metrics.some((m) => m.id === picked) ? picked : metrics[0]!.id;
   const shown = displayName(name, email);
 
   const now = new Date();
-  const buckets = weeklyBuckets(facts ?? [], now, 12);
+  const buckets = weeklyBuckets(facts ?? [], now, 12, main && isEndurance(main) ? activitiesOf(main).map((a) => a.slug) : undefined);
   const goal = useWeeklyGoal();
   const thisWeek = buckets[buckets.length - 1]?.workouts ?? 0;
   const streak = weekStreak(facts ?? [], now, goal);
@@ -79,19 +89,22 @@ export function Profile({ userId, email, name }: { userId: string; email: string
 
       {facts && <WeeklyGoal done={thisWeek} goal={goal} streak={streak} />}
 
+      <TrainingLink />
+
       <GoalsSection userId={userId} />
 
       <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">
+        {metric === "distance" && <h2 className="mb-1 text-sm font-semibold text-muted">{SPORT_TEXT[main!].label}</h2>}
         {facts && <WeeklyChart key={metric} buckets={buckets} metric={metric} />}
       </section>
-      <div role="radiogroup" aria-label="Chart metric" className="-mt-2 flex gap-2">
-        {METRICS.map((m) => (
+      <div role="radiogroup" aria-label="Chart metric" className="-mx-4 -mt-2 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+        {metrics.map((m) => (
           <button
             key={m.id}
             role="radio"
             aria-checked={metric === m.id}
             onClick={() => setMetric(m.id)}
-            className={`rounded-full px-4 py-2 font-medium ${metric === m.id ? "bg-accent text-white" : "bg-surface text-fg"}`}
+            className={`shrink-0 rounded-full px-4 py-2 font-medium ${metric === m.id ? "bg-accent text-white" : "bg-surface text-fg"}`}
           >
             {m.label}
           </button>

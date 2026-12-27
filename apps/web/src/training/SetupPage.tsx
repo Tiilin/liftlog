@@ -1,0 +1,166 @@
+import { useState, type ReactNode } from "react";
+import { AIMS, FOCUSES, isEndurance, LEVELS, saveTrainingProfile, SPORTS, YOGA_AIMS, type Sport, type TrainingProfile } from "../data/training-profile";
+import { dayChoices } from "../data/training-week";
+import { CheckIcon, ChevronLeft } from "../icons";
+import { navigate } from "../router";
+import { db } from "../data/db";
+import { useWeeklyGoal } from "../data/settings";
+import { updateSettings } from "../data/social";
+import { Button, SWITCH } from "../ui";
+import { Segments } from "../wod/parts";
+import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, SPORT_TEXT, YOGA_TEXT } from "./text";
+
+export type StepId = "sports" | "main" | "focus" | "aim" | "yoga" | "level" | "days";
+type Draft = Omit<TrainingProfile, "days"> & { days: number | null };
+const EMPTY: Draft = { sports: [], focus: null, aim: null, yogaAim: null, levels: {}, days: null, routines: {} };
+
+/** Only the questions that change something for what was picked. */
+export const stepsFor = (sports: readonly Sport[]): StepId[] => [
+  "sports",
+  ...(sports.length > 1 ? (["main"] as const) : []),
+  ...(sports.includes("strength") ? (["focus"] as const) : []),
+  ...(sports.some(isEndurance) ? (["aim"] as const) : []),
+  ...(sports.includes("yoga") ? (["yoga"] as const) : []),
+  "level",
+  "days",
+];
+
+/** Kept outside the page until it is saved, since each question has a path of its own and the back swipe goes one back. */
+let unsaved: Draft | null = null;
+const keep = (d: Draft | null) => {
+  unsaved = d;
+};
+
+/** The questions, one per screen. With `only`, a single one of them is answered again. */
+export function SetupPage({ profile, step, only }: { profile: TrainingProfile | null; step: StepId; only: boolean }) {
+  const [draft, setDraft] = useState<Draft>(() => (only ? null : unsaved) ?? profile ?? EMPTY);
+  const set = (patch: Partial<Draft>): Draft => {
+    const d = { ...draft, ...patch };
+    setDraft(d);
+    keep(d);
+    return d;
+  };
+  const goal = useWeeklyGoal();
+  const [goalToo, setGoalToo] = useState(true);
+  const steps = stepsFor(draft.sports);
+  const at = Math.max(0, steps.indexOf(step));
+
+  const next = (d = draft) => {
+    const all = stepsFor(d.sports);
+    // Changing what you train can bring questions that haven't been answered.
+    const go = only ? all.find((s) => !answered(d, s)) : all[all.indexOf(step) + 1];
+    if (go) return navigate(`/training/setup/${go}`);
+    const days = Math.min(d.days!, Math.max(...dayChoices(d.sports)));
+    void saveTrainingProfile({ ...d, days }).then(() => {
+      if (step === "days" && goalToo && days !== goal) void updateSettings(db, { weeklyGoal: days });
+      keep(null);
+      if (only) history.back();
+      else navigate("/training", { replace: true });
+    });
+  };
+  const pick = (patch: Partial<Draft>) => next(set(patch));
+  const frame = (title: string, hint: string | null, body: ReactNode, button = false) => (
+    <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-44 pt-4">
+      <header className="flex items-center gap-3">
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/training"))} className="-ml-2 flex items-center text-accent" aria-label="Back"><ChevronLeft /></button>
+        {!only && (
+          <div role="img" aria-label={`Question ${at + 1} of ${steps.length}`} className="flex flex-1 gap-1.5 pr-4">
+            {steps.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full ${i <= at ? "bg-accent" : "bg-surface-2"}`} />)}
+          </div>
+        )}
+      </header>
+      <h1 className="mt-3 text-3xl font-bold leading-tight">{title}</h1>
+      {hint && <p className="-mt-1 text-muted">{hint}</p>}
+      <div className="mt-2 flex flex-col gap-2.5">{body}</div>
+      {button && (
+        <div className="fixed inset-x-0 z-20 mx-auto max-w-md px-4" style={{ bottom: "calc(var(--tab-bar-bottom) + 5rem)" }}>
+          <Button className="shadow-lg shadow-black/30 disabled:bg-surface-2 disabled:text-muted disabled:opacity-100" disabled={!answered(draft, step)} onClick={() => next()}>{only ? "Save" : "Next"}</Button>
+        </div>
+      )}
+    </main>
+  );
+  const rows = <T extends string>(options: readonly T[], text: Record<T, { label: string; about: string; icon?: ReactNode }>, value: T | null | undefined, onPick: (v: T) => void) =>
+    options.map((o) => <Row key={o} {...text[o]} on={o === value} onClick={() => onPick(o)} />);
+
+  switch (steps[at]) {
+    case "main":
+      return frame("Which matters most to you?", "It gets the most days, and comes first in the app.", rows(draft.sports, SPORT_TEXT, only ? draft.sports[0] : null, (main) => pick({ sports: [main, ...draft.sports.filter((s) => s !== main)] })));
+    case "focus":
+      return frame("What kind of strength training?", null, rows(FOCUSES, FOCUS_TEXT, draft.focus, (focus) => pick({ focus })));
+    case "aim": {
+      const of = draft.sports.filter(isEndurance).map((s) => SPORT_TEXT[s].label.toLowerCase());
+      return frame(`What do you want from ${of.length > 1 ? "your cardio" : `your ${of[0]}`}?`, of.length > 1 ? `Counts for ${of.join(", ")}.` : null, rows(AIMS, AIM_TEXT, draft.aim, (aim) => pick({ aim })));
+    }
+    case "yoga":
+      return frame("What do you want from yoga?", null, rows(YOGA_AIMS, YOGA_TEXT, draft.yogaAim, (yogaAim) => pick({ yogaAim })));
+    case "level":
+      return frame(
+        "How used to it are you?",
+        "You can be new to one thing and good at another.",
+        draft.sports.map((s) => (
+          <section key={s} className="rounded-2xl bg-surface p-4">
+            <h2 className="mb-3 flex items-center gap-2.5 font-semibold"><span className="text-accent">{SPORT_TEXT[s].icon}</span>{SPORT_TEXT[s].label}</h2>
+            <Segments label={SPORT_TEXT[s].label} options={LEVELS.map((l) => [l, LEVEL_TEXT[l]] as const)} value={draft.levels[s] ?? null} onPick={(l) => set({ levels: { ...draft.levels, [s]: l } })} />
+          </section>
+        )),
+        true,
+      );
+    case "days":
+      return frame(
+        "How many days a week?",
+        "All your training together. Pick what you can keep up most weeks.",
+        <>
+        <div role="radiogroup" aria-label="Days a week" className="grid grid-cols-5 gap-2">
+          {dayChoices(draft.sports).map((n) => (
+            <button key={n} role="radio" aria-checked={n === draft.days} aria-label={`${n} days`} onClick={() => set({ days: n })} className={`h-20 rounded-2xl text-3xl font-bold tabular-nums ${n === draft.days ? "bg-accent text-white" : "bg-surface active:bg-surface-2"}`}>{n}</button>
+          ))}
+        </div>
+        {draft.days !== null && draft.days !== goal && (
+          <label className="mt-2 flex items-center gap-3 rounded-2xl bg-surface p-4">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Make it my weekly goal</span>
+              <span className="block text-sm text-muted">{draft.days} workouts instead of {goal}</span>
+            </span>
+            <input type="checkbox" role="switch" checked={goalToo} onChange={(e) => setGoalToo(e.target.checked)} className={SWITCH} />
+          </label>
+        )}
+        </>,
+        true,
+      );
+    default:
+      return frame(
+        "What do you train?",
+        "Pick one or several. Everything else stays in the app.",
+        SPORTS.map((s) => {
+          const on = draft.sports.includes(s);
+          return <Row key={s} {...SPORT_TEXT[s]} on={on} multi onClick={() => set({ sports: on ? draft.sports.filter((x) => x !== s) : [...draft.sports, s] })} />;
+        }),
+        true,
+      );
+  }
+}
+
+function answered(d: Draft, s: StepId): boolean {
+  switch (s) {
+    case "sports": return d.sports.length > 0;
+    case "main": return true;
+    case "focus": return !!d.focus;
+    case "aim": return !!d.aim;
+    case "yoga": return !!d.yogaAim;
+    case "level": return d.sports.every((x) => d.levels[x]);
+    case "days": return !!d.days;
+  }
+}
+
+function Row({ label, about, icon, on, multi = false, onClick }: { label: string; about: string; icon?: ReactNode; on: boolean; multi?: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} role={multi ? "checkbox" : undefined} aria-checked={multi ? on : undefined} aria-pressed={multi ? undefined : on} className={`flex min-h-16 items-center gap-3.5 rounded-2xl bg-surface px-4 py-3 text-left ring-inset active:bg-surface-2 ${on ? "ring-2 ring-accent" : ""}`}>
+      {icon && <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">{icon}</span>}
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{label}</span>
+        <span className="block text-sm text-muted">{about}</span>
+      </span>
+      <span className={`flex h-6 w-6 shrink-0 items-center justify-center ${multi ? "rounded-md" : "rounded-full"} ${on ? "bg-accent text-white" : "bg-surface-2"}`}>{on && <CheckIcon />}</span>
+    </button>
+  );
+}

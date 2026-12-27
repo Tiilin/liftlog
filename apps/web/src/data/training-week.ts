@@ -1,0 +1,302 @@
+import type { Exercise, Gear, TargetSet } from "@liftlog/shared";
+import type { Activity } from "./activities";
+import { NO_EQUIPMENT, type Place } from "./places";
+import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type ProgramDays } from "./programs";
+import { activitiesOf, goalOf, isEndurance, type Aim, type EnduranceSport, type Focus, type Level, type Sport, type TrainingProfile, type YogaAim } from "./training-profile";
+
+/**
+ * A week of training from the training profile. Worked out from the answers by fixed rules every
+ * time, never stored: only the routines the user picks for a session are.
+ */
+
+export interface Step {
+  /** "10 min", "6 × 400 m". */
+  amount: string;
+  text: string;
+}
+export interface PlannedExercise {
+  exercise: Exercise;
+  list: TargetSet[];
+  rest: number;
+  note: string | null;
+}
+export interface Session {
+  /** The same for as long as the answers that made it are. */
+  key: string;
+  sport: Sport;
+  name: string;
+  weekday: number;
+  minutes: number | null;
+  plan: { kind: "routine"; entries: PlannedExercise[]; place: Place } | { kind: "activity"; activity: Activity; about: string; steps: Step[] } | { kind: "wod" };
+}
+export interface TrainingWeek {
+  sessions: Session[];
+  /** Picked sports that got no day of their own. */
+  leftOut: Sport[];
+}
+
+const WEEKDAYS: Record<number, number[]> = { 2: [1, 5], 3: [0, 2, 5], 4: [0, 1, 3, 5], 5: [0, 1, 3, 4, 6], 6: [0, 1, 2, 3, 4, 5] };
+/** More lifting than this isn't planned, however many days there are. */
+const MOST_STRENGTH = 5;
+export const dayChoices = (sports: readonly Sport[]): number[] => (sports.length === 1 && sports[0] === "strength" ? [2, 3, 4, 5] : [2, 3, 4, 5, 6]);
+
+/** Days per sport: one each as far as they go, then the main one gets a bit more than half, then the others take turns. */
+export function shareDays(sports: readonly Sport[], days: number): Map<Sport, number> {
+  const out = new Map<Sport, number>(sports.slice(0, days).map((s) => [s, 1]));
+  let left = days - out.size;
+  const main = sports[0]!;
+  const others = [...out.keys()].slice(1);
+  const most = others.length ? Math.ceil((days + 1) / 2) : main === "strength" ? MOST_STRENGTH : days;
+  while (left > 0 && out.get(main)! < most) {
+    out.set(main, out.get(main)! + 1);
+    left--;
+  }
+  for (let i = 0; left > 0 && others.length; i++, left--) out.set(others[i % others.length]!, out.get(others[i % others.length]!)! + 1);
+  return out;
+}
+
+/** Spread out so the same kind of training comes back to back as seldom as possible. */
+function mix(shares: Map<Sport, number>): Sport[] {
+  const left = new Map(shares);
+  const order: Sport[] = [];
+  for (let n = [...left.values()].reduce((a, b) => a + b, 0); n > 0; n--) {
+    const by = [...left].filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]);
+    const next = (by.find(([s]) => s !== order.at(-1)) ?? by[0]!)[0];
+    order.push(next);
+    left.set(next, left.get(next)! - 1);
+  }
+  return order;
+}
+
+type Pick = [slug: string, ...needs: Gear[]];
+/** One slot: the first exercise that can be done at the place. */
+type Slot = { of: Pick[]; dose: Dose };
+type Plan = { name: string; slots: Slot[] };
+const slot = (sets: number, reps: [number, number], rest: number, ...of: Pick[]): Slot => ({ of, dose: { sets, reps, rest } });
+
+const SQUAT: Pick = ["Barbell_Squat", "barbell", "rack"], BENCH: Pick = ["Barbell_Bench_Press_-_Medium_Grip", "barbell", "rack", "bench"], DEADLIFT: Pick = ["Barbell_Deadlift", "barbell"];
+const ROW: Pick = ["Bent_Over_Barbell_Row", "barbell"], FRONT: Pick = ["Front_Squat_Clean_Grip", "barbell", "rack"], PLANK: Pick = ["Plank"];
+const PULLDOWN: Pick[] = [["Wide-Grip_Lat_Pulldown", "cables"], ["Pullups", "pullupBar"], ROW];
+
+const heavy = (p: Pick) => slot(5, [3, 5], 240, p);
+const volume = (p: Pick) => slot(4, [6, 8], 180, p);
+const PL: Record<"all" | "squat" | "bench" | "deadlift" | "bench2" | "squat2" | "sb" | "db", Plan> = {
+  all: { name: "Squat, bench, deadlift", slots: [slot(4, [3, 5], 240, SQUAT), slot(4, [3, 5], 240, BENCH), slot(3, [3, 5], 240, DEADLIFT), slot(3, [30, 45], 60, PLANK)] },
+  sb: { name: "Squat and bench", slots: [heavy(SQUAT), heavy(BENCH), slot(3, [6, 8], 120, ROW), slot(3, [30, 45], 60, PLANK)] },
+  db: { name: "Deadlift and bench", slots: [heavy(DEADLIFT), volume(BENCH), slot(3, [6, 8], 150, FRONT), slot(3, [8, 10], 90, ...PULLDOWN)] },
+  squat: { name: "Squat day", slots: [heavy(SQUAT), slot(3, [6, 8], 180, ["Romanian_Deadlift", "barbell"]), slot(3, [8, 10], 120, ["Leg_Press", "machines"], ["Barbell_Lunge", "barbell", "rack"]), slot(3, [30, 45], 60, PLANK)] },
+  bench: { name: "Bench day", slots: [heavy(BENCH), slot(3, [6, 8], 150, ["Close-Grip_Barbell_Bench_Press", "barbell", "rack", "bench"]), slot(4, [6, 8], 120, ROW), slot(3, [10, 15], 60, ["Face_Pull", "cables"], ["Barbell_Rear_Delt_Row", "barbell"])] },
+  deadlift: { name: "Deadlift day", slots: [heavy(DEADLIFT), slot(3, [5, 6], 180, FRONT), slot(3, [8, 10], 90, ...PULLDOWN), slot(3, [30, 45], 60, PLANK)] },
+  bench2: { name: "Bench volume", slots: [volume(BENCH), slot(3, [6, 8], 150, ["Standing_Military_Press", "barbell"]), slot(3, [8, 10], 90, ...PULLDOWN), slot(3, [10, 12], 60, ["Triceps_Pushdown", "cables"], ["Dips_-_Triceps_Version", "dipBars"], ["Push-Ups_-_Close_Triceps_Position"])] },
+  squat2: { name: "Squat volume", slots: [volume(SQUAT), slot(3, [6, 8], 150, ["Good_Morning", "barbell"]), slot(3, [10, 12], 90, ["Lying_Leg_Curls", "machines"], ["Barbell_Lunge", "barbell", "rack"]), slot(3, [30, 45], 60, PLANK)] },
+};
+const PL_WEEKS: Plan[][] = [[PL.all], [PL.sb, PL.db], [PL.squat, PL.bench, PL.deadlift], [PL.squat, PL.bench, PL.deadlift, PL.bench2], [PL.squat, PL.bench, PL.deadlift, PL.bench2, PL.squat2]];
+
+const lift = (sets: number, ...of: string[]) => slot(sets, [2, 3], 150, ...of.map((s): Pick => [s, "barbell"]));
+function olympic(n: number, level: Level): Plan[] {
+  const easy = level === "beginner";
+  const snatch = easy ? "Power_Snatch" : "Snatch", clean = easy ? "Power_Clean" : "Clean_and_Jerk";
+  const A: Plan = { name: "Snatch day", slots: [lift(5, snatch), slot(3, [3, 4], 150, ["Snatch_Pull", "barbell"]), slot(3, [3, 5], 150, ["Overhead_Squat", "barbell"]), slot(4, [4, 6], 180, SQUAT)] };
+  const B: Plan = { name: "Clean and jerk day", slots: [lift(5, clean), ...(easy ? [lift(4, "Power_Jerk")] : []), slot(3, [3, 4], 150, ["Clean_Pull", "barbell"]), slot(4, [3, 5], 180, FRONT), slot(3, [30, 45], 60, PLANK)] };
+  const C: Plan = { name: "Both lifts", slots: [lift(4, snatch), lift(4, clean), slot(3, [4, 6], 180, FRONT), slot(3, [6, 8], 120, ["Good_Morning", "barbell"])] };
+  const D: Plan = { name: "Strength for the lifts", slots: [slot(5, [4, 6], 180, SQUAT), slot(4, [5, 6], 150, ["Standing_Military_Press", "barbell"]), slot(3, [5, 6], 150, ["Romanian_Deadlift", "barbell"]), slot(3, [6, 10], 90, ["Pullups", "pullupBar"], ROW)] };
+  const E: Plan = { name: "Technique from the hang", slots: [lift(5, "Hang_Snatch"), lift(5, "Hang_Clean"), lift(4, "Power_Jerk"), slot(3, [30, 45], 60, PLANK)] };
+  return n === 1 ? [C] : [A, B, C, D, E].slice(0, n);
+}
+
+const REPS: [number, number] = [5, 10], HOLD: [number, number] = [20, 30];
+function calisthenics(level: Level): Plan[] {
+  const s = (reps: [number, number], ...of: Pick[]) => slot(4, reps, level === "beginner" ? 90 : 120, ...of);
+  const c = (name: string) => `Calisthenics_${name}`;
+  const ROWS: Pick[] = [["Bodyweight_Mid_Row", "pullupBar"], ["Inverted_Row", "barbell", "rack"]];
+  if (level === "beginner")
+    return [
+      { name: "Pull and push basics", slots: [s([3, 5], [c("Negative_Pull_Up"), "pullupBar"], ["Calisthenics_Cossack_Squat"]), s(REPS, ["Incline_Push-Up"]), s(REPS, ...ROWS, [c("Knee_Push_Up")]), s([8, 12], ["Bodyweight_Squat"]), s(HOLD, [c("Hollow_Body_Hold")])] },
+      { name: "Legs and core basics", slots: [s([6, 10], [c("Bulgarian_Split_Squat_Bodyweight")]), s([6, 10], [c("Pike_Push_Up")]), s(HOLD, [c("Dead_Hang"), "pullupBar"], ["Side_Bridge"]), s([8, 12], ["Single_Leg_Glute_Bridge"]), s(HOLD, [c("Planche_Lean")])] },
+    ];
+  if (level === "intermediate")
+    return [
+      { name: "Pull and front lever", slots: [s([8, 15], [c("Front_Lever_Tuck"), "pullupBar"], [c("Hollow_Body_Hold")]), s(REPS, ["Pullups", "pullupBar"], ["Pushups"]), s([6, 10], ...ROWS, ["Push-Up_Wide"]), s([5, 8], [c("Toes_to_Bar"), "pullupBar"], ["Side_Bridge"])] },
+      { name: "Push and planche", slots: [s([8, 15], [c("Planche_Tuck")]), s([6, 10], ["Dips_-_Triceps_Version", "dipBars"], [c("Archer_Push_Up")]), s([5, 8], [c("Pseudo_Planche_Push_Up")]), s(HOLD, [c("Handstand_Hold_Wall")])] },
+      { name: "Legs and L-sit", slots: [s([6, 10], [c("Bulgarian_Split_Squat_Bodyweight")]), s([6, 10], [c("Cossack_Squat")]), s([10, 15], [c("L_Sit")]), s([10, 15], [c("Single_Leg_Calf_Raise_Bodyweight")])] },
+    ];
+  return [
+    { name: "Front lever and muscle-up", slots: [s([5, 10], [c("Front_Lever"), "pullupBar"], [c("Hollow_Body_Hold")]), s([2, 5], [c("Bar_Muscle_Up"), "pullupBar"], ["Pushups"]), s([4, 6], [c("Archer_Pull_Up"), "pullupBar"], [c("Archer_Push_Up")]), s([3, 6], [c("Dragon_Flag")])] },
+    { name: "Planche and handstand", slots: [s([5, 10], [c("Planche_Straddle")]), s([3, 6], ["Handstand_Push-Ups"]), s([6, 10], [c("Pseudo_Planche_Push_Up")]), s(HOLD, [c("Handstand_Hold_Wall")])] },
+    { name: "Pistols and core", slots: [s([4, 8], [c("Pistol_Squat")]), s([4, 8], [c("Shrimp_Squat")]), s([4, 6], [c("Hanging_Windshield_Wipers"), "pullupBar"], ["Side_Bridge"]), s([15, 20], [c("L_Sit")])] },
+  ];
+}
+
+const CROSSFIT_STRENGTH: Plan = { name: "Strength for CrossFit", slots: [slot(5, [2, 3], 150, ["Power_Clean", "barbell"]), slot(4, [4, 6], 180, FRONT), slot(4, [4, 6], 150, ["Standing_Military_Press", "barbell"]), slot(3, [5, 8], 120, ["Pullups", "pullupBar"], ROW)] };
+
+type Flow = { name: string; poses: string[] };
+/** Poses without the prefix, in the order they are done; a longer hold and more poses the more used to it you are. */
+const YOGA: Record<YogaAim, Flow[]> = {
+  mobility: [
+    { name: "Hips and hamstrings", poses: ["Cat_Pose", "Cow_Pose", "Downward_Facing_Dog", "Low_Lunge", "Pyramid_Pose", "Triangle_Pose", "Garland_Pose", "Butterfly_Pose", "Pigeon_Pose", "Seated_Forward_Bend"] },
+    { name: "Back and shoulders", poses: ["Childs_Pose", "Cat_Pose", "Cow_Pose", "Sphinx_Pose", "Downward_Facing_Dog", "Crescent_Moon_Pose", "Half_Lord_of_the_Fishes_Pose", "Forward_Bend_with_Shoulder_Opener", "Camel_Pose", "Corpse_Pose"] },
+  ],
+  strength: [
+    { name: "Standing strength", poses: ["Downward_Facing_Dog", "Plank_Pose", "Chair_Pose", "Warrior_I", "Warrior_II", "Reverse_Warrior", "Extended_Side_Angle_Pose", "Warrior_III", "Tree_Pose", "Childs_Pose"] },
+    { name: "Core and arms", poses: ["Cat_Pose", "Plank_Pose", "Side_Plank_Pose", "Upward_Facing_Dog", "Dolphin_Pose", "Half_Boat_Pose", "Boat_Pose", "Crow_Pose", "Bow_Pose", "Childs_Pose"] },
+  ],
+  calm: [
+    { name: "Evening wind-down", poses: ["Childs_Pose", "Cat_Pose", "Cow_Pose", "Low_Lunge", "Standing_Forward_Bend", "Butterfly_Pose", "Half_Lord_of_the_Fishes_Pose", "Seated_Forward_Bend", "Sphinx_Pose", "Corpse_Pose"] },
+    { name: "Slow morning", poses: ["Cat_Pose", "Cow_Pose", "Downward_Facing_Dog", "Standing_Forward_Bend", "Crescent_Moon_Pose", "Warrior_II", "Triangle_Pose", "Tree_Pose", "Seated_Forward_Bend", "Corpse_Pose"] },
+  ],
+};
+/** Too much for a beginner's class. */
+const YOGA_HARD = new Set(["Warrior_III", "Crow_Pose", "Bow_Pose", "Camel_Pose", "Boat_Pose", "Dolphin_Pose"]);
+/** Done on one side at a time, so they get two sets. */
+const YOGA_SIDES = new Set(["Low_Lunge", "Pyramid_Pose", "Triangle_Pose", "Pigeon_Pose", "Crescent_Moon_Pose", "Half_Lord_of_the_Fishes_Pose", "Warrior_I", "Warrior_II", "Warrior_III", "Reverse_Warrior", "Extended_Side_Angle_Pose", "Tree_Pose", "Side_Plank_Pose"]);
+
+type Kind = "easy" | "intervals" | "steady" | "long" | "runWalk";
+function kinds(aim: Aim, sport: EnduranceSport, level: Level, n: number): Kind[] {
+  if (aim === "start") return Array.from({ length: n }, () => (sport === "running" && level === "beginner" ? "runWalk" : "easy"));
+  const hard: Kind = aim === "faster" ? "intervals" : "steady";
+  if (n === 1) return [aim === "faster" ? "intervals" : "long"];
+  if (n === 2) return [aim === "faster" ? "intervals" : "easy", "long"];
+  const middle: Kind[] = n === 3 ? ["easy"] : n === 4 ? ["easy", aim === "faster" ? "steady" : "easy"] : ["easy", aim === "faster" ? "steady" : "easy", ...Array.from({ length: n - 4 }, (): Kind => "easy")];
+  return [hard, ...middle, "long"];
+}
+
+const NOUN: Record<EnduranceSport, string> = { running: "run", cycling: "ride", swimming: "swim", skiing: "ski" };
+const LONGER: Record<EnduranceSport, number> = { running: 1, cycling: 1.6, swimming: 1, skiing: 1.25 };
+const TALK = "Easy enough to talk in whole sentences";
+
+function endurance(sport: EnduranceSport, kind: Kind, level: Level): { name: string; about: string; minutes: number; steps: Step[] } {
+  const l = level === "beginner" ? 0 : level === "intermediate" ? 1 : 2;
+  const noun = NOUN[sport];
+  if (sport === "swimming") return swim(kind, l);
+  const min = (n: number) => Math.round((n * LONGER[sport]) / 5) * 5;
+  const warm = 10, cool = 5;
+  const around = (about: string, name: string, main: Step, minutes: number) => ({ name, about, minutes: Math.round((warm + minutes + cool) / 5) * 5, steps: [{ amount: `${warm} min`, text: "Warm up, easy" }, main, { amount: `${cool} min`, text: "Cool down, easy" }] });
+  switch (kind) {
+    case "runWalk":
+      return around("Short runs with walking in between, so you can keep going", "Run and walk", { amount: "8 ×", text: "1 min run, then 2 min walk" }, 24);
+    case "easy": {
+      const m = min([25, 35, 45][l]!);
+      return { name: `Easy ${noun}`, about: "Builds your base without wearing you out", minutes: m, steps: [{ amount: `${m} min`, text: TALK }] };
+    }
+    case "long": {
+      const m = min([40, 60, 85][l]!);
+      return { name: `Long ${noun}`, about: "The longest of the week, at an easy pace", minutes: m, steps: [{ amount: `${m} min`, text: `${TALK}, all the way` }] };
+    }
+    case "steady": {
+      const m = min([15, 20, 30][l]!);
+      return around("A pace you could hold for about an hour", `Steady ${noun}`, { amount: `${m} min`, text: "Steady, a few words at a time" }, m);
+    }
+    case "intervals": {
+      const [n, fast, easy] = ([[6, 1, 2], [6, 2, 2], [5, 4, 2]] as const)[l]!;
+      return around("Short and fast, with easy minutes in between", "Intervals", { amount: `${n} ×`, text: `${fast} min fast, then ${easy} min easy` }, n * (fast + easy));
+    }
+  }
+}
+function swim(kind: Kind, l: number) {
+  const steps = (main: Step) => [{ amount: "100 m", text: "Warm up, easy" }, main, { amount: "50 m", text: "Cool down, any stroke" }];
+  const pick = <T>(...of: [T, T, T]) => of[l]!;
+  if (kind === "long") return { name: "Long swim", about: "Longer pieces at an easy pace", minutes: pick(30, 45, 60), steps: steps({ amount: pick("6 × 50 m", "3 × 400 m", "3 × 800 m"), text: "Easy, rest 30 s between" }) };
+  if (kind === "intervals") return { name: "Intervals", about: "Short and fast, with rest at the wall", minutes: pick(25, 35, 45), steps: steps({ amount: pick("8 × 25 m", "10 × 50 m", "12 × 100 m"), text: "Fast, rest 30 s between" }) };
+  if (kind === "steady") return { name: "Steady swim", about: "An even pace you can keep to the end", minutes: pick(25, 35, 45), steps: steps({ amount: pick("4 × 50 m", "4 × 200 m", "5 × 300 m"), text: "Steady, rest 20 s between" }) };
+  return { name: "Easy swim", about: "Relaxed lengths, think of your technique", minutes: pick(20, 30, 40), steps: steps({ amount: pick("8 × 25 m", "8 × 50 m", "10 × 100 m"), text: "Easy, rest 20 s between" }) };
+}
+
+export interface WeekInput {
+  profile: TrainingProfile;
+  place: Place;
+  bySlug: ReadonlyMap<string, Exercise>;
+  /** Best estimated one-rep max by exercise id. */
+  bests: ReadonlyMap<string, number>;
+}
+
+export function buildWeek({ profile, place, bySlug, bests }: WeekInput): TrainingWeek {
+  const shares = shareDays(profile.sports, profile.days);
+  const order = mix(shares);
+  const days = WEEKDAYS[order.length] ?? WEEKDAYS[6]!;
+  const ready = new Map([...shares].map(([sport, n]) => [sport, sessionsOf(sport, n)]));
+  const seen = new Map<Sport, number>();
+  const sessions = order.map((sport, i): Session => {
+    const at = seen.get(sport) ?? 0;
+    seen.set(sport, at + 1);
+    return { ...ready.get(sport)![at]!, weekday: days[i]! };
+  });
+  return { sessions, leftOut: profile.sports.filter((s) => !shares.has(s)) };
+
+  function sessionsOf(sport: Sport, n: number): Omit<Session, "weekday">[] {
+    const level = profile.levels[sport] ?? "beginner";
+    const keyed = (list: Omit<Session, "weekday" | "key" | "sport">[], variant: string) => list.map((s, i) => ({ ...s, sport, key: [sport, variant, n, i].join("/") }));
+    if (isEndurance(sport)) {
+      const aim = profile.aim ?? "start";
+      return keyed(kinds(aim, sport, level, n).map((k) => {
+        const { name, about, minutes, steps } = endurance(sport, k, level);
+        return { name, minutes, plan: { kind: "activity", activity: activitiesOf(sport)[0]!, about, steps } };
+      }), aim);
+    }
+    if (sport === "yoga") return keyed(Array.from({ length: n }, (_, i) => yoga(profile.yogaAim ?? "mobility", i, level)), profile.yogaAim ?? "mobility");
+    if (sport === "crossfit") {
+      // Every third day is for getting stronger, where there is a bar.
+      const bar = place.gear.includes("barbell") && place.gear.includes("rack");
+      return keyed(Array.from({ length: n }, (_, i) => (bar && i % 3 === 1 && n > 2 ? fromPlan(CROSSFIT_STRENGTH, level) : { name: "WOD of the day", minutes: null, plan: { kind: "wod" } })), "wod");
+    }
+    if (sport === "calisthenics") {
+      const plans = calisthenics(level);
+      return keyed(Array.from({ length: n }, (_, i) => fromPlan(plans[i % plans.length]!, level)), level);
+    }
+    return keyed(strength(profile.focus ?? "general", n, level), profile.focus ?? "general");
+  }
+
+  function strength(focus: Focus, n: number, level: Level) {
+    const rack = place.gear.includes("barbell") && place.gear.includes("rack") && place.gear.includes("bench");
+    if (focus === "powerlifting" && rack) return PL_WEEKS[n - 1]!.map((p) => fromPlan(level === "beginner" ? { ...p, slots: p.slots.map((x) => (x.dose.reps[0] === 3 && x.dose.rest === 240 ? { ...x, dose: { ...x.dose, reps: [5, 6], rest: 180 } } : x)) } : p, level));
+    if (focus === "olympic" && rack) return olympic(n, level).map((p) => fromPlan(p, level));
+    const goal = goalOf(focus);
+    const program = buildProgram({ goal, days: Math.max(2, n) as ProgramDays }, () => place);
+    return program.days.slice(0, n).map((day) => {
+      const entries = day.exercises.flatMap((x): PlannedExercise[] => {
+        const exercise = bySlug.get(x.slug);
+        return exercise ? [{ exercise, ...doseFor(goal, x.role, exercise, bests.get(exercise.id), place) }] : [];
+      });
+      return routine(day.name, lighter(entries, level));
+    });
+  }
+
+  function fromPlan(plan: Plan, level: Level) {
+    const used = new Set<string>();
+    const entries = plan.slots.flatMap(({ of, dose }): PlannedExercise[] => {
+      const slug = of.find(([s, ...needs]) => !used.has(s) && bySlug.has(s) && needs.every((g) => place.gear.includes(g as Gear)))?.[0];
+      if (!slug) return [];
+      used.add(slug);
+      const exercise = bySlug.get(slug)!;
+      return [{ exercise, ...setsFor(dose, exercise, bests.get(exercise.id), place, "exact") }];
+    });
+    return routine(plan.name, lighter(entries, level));
+  }
+
+  function yoga(aim: YogaAim, i: number, level: Level) {
+    const flow = YOGA[aim][i % YOGA[aim].length]!;
+    const hold = level === "beginner" ? 45 : level === "intermediate" ? 60 : 90;
+    const entries = flow.poses
+      .filter((p) => level !== "beginner" || !YOGA_HARD.has(p))
+      .flatMap((p): PlannedExercise[] => {
+        const exercise = bySlug.get(`Yoga_${p}`);
+        const set: TargetSet = { setType: "normal", reps: null, repsMax: null, weightKg: null, durationSeconds: p === "Corpse_Pose" ? 180 : hold, distanceM: null };
+        return exercise ? [{ exercise, rest: 0, note: null, list: Array.from({ length: YOGA_SIDES.has(p) ? 2 : 1 }, () => ({ ...set })) }] : [];
+      });
+    const seconds = entries.reduce((n, e) => n + e.list.reduce((m, s) => m + s.durationSeconds! + 15, 0), 0);
+    return { name: flow.name, minutes: Math.max(5, Math.round(seconds / 300) * 5), plan: { kind: "routine" as const, entries, place: NO_EQUIPMENT } };
+  }
+
+  function routine(name: string, entries: PlannedExercise[]) {
+    return { name, minutes: minutesFor(entries), plan: { kind: "routine" as const, entries, place } };
+  }
+}
+
+/** A beginner gets a set less of everything that has more than two. */
+const lighter = (entries: PlannedExercise[], level: Level): PlannedExercise[] => (level === "beginner" ? entries.map((e) => ({ ...e, list: e.list.length > 2 ? e.list.slice(1) : e.list })) : entries);
+
+/** "Barbell Squat, Romanian Deadlift, …", "10 min easy…" or what a WOD is: what the session is about, in one line. */
+export function sessionLine(s: Session): string {
+  if (s.plan.kind === "routine") return s.plan.entries.map((e) => e.exercise.name.replace(/ \(.*\)$/, "")).join(", ");
+  if (s.plan.kind === "activity") return s.plan.about;
+  return "A new one every day, the same for everyone";
+}

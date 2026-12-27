@@ -1,0 +1,99 @@
+import { useState } from "react";
+import { clearTrainingProfile, isEndurance, useTrainingProfile } from "../data/training-profile";
+import { sessionLine } from "../data/training-week";
+import { confirmDialog } from "../dialog";
+import { ChevronRight } from "../icons";
+import { PageHeader } from "../profile/PageHeader";
+import { navigate } from "../router";
+import { SessionSheet } from "./SessionSheet";
+import { SetupPage, type StepId } from "./SetupPage";
+import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, SPORT_TEXT, YOGA_TEXT } from "./text";
+import { sessionTitle, useMyWeek } from "./useWeek";
+import { SessionIcon, TrainingLink } from "./WeekCards";
+
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** /training: the week and the answers behind it. /training/setup/… asks all the questions, /training/edit/… one of them. */
+export function TrainingPage({ userId, path }: { userId: string; path: string }) {
+  const profile = useTrainingProfile();
+  const [, , mode, step] = path.split("/");
+  const asking = mode === "setup" || mode === "edit";
+  if (profile === undefined) return null;
+  if (asking) return <SetupPage key={path} profile={profile} step={(step ?? "sports") as StepId} only={mode === "edit"} />;
+  if (!profile)
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
+        <PageHeader title="Your training" />
+        <TrainingLink />
+      </main>
+    );
+  return <Overview userId={userId} />;
+}
+
+function Overview({ userId }: { userId: string }) {
+  const week = useMyWeek(userId);
+  const [open, setOpen] = useState<string | null>(null);
+  if (!week) return null;
+  const { profile: p, sessions, leftOut } = week;
+  const shown = sessions.find((s) => s.key === open);
+  const answers: [StepId, string, string][] = [
+    ["sports", "You train", p.sports.map((s) => SPORT_TEXT[s].label).join(", ")],
+    ...(p.sports.length > 1 ? [["main", "Matters most", SPORT_TEXT[p.sports[0]!].label] as [StepId, string, string]] : []),
+    ...(p.sports.includes("strength") && p.focus ? [["focus", "Strength", FOCUS_TEXT[p.focus].label] as [StepId, string, string]] : []),
+    ...(p.sports.some(isEndurance) && p.aim ? [["aim", p.sports.filter(isEndurance).length > 1 ? "Cardio" : SPORT_TEXT[p.sports.find(isEndurance)!].label, AIM_TEXT[p.aim].label] as [StepId, string, string]] : []),
+    ...(p.sports.includes("yoga") && p.yogaAim ? [["yoga", "Yoga", YOGA_TEXT[p.yogaAim].label] as [StepId, string, string]] : []),
+    ["level", "Experience", p.sports.map((s) => `${SPORT_TEXT[s].label}: ${LEVEL_TEXT[p.levels[s] ?? "beginner"].toLowerCase()}`).join(", ")],
+    ["days", "Days a week", String(p.days)],
+  ];
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
+      <PageHeader title="Your training" />
+      <p className="-mt-2 text-lg text-muted">{profileTitle(p)}, {p.days} days a week</p>
+      <section aria-label="Your week">
+        <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
+          {sessions.map((s) => (
+            <li key={s.key}>
+              <button onClick={() => setOpen(s.key)} aria-label={`${sessionTitle(s)}${s.done ? ", done" : ""}`} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-2">
+                <SessionIcon session={s} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{sessionTitle(s)}</span>
+                    <span className="shrink-0 text-sm text-muted">{DAYS[s.weekday]}{!s.own && s.minutes ? ` · ${s.minutes} min` : ""}</span>
+                  </span>
+                  <span className="mt-0.5 line-clamp-1 text-sm text-muted">{s.own ? s.own.preview : sessionLine(s)}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 px-1 text-sm text-muted">The days are only a suggestion, do them when it suits you. Tap a strength day to use one of your own routines instead.</p>
+        {leftOut.length > 0 && <p role="note" className="mt-3 rounded-2xl bg-warn/15 px-4 py-3 text-sm text-warn">{leftOut.map((s) => SPORT_TEXT[s].label).join(", ")} didn't fit in {p.days} days. Add a day to make room.</p>}
+      </section>
+      <section aria-label="Your answers">
+        <h2 className="mb-1.5 px-1 text-sm font-semibold text-muted">Your answers</h2>
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-surface">
+          {answers.map(([step, label, value]) => (
+            <li key={step}>
+              <button onClick={() => navigate(`/training/edit/${step}`)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-2">
+                <span className="shrink-0 font-medium">{label}</span>
+                <span className="min-w-0 flex-1 text-right text-sm text-muted">{value}</span>
+                <span className="shrink-0 text-muted"><ChevronRight /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button
+          onClick={() => void confirmDialog({ title: "Remove your training profile?", message: "The app goes back to how it looks for everyone. Your workouts and routines stay.", confirmLabel: "Remove", destructive: true }).then(async (yes) => {
+              if (!yes) return;
+              await clearTrainingProfile();
+              navigate("/profile", { replace: true });
+            })}
+          className="mt-2 w-full py-3 text-sm font-semibold text-danger"
+        >
+          Remove training profile
+        </button>
+      </section>
+      {shown && <SessionSheet session={shown} week={week} userId={userId} onClose={() => setOpen(null)} />}
+    </main>
+  );
+}

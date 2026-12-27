@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { WeekBucket } from "../data/profile-stats";
 import { BarsIcon } from "../icons";
 
-export type WeeklyMetric = "duration" | "volume" | "reps";
+export type WeeklyMetric = "duration" | "volume" | "reps" | "distance";
 
 const VALUE: Record<WeeklyMetric, (b: WeekBucket) => number> = {
   duration: (b) => b.durationMin,
   volume: (b) => b.volumeKg,
   reps: (b) => b.reps,
+  distance: (b) => b.distanceM / 1000,
 };
 
 export function formatWeekly(metric: WeeklyMetric, v: number): string {
@@ -16,6 +17,7 @@ export function formatWeekly(metric: WeeklyMetric, v: number): string {
     const m = Math.round(v % 60);
     return h ? `${h} h ${m} min` : `${m} min`;
   }
+  if (metric === "distance") return `${v.toFixed(1)} km`;
   if (metric === "volume") return `${Math.round(v).toLocaleString()} kg`;
   return `${Math.round(v).toLocaleString()} reps`;
 }

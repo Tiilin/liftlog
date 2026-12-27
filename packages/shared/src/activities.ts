@@ -95,4 +95,18 @@ export const ACTIVITY_EXERCISES: readonly Omit<Exercise, "updatedAt" | "deletedA
       "Follow the shore instead of heading straight out.",
     ],
   },
+  {
+    ...common,
+    id: "41b620d4-a85f-5412-9011-eef91d5e68ef",
+    slug: "Cross_Country_Skiing",
+    name: "Cross-Country Skiing",
+    equipment: "other",
+    secondaryMuscles: ["calves", "glutes", "hamstrings", "lats", "shoulders", "triceps"],
+    instructions: [
+      "Start easy until you are warm.",
+      "Keep your weight over one ski at a time and let it glide.",
+      "Push the poles past your hips and swing the arms forward again relaxed.",
+      "Shorten the steps uphill instead of pushing harder.",
+    ],
+  },
 ];

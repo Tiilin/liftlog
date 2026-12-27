@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { DAYS, GOALS, type ProgramDays, type ProgramGoal } from "../data/programs";
+import { goalOf, useTrainingProfile } from "../data/training-profile";
 import { newPlace, NO_EQUIPMENT, savePlace, usePlaces, type Place } from "../data/places";
 import { BarsIcon, BuildingIcon, CheckIcon, ChevronLeft, ChevronRight, HeartPulseIcon, HouseIcon, TrophyIcon, UserIcon } from "../icons";
 import { gearText } from "../places/gear";
@@ -27,6 +28,8 @@ export const DAYS_TEXT: Record<ProgramDays, string> = {
  */
 export function ProgramFinder({ userId, path }: { userId: string; path: string }) {
   const { goal, days, placeId } = useDraft();
+  /** Marked as the likely answers, still a tap to confirm. */
+  const training = useTrainingProfile();
   const places = usePlaces(userId);
   const [adding, setAdding] = useState<Place | null>(null);
   const step = path.split("/")[2];
@@ -78,7 +81,7 @@ export function ProgramFinder({ userId, path }: { userId: string; path: string }
         n={2}
         title="How many days a week?"
         hint="Pick what you can keep up most weeks."
-        value={days}
+        value={days ?? DAYS.find((d) => d === training?.days)}
         options={DAYS.map((value) => ({ value, label: `${value} days`, about: DAYS_TEXT[value], icon: <span className="text-2xl font-bold tabular-nums">{value}</span> }))}
         onPick={(v) => {
           updateDraft({ days: v, elsewhere: {}, swaps: {} });
@@ -90,7 +93,7 @@ export function ProgramFinder({ userId, path }: { userId: string; path: string }
     <Question
       n={1}
       title="What do you want most?"
-      value={goal}
+      value={goal ?? (training?.focus ? goalOf(training.focus) : undefined)}
       options={GOALS.map((value) => ({ value, ...GOAL_TEXT[value] }))}
       onPick={(v) => {
         updateDraft({ goal: v });

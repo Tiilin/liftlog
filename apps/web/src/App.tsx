@@ -33,6 +33,7 @@ import { RoutinesPage } from "./routines/RoutinesPage";
 import { PlacesPage } from "./places/PlacesPage";
 import { ProgramFinder } from "./programs/ProgramFinder";
 import { usePath } from "./router";
+import { TrainingPage } from "./training/TrainingPage";
 import { TabBar } from "./TabBar";
 import { UpdateScreen, useMustUpdate } from "./WhatsNew";
 import { WodsPage } from "./wod/WodsPage";
@@ -139,6 +140,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <PlacesPage userId={userId} />
       ) : path.startsWith("/wods") ? (
         <WodsPage userId={userId} path={path} />
+      ) : path.startsWith("/training") ? (
+        <TrainingPage userId={userId} path={path} />
       ) : path.startsWith("/programs") ? (
         <ProgramFinder userId={userId} path={path} />
       ) : path.startsWith("/routines") ? (
