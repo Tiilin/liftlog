@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { authClient } from "../auth-client";
 import { Login } from "../Login";
+import { useSessionCheck } from "../session";
 import { resumeAuthorize } from "./flow";
 
 /** loginPage for OAuth: sign in, then continue the authorization request. */
 export function OAuthLogin() {
-  const { data, isPending } = authClient.useSession();
+  const { data, isPending } = useSessionCheck();
   useEffect(() => {
     if (data) resumeAuthorize();
   }, [data]);

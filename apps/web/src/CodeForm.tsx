@@ -13,6 +13,7 @@ export function CodeForm({
   busyLabel,
   destructive = false,
   auto = false,
+  onResent,
   onCode,
 }: {
   email: string;
@@ -20,6 +21,7 @@ export function CodeForm({
   busyLabel: string;
   destructive?: boolean;
   auto?: boolean;
+  onResent?: () => void;
   onCode: (code: string) => Promise<string | null>;
 }) {
   const [code, setCode] = useState("");
@@ -45,7 +47,10 @@ export function CodeForm({
     setCode("");
     const { error } = await sendCode(email);
     if (error) setError(authErrorMessage(error, "Couldn't send a new code."));
-    else setResent(true);
+    else {
+      setResent(true);
+      onResent?.();
+    }
   }
 
   return (

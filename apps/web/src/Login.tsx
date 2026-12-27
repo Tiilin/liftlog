@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client";
 import { CodeForm } from "./CodeForm";
-import { accountWasDeleted, codeErrorMessage, forgetDeleted, sendCode, signInWithCode } from "./data/account";
+import { accountWasDeleted, codeErrorMessage, codeSentTo, forgetCodeSent, forgetDeleted, rememberCodeSent, sendCode, signInWithCode } from "./data/account";
 import { followRedirect } from "./oauth/flow";
 import { unlockName } from "./device";
 import { authErrorMessage } from "./session";
 import { Button, Card } from "./ui";
 
 export function Login({ oauth = false, unreachable = false }: { oauth?: boolean; unreachable?: boolean }) {
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [email, setEmail] = useState(() => codeSentTo() ?? "");
+  const [state, setState] = useState<"idle" | "sending" | "sent">(email ? "sent" : "idle");
   // The session check itself failed: say so up front instead of after a sign-in attempt.
   const [error, setError] = useState<string | null>(unreachable ? authErrorMessage(null, "") : null);
   const [deleted] = useState(accountWasDeleted);
@@ -22,12 +22,14 @@ export function Login({ oauth = false, unreachable = false }: { oauth?: boolean;
     forgetDeleted();
     const { error } = await sendCode(email.trim());
     if (error) setError(authErrorMessage(error, "Could not send the code"));
+    else rememberCodeSent(email.trim());
     setState(error ? "idle" : "sent");
   }
 
   async function enterCode(code: string): Promise<string | null> {
     const res = await signInWithCode(email.trim(), code);
     if (res.error) return codeErrorMessage(res.error);
+    forgetCodeSent();
     if (oauth && !followRedirect(res.data)) window.location.reload();
     return null;
   }
@@ -66,8 +68,8 @@ export function Login({ oauth = false, unreachable = false }: { oauth?: boolean;
             <p className="text-center text-sm text-muted">
               If <strong className="text-fg">{email.trim()}</strong> is invited, a 6-digit code is on its way. It works for 15 minutes.
             </p>
-            <CodeForm email={email.trim()} submitLabel="Sign in" busyLabel="Signing in…" auto onCode={enterCode} />
-            <button type="button" onClick={() => setState("idle")} className="py-1 text-sm font-semibold text-muted">
+            <CodeForm email={email.trim()} submitLabel="Sign in" busyLabel="Signing in…" auto onResent={() => rememberCodeSent(email.trim())} onCode={enterCode} />
+            <button type="button" onClick={() => { forgetCodeSent(); setState("idle"); }} className="py-1 text-sm font-semibold text-muted">
               Use another email
             </button>
           </>

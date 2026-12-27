@@ -46,3 +46,36 @@ test("signs in with a code from the email, after a wrong one", { tag: "@android"
   await page.getByLabel("Code from the email").fill("482913");
   await expect(startButton(page)).toBeVisible();
 });
+
+test("the code field is still there after reading the email in another app", async ({ page }) => {
+  let checks = 0;
+  await page.route("**/api/auth/get-session", async (r) => {
+    checks++;
+    await new Promise((done) => setTimeout(done, 100));
+    await r.fulfill({ status: 200, body: "null", contentType: "application/json" });
+  });
+  await page.route("**/api/auth/email-otp/send-verification-otp", (r) => r.fulfill({ json: { success: true } }));
+  for (const path of ["/", "/oauth/login"]) {
+    await page.goto(path);
+    await page.getByPlaceholder("you@example.com").fill("tim@example.com");
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    const code = page.getByLabel("Code from the email");
+    await code.fill("48");
+
+    // Coming back checks the session again, which must not start the page over.
+    const before = checks;
+    const answered = page.waitForResponse("**/api/auth/get-session");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+    await answered;
+    expect(checks).toBeGreaterThan(before);
+    await expect(code).toHaveValue("48");
+
+    // iOS closed the app meanwhile.
+    await page.reload();
+    await expect(code).toBeVisible();
+    await expect(page.getByText("tim@example.com")).toBeVisible();
+    await page.getByRole("button", { name: "Use another email" }).click();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Email me a code" })).toBeVisible();
+  }
+});

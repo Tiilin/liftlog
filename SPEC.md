@@ -433,7 +433,7 @@ Planned work lives in GitHub issues, not in this file.
 
 - Who may sign up = `ADMIN_EMAILS` ∪ `ALLOWED_EMAILS` ∪ active invites
 
-- **Email code** (Better Auth `emailOTP`): the first sign-in, and the way back in for anyone who can't use their passkey, so there is nothing like a forgotten password. Codes are 6 digits, stored hashed, work once, for 15 minutes and at most 3 tries. A code rather than a link because on iPhone a link opens Safari, which doesn't share its session with the Home Screen app
+- **Email code** (Better Auth `emailOTP`): the first sign-in, and the way back in for anyone who can't use their passkey, so there is nothing like a forgotten password. Codes are 6 digits, stored hashed, work once, for 15 minutes and at most 3 tries. A code rather than a link because on iPhone a link opens Safari, which doesn't share its session with the Home Screen app. The code step survives leaving the app to read the email: only the first session check shows *Loading…* (`useSessionCheck()`), and the email is kept in `localStorage` for as long as the code works, since iOS may close the app meanwhile
 - Codes go to anyone who may sign up and to every existing account (`access.maySignIn()`), so a removed invite never locks someone out. Others get the same answer but no mail. One address gets at most 5 mails in 15 minutes (`limit.ts`, in memory), since all mail shares Resend's free 100 a day
 - Magic links still work for app versions from before the codes (issue #188)
 - After the first sign-in the app offers to set up a passkey (Face ID); later sign-ins use the passkey. Better Auth only adds a passkey when the sign-in is less than 24 hours old; otherwise *Set up Face ID* asks for an email code first (`PasskeySetup.tsx`)
