@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { authClient } from "./auth-client";
 import { restart } from "./restart";
 
@@ -49,8 +50,20 @@ export function resolveSession(
   return { status: "signedOut", unreachable: false };
 }
 
-export function useAppSession(): SessionState {
+/**
+ * The session, where only the first check counts as pending. Better Auth checks again each time the
+ * app is resumed; while signed out that would take the sign-in page away from someone who comes
+ * back from their mail with a code.
+ */
+export function useSessionCheck() {
   const result = authClient.useSession();
+  const [answered, setAnswered] = useState(false);
+  if (!result.isPending && !answered) setAnswered(true);
+  return { ...result, isPending: result.isPending && !answered };
+}
+
+export function useAppSession(): SessionState {
+  const result = useSessionCheck();
   const state = resolveSession(result, readCachedUser());
   if (result.data && state.status === "signedIn" && !signingOut) {
     const c = readCachedUser();

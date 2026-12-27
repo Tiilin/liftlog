@@ -13,6 +13,23 @@ export const CODE_LENGTH = 6;
 export const sendCode = (email: string) => authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
 export const signInWithCode = (email: string, otp: string) => authClient.signIn.emailOtp({ email, otp });
 
+const SENT_KEY = "liftlog.codeSent";
+const CODE_MS = 15 * 60_000;
+
+/** Remembers that a sign-in code is on its way: iOS may close the app while its user reads the email. */
+export const rememberCodeSent = (email: string, now = Date.now()) => localStorage.setItem(SENT_KEY, JSON.stringify({ email, at: now }));
+export const forgetCodeSent = () => localStorage.removeItem(SENT_KEY);
+
+/** The email a code was sent to, for as long as the code works. */
+export function codeSentTo(now = Date.now()): string | null {
+  try {
+    const { email, at } = JSON.parse(localStorage.getItem(SENT_KEY) ?? "null") as { email: string; at: number };
+    return typeof email === "string" && now - at < CODE_MS ? email : null;
+  } catch {
+    return null;
+  }
+}
+
 const CODE_ERRORS: Record<string, string> = {
   INVALID_OTP: "That code isn't right. Try again.",
   OTP_EXPIRED: "That code is too old. Send a new one.",
