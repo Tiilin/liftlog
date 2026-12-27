@@ -10,7 +10,7 @@ const uuid = (n: number) => `dddddddd-0000-4000-8000-${String(n).padStart(12, "0
 const [ROUTINE, SHARED_EX, LOGGED_EX, UNUSED_EX, ANNA_WORKOUT, TIM_WORKOUT, SECOND, OWN_ROUTINE] = [1, 2, 3, 4, 5, 6, 7, 8].map(uuid) as [string, string, string, string, string, string, string, string];
 const AT = "2026-12-17T10:00:00.000Z";
 const ts = { userId: "x", createdAt: AT, updatedAt: AT, deletedAt: null };
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [], places: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [], places: [], wods: [] });
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 const users: Record<"tim" | "anna" | "bo", { cookie: string; id: string }> = {} as never;

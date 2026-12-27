@@ -1,4 +1,4 @@
-import { workoutPartners, type Workout } from "@liftlog/shared";
+import { formatElapsed, workoutPartners, type Workout } from "@liftlog/shared";
 import { useState } from "react";
 import { formatDistance, formatRate, inMetres, rateLabel, saveActivity, type LoggedActivity } from "../data/activities";
 import { db } from "../data/db";
@@ -11,7 +11,6 @@ import { ChevronLeft, WatchIcon } from "../icons";
 import { Button } from "../ui";
 import { ActivityIcon } from "../workout/ActivityIcon";
 import { ActivityResultSheet } from "../workout/ActivityResultSheet";
-import { formatElapsed } from "../workout/format";
 import { PartnerChip } from "../workout/PartnerChip";
 
 /** A finished run, ride, walk or swim. */

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SET_TYPES, VARIANTS } from "./enums";
+import { loggedWodSchema } from "./wod";
 
 const syncFields = {
   userId: z.string(),
@@ -29,6 +30,8 @@ export const workoutSchema = z.object({
   garminActivityId: z.string().nullish(),
   avgHeartRate: z.number().int().positive().nullish(),
   climbM: z.number().int().nonnegative().nullish(),
+  /** What was done and how it went, for a workout of the day (issue #203). Missing from older apps. */
+  wod: loggedWodSchema.nullish(),
   ...syncFields,
 });
 export type Workout = z.infer<typeof workoutSchema>;

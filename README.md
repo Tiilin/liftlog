@@ -27,7 +27,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 - **Menus that fit the app:** the ⋯ menu, set types, rest times, *Log as* and filters open the app's own bottom sheet, with the current choice checked, instead of the phone's system picker. Confirmations such as *Discard this workout?* use the same sheet instead of a system alert. Swipe a sheet down to close it
 
 <p align="center">
-  <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout, an activity or one of your routines">
+  <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout, an activity, a WOD or one of your routines">
   <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
   <img src="docs/screenshots/next-step.png" width="250" alt="Today's goal for the bench press: the suggestion and why, same as last time, the goal and the last sessions">
   <img src="docs/screenshots/goals.png" width="250" alt="Goals on the Profile: bench press 97.5 of 105 kg and squat 130 of 140 kg, with when to expect them">
@@ -48,6 +48,18 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
   <img src="docs/screenshots/activity-result.png" width="250" alt="Run done: 9.2 km in 48 min 30 s, a pace of 5:16 per km">
   <img src="docs/screenshots/swim-result.png" width="250" alt="Pool swim done: 70 lengths of a 25 m pool make 1,750 m, a pace of 2:11 per 100 m">
   <img src="docs/screenshots/garmin.png" width="250" alt="Garmin connected: two runs and a ride from the last 30 days to choose from">
+</p>
+
+### Workout of the day
+
+*Start workout → WOD* has a new CrossFit-style workout every day, the same for everyone who uses Liftlog. Don't feel like it? Ask for another idea, pick one of 13 well-known ones like Cindy, Fran and Murph, or make your own from the gym's whiteboard. There are three kinds: for time, as many rounds as possible (AMRAP) and every minute on the minute (EMOM). Choose *Beginner*, *Intermediate* or *Rx*, and weights, moves and reps change to fit.
+
+A big clock and one large button keep count while you work, with beeps when it's time to go. Your result is saved with your best to beat next time. Do the day's WOD several days in a row for a streak (one rest day a week is fine), and see how your friends did on the same one, with the level and weight they used. A WOD counts toward your weekly goal like any workout, but not in sets per muscle group.
+
+<p align="center">
+  <img src="docs/screenshots/wod.png" width="250" alt="Today's WOD, a 15 minute AMRAP, with a streak and how Sam and Robin did">
+  <img src="docs/screenshots/wod-level.png" width="250" alt="Fran at Intermediate: 21-15-9 of thrusters at 30 kg and band pull-ups">
+  <img src="docs/screenshots/wod-clock.png" width="250" alt="Cindy in progress: time left and a large button counting rounds">
 </p>
 
 ### Find a program
@@ -109,7 +121,7 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 ### Achievements and friends
 
-Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification. Friends see which exercises you did and for how long, never your weights and reps (except personal records, which you can leave out).
+Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification. Friends see which exercises you did and for how long, never your weights and reps (except on the workout of the day, and personal records, which you can leave out).
 
 **Training together:** pick up to three friends with the *With…* chip on a workout. When you finish, each of them is asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
 

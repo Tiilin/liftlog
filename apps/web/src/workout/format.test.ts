@@ -1,5 +1,6 @@
+import { formatElapsed } from "@liftlog/shared";
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatElapsed, formatWorkoutDuration, parseDecimal, parseDuration } from "./format";
+import { formatDuration, formatWorkoutDuration, parseDecimal, parseDuration } from "./format";
 
 describe("format", () => {
   it("parses Swedish decimal commas", () => {

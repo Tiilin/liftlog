@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, PLACE_KINDS, type Gear, type TargetSet, type Workout, type WorkoutSet } from "@liftlog/shared";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, PLACE_KINDS, type Gear, type LoggedWod, type TargetSet, type Wod, type Workout, type WorkoutSet } from "@liftlog/shared";
 
 // ---------------------------------------------------------------------------
 // Auth tables (Better Auth core + passkey plugin). Keys are the field names
@@ -267,6 +267,8 @@ export const workouts = pgTable(
     garminActivityId: text("garmin_activity_id"),
     avgHeartRate: integer("avg_heart_rate"),
     climbM: integer("climb_m"),
+    /** What was done and how it went, for a workout of the day (issue #203). It has no exercises or sets. */
+    wod: jsonb("wod").$type<LoggedWod>(),
     ...timestamps,
     ...synced,
   },
@@ -609,6 +611,21 @@ export const places = pgTable(
     ...synced,
   },
   (t) => [index("places_user_synced_idx").on(t.userId, t.syncedAt)],
+);
+
+/** Workouts of the day the user made or kept (issue #203). The well-known and daily ones live in the app. */
+export const wods = pgTable(
+  "wods",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    wod: jsonb("wod").$type<Wod>().notNull(),
+    ...timestamps,
+    ...synced,
+  },
+  (t) => [index("wods_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 /** Postgres `bytea`; postgres.js returns a Buffer, PGlite a Uint8Array (both are Uint8Arrays). */

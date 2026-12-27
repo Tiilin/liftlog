@@ -1,4 +1,4 @@
-import { isWorkingSet, type Workout } from "@liftlog/shared";
+import { formatElapsed, isWorkingSet, type Workout } from "@liftlog/shared";
 import { computeAchievements } from "./achievements";
 import { formatDistance, formatRate, inMetres, workoutActivity } from "./activities";
 import type { LiftlogDB } from "./db";
@@ -8,7 +8,7 @@ import { trainedMuscles } from "./muscles";
 import { weekStart, workoutFacts } from "./profile-stats";
 import type { FinishSummary, RewardSummary } from "./rewards";
 import { finishedRoutineWorkouts } from "./routines";
-import { formatElapsed } from "../workout/format";
+import { wodFinish } from "./wods";
 import { formatKg, loggedVolume } from "./workout-badges";
 
 /**
@@ -52,7 +52,8 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
     weekCount: finished.filter((w) => weekStart(new Date(w.startedAt)).getTime() === week).length,
     weeklyGoal,
     previousVolumeKg: previous ? await loggedVolume(db, previous.id) : null,
-    muscles: logged ? undefined : trainedMuscles(exercises),
+    wod: workout.wod?.result ? await wodFinish(db, workout, workout.wod, workout.wod.result) : undefined,
+    muscles: logged || workout.wod ? undefined : trainedMuscles(exercises),
     activity: logged
       ? {
           label: logged.activity.label,
@@ -86,9 +87,11 @@ export function finishHeadline(s: FinishSummary): string {
   const goal = s.weeklyGoal ?? 0;
   if (goal > 0 && s.weekCount === goal) return "Weekly goal reached";
   if (s.prs.length) return `${s.prs.length} new ${s.prs.length === 1 ? "PR" : "PRs"}`;
+  if (s.wod?.best) return "New best";
   const n = s.workoutNumber ?? 0;
   if (n === 1) return "First workout done";
   if (isMilestone(n)) return `Workout ${n} done`;
+  if (s.wod) return `${s.wod.name} done`;
   return s.activity ? `${s.activity.label} done` : "Workout done";
 }
 
@@ -96,6 +99,7 @@ export function finishHeadline(s: FinishSummary): string {
 export function finishSubtitle(s: FinishSummary): string {
   const parts: string[] = [];
   if (s.activity) parts.push(s.activity.label);
+  if (s.wod) parts.push(s.wod.name);
   if (s.routineName) parts.push(s.routineName);
   if (s.workoutNumber) parts.push(`Workout ${s.workoutNumber}`);
   return parts.join(" · ");

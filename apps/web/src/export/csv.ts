@@ -152,7 +152,8 @@ export function exportFileName(now = new Date()): string {
 export async function buildExportFile(db: LiftlogDB, userId: string, now = new Date()): Promise<{ file: File; workouts: number }> {
   const input = await loadExport(db, userId);
   const csv = buildWorkoutsCsv(input);
-  return { file: new File([csv], exportFileName(now), { type: "text/csv" }), workouts: input.workouts.length };
+  // WODs have no sets, so they have no rows in this format (issue #214).
+  return { file: new File([csv], exportFileName(now), { type: "text/csv" }), workouts: input.workouts.filter((w) => !w.wod).length };
 }
 
 type ShareNavigator = Pick<Navigator, "share" | "canShare">;

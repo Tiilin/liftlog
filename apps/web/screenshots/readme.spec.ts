@@ -2,6 +2,9 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { choose, openRoutines, setMeta } from "../e2e/helpers";
+import type { WodLevel } from "@liftlog/shared";
+import { dailyWod } from "../src/data/daily-wod";
+import { wodAt } from "../src/data/wod-levels";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
 
 const OUT = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url));
@@ -10,9 +13,10 @@ mkdirSync(OUT, { recursive: true });
 const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
 
 /** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
-async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean } = {}) {
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean; wod?: boolean } = {}) {
   const library = await loadLibrary();
   const rows = buildDemoRows(library);
+  if (opts.wod) await wodApi(page, rows);
   const shares = opts.shares?.(rows) ?? [];
   await page.clock.install({ time: NOW });
   // Exercise images come from jsDelivr in the app; serve the same files from GitHub here.
@@ -89,6 +93,25 @@ async function partnerApi(page: Page, library: Awaited<ReturnType<typeof loadLib
   await page.route("**/api/partners/session*", (r) => r.fulfill({ json: { linked: { userId: "f1", name: "Sam", volumeKg: 4870 }, suggestion: null } }));
 }
 
+/** The day's WOD the last two days, and what Sam and Robin did today: all made up. */
+async function wodApi(page: Page, rows: ReturnType<typeof buildDemoRows>) {
+  const done = (day: string, level: WodLevel, seconds: number, reps = 0) => {
+    const w = wodAt(dailyWod(day), level);
+    const timed = w.format === "time";
+    return { ...w, day, result: { seconds: timed ? seconds : w.minutes! * 60, rounds: timed ? 0 : w.format === "emom" ? w.minutes! : 7, reps: timed ? 0 : reps, parts: null, splits: [] } };
+  };
+  for (const [i, day] of ["2026-12-15", "2026-12-16"].entries()) {
+    const at = `${day}T11:00:00.000Z`;
+    rows.workouts!.push({ id: `00000000-0000-4000-8000-0000000d000${i}`, userId: user.id, routineId: null, variant: null, startedAt: at, finishedAt: `${day}T11:12:00.000Z`, notes: null, wod: done(day, "rx", 640), createdAt: at, updatedAt: at, deletedAt: null });
+  }
+  await page.route("**/api/wods/days/*", (r) =>
+    r.fulfill({ json: { friends: [
+      { userId: "f1", name: "Sam", avatarHash: AVATAR_HASH, wod: done("2026-12-17", "rx", 551, 24), streak: 5 },
+      { userId: "f2", name: "Robin", avatarHash: AVATAR_HASH, wod: done("2026-12-17", "intermediate", 604, 9), streak: 2 },
+    ] } }),
+  );
+}
+
 const AVATAR_HASH = "0a1b2c3d4e5f6a7b";
 
 const friends = (library: Awaited<ReturnType<typeof loadLibrary>>, notifications = false) => ({
@@ -134,7 +157,7 @@ async function open(page: Page, path = "/", opts: Parameters<typeof demo>[1] = {
   await demo(page, opts);
   // Wait on the Workout tab for the first sync to land in Dexie, then open the page.
   await page.goto("/");
-  await page.getByRole("button", { name: /Wednesday, Dec 16/ }).waitFor();
+  await page.getByRole("button", { name: /Wednesday, Dec 16/ }).first().waitFor();
   if (path !== "/") await page.goto(path);
   await page.getByRole("navigation", { name: "Main" }).waitFor();
   await page.waitForLoadState("networkidle");
@@ -193,6 +216,31 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
   await page.getByRole("dialog", { name: "Barbell Bench Press - Medium Grip options" }).waitFor();
   await settle(page);
   await shot(page, "exercise-menu");
+});
+
+test("a workout of the day", async ({ page }) => {
+  await open(page, "/", { wod: true });
+  await page.getByRole("button", { name: "Start workout", exact: true }).click();
+  await page.getByRole("button", { name: /^WOD/ }).click();
+  await page.getByText("Robin").waitFor();
+  await settle(page);
+  await shot(page, "wod");
+  await page.getByRole("button", { name: /^Fran/ }).click();
+  await page.getByRole("radio", { name: "Intermediate" }).click();
+  await settle(page);
+  await shot(page, "wod-level");
+  await page.goBack();
+  await page.getByRole("button", { name: /^Cindy/ }).last().click();
+  await page.getByRole("radio", { name: "Rx" }).click();
+  await page.getByRole("button", { name: "Start Cindy" }).click();
+  await page.getByRole("button", { name: "Start now" }).click();
+  for (let i = 1; i <= 9; i++) {
+    await page.clock.fastForward(70_000 + i * 1500);
+    await page.getByRole("button", { name: `Round ${i} done` }).click();
+  }
+  await page.clock.fastForward(24_000);
+  await settle(page);
+  await shot(page, "wod-clock");
 });
 
 test("a run against the clock", async ({ page }) => {

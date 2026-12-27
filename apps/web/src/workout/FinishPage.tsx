@@ -11,13 +11,17 @@ import { CircleCheckIcon, TrophyIcon } from "../icons";
 import { MuscleMap } from "../MuscleMap";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
+import { DayBoard } from "../wod/DayBoard";
 import { PartnerSession } from "./PartnerSession";
 
 /** Full-screen "workout complete" page, shown once right after Finish (Rewards on) until Done. */
 export function FinishPage({ userId }: { userId: string }) {
   const summary = useLiveQuery(() => getFinishSummary(db), []);
   if (!summary || summary.ready === false) return null;
-  return <FinishPageView summary={summary} onDone={() => void done(summary)} partner={<PartnerSession workoutId={summary.workoutId} userId={userId} className="mt-3" onLeave={() => done(summary)} />} />;
+  return <FinishPageView summary={summary} onDone={() => void done(summary)} partner={<>
+    {summary.wod?.day && <div className="mt-3"><DayBoard userId={userId} day={summary.wod.day} /></div>}
+    <PartnerSession workoutId={summary.workoutId} userId={userId} className="mt-3" onLeave={() => done(summary)} />
+  </>} />;
 }
 
 async function done(summary: FinishSummary) {
@@ -29,19 +33,20 @@ async function done(summary: FinishSummary) {
 export function FinishPageView({ summary, onDone, partner }: { summary: FinishSummary; onDone: () => void; partner?: ReactNode }) {
   const volume = summary.volumeKg ?? 0;
   const tier = workoutVolumeTier(volume);
-  const compare = comparisonLine(summary);
+  const compare = summary.wod?.compare ?? comparisonLine(summary);
   const ring = weekRing(summary);
   const subtitle = finishSubtitle(summary);
   const achievements = summary.achievements ?? [];
   const stats: [string, string][] = [];
-  if (summary.activity) {
+  if (summary.wod) stats.push(...summary.wod.stats);
+  else if (summary.activity) {
     const a = summary.activity;
     if (a.distance) stats.push(["Distance", a.distance]);
     stats.push(["Time", a.time]);
     if (a.rate) stats.push([a.rateLabel, a.rate]);
   } else if (summary.durationMin != null) stats.push(["Duration", formatDuration(summary.durationMin)]);
   if (volume > 0) stats.push(["Total lifted", formatKg(volume)]);
-  if (summary.sets != null && !summary.activity) stats.push(["Sets", String(summary.sets)]);
+  if (summary.sets != null && !summary.activity && !summary.wod) stats.push(["Sets", String(summary.sets)]);
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Workout complete" className="fixed inset-0 z-50 overflow-y-auto bg-bg">
@@ -70,7 +75,7 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
             {stats.map(([label, value]) => (
               <div key={label}>
                 <dt className="text-xs text-muted">{label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                <dd className={`${summary.wod && stats.length > 2 ? "text-base" : "text-lg"} font-semibold tabular-nums`}>{value}</dd>
               </div>
             ))}
           </dl>

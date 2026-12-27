@@ -1,5 +1,5 @@
+import { formatElapsed } from "@liftlog/shared";
 import { formatDistance, formatRate, type Activity } from "../data/activities";
-import { formatElapsed } from "../workout/format";
 
 /** "8.2 km · 45:10 · 5:30 /km" */
 export const describeResult = (activity: Activity, r: { distanceM: number | null; durationSeconds: number }) =>

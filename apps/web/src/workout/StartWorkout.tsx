@@ -1,9 +1,11 @@
 import { useState } from "react";
-import type { Exercise } from "@liftlog/shared";
+import { wodFormatLine, type Exercise } from "@liftlog/shared";
 import { db } from "../data/db";
+import { dailyWod } from "../data/daily-wod";
+import { useToday } from "../data/today";
 import { startWorkout } from "../data/workouts";
 import type { Activity } from "../data/activities";
-import { DumbbellIcon, RunIcon } from "../icons";
+import { DumbbellIcon, FlameIcon, RunIcon } from "../icons";
 import { navigate } from "../router";
 import { RoutineGroup } from "../routines/RoutineGroup";
 import { StartRoutineSheet } from "../routines/StartRoutineSheet";
@@ -17,6 +19,7 @@ export function StartWorkout({ userId }: { userId: string }) {
   const routines = useRoutineList(userId);
   const [step, setStep] = useState<"choose" | "activity" | ListedRoutine | null>(null);
   const [ready, setReady] = useState<{ activity: Activity; exercise: Exercise } | null>(null);
+  const daily = dailyWod(useToday());
   const close = () => setStep(null);
 
   return (
@@ -37,6 +40,13 @@ export function StartWorkout({ userId }: { userId: string }) {
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Activity</span>
                 <span className="block text-sm text-muted">Run, ride, walk or swim against the clock</span>
+              </span>
+            </button>
+            <button onClick={() => navigate("/wods")} className="-mt-2 flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-4 text-left active:bg-border">
+              <span className="text-accent"><FlameIcon /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">WOD</span>
+                <span className="block text-sm text-muted">Today: {daily.name}, {wodFormatLine(daily)}</span>
               </span>
             </button>
             {routines && routines.own.length === 0 && (

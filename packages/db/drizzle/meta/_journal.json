@@ -239,6 +239,13 @@
       "when": 1798395936853,
       "tag": "0033_garmin_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798399053320,
+      "tag": "0034_wods",
+      "breakpoints": true
     }
   ]
 }
