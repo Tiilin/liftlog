@@ -649,3 +649,10 @@ export const garminConnections = pgTable("garmin_connections", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Requests to Garmin per UTC day, all users together, to stay within the proxy's free plan (issue #208). */
+export const garminUsage = pgTable("garmin_usage", {
+  day: text("day").primaryKey(),
+  requests: integer("requests").notNull().default(0),
+  bytes: integer("bytes").notNull().default(0),
+});

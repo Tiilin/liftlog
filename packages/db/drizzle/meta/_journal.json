@@ -232,6 +232,13 @@
       "when": 1798394683758,
       "tag": "0032_garmin_token",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798395936853,
+      "tag": "0033_garmin_usage",
+      "breakpoints": true
     }
   ]
 }

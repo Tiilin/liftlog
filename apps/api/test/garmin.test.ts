@@ -108,6 +108,27 @@ describe("garmin", () => {
     expect(calls("/token")).toHaveLength(1);
   });
 
+  it("stops at the day's requests, also after a restart, and goes on the next day", async () => {
+    await connect();
+    for (let i = 0; i < 13; i++) expect((await send(tim, "GET")).status).toBe(200);
+    expect(garmin).toHaveBeenCalledTimes(15);
+    const restarted = await import("../src/app").then(({ createApp }) => createApp(ctx.db, ctx.auth, { access: ctx.access, garminFetch: garmin as unknown as typeof fetch }));
+    for (const app of [ctx.app, restarted]) {
+      const res = await app.request("/api/garmin", { headers: { cookie: tim } });
+      expect([res.status, await res.json()]).toEqual([502, { error: expect.stringContaining("New activities come tomorrow") }]);
+    }
+    expect(garmin).toHaveBeenCalledTimes(15);
+    await ctx.db.update(schema.garminUsage).set({ day: "2020-01-01" });
+    expect((await send(tim, "GET")).status).toBe(200);
+  });
+
+  it("stops at the day's data too", async () => {
+    await connect();
+    watch.activities = [raw(2, "running", { notes: "x".repeat(3_000_000) })];
+    expect((await get()).activities).toHaveLength(1);
+    expect((await send(tim, "GET")).status).toBe(502);
+  });
+
   it("says when the key no longer works, and a new one keeps the choices", async () => {
     await connect();
     await send(tim, "PUT", "/auto", { auto: false });

@@ -1,14 +1,14 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { schema } from "@liftlog/db";
 import { garminActivitySchema, garminAnswerRequestSchema, garminAutoRequestSchema, garminKeyRequestSchema, garminResponseSchema, garminTypeSlug, type GarminActivity, type GarminResponse } from "@liftlog/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { fetch as undiciFetch, ProxyAgent } from "undici";
 import { z } from "zod";
 import type { Access } from "./access";
 import type { AnyDb } from "./auth";
 
-const { garminConnections, workouts } = schema;
+const { garminConnections, garminUsage, workouts } = schema;
 type Vars = { Variables: { userId: string; email: string; name: string } };
 
 /**
@@ -34,6 +34,16 @@ class Limited extends Error {
     super(message);
   }
 }
+/** The day's requests are used up. */
+class UsedUp extends Error {}
+/**
+ * The proxy's free plan has 500 requests and 100 MB a month (issue #208). It isn't known when its month starts,
+ * so the limits are per day: 31 days in a row stay below both.
+ */
+const REQUESTS_PER_DAY = 15;
+const BYTES_PER_DAY = 3_000_000;
+/** Roughly what setting up a connection and the headers take, on top of the body. */
+const BYTES_PER_REQUEST = 10_000;
 /** How long to leave Garmin alone after a 429 that doesn't say, and at most. */
 const PAUSE_MS = 15 * 60_000;
 const MAX_PAUSE_MS = DAY;
@@ -99,27 +109,54 @@ export function proxiedFetch(proxyUrl: string): typeof fetch {
   return ((url: string, init: object) => undiciFetch(url, { ...init, dispatcher })) as unknown as typeof fetch;
 }
 
-function createGarminClient(fetchFn: typeof fetch) {
+/** Counts in the database, since the server's memory is lost whenever it sleeps. */
+function createBudget(db: AnyDb) {
+  const today = () => new Date().toISOString().slice(0, 10);
+  return {
+    /** Takes one request from the day's, or throws when there is none left. One statement, so two at once can't both get the last. */
+    async take() {
+      const taken = await db
+        .insert(garminUsage)
+        .values({ day: today(), requests: 1, bytes: BYTES_PER_REQUEST })
+        .onConflictDoUpdate({
+          target: garminUsage.day,
+          set: { requests: sql`${garminUsage.requests} + 1`, bytes: sql`${garminUsage.bytes} + ${BYTES_PER_REQUEST}` },
+          setWhere: and(lt(garminUsage.requests, REQUESTS_PER_DAY), lt(garminUsage.bytes, BYTES_PER_DAY)),
+        })
+        .returning({ day: garminUsage.day });
+      if (taken.length === 0) throw new UsedUp("the day's requests are used up");
+    },
+    /** The size after unpacking, which is at least what the proxy counts. */
+    async add(bytes: number) {
+      await db.update(garminUsage).set({ bytes: sql`${garminUsage.bytes} + ${bytes}` }).where(eq(garminUsage.day, today()));
+    },
+  };
+}
+
+function createGarminClient(fetchFn: typeof fetch, budget: ReturnType<typeof createBudget>) {
   let pausedUntil = 0;
 
-  async function get(url: string, method: string, authorization: string): Promise<Response> {
+  async function get(url: string, method: string, authorization: string): Promise<{ status: number; body: string }> {
     if (Date.now() < pausedUntil) throw new Limited("paused after a 429", pausedUntil);
+    await budget.take();
     // Never follow a redirect: the key must not travel anywhere else.
     const res = await fetchFn(url, { method, headers: { accept: "*/*", authorization, "user-agent": "Liftlog/1.0" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
-    if (res.status !== 429) return res;
+    const body = await res.text();
+    await budget.add(Buffer.byteLength(body));
+    if (res.status !== 429) return { status: res.status, body };
     const seconds = Number(res.headers.get("retry-after"));
     pausedUntil = Date.now() + (seconds > 0 ? Math.min(seconds * 1000, MAX_PAUSE_MS) : PAUSE_MS);
     // Tells a limit at Garmin from one at Cloudflare in front of it. The request is left out: it has the key.
     const about = ["retry-after", "server", "cf-mitigated", "cf-ray", "content-type"].map((h) => `${h}=${res.headers.get(h) ?? "-"}`).join(" ");
-    const code = /error code: \d+/i.exec(await res.text().catch(() => ""))?.[0] ?? "no error code";
+    const code = /error code: \d+/i.exec(body)?.[0] ?? "no error code";
     throw new Limited(`HTTP 429 from ${new URL(url).pathname}: ${about} (${code})`, pausedUntil);
   }
 
   async function newToken(key: string): Promise<string> {
     const res = await get(TOKEN_URL, "POST", `ApiKey ${key}`);
     if (res.status === 401 || res.status === 403) throw new KeyRefused();
-    if (!res.ok) throw new Error(`Garmin token: HTTP ${res.status}`);
-    return (await res.text()).trim();
+    if (res.status !== 200) throw new Error(`Garmin token: HTTP ${res.status}`);
+    return res.body.trim();
   }
 
   return {
@@ -137,8 +174,8 @@ function createGarminClient(fetchFn: typeof fetch) {
       let res = await get(url, "GET", `Bearer ${cached ?? (await fresh())}`);
       if (res.status === 401 && cached) res = await get(url, "GET", `Bearer ${await fresh()}`);
       if (res.status === 401) throw new KeyRefused();
-      if (!res.ok) throw new Error(`Garmin activities: HTTP ${res.status}`);
-      return z.array(z.unknown()).parse(await res.json()).flatMap((a) => toActivity(a) ?? []);
+      if (res.status !== 200) throw new Error(`Garmin activities: HTTP ${res.status}`);
+      return z.array(z.unknown()).parse(JSON.parse(res.body)).flatMap((a) => toActivity(a) ?? []);
     },
   };
 }
@@ -159,10 +196,11 @@ function expiryOf(token: string): number {
 export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fetchFn: typeof fetch = fetch) {
   const app = new Hono<Vars>();
   const vault = createVault(secret);
-  const garmin = createGarminClient(fetchFn);
+  const garmin = createGarminClient(fetchFn, createBudget(db));
   const nothing: GarminResponse = { status: "off", auto: true, started: false, activities: [] };
   const TRY_LATER = "Couldn't reach Garmin right now. Try again in a moment.";
   const refusal = (err: unknown) => {
+    if (err instanceof UsedUp) return "That's all the times Liftlog can ask Garmin today. New activities come tomorrow.";
     if (!(err instanceof Limited)) return TRY_LATER;
     const minutes = Math.max(1, Math.ceil((err.until - Date.now()) / 60_000));
     const wait = minutes > 90 ? `${Math.ceil(minutes / 60)} hours` : minutes === 1 ? "a minute" : `${minutes} minutes`;
