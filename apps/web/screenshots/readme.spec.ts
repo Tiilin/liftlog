@@ -214,6 +214,18 @@ test("a run against the clock", async ({ page }) => {
   await shot(page, "activity-result");
 });
 
+test("activities from a Garmin watch", async ({ page }) => {
+  await demo(page);
+  const activity = (id: string, slug: string, startedAt: string, durationSeconds: number, distanceM: number) => ({ id, slug, startedAt, durationSeconds, distanceM, avgHeartRate: 150, climbM: 60 });
+  const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+  const activities = [activity("1", "Running_Outdoor", day(1), 2710, 8240), activity("2", "Bicycling", day(3), 4320, 31200), activity("3", "Trail_Running_Walking", day(6), 3480, 9100)];
+  await page.route("**/api/garmin", (r) => r.fulfill({ json: { status: "on", auto: true, started: false, activities } }));
+  await page.goto("/settings/garmin");
+  await page.getByRole("button", { name: "Add 3 activities" }).waitFor();
+  await settle(page);
+  await shot(page, "garmin");
+});
+
 test("finish page after a workout", async ({ page }) => {
   await open(page);
   await openRoutines(page);

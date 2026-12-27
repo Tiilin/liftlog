@@ -59,7 +59,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
 - `routines` – id, user_id, name, notes, variants_enabled (bool), alternation (`weekly` – by ISO week parity | `per_session` – alternate each time the routine is run | `manual`), heavy_week_parity (`even` | `odd`, for `weekly`), place_id (where it is trained, null = not set; no foreign key, so a place that hasn't arrived can't fail a push, and a deleted place counts as none)
 - `routine_exercises` – id, routine_id, exercise_id, position, rest_seconds, notes, superset_group, variant (`heavy` | `light` | null – null = used on both days; only applies while the routine has variants)
 - `routine_exercise_targets` – id, routine_exercise_id, variant (`heavy` | `light`; routines without variants use `heavy` only), target_sets, target_reps, target_weight_kg, target_duration_seconds, target_distance_m (timed and cardio exercises), sets (jsonb, null = every set has the targets above; otherwise the plan set by set: type, reps, reps_max for a rep range, weight, time, distance). With a list, the other targets are its totals: the number of working sets and the values of the first one (`targetFromSets()`), so clients that don't read the list still work
-- `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes, partner_user_id, partner_name (the first friend tagged on it and their name then; no foreign key, so a stale id can't fail a push; see [Training together](#training-together)), log_for_partner (their sets were logged on this phone too), more_partners (jsonb, the other tagged friends: `{ userId, name, log }`)
+- `workouts` – id, user_id, routine_id (nullable), variant (`heavy` | `light` | null), started_at, finished_at, notes, partner_user_id, partner_name (the first friend tagged on it and their name then; no foreign key, so a stale id can't fail a push; see [Training together](#training-together)), log_for_partner (their sets were logged on this phone too), more_partners (jsonb, the other tagged friends: `{ userId, name, log }`), garmin_activity_id, avg_heart_rate, climb_m (null unless it came from the user's watch, see [Garmin](#garmin))
 - `workout_exercises` – id, workout_id, exercise_id, position, notes, superset_group
 - `workout_sets` – id, workout_exercise_id, position, set_type (`normal` | `warmup` | `dropset` | `failure`), weight_kg, reps, duration_seconds, distance_m, rpe (optional, 1–10, half steps), completed_at, partner_weight_kg, partner_reps (the first tagged friend's numbers when logging for them too), more_partner_sets (jsonb, the other tagged friends' numbers by user id: `{ weightKg, reps }`)
 - `body_weights` – id, user_id, measured_at (moment of the weigh-in), weight_kg (20–400), notes. Synced like workouts (issue #4)
@@ -74,6 +74,7 @@ All user-owned tables have `user_id` from day one, including child tables (routi
   - `push_subscriptions` – id, user_id, endpoint (unique), p256dh, auth, created_at, updated_at, deleted_at (set when the push service answers 404/410 or the device turns notifications off)
   - `friendships` – id, requester_id, addressee_id, accepted_at (null while pending), created_at; one row per pair whichever direction it was asked in (unique index on least/greatest of the two ids)
   - `user_avatars` – user_id (PK), content_type (`image/webp` | `image/jpeg`), data (bytea), hash (first 16 hex of its SHA-256), updated_at. One row per user with a picture; removing the picture deletes the row (the image itself has no history worth keeping)
+  - `garmin_connections` – user_id (PK), key (encrypted), auto (default true), started_at (null until the user first chose what to bring over), skipped (jsonb, Garmin's ids of activities turned down), created_at, updated_at. Disconnecting deletes the row. See [Garmin](#garmin)
   - `high_fives` – id, from_user_id, to_user_id, kind (`streak` | `workout`), ref (week start or workout id), created_at, seen_at; unique per (from, to, kind, ref)
   - `cheers` – id, from_user_id, to_user_id, cheer (id of a phrase in `CHEERS`), day (the sender's local day), created_at, seen_at; unique per (from, to, day)
   - `routine_shares` – id, routine_id, owner_id, friend_id, created_at, accepted_at (null while pending), ended_at (declined, revoked, unsubscribed or unfriended), updated_at (server clock, for sync pulls); unique per (routine, friend), so sharing again reopens the same row as a new invite. See [Shared routines](#shared-routines)
@@ -210,7 +211,7 @@ Hevy-style profile page. Everything is derived on the phone from finished local 
 
 ## Activities
 
-Running, riding and walking against the clock (issue #164): *Start workout → Activity*, start, stop, type in the distance. No GPS: iOS stops location for web apps when the screen locks. No import from a watch either (Timothy's choice).
+Running, riding and walking against the clock (issue #164): *Start workout → Activity*, start, stop, type in the distance. No GPS: iOS stops location for web apps when the screen locks. A Garmin watch can fill them in instead, see [Garmin](#garmin).
 
 - **Stored as a normal workout** with one exercise and one completed set (distance and time), without a routine, so the weekly goal, streak, calendar, history, friends and sync need nothing of their own. `activityOf()` (`apps/web/src/data/activities.ts`) recognises one: no routine, a single exercise from `ACTIVITIES` (found by library slug) with a single set. A run among other exercises stays an ordinary exercise
 - **Library rows:** *Running, Outdoor*, *Walking, Outdoor* and *Mountain Biking* are ours (`packages/shared/src/activities.ts`, migration `0025_activities`); trail running and *Bicycling* come from free-exercise-db. It has since added the first two under the same ids; ours win when seeding (`toLibraryRows()`). The app carries our three as well (`activityExercises()`), so they can be started before the library check has brought them, or offline; the server's rows replace them
@@ -219,6 +220,20 @@ Running, riding and walking against the clock (issue #164): *Start workout → A
 - **Pace** (min/km) on foot, **average speed** (km/h) on a bike: `formatRate()`, derived, never stored
 - The finish page, workout cards, calendar and Your week show the activity's name and distance (pace or speed on the first two) instead of sets, volume and muscles
 - **Not in sets per muscle group:** cardio exercises are left out (`countsForMuscles()` in `packages/shared/src/muscles.ts`), also on the treadmill or rower and in the MCP `training_summary`, since a whole run would count as one leg set
+
+### Garmin
+
+Runs, rides and walks from a Garmin watch (issue #192; `apps/api/src/garmin.ts`, `packages/shared/src/garmin.ts`, `apps/web/src/data/garmin.ts`, `garmin/`), under Settings → Data → *Garmin*.
+
+- **Garmin's Personal API:** the user makes a key in Garmin Connect (at most a year long, shown once) and pastes it into Liftlog. It is read-only, has no webhooks, and is for your own data and non-commercial use. So it is offered to **admins only** until it is clear that friends may connect their own keys (issue #193): for others `GET /api/garmin` answers `unavailable` and the app shows nothing of it
+- **The key** is tried on Garmin before it is saved, encrypted (AES-256-GCM, with a key derived from `BETTER_AUTH_SECRET` and bound to the user), and never sent back or logged. It is only ever sent to Garmin's token endpoint, and redirects aren't followed. The day-long access token it gives is kept in the server's memory. A new `BETTER_AUTH_SECRET` makes saved keys unreadable, which counts as expired
+- **When:** after the sync at app start or return, at most every 5 minutes; without a connection once a day; and when the Garmin page opens. One request to Garmin for the last 30 days. No polling, no job on the server. Skipped when the sync failed, since the phone may then lack activities another device has added
+- **What:** `garminTypeSlug()` maps Garmin's types to the activities above; strength, yoga and everything else are left out. Time is without pauses
+- **First choice:** after connecting, the user picks from the last 30 days. Nothing is added by itself before that. After it, new ones are added when the app opens and shown on the Workout page until *OK*; with *Add new activities automatically* off, the same card asks instead
+- **Never twice:** the workout keeps Garmin's id, and the server leaves out activities that are a workout already (deleted ones too) or were turned down. Ids of the new rows are derived from the user and Garmin's id, so two phones adding the same activity make one workout
+- **Logged by hand too:** an activity that overlaps at least half of the shorter one gets the watch's times and numbers and keeps its note. While Liftlog's clock is running, activities from that time wait
+- **Heart rate and climb** are shown on the activity's page (`history/ActivityDetail.tsx`). They aren't shared with friends, exported or returned by the MCP tools
+- **When the key stops working** (Garmin answers 401 or 403 for it), a card on the Workout page asks for a new one; choices are kept. Other errors are silent until the next time
 
 ## Muscle distribution
 

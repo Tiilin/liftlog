@@ -12,6 +12,7 @@ import { FinishPage } from "./workout/FinishPage";
 import { WorkoutCard } from "./history/WorkoutCard";
 import { StartWorkout } from "./workout/StartWorkout";
 import { ClipboardIcon, SearchIcon } from "./icons";
+import { GarminCard } from "./garmin/GarminCard";
 import { navigate } from "./router";
 import { WhatsNewSheet } from "./WhatsNew";
 
@@ -39,6 +40,8 @@ export function Workout({ userId, email }: { userId: string; email: string }) {
           <PasskeySetup email={email} label={`Set up ${unlock}`} />
         </Card>
       )}
+
+      <GarminCard userId={userId} />
 
       <StartWorkout userId={userId} />
 
