@@ -47,9 +47,9 @@ test("connect a watch, choose what to bring over, and get new activities by them
   await expect(page.getByRole("status")).toContainText("1 activity in Liftlog");
   await expect.poll(() => [...store.rows.values()].filter((r) => r.table === "workouts").map((r) => (r.row as unknown as { garminActivityId: string }).garminActivityId)).toEqual(["1"]);
 
-  // A new one is there the next time the app opens (a check is made at most every five minutes).
+  // A new one is there the next time the app opens (a check is made at most every half hour).
   server.activities = [walk];
-  await page.clock.install({ time: Date.now() + 10 * 60_000 });
+  await page.clock.install({ time: Date.now() + 35 * 60_000 });
   await page.goto("/");
   const added = page.getByRole("region", { name: "Added from your watch" });
   await expect(added.getByRole("button", { name: /^Walk/ })).toContainText("2.5 km");

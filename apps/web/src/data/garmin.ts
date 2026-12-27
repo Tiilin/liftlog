@@ -136,7 +136,7 @@ export async function addFound(db: LiftlogDB, userId: string, found: readonly Fo
 
 const MINUTE = 60_000;
 /** Opening the app asks at most this often; someone without Garmin, once a day. */
-const CHECK_EVERY = 5 * MINUTE;
+const CHECK_EVERY = 30 * MINUTE;
 const CHECK_UNCONNECTED_EVERY = 24 * 60 * MINUTE;
 
 export function createGarmin(fetchFn?: Fetch) {
