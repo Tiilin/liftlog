@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Drawn, hardest, loop } from "./moves";
+import { createPace } from "./pace";
 import { boundsOf, type Muscles, render } from "./picture";
 
-/** Dots per point and how often it is drawn. A phone that can't keep up gets fewer pictures a second, never a blurry one. */
-const pace = { dots: 3, slow: 0, every: 1 };
+/** Shared by all animations, so that the next one starts with what this phone can do. */
+const pace = createPace();
 
 /** Makes the canvas as sharp as the screen. False while it has no size. */
 function fit(c: HTMLCanvasElement): boolean {
-  const dots = Math.min(pace.dots, devicePixelRatio || 1), w = Math.round(c.clientWidth * dots), h = Math.round(c.clientHeight * dots);
+  const dots = Math.min(pace.dots(), devicePixelRatio || 1), w = Math.round(c.clientWidth * dots), h = Math.round(c.clientHeight * dots);
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   return w > 0 && h > 0;
 }
@@ -38,18 +39,18 @@ export function ExerciseAnimation({ move: m, name, primaryMuscles, secondaryMusc
     show();
     const stop = redrawOn(c, show);
     if (!playing) return stop;
-    let last = 0, count = 0, visible = true;
+    let last = 0, visible = true;
     const watcher = new IntersectionObserver(([e]) => { visible = e!.isIntersecting; });
     watcher.observe(c);
     let id = requestAnimationFrame(function step(now) {
-      const passed = last ? Math.min(now - last, 60) : 0;
+      const passed = last ? now - last : 0;
       last = now;
       id = requestAnimationFrame(step);
       if (!visible) return;
-      pace.slow = passed > 26 ? pace.slow + 1 : Math.max(0, pace.slow - 0.5);
-      if (pace.slow > 12) { pace.slow = 0; if (pace.dots > 2) pace.dots = 2; else pace.every = 2; }
-      time.current = (time.current + passed) % loop(m);
-      if (count++ % pace.every === 0) show();
+      const turn = pace.next(passed);
+      if (turn === "wait") return;
+      time.current = (time.current + Math.min(passed, 60)) % loop(m);
+      if (turn === "draw") show();
     });
     return () => { cancelAnimationFrame(id); watcher.disconnect(); stop(); };
   }, [m, playing, box, primaryMuscles, secondaryMuscles]);
