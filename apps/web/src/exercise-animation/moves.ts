@@ -3,6 +3,7 @@ import { mirror, type Pose3, type V, type View } from "./body";
 import { FRONT_MOVES } from "./front";
 import type { Rod } from "./ink-side";
 import { SIDE_MOVES } from "./side";
+import { type Lift, LIFTS } from "./strength";
 import { YOGA_MOVES } from "./yoga";
 import { type Calm, YOGA_FRONT } from "./yoga-front";
 
@@ -38,14 +39,15 @@ export interface Move extends Timed {
   yoga?: { /** The near arm goes in between the legs. */ armUnder?: true; /** What the picture has to hold, when it isn't worked out from the pose. */ box?: Box };
   pose: (b: Feel) => Pose3;
 }
-/** Yoga poses seen from the front are drawn flat, everything else from a body in three dimensions. */
-export type Drawn = Move | Calm;
-export const isCalm = (m: Drawn): m is Calm => !("seen" in m);
+/** Yoga poses seen from the front are drawn flat, strength exercises at an angle in a gym, everything else straight from one side. */
+export type Drawn = Move | Calm | Lift;
+export const isLift = (m: Drawn): m is Lift => "mat" in m;
+export const isCalm = (m: Drawn): m is Calm => !("seen" in m) && !isLift(m);
 /** `late` is the movement as it was some milliseconds ago, `spring` how a weight on a spring follows it. */
 export interface Feel extends Body { late: (ms: number) => number; spring: (hz: number, damping: number, delay?: number) => number }
 
 export const MOVES: readonly Move[] = [...SIDE_MOVES, ...FRONT_MOVES, ...YOGA_MOVES];
-export const DRAWN: readonly Drawn[] = [...MOVES, ...YOGA_FRONT];
+export const DRAWN: readonly Drawn[] = [...MOVES, ...YOGA_FRONT, ...LIFTS];
 const BY_SLUG = new Map(DRAWN.map((m) => [m.slug, m]));
 /** The animation for a library exercise. It is shown instead of pictures. */
 export const animationFor = (e: { slug: string } | undefined) => e && BY_SLUG.get(e.slug);

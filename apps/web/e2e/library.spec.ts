@@ -165,7 +165,7 @@ test("the Calisthenics chip lists flagged exercises across categories, in the li
 
 test("an exercise without photos shows an animation that can be paused", async ({ page }) => {
   const exercises = [
-    { ...ex(1, "Barbell Squat", "quadriceps", "barbell"), imagePaths: [] },
+    { ...ex(1, "Leg Press", "quadriceps", "machine"), imagePaths: [] },
     { ...ex(2, "Front Lever", "lats", "body only"), slug: "Calisthenics_Front_Lever", trackingType: "duration", calisthenics: true, imagePaths: [] },
   ];
   await signedIn(page);
@@ -173,7 +173,7 @@ test("an exercise without photos shows an animation that can be paused", async (
   await page.goto("/exercises");
   // The list shows a still of it; without an animation there are initials.
   const thumbs = page.getByRole("main").getByTestId("exercise-thumb");
-  await expect(thumbs.filter({ hasText: "BS" })).toHaveCount(1);
+  await expect(thumbs.filter({ hasText: "LP" })).toHaveCount(1);
   const still = thumbs.locator("canvas");
   await expect(still).toHaveCount(1);
   const drawn = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0);
@@ -217,4 +217,22 @@ test("a yoga pose shows its animation instead of the picture it was synced with"
   await expect.poll(pose).not.toBe(start);
   await expect(page.locator("main img")).toHaveCount(0);
   await expect(page.getByText("Illustration by")).toHaveCount(0);
+});
+
+test("a strength exercise shows its animation instead of the photos, also in lists", async ({ page }) => {
+  await signedIn(page);
+  const photos: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("cdn.jsdelivr.net")) photos.push(r.url()); });
+  const squat = { ...ex(1, "Barbell Squat", "quadriceps", "barbell"), slug: "Barbell_Squat", imagePaths: ["Barbell_Squat/0.jpg", "Barbell_Squat/1.jpg"] };
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: [squat], version: "2026-12-27T00:00:00.000Z" } }));
+  await page.goto("/exercises");
+  await expect(page.getByRole("main").getByTestId("exercise-thumb").locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  const figure = page.locator("canvas").and(page.getByRole("img", { name: "Barbell Squat demonstration" }));
+  await expect(figure).toBeVisible();
+  const pose = () => figure.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const start = await pose();
+  await expect.poll(pose).not.toBe(start);
+  await expect(page.locator("main img")).toHaveCount(0);
+  expect(photos).toEqual([]);
 });
