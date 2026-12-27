@@ -19,9 +19,9 @@ const DRAG_START = 8;
 export function TabBar({ path, userId }: { path: string; userId: string }) {
   const badge = useFriendsBadge(userId);
   // History, workouts and settings are reached from the profile, so they keep that tab lit.
-  const profilePaths = ["/profile", "/body-weight", "/settings", "/statistics", "/calendar", "/achievements", "/import", "/history", "/workouts", "/week", "/my-exercises"];
+  const profilePaths = ["/profile", "/body-weight", "/settings", "/statistics", "/calendar", "/achievements", "/import", "/history", "/workouts", "/week", "/my-exercises", "/places"];
   // So do the exercise catalogue and routines for the Workout tab.
-  const workoutPaths = ["/exercises", "/routines"];
+  const workoutPaths = ["/exercises", "/routines", "/programs"];
   const active = (p: string) =>
     p === "/" ? path === "/" || workoutPaths.some((x) => path.startsWith(x)) : p === "/profile" ? profilePaths.some((x) => path.startsWith(x)) : path.startsWith(p);
   const current = tabs.findIndex((t) => active(t.path));

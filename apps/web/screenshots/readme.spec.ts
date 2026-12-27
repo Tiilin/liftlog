@@ -258,6 +258,43 @@ test("routine editor with heavy and light days", async ({ page }) => {
   await shot(page, "routine-editor");
 });
 
+test("a program for home and the gym", async ({ page }) => {
+  await open(page);
+  await openRoutines(page);
+  await page.getByRole("button", { name: /^Find a program/ }).click();
+  await page.getByRole("button", { name: /^Build muscle/ }).click();
+  await page.getByRole("button", { name: /3 days/ }).click();
+  await page.getByRole("button", { name: /^Home/ }).click();
+  await page.getByRole("switch", { name: /^Bench/ }).click();
+  await page.getByRole("switch", { name: /^Dumbbells/ }).click();
+  const weights = page.getByRole("group", { name: "Dumbbells in kg" });
+  for (const kg of [6, 10, 16]) await weights.getByRole("button", { name: `${kg} kg`, exact: true }).click();
+  await weights.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await settle(page);
+  await shot(page, "place");
+  await page.getByRole("button", { name: "Save" }).click();
+  await choose(page, "Where you train", "Add or change places");
+  await page.getByRole("button", { name: "Add gym" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: /^Full body A/ }).click();
+  await settle(page);
+  await page.waitForTimeout(800);
+  await shot(page, "program-day");
+  await page.getByRole("button", { name: "Swap Side Lateral Raise" }).click();
+  await settle(page);
+  await shot(page, "program-swap");
+  await page.getByRole("dialog", { name: "Swap Side Lateral Raise" }).getByRole("menuitemradio", { name: "Side Lateral Raise", exact: true }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: /^Full body B/ }).click();
+  await choose(page, "Train this day at", "Gym");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settle(page);
+  await shot(page, "program");
+});
+
 test("sharing a routine with friends", async ({ page }) => {
   await open(page, "/", {
     shares: (rows) => {

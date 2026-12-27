@@ -1,7 +1,9 @@
 import "fake-indexeddb/auto";
 import { LEGACY_SYNC_TABLES, SYNC_TABLES, type SyncChanges } from "@liftlog/shared";
+import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
+import { saveRoutine, type RoutineDraft } from "./routines";
 import { pendingCount, pull, push, syncNow, type FetchLike } from "./sync";
 import { addBodyWeight } from "./body-weight";
 import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
@@ -152,5 +154,32 @@ describe("sync", () => {
     release();
     await Promise.all([first, second, third]);
     expect(pulls).toBe(2);
+  });
+
+  const routine = (name: string, id?: string): RoutineDraft => ({
+    id, name, notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even",
+    exercises: [{ exerciseId: SQUAT, notes: "", supersetGroup: null, heavy: { sets: 3, reps: 5, weightKg: 100 }, light: { sets: 3, reps: 5, weightKg: 75 } }],
+  });
+
+  it("pushes an edit that replaces a synced row (#175)", async () => {
+    const server = fakeServer();
+    const id = await saveRoutine(phone, U, routine("Legs"), clock);
+    await syncNow(phone, U, server.fetchFn);
+    expect(await pendingCount(phone, U)).toBe(0);
+    await saveRoutine(phone, U, routine("Leg day", id), clock);
+    await syncNow(phone, U, server.fetchFn);
+    await syncNow(laptop, U, server.fetchFn);
+    expect((await laptop.routines.toArray()).map((r) => r.name)).toEqual(["Leg day"]);
+  });
+
+  it("sends edits that lost their flag in an older version (#175)", async () => {
+    const name = `old-${crypto.randomUUID()}`;
+    const old = new Dexie(name);
+    const table = "id, userId, updatedAt";
+    old.version(8).stores({ routines: table, routineExercises: table, routineExerciseTargets: table, exerciseGoals: table });
+    await old.table("routines").bulkAdd([{ id: "synced", userId: U, _dirty: 0 }, { id: "lost", userId: U }]);
+    old.close();
+    const db = new LiftlogDB(name);
+    expect((await db.routines.toArray()).map((r) => [r.id, (r as { _dirty?: number })._dirty])).toEqual([["lost", 1], ["synced", 0]]);
   });
 });

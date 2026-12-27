@@ -15,6 +15,8 @@ export const routineSchema = z.object({
   variantsEnabled: z.boolean(),
   alternation: z.enum(ALTERNATIONS),
   heavyWeekParity: z.enum(WEEK_PARITIES),
+  /** Where it is trained (issue #171). Missing from older clients. */
+  placeId: z.uuid().nullish(),
   ...syncFields,
 });
 export type Routine = z.infer<typeof routineSchema>;

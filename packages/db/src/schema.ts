@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, type TargetSet, type Workout, type WorkoutSet } from "@liftlog/shared";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, PLACE_KINDS, type Gear, type TargetSet, type Workout, type WorkoutSet } from "@liftlog/shared";
 
 // ---------------------------------------------------------------------------
 // Auth tables (Better Auth core + passkey plugin). Keys are the field names
@@ -118,6 +118,7 @@ export const variant = pgEnum("variant", VARIANTS);
 export const alternation = pgEnum("alternation", ALTERNATIONS);
 export const weekParity = pgEnum("week_parity", WEEK_PARITIES);
 export const goalPace = pgEnum("goal_pace", GOAL_PACES);
+export const placeKind = pgEnum("place_kind", PLACE_KINDS);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -178,6 +179,8 @@ export const routines = pgTable(
     variantsEnabled: boolean("variants_enabled").notNull().default(false),
     alternation: alternation("alternation").notNull().default("weekly"),
     heavyWeekParity: weekParity("heavy_week_parity").notNull().default("even"),
+    /** Where it is trained (issue #171). No foreign key, so a place that hasn't arrived yet can't fail a push. */
+    placeId: uuid("place_id"),
     ...timestamps,
     ...synced,
   },
@@ -569,6 +572,29 @@ export const exerciseGoals = pgTable(
     ...synced,
   },
   (t) => [index("exercise_goals_user_synced_idx").on(t.userId, t.syncedAt)],
+);
+
+/** Where the user trains and what is there (issue #171). Synced like workouts. */
+export const places = pgTable(
+  "places",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: placeKind("kind").notNull(),
+    gear: jsonb("gear").$type<Gear[]>().notNull(),
+    /** Null: a full rack. */
+    dumbbells: jsonb("dumbbells").$type<number[]>(),
+    kettlebells: jsonb("kettlebells").$type<number[]>(),
+    barKg: real("bar_kg").notNull(),
+    platesKg: jsonb("plates_kg").$type<number[]>().notNull(),
+    maxBarKg: real("max_bar_kg"),
+    ...timestamps,
+    ...synced,
+  },
+  (t) => [index("places_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 /** Postgres `bytea`; postgres.js returns a Buffer, PGlite a Uint8Array (both are Uint8Arrays). */

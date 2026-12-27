@@ -41,6 +41,7 @@ const TABLES = {
   exercisePrefs: schema.exercisePrefs,
   bodyWeights: schema.bodyWeights,
   exerciseGoals: schema.exerciseGoals,
+  places: schema.places,
 } satisfies Record<SyncTable, PgTable>;
 
 /** Re-send the last few seconds on each pull so concurrent writes are never missed. */
@@ -71,8 +72,8 @@ function visibleTo(name: SyncTable, userId: string): SQL {
   }
 }
 
-/** Newer columns an older app doesn't send: a row without them leaves what is stored (issue #132). */
-const KEPT_WHEN_MISSING = new Set(["morePartners", "morePartnerSets"]);
+/** Newer columns an older app doesn't send: a row without them leaves what is stored (issues #132, #171). */
+const KEPT_WHEN_MISSING = new Set(["morePartners", "morePartnerSets", "placeId"]);
 
 /** Child rows may only be added under the user's own routine or routine exercise, never under a shared one. */
 const PARENTS: Partial<Record<SyncTable, { key: string; table: typeof schema.routines | typeof schema.routineExercises }>> = {

@@ -45,8 +45,9 @@ export function installSyncHooks(db: LiftlogDB) {
     table.hook("creating", (_key, obj: Row, tx: Transaction) => {
       if (!(tx as unknown as Record<symbol, boolean>)[REMOTE]) obj[DIRTY] = 1;
     });
-    table.hook("updating", (mods: object, _key, _obj, tx: Transaction) => {
-      if ((tx as unknown as Record<symbol, boolean>)[REMOTE] || DIRTY in mods) return undefined;
+    table.hook("updating", (mods: { [DIRTY]?: number }, _key, _obj, tx: Transaction) => {
+      // put() with a row that lacks the flag shows up here as a change to undefined (issue #175).
+      if ((tx as unknown as Record<symbol, boolean>)[REMOTE] || mods[DIRTY] !== undefined) return undefined;
       return { [DIRTY]: 1 };
     });
   }

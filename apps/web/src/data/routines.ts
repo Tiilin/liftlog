@@ -43,6 +43,8 @@ export interface RoutineDraft {
   variantsEnabled: boolean;
   alternation: Alternation;
   heavyWeekParity: WeekParity;
+  /** Where it is trained. Undefined keeps the saved place. */
+  placeId?: string | null;
   /** lightAuto: editor-only flag – light targets follow heavy until edited by hand. */
   exercises: {
     id?: string;
