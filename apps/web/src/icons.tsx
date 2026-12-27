@@ -119,6 +119,9 @@ export const MountainIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
 export const TreeIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17ZM12 22v-3" /></svg>
 );
+export const WatchIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 10v2.2l1.6 1M16.13 7.66l-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05M7.88 16.36l.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05" /></svg>
+);
 // From Tabler (MIT licence, https://tabler.io/icons).
 export const RunIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="13" cy="4" r="1" /><path d="m4 17 5 1 .75-1.5M15 21v-4l-4-3 1-6M7 12V9l5-1 3 3 3 1" /></svg>

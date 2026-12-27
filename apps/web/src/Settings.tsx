@@ -27,6 +27,8 @@ import { choices, FIELD, SheetSelect } from "./sheet";
 import { Button, Card, SWITCH } from "./ui";
 import { confirmDialog } from "./dialog";
 import { WhatsNewPage } from "./WhatsNew";
+import { useGarmin } from "./data/garmin";
+import { GarminPage } from "./garmin/GarminPage";
 
 type Props = { email: string; userId: string };
 
@@ -51,6 +53,13 @@ export function Settings(props: Props) {
     return (
       <Page title="Delete account" back="/settings/account" backLabel="Back to account">
         <DeleteAccount email={props.email} userId={props.userId} />
+      </Page>
+    );
+  }
+  if (path === "/settings/garmin") {
+    return (
+      <Page title="Garmin" back="/settings/data" backLabel="Back to data">
+        <GarminPage userId={props.userId} />
       </Page>
     );
   }
@@ -100,6 +109,21 @@ function Page({ title, back, backLabel, children }: { title: string; back: strin
   );
 }
 
+/** Only where the server offers it (admins, so far). */
+function GarminLink({ userId }: { userId: string }) {
+  const status = useGarmin(userId)?.status;
+  if (!status || status === "unavailable") return null;
+  return (
+    <button onClick={() => navigate("/settings/garmin")} className="flex items-center gap-4 rounded-2xl bg-surface p-5 text-left active:bg-surface-2">
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Garmin</span>
+        <span className="block text-sm text-muted">Get runs, rides and walks from your watch.</span>
+      </span>
+      <span className="shrink-0 text-muted"><ChevronRight /></span>
+    </button>
+  );
+}
+
 function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
   switch (slug) {
     case "workouts":
@@ -120,6 +144,7 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
       return (
         <>
           <SyncCard userId={userId} />
+          <GarminLink userId={userId} />
           <Card className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
               <span className="font-semibold">Import from Hevy</span>

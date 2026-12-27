@@ -7,7 +7,7 @@ import { requestSync } from "../data/sync";
 import { discardWorkout } from "../data/workouts";
 import { confirmDialog } from "../dialog";
 import type { useFriendsToTag } from "../friends/store";
-import { ChevronLeft } from "../icons";
+import { ChevronLeft, WatchIcon } from "../icons";
 import { Button } from "../ui";
 import { ActivityIcon } from "../workout/ActivityIcon";
 import { ActivityResultSheet } from "../workout/ActivityResultSheet";
@@ -53,8 +53,21 @@ export function ActivityDetail({ workout, logged, partners, onBack }: { workout:
             <dt className="text-sm text-muted">{activity.rate === "pace" ? "Pace" : "Average speed"}</dt>
             <dd className="text-xl font-semibold tabular-nums">{formatRate(activity, set.distanceM, set.durationSeconds) ?? "–"}</dd>
           </div>
+          {workout.avgHeartRate != null && (
+            <div>
+              <dt className="text-sm text-muted">Average heart rate</dt>
+              <dd className="text-xl font-semibold tabular-nums">{workout.avgHeartRate} bpm</dd>
+            </div>
+          )}
+          {workout.climbM != null && (
+            <div>
+              <dt className="text-sm text-muted">Climb</dt>
+              <dd className="text-xl font-semibold tabular-nums">{workout.climbM} m</dd>
+            </div>
+          )}
         </div>
       </dl>
+      {workout.garminActivityId && <p className="mt-3 flex items-center gap-2 px-1 text-sm text-muted"><WatchIcon size={16} />From your Garmin watch</p>}
       {workout.notes && <p aria-label="Note" className="mt-3 whitespace-pre-line rounded-2xl bg-surface p-4 text-sm text-note">{workout.notes}</p>}
       {(partners.length > 0 || tagged.length > 0) && (
         <PartnerChip partners={partners} value={tagged} finished onChange={(p) => void setWorkoutPartners(db, workout.id, p).then(requestSync)} className="mt-3" />

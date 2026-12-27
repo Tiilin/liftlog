@@ -25,6 +25,10 @@ export const workoutSchema = z.object({
   logForPartner: z.boolean().nullish(),
   /** Friends tagged besides the one above (issue #132). Read all of them with `workoutPartners()`. Missing from older apps. */
   morePartners: z.array(taggedPartnerSchema).nullish(),
+  /** Set when it came from the user's Garmin watch (issue #192), with what the watch knew besides distance and time. Missing from older apps. */
+  garminActivityId: z.string().nullish(),
+  avgHeartRate: z.number().int().positive().nullish(),
+  climbM: z.number().int().nonnegative().nullish(),
   ...syncFields,
 });
 export type Workout = z.infer<typeof workoutSchema>;

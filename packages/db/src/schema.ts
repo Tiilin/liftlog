@@ -261,6 +261,10 @@ export const workouts = pgTable(
     logForPartner: boolean("log_for_partner"),
     /** Friends tagged besides the one above (issue #132); null in rows from older apps. */
     morePartners: jsonb("more_partners").$type<NonNullable<Workout["morePartners"]>>(),
+    /** The activity on Garmin it came from (issue #192), and what the watch knew besides distance and time. */
+    garminActivityId: text("garmin_activity_id"),
+    avgHeartRate: integer("avg_heart_rate"),
+    climbM: integer("climb_m"),
     ...timestamps,
     ...synced,
   },
@@ -620,5 +624,24 @@ export const userAvatars = pgTable("user_avatars", {
   contentType: text("content_type").notNull(),
   data: bytea("data").notNull(),
   hash: text("hash").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * A user's connection to Garmin (issue #192). Server-only: the key is encrypted (`apps/api/src/garmin.ts`)
+ * and never leaves the server. Disconnecting deletes the row.
+ */
+export const garminConnections = pgTable("garmin_connections", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  /** Add new activities without asking. */
+  auto: boolean("auto").notNull().default(true),
+  /** When the user first chose what to bring over; nothing is added by itself before that. */
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  /** Garmin's ids of activities the user turned down. */
+  skipped: jsonb("skipped").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

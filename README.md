@@ -41,9 +41,12 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 *Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride or walk. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Liftlog works out your pace (min/km) or average speed (km/h); time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
 
+**From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides and walks are there when you open Liftlog, with average heart rate and climb. An activity you also timed in Liftlog gets the watch's numbers instead of showing up twice. Garmin's keys are for your own data and non-commercial use, so for now only the admin of an installation can connect.
+
 <p align="center">
   <img src="docs/screenshots/activity-clock.png" width="250" alt="A run in progress: a large clock at 48:30 with Pause and Stop">
   <img src="docs/screenshots/activity-result.png" width="250" alt="Run done: 9.2 km in 48 min 30 s, a pace of 5:16 per km">
+  <img src="docs/screenshots/garmin.png" width="250" alt="Garmin connected: two runs and a ride from the last 30 days to choose from">
 </p>
 
 ### Find a program

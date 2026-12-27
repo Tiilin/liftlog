@@ -3,6 +3,7 @@ import { useSystemThemeFollow } from "./theme";
 import { db } from "./data/db";
 import { checkForUpdate } from "./data/app-update";
 import { syncExercises } from "./data/sync-exercises";
+import { garmin } from "./data/garmin";
 import { afterSync } from "./data/social";
 import { setSyncRequester, syncNow } from "./data/sync";
 import { HistoryTab } from "./history/HistoryTab";
@@ -75,7 +76,9 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       lastSync = Date.now();
       void syncNow(db, userId)
         .catch(() => undefined)
-        .then(() => afterSync(db, userId));
+        .then(() => afterSync(db, userId))
+        .then(() => garmin.check(db, userId))
+        .catch(() => undefined); // Garmin or the API asleep: asked again next time
     };
     const run = () => {
       setSyncing(true);

@@ -1,0 +1,138 @@
+import { schema } from "@liftlog/db";
+import { garminResponseSchema, garminTypeSlug } from "@liftlog/shared";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ORIGIN, setup } from "./helpers";
+
+const KEY = "garmin-key-123";
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
+const START = `${day(-2).slice(0, 10)} 08:12:00`;
+const raw = (activityId: number, typeKey: string, extra: object = {}) => ({
+  activityId, activityType: { typeId: 1, typeKey }, startTimeGMT: START, distance: 8240.7, duration: 2710.4, elevationGain: 83.6, averageHR: 151.2, ...extra,
+});
+
+let ctx: Awaited<ReturnType<typeof setup>>;
+let tim: string;
+let anna: string;
+/** What Garmin has and accepts. */
+let watch: { key: string | null; activities: unknown[]; down: boolean; tokens: Set<string> };
+const garmin = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+const calls = (part: string) => garmin.mock.calls.filter(([url]) => url.includes(part));
+
+const send = (cookie: string, method: string, path = "", body?: unknown) =>
+  ctx.app.request(`/api/garmin${path}`, { method, headers: { cookie, "content-type": "application/json", origin: ORIGIN }, body: body === undefined ? undefined : JSON.stringify(body) });
+const get = async () => garminResponseSchema.parse(await (await send(tim, "GET")).json());
+const connect = (key = KEY) => send(tim, "PUT", "", { key });
+
+beforeEach(async () => {
+  watch = { key: KEY, activities: [raw(1, "running")], down: false, tokens: new Set() };
+  let n = 0;
+  garmin.mockReset().mockImplementation(async (url, init) => {
+    if (watch.down) return new Response("oops", { status: 503 });
+    const auth = new Headers(init.headers).get("authorization");
+    if (url.endsWith("/token")) {
+      if (auth !== `ApiKey ${watch.key}`) return new Response("", { status: 401 });
+      const token = `h.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 86_400, n: n++ })).toString("base64url")}.s`;
+      watch.tokens.add(token);
+      return new Response(`${token}\n`);
+    }
+    if (!watch.tokens.has(auth!.replace("Bearer ", ""))) return new Response("", { status: 401 });
+    return Response.json(watch.activities);
+  });
+  ctx = await setup("anna@example.com", "tim@example.com", () => ({ garminFetch: garmin as unknown as typeof fetch }));
+  tim = (await ctx.signIn("tim@example.com"))!;
+  anna = (await ctx.signIn("anna@example.com"))!;
+}, 30_000);
+
+describe("garmin", () => {
+  it("is only offered to admins", async () => {
+    expect(await (await send(anna, "GET")).json()).toMatchObject({ status: "unavailable" });
+    expect((await send(anna, "PUT", "", { key: KEY })).status).toBe(403);
+    expect((await send(anna, "POST", "/answer", { skipped: [] })).status).toBe(403);
+    expect((await send("", "GET")).status).toBe(401);
+    expect(garmin).not.toHaveBeenCalled();
+  });
+
+  it("connects with a key, which is stored encrypted and never sent back", async () => {
+    expect(await get()).toMatchObject({ status: "off" });
+    const res = await connect(` ${KEY}\n`);
+    const text = await res.text();
+    expect([res.status, text.includes(KEY)]).toEqual([200, false]);
+    expect(garminResponseSchema.parse(JSON.parse(text))).toEqual({
+      status: "on", auto: true, started: false,
+      activities: [{ id: "1", slug: "Running_Outdoor", startedAt: `${START.replace(" ", "T")}.000Z`, durationSeconds: 2710, distanceM: 8241, avgHeartRate: 151, climbM: 84 }],
+    });
+    const [row] = await ctx.db.select().from(schema.garminConnections);
+    expect(row!.key).not.toContain(KEY);
+    // The key goes to the token endpoint alone, and no redirect is followed.
+    for (const [url, init] of garmin.mock.calls) {
+      expect(JSON.stringify(init).includes(KEY)).toBe(url.endsWith("/token"));
+      expect([url.startsWith("https://personal.connectapi.garmin.com/"), init.redirect]).toEqual([true, "error"]);
+    }
+  });
+
+  it("saves nothing when the key is refused or Garmin is down", async () => {
+    for (const key of ["wrong", "", "two words"]) expect((await connect(key)).status).toBe(400);
+    watch.down = true;
+    expect((await connect()).status).toBe(502);
+    expect(await ctx.db.select().from(schema.garminConnections)).toEqual([]);
+  });
+
+  it("reuses the token, and gets a new one when it stops working", async () => {
+    await connect();
+    await get();
+    expect(calls("/token")).toHaveLength(1);
+    watch.tokens.clear();
+    expect((await get()).activities).toHaveLength(1);
+    expect(calls("/token")).toHaveLength(2);
+  });
+
+  it("says when the key no longer works, and a new one keeps the choices", async () => {
+    await connect();
+    await send(tim, "PUT", "/auto", { auto: false });
+    await send(tim, "POST", "/answer", { skipped: ["1"] });
+    watch.key = "new-key";
+    watch.tokens.clear();
+    expect(await get()).toMatchObject({ status: "expired", activities: [] });
+    expect(await (await connect("new-key")).json()).toMatchObject({ status: "on", auto: false, started: true, activities: [] });
+  });
+
+  it("asks for a new key when the stored one can't be read", async () => {
+    await connect();
+    await ctx.db.update(schema.garminConnections).set({ key: "a.b.c" });
+    expect((await get()).status).toBe("expired");
+  });
+
+  it("a hiccup at Garmin isn't an expired key", async () => {
+    await connect();
+    watch.down = true;
+    expect((await send(tim, "GET")).status).toBe(502);
+  });
+
+  it("leaves out what was turned down or already is a workout, also a deleted one", async () => {
+    watch.activities = [raw(1, "running"), raw(2, "road_cycling"), raw(3, "hiking"), raw(4, "strength_training"), raw(5, "running", { duration: 0 }), { odd: true }];
+    await connect();
+    expect((await get()).activities.map((a) => a.id)).toEqual(["1", "2", "3"]);
+    await send(tim, "POST", "/answer", { skipped: ["1"] });
+    const [user] = await ctx.db.select().from(schema.garminConnections);
+    await ctx.db.insert(schema.workouts).values({ id: crypto.randomUUID(), userId: user!.userId, startedAt: new Date(), garminActivityId: "2", deletedAt: new Date() });
+    expect(await get()).toMatchObject({ started: true, activities: [{ id: "3" }] });
+  });
+
+  it("disconnecting forgets the key", async () => {
+    await connect();
+    expect((await send(tim, "DELETE")).status).toBe(200);
+    expect(await ctx.db.select().from(schema.garminConnections)).toEqual([]);
+    expect(await get()).toMatchObject({ status: "off" });
+  });
+});
+
+describe("garminTypeSlug", () => {
+  it("maps Garmin's types to activities and leaves out the rest", () => {
+    const of = (...keys: string[]) => keys.map(garminTypeSlug);
+    expect(new Set(of("running", "treadmill_running", "virtual_run"))).toEqual(new Set(["Running_Outdoor"]));
+    expect(of("trail_running", "mountain_biking")).toEqual(["Trail_Running_Walking", "Mountain_Biking"]);
+    expect(new Set(of("cycling", "road_cycling", "gravel_cycling", "virtual_ride"))).toEqual(new Set(["Bicycling"]));
+    expect(new Set(of("walking", "casual_walking", "hiking"))).toEqual(new Set(["Walking_Outdoor"]));
+    expect(new Set(of("motorcycling", "strength_training", "yoga", "horseback_riding", "resort_skiing", "multi_sport"))).toEqual(new Set([null]));
+  });
+});

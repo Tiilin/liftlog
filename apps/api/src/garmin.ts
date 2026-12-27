@@ -1,0 +1,214 @@
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { schema } from "@liftlog/db";
+import { garminActivitySchema, garminAnswerRequestSchema, garminAutoRequestSchema, garminKeyRequestSchema, garminResponseSchema, garminTypeSlug, type GarminActivity, type GarminResponse } from "@liftlog/shared";
+import { and, eq, inArray } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { Access } from "./access";
+import type { AnyDb } from "./auth";
+
+const { garminConnections, workouts } = schema;
+type Vars = { Variables: { userId: string; email: string; name: string } };
+
+/**
+ * Activities from a Garmin watch (issue #192) through Garmin's Personal API: the user makes a key in
+ * Garmin Connect and the server reads with it. Read-only and pull-only, and only when the app asks.
+ * Docs: https://developer.garmin.com/gc-developer-program/personal/personal-faq/
+ */
+const HOST = "https://personal.connectapi.garmin.com";
+const TOKEN_URL = `${HOST}/personalapitoken-service/personal-api/personal-api-key/token`;
+const ACTIVITIES_URL = `${HOST}/activitylist-service/activities/search/activities`;
+const DAY = 24 * 60 * 60_000;
+const DAYS = 30;
+/** Tokens last a day and are replaced an hour early, like Garmin's own client does. */
+const TOKEN_MARGIN_MS = 60 * 60_000;
+/** More than anyone turns down in the days that are asked for. */
+const MAX_SKIPPED = 500;
+
+/** Garmin refused the key: revoked, expired or never right. */
+class KeyRefused extends Error {}
+
+/** The key is encrypted with one derived from the server's secret, and tied to its user. */
+function createVault(secret: string) {
+  const key = Buffer.from(hkdfSync("sha256", secret, "", "liftlog garmin key", 32));
+  return {
+    seal(userId: string, text: string): string {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(userId));
+      const data = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+      return [iv, cipher.getAuthTag(), data].map((b) => b.toString("base64url")).join(".");
+    },
+    /** Null when the server's secret has changed since: the user then needs to paste a key again. */
+    open(userId: string, sealed: string): string | null {
+      try {
+        const [iv, tag, data] = sealed.split(".").map((s) => Buffer.from(s, "base64url")) as [Buffer, Buffer, Buffer];
+        const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 }).setAAD(Buffer.from(userId)).setAuthTag(tag);
+        return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+const activityFromGarmin = z.object({
+  activityId: z.number().int(),
+  activityType: z.object({ typeKey: z.string() }),
+  /** UTC, as "2026-12-27 08:12:00". */
+  startTimeGMT: z.string(),
+  distance: z.number().nullish(),
+  duration: z.number().nullish(),
+  elevationGain: z.number().nullish(),
+  averageHR: z.number().nullish(),
+});
+
+/** Null for types Liftlog has no activity for, and for anything that doesn't look as expected. */
+function toActivity(raw: unknown): GarminActivity | null {
+  const a = activityFromGarmin.safeParse(raw).data;
+  const slug = a && garminTypeSlug(a.activityType.typeKey);
+  if (!slug) return null;
+  const started = new Date(`${a.startTimeGMT.slice(0, 19).replace(" ", "T")}Z`);
+  if (Number.isNaN(started.getTime())) return null;
+  return (
+    garminActivitySchema.safeParse({
+      id: String(a.activityId),
+      slug,
+      startedAt: started.toISOString(),
+      durationSeconds: Math.round(a.duration ?? 0),
+      distanceM: Math.round(a.distance ?? 0) || null,
+      avgHeartRate: Math.round(a.averageHR ?? 0) || null,
+      climbM: a.elevationGain == null ? null : Math.round(a.elevationGain),
+    }).data ?? null
+  );
+}
+
+function createGarminClient(fetchFn: typeof fetch) {
+  /** Per user, in memory: a restart just asks for a new one. */
+  const tokens = new Map<string, { key: string; token: string; expiresAt: number }>();
+  // Never follow a redirect: the key must not travel anywhere else.
+  const get = (url: string, method: string, authorization: string) =>
+    fetchFn(url, { method, headers: { accept: "*/*", authorization }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+
+  async function newToken(userId: string, key: string): Promise<string> {
+    const res = await get(TOKEN_URL, "POST", `ApiKey ${key}`);
+    if (res.status === 401 || res.status === 403) throw new KeyRefused();
+    if (!res.ok) throw new Error(`Garmin token: HTTP ${res.status}`);
+    const token = (await res.text()).trim();
+    tokens.set(userId, { key, token, expiresAt: expiryOf(token) });
+    return token;
+  }
+
+  return {
+    async activities(userId: string, key: string): Promise<GarminActivity[]> {
+      const known = tokens.get(userId);
+      const cached = known?.key === key && known.expiresAt - Date.now() > TOKEN_MARGIN_MS ? known.token : null;
+      // Garmin's dates are the watch's local ones, so ask for a day more on the late side.
+      const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+      const url = `${ACTIVITIES_URL}?startDate=${day(-DAYS)}&endDate=${day(1)}`;
+      let res = await get(url, "GET", `Bearer ${cached ?? (await newToken(userId, key))}`);
+      if (res.status === 401 && cached) res = await get(url, "GET", `Bearer ${await newToken(userId, key)}`);
+      if (res.status === 401) throw new KeyRefused();
+      if (!res.ok) throw new Error(`Garmin activities: HTTP ${res.status}`);
+      return z.array(z.unknown()).parse(await res.json()).flatMap((a) => toActivity(a) ?? []);
+    },
+    forget: (userId: string) => tokens.delete(userId),
+  };
+}
+
+/** The token is a JWT with its own expiry; one that can't be read is used once. */
+function expiryOf(token: string): number {
+  try {
+    return z.object({ exp: z.number() }).parse(JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"))).exp * 1000;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Only for admins so far: Garmin's Personal API is for your own data and non-commercial, and its
+ * terms don't say whether friends may connect their own keys here (issue #193).
+ */
+export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fetchFn: typeof fetch = fetch) {
+  const app = new Hono<Vars>();
+  const vault = createVault(secret);
+  const garmin = createGarminClient(fetchFn);
+  const nothing: GarminResponse = { status: "off", auto: true, started: false, activities: [] };
+  const TRY_LATER = "Couldn't reach Garmin right now. Try again in a moment.";
+  /** The message only: the request it came from carries the key. */
+  const warn = (err: unknown) => console.warn("garmin failed:", err instanceof Error ? err.message : "unknown error");
+
+  const connection = async (userId: string) => (await db.select().from(garminConnections).where(eq(garminConnections.userId, userId)))[0];
+
+  /** Leaves out what the user has already answered, or has as a workout, deleted ones included. */
+  async function answer(userId: string, activities: GarminActivity[]): Promise<GarminResponse> {
+    const row = (await connection(userId))!;
+    const ids = activities.map((a) => a.id);
+    const have = ids.length ? await db.select({ id: workouts.garminActivityId }).from(workouts).where(and(eq(workouts.userId, userId), inArray(workouts.garminActivityId, ids))) : [];
+    const done = new Set([...row.skipped, ...have.map((w) => w.id)]);
+    return garminResponseSchema.parse({ status: "on", auto: row.auto, started: row.startedAt !== null, activities: activities.filter((a) => !done.has(a.id)) });
+  }
+
+  app.get("/", async (c) => {
+    if (!access.isAdmin(c.get("email"))) return c.json({ ...nothing, status: "unavailable" } satisfies GarminResponse);
+    const userId = c.get("userId");
+    const row = await connection(userId);
+    if (!row) return c.json(nothing);
+    try {
+      const key = vault.open(userId, row.key);
+      if (key === null) throw new KeyRefused();
+      return c.json(await answer(userId, await garmin.activities(userId, key)));
+    } catch (err) {
+      if (err instanceof KeyRefused) return c.json({ status: "expired", auto: row.auto, started: row.startedAt !== null, activities: [] } satisfies GarminResponse);
+      warn(err);
+      return c.json({ error: TRY_LATER }, 502);
+    }
+  });
+
+  app.use("*", async (c, next) => (access.isAdmin(c.get("email")) ? next() : c.json({ error: "forbidden" }, 403)));
+
+  /** Connects, or replaces the key. It is tried on Garmin before it is saved. */
+  app.put("/", async (c) => {
+    const body = garminKeyRequestSchema.safeParse(await c.req.json().catch(() => null));
+    // A key with spaces or line breaks inside can't be sent, so it can't be right either.
+    if (!body.success || !/^[\x21-\x7e]+$/.test(body.data.key)) return c.json({ error: "That doesn't look like a Garmin key. Copy it again and try once more." }, 400);
+    const userId = c.get("userId");
+    try {
+      const activities = await garmin.activities(userId, body.data.key);
+      const key = vault.seal(userId, body.data.key);
+      await db.insert(garminConnections).values({ userId, key }).onConflictDoUpdate({ target: garminConnections.userId, set: { key, updatedAt: new Date() } });
+      return c.json(await answer(userId, activities));
+    } catch (err) {
+      if (err instanceof KeyRefused) return c.json({ error: "Garmin didn't accept the key. Copy it again and try once more." }, 400);
+      warn(err);
+      return c.json({ error: TRY_LATER }, 502);
+    }
+  });
+
+  app.delete("/", async (c) => {
+    await db.delete(garminConnections).where(eq(garminConnections.userId, c.get("userId")));
+    garmin.forget(c.get("userId"));
+    return c.json({ ok: true });
+  });
+
+  app.put("/auto", async (c) => {
+    const body = garminAutoRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "invalid body" }, 400);
+    await db.update(garminConnections).set({ auto: body.data.auto, updatedAt: new Date() }).where(eq(garminConnections.userId, c.get("userId")));
+    return c.json({ ok: true });
+  });
+
+  app.post("/answer", async (c) => {
+    const body = garminAnswerRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "invalid body" }, 400);
+    const userId = c.get("userId");
+    await db.transaction(async (tx) => {
+      const [row] = await tx.select().from(garminConnections).where(eq(garminConnections.userId, userId)).for("update");
+      if (!row) return;
+      const skipped = [...new Set([...row.skipped, ...body.data.skipped])].slice(-MAX_SKIPPED);
+      await tx.update(garminConnections).set({ skipped, startedAt: row.startedAt ?? new Date(), updatedAt: new Date() }).where(eq(garminConnections.userId, userId));
+    });
+    return c.json({ ok: true });
+  });
+
+  return app;
+}
