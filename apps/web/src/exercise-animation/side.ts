@@ -91,11 +91,11 @@ function sceneOf(a: Animation, hands: number, shift: number): Scene {
   if (a.prop === "bar" || a.prop === "low-bar") rods.push(iron([-58, 0, 0], [58, 0, 0], 1.7));
   if (a.prop === "parallel-bars") for (const x of [-hands, hands]) rods.push(iron([x, 0, -42], [x, 0, 42], 1.8));
   if (a.prop === "rings" || a.prop === "low-rings") for (const x of [-hands, hands]) {
-    const y = a.prop === "rings" ? 0 : -LOW_RINGS, r = 9.5, n = 16, lean = a.prop === "rings" ? 0 : 38 * RAD; // The arm presses low rings forward.
-    const spot = (i: number): V => [x + r * Math.sin((i / n) * 2 * Math.PI), y - (r - r * Math.cos((i / n) * 2 * Math.PI)) * Math.cos(lean), (r - r * Math.cos((i / n) * 2 * Math.PI)) * Math.sin(lean)];
+    const y = a.prop === "rings" ? 0 : -LOW_RINGS, r = 9.5, n = 16;
+    // A loaded ring hangs straight below its strap.
+    const spot = (i: number): V => [x + r * Math.sin((i / n) * 2 * Math.PI), y - r + r * Math.cos((i / n) * 2 * Math.PI), 0];
     for (let i = 0; i < n; i++) rods.push(iron(spot(i), spot(i + 1), 1.3));
-    // The straps of low rings lean out, clear of the shoulders.
-    rods.push(iron(spot(n / 2), a.prop === "rings" ? [x, y - 2 * r - 60, 0] : [x * 1.6, y - 2 * r - 110, 6], 0.6));
+    rods.push(iron(spot(n / 2), [x, y - 2 * r - (a.prop === "rings" ? 60 : 110), 0], 0.6));
   }
   if (a.prop === "wall") wall = 27.5;
   if (a.prop === "wall-behind") wall = WALL_BEHIND;
