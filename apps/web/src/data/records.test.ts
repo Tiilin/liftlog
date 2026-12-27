@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { computeAchievements } from "./achievements";
 import { LiftlogDB } from "./db";
 import { workoutFacts } from "./profile-stats";
-import { bestsFrom, exerciseRecord, mergeRecords, recordText } from "./records";
+import { bestsFrom, exerciseRecord, mergeRecords, recordLabels, recordsBySet, recordText } from "./records";
 import { exerciseBests, rewardsFor, workoutRewards } from "./rewards";
 import { buildSummary } from "./social";
 import { setTracking } from "./tracking";
@@ -45,6 +45,21 @@ describe("personal records", () => {
 
   it("shows the top weight's set with the most reps", () => {
     expect(text({ weightKg: 100, reps: 5 }, [{ weightKg: 110, reps: 2 }, { weightKg: 110, reps: 4 }], "weight_reps")).toEqual(["110 kg × 4", "+10 kg"]);
+  });
+
+  it("marks each metric on the one set that made it", () => {
+    const r = record({ weightKg: 50, reps: 10 }, [{ weightKg: 50, reps: 14 }, { weightKg: 55, reps: 10 }, { weightKg: 55, reps: 10 }], "weight_reps")!;
+    const marks = [...recordsBySet([r])].map(([id, values]) => [r.values.find((v) => v.set.id === id)!.set.weightKg, recordLabels(values)]);
+    expect(marks).toEqual([[50, ["Volume", "1RM"]], [55, ["Weight"]]]);
+  });
+
+  it.each<[TrackingType, Partial<WorkoutSet>, Partial<WorkoutSet>, string[]]>([
+    ["weight_reps", { weightKg: 50, reps: 5 }, { weightKg: 60, reps: 6 }, ["Weight", "Volume", "1RM"]],
+    ["reps_only", { reps: 5 }, { reps: 6 }, ["Reps"]],
+    ["duration", { durationSeconds: 30 }, { durationSeconds: 40 }, ["Time"]],
+    ["weight_distance", { weightKg: 20, distanceM: 20 }, { weightKg: 24, distanceM: 30 }, ["Weight", "Distance"]],
+  ])("names the records of %s in a word each", (tracking, before, now, labels) => {
+    expect(recordLabels(record(before, [now], tracking)!.values)).toEqual(labels);
   });
 
   it("merges a week: newest value, oldest previous, and keeps a heavier weight from an earlier day", () => {

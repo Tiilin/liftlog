@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { db } from "../data/db";
 import { workoutActivity } from "../data/activities";
 import { workoutDetail } from "../data/history";
+import { workoutFacts } from "../data/profile-stats";
+import { recordsBySet } from "../data/records";
 import { trainedMuscles } from "../data/muscles";
 import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
@@ -32,6 +34,8 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     return w ? trackingOverrides(db, w.userId) : undefined;
   }, [id]);
   const logged = useLiveQuery(() => workoutActivity(db, id), [id]);
+  // Replays the whole history, so the page shows first and the records follow.
+  const records = useLiveQuery(async () => recordsBySet((await workoutFacts(db, userId)).find((f) => f.workout.id === id)?.records ?? []), [id, userId]);
   const back = () => (history.length > 1 ? history.back() : navigate("/history", { replace: true }));
   if (detail === undefined || logged === undefined) return null;
   if (detail === null) {
@@ -86,7 +90,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
       <PartnerSession workoutId={workout.id} userId={userId} className="mt-3" />
       <WorkoutVolumeBadge volumeKg={volume} />
       <MuscleMap muscles={trainedMuscles(exercises)} className="mt-4" />
-      <LoggedExercises exercises={exercises} overrides={overrides} />
+      <LoggedExercises exercises={exercises} overrides={overrides} records={records} />
       <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
         Save as routine
       </Button>

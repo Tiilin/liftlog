@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "set-records", date: "2026-12-27", icon: <TrophyIcon size={24} />, title: "Records in your history", text: "Open a past workout and a trophy shows which sets were your best yet: weight, volume or 1RM." },
   { id: "crossfit-exercises", date: "2026-12-27", icon: <DumbbellIcon />, title: "CrossFit exercises", text: "The exercise list has a CrossFit filter, with 12 new ones like thruster, wall ball, double-unders and SkiErg." },
   { id: "strength-animations", date: "2026-12-27", icon: <DumbbellIcon />, title: "Strength in motion", text: "Squat, bench press, deadlift, curls and 22 more now have an animation that shows the whole rep and which muscles work." },
   { id: "swimming", date: "2026-12-27", icon: <SwimIcon />, title: "Swimming", text: "Activity now has pool and open water swims. Enter metres, or count lengths of the pool and let Liftlog do the maths." },
