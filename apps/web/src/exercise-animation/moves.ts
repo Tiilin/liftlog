@@ -3,7 +3,11 @@ import { mirror, type Pose3, type V, type View } from "./body";
 import { FRONT_MOVES } from "./front";
 import type { Rod } from "./ink-side";
 import { SIDE_MOVES } from "./side";
+import { YOGA_MOVES } from "./yoga";
+import { type Calm, YOGA_FRONT } from "./yoga-front";
 
+/** A part of the picture. */
+export interface Box { x: number; y: number; w: number; h: number }
 /** What the exercise is done on: bars, rails and rings, boxes and benches, and where a wall stands. */
 export interface Scene { rods: Rod[]; boxes: { from: V; to: V }[]; wall?: number | undefined }
 export interface Move extends Timed {
@@ -30,20 +34,26 @@ export interface Move extends Timed {
   /** The half that works hardest, 0 (left) unless given. */
   lead?: 1;
   scene?: Scene;
+  /** Dressed for yoga, on a mat with a disc behind that swells with the breath. */
+  yoga?: { /** The near arm goes in between the legs. */ armUnder?: true; /** What the picture has to hold, when it isn't worked out from the pose. */ box?: Box };
   pose: (b: Feel) => Pose3;
 }
+/** Yoga poses seen from the front are drawn flat, everything else from a body in three dimensions. */
+export type Drawn = Move | Calm;
+export const isCalm = (m: Drawn): m is Calm => !("seen" in m);
 /** `late` is the movement as it was some milliseconds ago, `spring` how a weight on a spring follows it. */
 export interface Feel extends Body { late: (ms: number) => number; spring: (hz: number, damping: number, delay?: number) => number }
 
-export const MOVES: readonly Move[] = [...SIDE_MOVES, ...FRONT_MOVES];
-const BY_SLUG = new Map(MOVES.map((m) => [m.slug, m]));
-/** The animation for a library exercise that has no pictures of its own. */
-export const animationFor = (e: { slug: string; imagePaths: string[] } | undefined) => (e && !e.imagePaths.length ? BY_SLUG.get(e.slug) : undefined);
+export const MOVES: readonly Move[] = [...SIDE_MOVES, ...FRONT_MOVES, ...YOGA_MOVES];
+export const DRAWN: readonly Drawn[] = [...MOVES, ...YOGA_FRONT];
+const BY_SLUG = new Map(DRAWN.map((m) => [m.slug, m]));
+/** The animation for a library exercise. It is shown instead of pictures. */
+export const animationFor = (e: { slug: string } | undefined) => e && BY_SLUG.get(e.slug);
 
 /** One loop: a rep, or one to each side. */
-export const loop = (m: Move) => duration(m) * (m.alternate ? 2 : 1);
+export const loop = (m: Drawn) => duration(m) * (m.alternate ? 2 : 1);
 /** A moment when it is held still in the hardest position. */
-export const hardest = (m: Move) => m.phases[0]![1] + m.phases[1]![1] * 0.7;
+export const hardest = (m: Drawn) => m.phases[0]![1] + m.phases[1]![1] * 0.7;
 
 /**
  * The movement followed by a weight on a spring: it starts late, carries on a little too far and settles.

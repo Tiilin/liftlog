@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { hardest, loop, type Move } from "./moves";
+import { type Drawn, hardest, loop } from "./moves";
 import { boundsOf, type Muscles, render } from "./picture";
 
 /** Dots per point and how often it is drawn. A phone that can't keep up gets fewer pictures a second, never a blurry one. */
@@ -21,7 +21,7 @@ function redrawOn(c: HTMLCanvasElement, draw: () => void) {
 }
 
 /** Loops one exercise with play/pause. Starts paused, in the hardest position, when the phone asks for less motion. */
-export function ExerciseAnimation({ move: m, name, primaryMuscles, secondaryMuscles }: { move: Move; name: string } & Muscles) {
+export function ExerciseAnimation({ move: m, name, primaryMuscles, secondaryMuscles }: { move: Drawn; name: string } & Muscles) {
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const time = useRef(playing ? 0 : hardest(m));
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -66,7 +66,7 @@ export function ExerciseAnimation({ move: m, name, primaryMuscles, secondaryMusc
 }
 
 /** The hardest position as a still picture, for lists. */
-export function AnimationThumb({ move: m, className = "", primaryMuscles, secondaryMuscles }: { move: Move; className?: string } & Muscles) {
+export function AnimationThumb({ move: m, className = "", primaryMuscles, secondaryMuscles }: { move: Drawn; className?: string } & Muscles) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = canvas.current!, at = hardest(m), box = boundsOf(m, 5, [at]);

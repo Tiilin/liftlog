@@ -100,16 +100,13 @@ test("the workout exercise picker has the same category filter", async ({ page }
 const yogaAndPregnancy = [
   { ...ex(1, "Barbell Squat", "quadriceps", "barbell") },
   { ...ex(2, "Leg Press", "quadriceps", "machine"), pregnancyFriendly: true },
-  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), category: "yoga", trackingType: "duration", pregnancyFriendly: true, imagePaths: ["yoga/Yoga_Warrior_II.svg"] },
+  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), slug: "Yoga_Warrior_II", category: "yoga", trackingType: "duration", pregnancyFriendly: true, imagePaths: ["yoga/Yoga_Warrior_II.svg"] },
   { ...ex(4, "Handstand (Adho Mukha Vrksasana)", "shoulders", "body only"), category: "yoga", trackingType: "duration", pregnancyFriendly: false },
 ];
 
 test("browse yoga poses and pregnancy-friendly picks, with the advice note", async ({ page }) => {
   await signedIn(page);
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: yogaAndPregnancy, version: "2026-12-18T00:00:00.000Z" } }));
-  await page.route("https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/**", (r) =>
-    r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>' }),
-  );
   await page.goto("/exercises");
   await expect(page.getByText("4 exercises")).toBeVisible();
 
@@ -119,11 +116,10 @@ test("browse yoga poses and pregnancy-friendly picks, with the advice note", asy
   await expect(page.getByText("2 exercises")).toBeVisible();
   await page.getByPlaceholder("Search exercise").fill("warrior");
   await expect(page.getByText("1 exercise", { exact: true })).toBeVisible();
-  // Our own yoga illustrations come from this repo via jsDelivr, never from our API.
-  await expect(page.getByRole("button", { name: /Warrior II/ }).locator("img")).toHaveAttribute(
-    "src",
-    "https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/exercises/yoga/Yoga_Warrior_II.svg",
-  );
+  // Yoga poses are drawn on the phone, so no picture is fetched.
+  const warrior = page.getByRole("button", { name: /Warrior II/ });
+  await expect(warrior.locator("canvas")).toBeVisible();
+  await expect(warrior.locator("img")).toHaveCount(0);
   await page.getByPlaceholder("Search exercise").fill("");
 
   await expect(page.getByRole("note")).toHaveCount(0);
@@ -201,7 +197,7 @@ test("an exercise without photos shows an animation that can be paused", async (
   await expect(page.getByRole("button", { name: "Pause animation" })).toBeVisible();
 });
 
-test("a licensed yoga illustration synced inline shows its Flaticon credit", async ({ page }) => {
+test("a yoga pose shows its animation instead of the picture it was synced with", async ({ page }) => {
   await signedIn(page);
   const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>').toString("base64");
   const tree = {
@@ -214,7 +210,11 @@ test("a licensed yoga illustration synced inline shows its Flaticon credit", asy
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: [tree], version: "2026-12-18T00:00:00.000Z" } }));
   await page.goto("/exercises");
   await page.getByRole("button", { name: /Tree Pose/ }).click();
-  await expect(page.getByRole("img", { name: "Tree Pose (Vrksasana) demonstration" })).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
-  await expect(page.getByText("Illustration by dDara from")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Flaticon" })).toHaveAttribute("href", "https://www.flaticon.com/free-icons/yoga");
+  const figure = page.locator("canvas").and(page.getByRole("img", { name: "Tree Pose (Vrksasana) demonstration" }));
+  await expect(figure).toBeVisible();
+  const pose = () => figure.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const start = await pose();
+  await expect.poll(pose).not.toBe(start);
+  await expect(page.locator("main img")).toHaveCount(0);
+  await expect(page.getByText("Illustration by")).toHaveCount(0);
 });

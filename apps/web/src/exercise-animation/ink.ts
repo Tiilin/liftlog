@@ -51,6 +51,12 @@ export function stroke(c: CanvasRenderingContext2D, { p, w, start = 0, end = 0, 
 export interface Colours { ink: string; skin: string; cloth: string; metal: string; main: string; also: string }
 export const COLOURS: Colours = { ink: "#14161d", skin: "#cdd5e0", cloth: "#4a5262", metal: "#f7f8fa", main: "46,120,250", also: "104,164,255" };
 
+/** What the body wears, and how it is built under it. */
+export interface Wear { top: string; legs: string; /** How broad arms, legs and trunk are, 1 for the bare body. */ arm: number; leg: number; trunk: number; /** How much of the muscle lines shows. */ lines: number }
+export const YOGA_WEAR: Wear = { top: "#a7bfb0", legs: "#5d7a76", arm: 0.82, leg: 0.88, trunk: 0.86, lines: 0.42 };
+/** The same colour, darker. */
+export const dim = (hex: string, k = 0.86) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+
 export const OUT = 0.95, IN = 0.56;
 
 /** Sheets to draw on before a part lands in the picture. All figures share them; each is emptied before it is used. */

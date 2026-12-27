@@ -32,8 +32,8 @@ const SETUP: Record<string, Setup> = {
   Shrimp_Squat: { far: 0.3, feet: 6 }, Single_Leg_Calf_Raise_Bodyweight: { far: 0.1, feet: 6 }, Bulgarian_Split_Squat_Bodyweight: { far: 0.5, box: -5, hands: 15.5 }, Wall_Sit: { feet: 11 },
 };
 
-function fromSide(a: Animation): Move {
-  const name = a.slug.slice(13);
+export function fromSide(a: Animation): Move {
+  const name = a.slug.replace("Calisthenics_", "");
   const { hands = 20, feet = 7.5, far, clear, box = 0, sink } = SETUP[name] ?? {};
   const pose = (b: Feel): Pose3 => {
     const near = (k: number) => Math.max(-0.02, Math.min(1.02, k));

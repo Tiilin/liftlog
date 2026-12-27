@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALISTHENICS_EXERCISES } from "../../../../packages/db/src/calisthenics";
+import { YOGA_POSES } from "../../../../packages/db/src/yoga-poses";
+import { bodyAt, duration } from "./animations";
 import { bend, FORE, GRIP, hipOf, len, SHIN, shoulderOf, sub, THIGH, UPPER, type V } from "./body";
-import { animationFor, frame, hardest, loop, type Move, MOVES } from "./moves";
+import type { P } from "./ink";
+import { animationFor, DRAWN, type Drawn, frame, hardest, isCalm, loop, MOVES } from "./moves";
 import { boundsOf, render } from "./picture";
 
+const LIBRARY = [...CALISTHENICS_EXERCISES, ...YOGA_POSES];
 const find = (name: string) => MOVES.find((m) => m.slug === `Calisthenics_${name}`)!;
 /** Moments a step apart over one loop, the last one back at the start. */
-const moments = (m: Move, step: number) => Array.from({ length: Math.round(loop(m) / step) + 1 }, (_, i) => (i * step) % loop(m));
+const moments = (m: Drawn, step: number) => Array.from({ length: Math.round(loop(m) / step) + 1 }, (_, i) => (i * step) % loop(m));
 
 describe("exercise animations", () => {
   it.each(["Skin_the_Cat", "Ring_Push_Up"])("%s hangs each ring straight below its strap, at the hand", (name) => {
@@ -18,15 +22,14 @@ describe("exercise animations", () => {
     }
   });
 
-  it("cover every calisthenics exercise we added, once", () => {
-    expect(MOVES.map((m) => m.slug).sort()).toEqual(CALISTHENICS_EXERCISES.map((e) => e.slug).sort());
+  it("cover every calisthenics exercise we added and every yoga pose, once", () => {
+    expect(DRAWN.map((m) => m.slug).sort()).toEqual(LIBRARY.map((e) => e.slug).sort());
   });
 
-  it("only stand in for missing pictures", () => {
-    const slug = "Calisthenics_Front_Lever";
-    expect(animationFor({ slug, imagePaths: [] })).toBe(find("Front_Lever"));
-    expect(animationFor({ slug, imagePaths: ["a.jpg"] })).toBeUndefined();
-    expect(animationFor({ slug: "Front_Lever", imagePaths: [] })).toBeUndefined();
+  it("belong to a library exercise, never to one that only shares the name", () => {
+    expect(animationFor({ slug: "Calisthenics_Front_Lever" })).toBe(find("Front_Lever"));
+    expect(animationFor({ slug: "Yoga_Tree_Pose" })?.slug).toBe("Yoga_Tree_Pose");
+    expect(animationFor({ slug: "Front_Lever" })).toBeUndefined();
     expect(animationFor(undefined)).toBeUndefined();
   });
 
@@ -40,13 +43,24 @@ describe("exercise animations", () => {
     }
   });
 
+  it.each(DRAWN.filter(isCalm))("$slug never jumps, also where it changes side or starts over", (m) => {
+    let before: P[] | undefined;
+    for (const t of moments(m, 20)) {
+      const p = m.pose(bodyAt(m, t % duration(m))), [near, far] = t < duration(m) ? [0, 1] as const : [1, 0] as const, side = near ? -1 : 1;
+      // The same half of the picture, whichever way the pose goes.
+      const now = [p.hips, p.legs[near].ankle, p.legs[near].knee, p.legs[far].ankle, p.legs[far].knee].map(([x, y]): P => [x * side, y]);
+      if (before) now.forEach((q, i) => expect(Math.hypot(q[0] - before![i]![0], q[1] - before![i]![1])).toBeLessThan(5));
+      before = now;
+    }
+  });
+
   it.each(MOVES)("$slug reaches with its hands and feet", (m) => {
     for (const t of moments(m, 100)) {
       const { pose: p } = frame(m, t);
       for (const i of [0, 1] as const) {
         const arm = p.arms[i];
         // An open hand only points somewhere.
-        if (arm.kind !== "open") expect(bend(shoulderOf(p, i), arm.hand, UPPER, arm.kind === "grip" ? FORE + GRIP : FORE, arm.elbow).miss).toBeLessThan(4);
+        if (arm.kind !== "open") expect(bend(shoulderOf(p, i), arm.hand, UPPER, arm.kind === "grip" || arm.kind === "clasp" ? FORE + GRIP : FORE, arm.elbow).miss).toBeLessThan(4);
         expect(bend(hipOf(p, i), p.legs[i].ankle, THIGH, SHIN, p.legs[i].knee).miss).toBeLessThan(4);
       }
     }
@@ -96,8 +110,8 @@ describe("the picture", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it.each(MOVES)("$slug draws with real numbers only", (m) => {
-    const e = CALISTHENICS_EXERCISES.find((x) => x.slug === m.slug)!, box = boundsOf(m);
+  it.each(DRAWN)("$slug draws with real numbers only", (m) => {
+    const e = LIBRARY.find((x) => x.slug === m.slug)!, box = boundsOf(m);
     expect(Math.min(box.w, box.h)).toBeGreaterThan(30);
     for (const t of moments(m, 900)) {
       const ctx = document.createElement("canvas").getContext("2d");

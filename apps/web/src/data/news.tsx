@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "yoga-animations", date: "2026-12-27", icon: <DumbbellIcon />, title: "Yoga in motion", text: "All 47 yoga poses now have a calm animation that shows the way in, the pose and the way out, and which muscles work." },
   { id: "programs", date: "2026-12-27", icon: <HouseIcon />, title: "Find a program", text: "Answer three questions under Routines and get a week of workouts that fits what you have at home or at the gym, down to the weights." },
   { id: "exercise-animations-drawn", date: "2026-12-27", icon: <DumbbellIcon />, title: "Redrawn animations", text: "All 36 of our calisthenics exercises now have an animation, hand-drawn and easier to follow. New are human flag, archer pull-up and four more." },
   { id: "cheers", date: "2026-12-26", icon: <MegaphoneIcon />, title: "Cheer your friends on", text: "Press and hold a friend under This week and send them some encouragement, once a day." },

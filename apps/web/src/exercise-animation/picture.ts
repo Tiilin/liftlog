@@ -1,10 +1,12 @@
+import { bodyAt, duration, moment } from "./animations";
 import { add, bend, FORE, GRIP, hipOf, mix, type Pose3, project, SHIN, shoulderOf, SOLE, THIGH, UPPER, unit, type V } from "./body";
-import { drawTube } from "./ink";
+import { drawTube, YOGA_WEAR } from "./ink";
+import { drawCalm } from "./ink-calm";
 import { drawFront } from "./ink-front";
 import { drawSide } from "./ink-side";
-import { frame, loop, type Move } from "./moves";
+import { type Box, type Drawn, frame, hardest, isCalm, loop } from "./moves";
+import { yogaBox } from "./yoga-side";
 
-export interface Box { x: number; y: number; w: number; h: number }
 export interface Muscles { primaryMuscles: string[]; secondaryMuscles: string[] }
 
 /** The body as a few round pieces: enough to frame the picture and to cast a shadow. */
@@ -25,7 +27,10 @@ function pieces(p: Pose3): { a: V; ra: number; b: V; rb: number }[] {
 }
 
 /** The part of the picture the figure needs, for a whole loop or only for the given moments. */
-export function boundsOf(m: Move, pad = 8, times?: number[]): Box {
+export function boundsOf(m: Drawn, pad = 8, times?: number[]): Box {
+  // A yoga picture always holds the mat and the disc, also as a small still.
+  if (isCalm(m)) return m.box;
+  if (m.yoga) return m.yoga.box ?? yogaBox(Array.from({ length: 24 }, (_, i) => frame(m, (i / 24) * loop(m)).pose), frame(m, hardest(m)).pose);
   const at = project(m.view);
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const include = (v: V, r = 0) => { const [x, y] = at(v); x1 = Math.min(x1, x - r); x2 = Math.max(x2, x + r); y1 = Math.min(y1, y - r); y2 = Math.max(y2, y + r); };
@@ -41,16 +46,34 @@ export function boundsOf(m: Move, pad = 8, times?: number[]): Box {
 }
 
 const EDGE = "#12141c";
+/** Behind a yoga pose: a calm disc that swells with the breath, and the mat. */
+function mat(ctx: CanvasRenderingContext2D, box: Box, k: number, light: boolean) {
+  const x = box.x + box.w / 2, y = box.y + box.h * 0.47, r = box.h * 0.37 * (1.05 - 0.09 * k);
+  for (const [size, colour] of [[1.13, light ? "#f6ebe0" : "#2b2a30"], [1, light ? "#f1dfcf" : "#35323a"]] as const) { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, r * size, 0, 7); ctx.fill(); }
+  ctx.fillStyle = light ? "#c9a99a" : "#8d7168"; ctx.strokeStyle = EDGE; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.roundRect(x - box.w * 0.47, 0, box.w * 0.94, 3.6, 1.8); ctx.fill(); ctx.stroke();
+}
+/** One moment of a yoga pose. */
+function renderYoga(ctx: CanvasRenderingContext2D, m: Drawn, ms: number, box: Box, scale: number, origin: [number, number], light: boolean, { primaryMuscles: main, secondaryMuscles: also }: Muscles) {
+  const one = duration(m), t = ms % one, { k } = moment(m, t);
+  mat(ctx, box, k, light);
+  if (isCalm(m)) { drawCalm(ctx, m.pose(bodyAt(m, t)), 0.2 + 0.8 * k, scale, origin, { main, also }, YOGA_WEAR, !!m.alternate && ms % (2 * one) >= one); return; }
+  const { pose, effort } = frame(m, ms);
+  drawSide(ctx, pose, m.view, effort, scale, origin, { main, also, floor: true, wear: YOGA_WEAR, armUnder: m.yoga?.armUnder });
+}
+
 /** One moment of the exercise: floor, wall and shadows first, then the body and what it holds. Returns the phase it is in. */
-export function render(canvas: HTMLCanvasElement, m: Move, ms: number, box: Box, muscles: Muscles): string {
-  const { pose, phase, effort } = frame(m, ms), { width: w, height: h } = canvas, ctx = canvas.getContext("2d")!;
+export function render(canvas: HTMLCanvasElement, m: Drawn, ms: number, box: Box, muscles: Muscles): string {
+  const { width: w, height: h } = canvas, ctx = canvas.getContext("2d")!;
   const root = document.documentElement, light = root.classList.contains("light"), theme = getComputedStyle(root), css = (name: string) => theme.getPropertyValue(name).trim();
   const scale = Math.min(w / box.w, h / box.h), origin: [number, number] = [w / 2 - (box.x + box.w / 2) * scale, h / 2 - (box.y + box.h / 2) * scale];
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.setTransform(scale, 0, 0, scale, ...origin);
   ctx.lineCap = ctx.lineJoin = "round";
-  const at = project(m.view), above = m.view.pitch > 0, low = m.sink ?? 0;
+  if (isCalm(m) || m.yoga) { renderYoga(ctx, m, ms, box, scale, origin, light, muscles); return moment(m, ms % duration(m)).phase; }
+
+  const { pose, phase, effort } = frame(m, ms), at = project(m.view), above = m.view.pitch > 0, low = m.sink ?? 0;
   const line = (from: [number, number], to: [number, number], width: number, colour: string) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(...to); ctx.stroke(); };
   const area = (points: V[], colour: string, edge = EDGE, width = 1.1) => { ctx.fillStyle = colour; ctx.strokeStyle = edge; ctx.lineWidth = width; ctx.beginPath(); for (const q of points) ctx.lineTo(...at(q)); ctx.closePath(); ctx.fill(); ctx.stroke(); };
 
