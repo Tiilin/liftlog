@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client";
+import { CodeForm } from "./CodeForm";
+import { accountWasDeleted, codeErrorMessage, forgetDeleted, sendCode, signInWithCode } from "./data/account";
 import { followRedirect } from "./oauth/flow";
 import { unlockName } from "./device";
 import { authErrorMessage } from "./session";
@@ -10,22 +12,24 @@ export function Login({ oauth = false, unreachable = false }: { oauth?: boolean;
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   // The session check itself failed: say so up front instead of after a sign-in attempt.
   const [error, setError] = useState<string | null>(unreachable ? authErrorMessage(null, "") : null);
+  const [deleted] = useState(accountWasDeleted);
   const sharedExercise = /^\/exercises\/[0-9a-f-]{36}$/.test(window.location.pathname);
 
-  async function sendLink(e: FormEvent) {
+  async function requestCode(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setState("sending");
-    // Come back to this page after the link is opened: the OAuth flow (with its query), or a shared
-    // link such as /exercises/<id> that was opened while signed out.
-    const callbackURL = window.location.pathname + window.location.search;
-    const { error } = await authClient.signIn.magicLink({ email, callbackURL });
-    if (error) {
-      setError(authErrorMessage(error, "Could not send link"));
-      setState("idle");
-    } else {
-      setState("sent");
-    }
+    forgetDeleted();
+    const { error } = await sendCode(email.trim());
+    if (error) setError(authErrorMessage(error, "Could not send the code"));
+    setState(error ? "idle" : "sent");
+  }
+
+  async function enterCode(code: string): Promise<string | null> {
+    const res = await signInWithCode(email.trim(), code);
+    if (res.error) return codeErrorMessage(res.error);
+    if (oauth && !followRedirect(res.data)) window.location.reload();
+    return null;
   }
 
   async function passkeySignIn() {
@@ -49,30 +53,45 @@ export function Login({ oauth = false, unreachable = false }: { oauth?: boolean;
         </p>
       </header>
 
+      {deleted && (
+        <p role="status" className="rounded-2xl bg-surface p-4 text-center">
+          Your account and everything in it has been deleted. Thanks for training with Liftlog.
+        </p>
+      )}
+
       <Card className="flex flex-col gap-3">
-        <Button onClick={passkeySignIn}>Sign in with {unlockName()}</Button>
-        <p className="text-center text-sm text-muted">First time here? Get a sign-in link.</p>
         {state === "sent" ? (
-          <p role="status" className="rounded-xl bg-surface-2 p-4 text-center">
-            If <strong>{email}</strong> is invited, a sign-in link is on its way. Check your inbox.
-          </p>
+          <>
+            <h2 className="text-center text-lg font-semibold">Check your email</h2>
+            <p className="text-center text-sm text-muted">
+              If <strong className="text-fg">{email.trim()}</strong> is invited, a 6-digit code is on its way. It works for 15 minutes.
+            </p>
+            <CodeForm email={email.trim()} submitLabel="Sign in" busyLabel="Signing in…" auto onCode={enterCode} />
+            <button type="button" onClick={() => setState("idle")} className="py-1 text-sm font-semibold text-muted">
+              Use another email
+            </button>
+          </>
         ) : (
-          <form onSubmit={sendLink} className="flex flex-col gap-3">
-            <label htmlFor="email" className="sr-only">Email</label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email webauthn"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="rounded-xl border border-border bg-surface-2 px-4 py-3.5 text-base outline-none focus:border-accent"
-            />
-            <Button type="submit" variant="secondary" disabled={state === "sending"}>
-              {state === "sending" ? "Sending…" : "Email me a sign-in link"}
-            </Button>
-          </form>
+          <>
+            <Button onClick={passkeySignIn}>Sign in with {unlockName()}</Button>
+            <p className="text-center text-sm text-muted">First time here, or can't use {unlockName()}? Get a code by email.</p>
+            <form onSubmit={requestCode} className="flex flex-col gap-3">
+              <label htmlFor="email" className="sr-only">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email webauthn"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="rounded-xl border border-border bg-surface-2 px-4 py-3.5 text-base outline-none focus:border-accent"
+              />
+              <Button type="submit" variant="secondary" disabled={state === "sending"}>
+                {state === "sending" ? "Sending…" : "Email me a code"}
+              </Button>
+            </form>
+          </>
         )}
         {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
       </Card>

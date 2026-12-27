@@ -1,4 +1,5 @@
 import { authClient } from "./auth-client";
+import { restart } from "./restart";
 
 /**
  * The signed-in user, kept across a server outage. Offline-first: when the session check fails
@@ -73,7 +74,7 @@ export async function signOut(): Promise<void> {
     writeCachedUser(null);
   }
   // Start over from a clean page: the session store may still hold the old user after an error.
-  window.location.replace("/");
+  restart();
 }
 
 /** User-facing text for a failed auth call: tell "server unreachable" apart from a real rejection. */

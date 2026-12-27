@@ -170,7 +170,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : path.startsWith("/profile") ? (
         <Profile email={email} userId={userId} name={name} />
       ) : (
-        <Workout userId={userId} />
+        <Workout userId={userId} email={email} />
       )}
       <RestTimerBar />
       <Celebration userId={userId} />

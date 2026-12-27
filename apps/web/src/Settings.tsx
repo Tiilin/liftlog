@@ -19,7 +19,10 @@ import { formatDuration, formatKg, parseDecimal } from "./workout/format";
 import { BellIcon, ChevronDown, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, SparklesIcon, UserIcon, UsersIcon } from "./icons";
 import { navigate, usePath } from "./router";
 import { InstallApp } from "./InstallApp";
-import { capitalized, deviceName, unlockName } from "./device";
+import { DeleteAccount } from "./DeleteAccount";
+import { AllInvites } from "./AllInvites";
+import { PasskeySetup } from "./PasskeySetup";
+import { capitalized, unlockName } from "./device";
 import { choices, FIELD, SheetSelect } from "./sheet";
 import { Button, Card, SWITCH } from "./ui";
 import { confirmDialog } from "./dialog";
@@ -34,7 +37,7 @@ const SECTIONS = [
   { slug: "notifications", title: "Notifications", hint: "Requests, reminders, summary", icon: <BellIcon /> },
   { slug: "appearance", title: "Appearance", hint: "Light or dark", icon: <MoonIcon /> },
   { slug: "data", title: "Data", hint: "Sync, import from Hevy, export", icon: <DatabaseIcon /> },
-  { slug: "account", title: "Account", hint: "Sign-in, connected apps, sign out", icon: <UserIcon /> },
+  { slug: "account", title: "Account", hint: "Sign-in, connected apps, delete account", icon: <UserIcon /> },
   { slug: "whats-new", title: "What's new", hint: "The latest changes in Liftlog", icon: <SparklesIcon /> },
 ] as const;
 
@@ -44,6 +47,13 @@ type Slug = (typeof SECTIONS)[number]["slug"];
 export function Settings(props: Props) {
   const path = usePath();
   const section = SECTIONS.find((s) => path === `/settings/${s.slug}`);
+  if (path === "/settings/account/delete") {
+    return (
+      <Page title="Delete account" back="/settings/account" backLabel="Back to account">
+        <DeleteAccount email={props.email} userId={props.userId} />
+      </Page>
+    );
+  }
   if (!section) return <SettingsMenu />;
   return (
     <Page title={section.title} back="/settings" backLabel="Back to settings">
@@ -99,6 +109,7 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
         <>
           <SharingSettings userId={userId} />
           <InviteFriends userId={userId} />
+          <AllInvites />
         </>
       );
     case "notifications":
@@ -130,9 +141,10 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
             <p className="text-sm text-muted">Signed in as</p>
             <p className="font-medium">{email}</p>
           </Card>
-          <Passkeys />
+          <Passkeys email={email} />
           <ConnectedApps />
           <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
+          <button onClick={() => navigate("/settings/account/delete")} className="py-2 text-sm font-semibold text-danger">Delete account</button>
         </>
       );
   }
@@ -344,20 +356,10 @@ function SyncCard({ userId }: { userId: string }) {
   );
 }
 
-function Passkeys() {
+function Passkeys({ email }: { email: string }) {
   const passkeys = authClient.useListPasskeys();
   const unlock = unlockName();
   const [message, setMessage] = useState<string | null>(null);
-
-  async function addPasskey() {
-    // Passkeys are bound to the domain, so name them after it to tell old ones apart.
-    const res = await authClient.passkey.addPasskey({ name: `${deviceName()} · ${location.hostname}` });
-    if (res?.error) setMessage(res.error.message ?? `Could not add ${unlock}`);
-    else {
-      setMessage(`${capitalized(unlock)} sign-in is set up on this device.`);
-      await passkeys.refetch();
-    }
-  }
 
   async function removePasskey(id: string, name: string) {
     if (!(await confirmDialog({ title: `Remove the passkey "${name}"?`, message: "You can't sign in with it afterwards.", confirmLabel: "Remove passkey", destructive: true }))) return;
@@ -391,10 +393,10 @@ function Passkeys() {
           })}
         </ul>
       ) : (
-        <p className="text-sm text-muted">Skip the email link and sign in with a passkey.</p>
+        <p className="text-sm text-muted">Skip the email code and sign in with a passkey.</p>
       )}
       <p className="text-xs text-muted">{capitalized(unlock)} doesn't work here? Passkeys belong to one web address – set one up again for this one.</p>
-      <Button variant={passkeys.data?.length ? "secondary" : "primary"} onClick={addPasskey}>Set up {unlock} on this device</Button>
+      <PasskeySetup email={email} label={`Set up ${unlock} on this device`} variant={passkeys.data?.length ? "secondary" : "primary"} onAdded={() => void passkeys.refetch()} />
       {message && <p role="status" className="text-sm text-muted">{message}</p>}
     </Card>
   );

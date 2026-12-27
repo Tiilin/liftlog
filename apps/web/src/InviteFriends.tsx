@@ -1,29 +1,24 @@
-import type { CreateInviteResponse, Invite } from "@liftlog/shared";
+import type { CreateInviteResponse, InvitesResponse } from "@liftlog/shared";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Card } from "./ui";
-import { createInvite, fetchInvites, fetchMe, removeInvite } from "./data/admin";
+import { createInvite, fetchInvites, removeInvite } from "./data/admin";
 import { apiErrorText } from "./data/api";
 import { confirmDialog } from "./dialog";
 
-interface Cached {
-  isAdmin: boolean;
-  invites: Invite[];
-}
+const cacheKey = (userId: string) => `liftlog.invites.${userId}`;
 
-const cacheKey = (userId: string) => `liftlog.admin.${userId}`;
-
-function readCache(userId: string): Cached | null {
+function readCache(userId: string): InvitesResponse | null {
   try {
     const raw = localStorage.getItem(cacheKey(userId));
-    return raw ? (JSON.parse(raw) as Cached) : null;
+    return raw ? (JSON.parse(raw) as InvitesResponse) : null;
   } catch {
     return null;
   }
 }
 
-function writeCache(userId: string, c: Cached) {
+function writeCache(userId: string, r: InvitesResponse) {
   try {
-    localStorage.setItem(cacheKey(userId), JSON.stringify(c));
+    localStorage.setItem(cacheKey(userId), JSON.stringify(r));
   } catch {
     /* storage full or private mode: the card still works, just without the head start */
   }
@@ -33,16 +28,14 @@ function writeCache(userId: string, c: Cached) {
 const RETRY_MS = [3_000, 10_000, 30_000, 60_000];
 
 /**
- * Admin-only: invite friends by email. Hidden for everyone else.
+ * Invite friends by email, a few unanswered ones at a time. Hidden while an admin has turned invites off.
  * The last known state is cached per user so the card shows straight away, even while the
- * API is asleep or the phone is offline. Only a real "not an admin" answer hides it; network
+ * API is asleep or the phone is offline. Only a real "no" from the server hides it; network
  * errors keep the cached card and retry a few times, and again when the app comes back
  * online or to the foreground.
  */
 export function InviteFriends({ userId }: { userId: string }) {
-  const [cached] = useState(() => readCache(userId));
-  const [isAdmin, setIsAdmin] = useState(cached?.isAdmin ?? false);
-  const [invites, setInvites] = useState<Invite[]>(cached?.invites ?? []);
+  const [mine, setMine] = useState(() => readCache(userId));
   const [stale, setStale] = useState(false);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,17 +45,10 @@ export function InviteFriends({ userId }: { userId: string }) {
   /** Resolves true when the server gave a definite answer, false on network/server trouble. */
   const load = useCallback(async (): Promise<boolean> => {
     try {
-      if (!(await fetchMe()).isAdmin) {
-        setIsAdmin(false);
-        setInvites([]);
-        writeCache(userId, { isAdmin: false, invites: [] });
-        return true;
-      }
-      setIsAdmin(true);
-      const list = await fetchInvites();
-      setInvites(list);
+      const res = await fetchInvites();
+      setMine(res);
       setStale(false);
-      writeCache(userId, { isAdmin: true, invites: list });
+      writeCache(userId, res);
       return true;
     } catch {
       return false;
@@ -96,7 +82,10 @@ export function InviteFriends({ userId }: { userId: string }) {
     };
   }, [load]);
 
-  if (!isAdmin) return null;
+  if (!mine?.canInvite) return null;
+  const { invites, maxPending } = mine;
+  const pending = invites.filter((i) => !i.joinedAt).length;
+  const full = maxPending !== null && pending >= maxPending;
 
   async function invite(e: FormEvent) {
     e.preventDefault();
@@ -114,14 +103,14 @@ export function InviteFriends({ userId }: { userId: string }) {
     }
   }
 
-  async function remove(i: Invite) {
+  async function remove(i: InvitesResponse["invites"][number]) {
     if (!(await confirmDialog({ title: `Remove the invite for ${i.email}?`, confirmLabel: "Remove invite", destructive: true }))) return;
     await removeInvite(i.id).catch(() => setError("Couldn't remove the invite. Try again when you're online."));
     await load();
   }
 
   const shareText = result
-    ? `You're invited to Liftlog! Open ${result.appUrl} on your phone, enter ${result.invite.email} and tap "Email me a sign-in link".`
+    ? `You're invited to Liftlog! Open ${result.appUrl} on your phone, enter ${result.invite.email} and tap "Email me a code".`
     : "";
 
   return (
@@ -129,9 +118,14 @@ export function InviteFriends({ userId }: { userId: string }) {
       <section aria-label="Invite friends" className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Invite friends</h2>
-          <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-semibold text-accent">Admin</span>
+          {maxPending !== null && pending > 0 && <span className="text-sm text-muted">{pending} of {maxPending} waiting</span>}
         </div>
-        <form onSubmit={invite} className="flex gap-2">
+        <p className="text-sm text-muted">
+          {full
+            ? `You have ${maxPending} invites waiting. You can send another when someone joins, or when you remove one.`
+            : "Liftlog is by invitation only. We email your friend how to get started."}
+        </p>
+        {!full && <form onSubmit={invite} className="flex gap-2">
           <label htmlFor="invite-email" className="sr-only">Friend's email</label>
           <input
             id="invite-email"
@@ -145,13 +139,13 @@ export function InviteFriends({ userId }: { userId: string }) {
           <Button type="submit" disabled={busy} className="!w-auto shrink-0 !py-2.5">
             Invite
           </Button>
-        </form>
+        </form>}
         {stale && <p className="text-xs text-muted">Showing the last saved list – couldn't reach the server, retrying.</p>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {result && (
           <div role="status" className="rounded-xl bg-surface-2 p-3 text-sm">
             {result.emailed ? (
-              <p>Invitation emailed to <strong>{result.invite.email}</strong>.</p>
+              <p>Invitation emailed to <strong>{result.invite.email}</strong>. When they have joined, add them under Friends.</p>
             ) : (
               <>
                 <p><strong>{result.invite.email}</strong> can now sign up. Email isn't set up, so send them this:</p>
