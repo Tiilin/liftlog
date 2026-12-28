@@ -9,12 +9,12 @@ export const CALISTHENICS_SLUGS: ReadonlySet<string> = new Set([
   // Pull
   "Pullups", "Chin-Up", "V-Bar_Pullup", "Wide-Grip_Rear_Pull-Up", "Scapular_Pull-Up", "Band_Assisted_Pull-Up",
   "Gironda_Sternum_Chins", "Mixed_Grip_Chin", "One_Arm_Chin-Up", "Side_To_Side_Chins", "Weighted_Pull_Ups",
-  "Muscle_Up", "Kipping_Muscle_Up", "Rope_Climb", "Bodyweight_Mid_Row", "Inverted_Row", "Inverted_Row_with_Straps", "Suspended_Row",
+  "Muscle_Up", "Kipping_Muscle_Up", "Rope_Climb", "Bodyweight_Mid_Row", "Inverted_Row", "Suspended_Row",
   // Push
-  "Pushups", "Push-Up_Wide", "Push-Ups_-_Close_Triceps_Position", "Push-Ups_With_Feet_Elevated", "Decline_Push-Up",
-  "Incline_Push-Up", "Incline_Push-Up_Close-Grip", "Incline_Push-Up_Medium", "Incline_Push-Up_Reverse_Grip", "Incline_Push-Up_Wide",
+  "Pushups", "Push-Up_Wide", "Push-Ups_-_Close_Triceps_Position", "Decline_Push-Up",
+  "Incline_Push-Up", "Incline_Push-Up_Close-Grip", "Incline_Push-Up_Reverse_Grip", "Incline_Push-Up_Wide",
   "Clock_Push-Up", "Pushups_Close_and_Wide_Hand_Positions", "Single-Arm_Push-Up", "Suspended_Push-Up", "Push_Up_to_Side_Plank",
-  "Plyo_Push-up", "Handstand_Push-Ups", "Bench_Dips", "Dips_-_Chest_Version", "Dips_-_Triceps_Version", "Parallel_Bar_Dip",
+  "Plyo_Push-up", "Handstand_Push-Ups", "Bench_Dips", "Dips_-_Chest_Version", "Dips_-_Triceps_Version",
   "Ring_Dips", "Body-Up", "Body_Tricep_Press",
   // Legs
   "Bodyweight_Squat", "Bodyweight_Walking_Lunge", "Freehand_Jump_Squat", "Single-Leg_High_Box_Squat", "Suspended_Split_Squat",

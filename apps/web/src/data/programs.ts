@@ -49,7 +49,7 @@ const MOVES = {
   ],
   incline: [
     ["Incline_Dumbbell_Press", "dumbbells", "bench"], ["Barbell_Incline_Bench_Press_-_Medium_Grip", "barbell", "rack", "bench"], ["Smith_Machine_Incline_Bench_Press", "machines"], ["Dumbbell_Floor_Press", "dumbbells"],
-    ["Push-Ups_With_Feet_Elevated"], ["Push-Up_Wide"], ["Incline_Push-Up"],
+    ["Decline_Push-Up"], ["Push-Up_Wide"], ["Incline_Push-Up"],
   ],
   press: [
     ["Standing_Military_Press", "barbell"], ["Dumbbell_Shoulder_Press", "dumbbells"], ["Machine_Shoulder_Military_Press", "machines"], ["Arnold_Dumbbell_Press", "dumbbells"], ["Two-Arm_Kettlebell_Military_Press", "kettlebells"], ["Shoulder_Press_-_With_Bands", "bands"],
