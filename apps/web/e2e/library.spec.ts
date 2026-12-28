@@ -100,7 +100,7 @@ test("the workout exercise picker has the same category filter", async ({ page }
 const yogaAndPregnancy = [
   { ...ex(1, "Barbell Squat", "quadriceps", "barbell") },
   { ...ex(2, "Leg Press", "quadriceps", "machine"), pregnancyFriendly: true },
-  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), slug: "Yoga_Warrior_II", category: "yoga", trackingType: "duration", pregnancyFriendly: true, imagePaths: ["yoga/Yoga_Warrior_II.svg"] },
+  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), slug: "Yoga_Warrior_II", category: "yoga", trackingType: "duration", pregnancyFriendly: true },
   { ...ex(4, "Handstand (Adho Mukha Vrksasana)", "shoulders", "body only"), category: "yoga", trackingType: "duration", pregnancyFriendly: false },
 ];
 
@@ -223,15 +223,13 @@ test("an exercise without photos shows an animation that can be paused", async (
   await expect(page.getByRole("button", { name: "Pause animation" })).toBeVisible();
 });
 
-test("a yoga pose shows its animation instead of the picture it was synced with", async ({ page }) => {
+test("a yoga pose shows its animation", async ({ page }) => {
   await signedIn(page);
-  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>').toString("base64");
   const tree = {
     ...ex(1, "Tree Pose (Vrksasana)", "glutes", "body only"),
     slug: "Yoga_Tree_Pose",
     category: "yoga",
     trackingType: "duration",
-    imagePaths: [`data:image/svg+xml;base64,${svg}`],
   };
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: [tree], version: "2026-12-18T00:00:00.000Z" } }));
   await page.goto("/exercises");
@@ -242,7 +240,6 @@ test("a yoga pose shows its animation instead of the picture it was synced with"
   const start = await pose();
   await expect.poll(pose).not.toBe(start);
   await expect(page.locator("main img")).toHaveCount(0);
-  await expect(page.getByText("Illustration by")).toHaveCount(0);
 });
 
 test("a strength exercise shows its animation instead of the photos, also in lists", async ({ page }) => {

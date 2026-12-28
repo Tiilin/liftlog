@@ -68,15 +68,20 @@ export function levelOf(w: Wod): WodLevel | null {
   const level = w.level ?? "rx";
   return [false, true].some((light) => wodVersion(wodAt(written, level, light)) === wodVersion(w)) ? level : null;
 }
+/** "Intermediate"; null when changed by hand, for the user's own, and where there are no levels to pick from. */
+export function levelLabel(w: Wod): string | null {
+  const written = builtIn(w.id);
+  const level = levelOf(w);
+  return written && level && levelsOf(written).length > 1 ? LEVEL_LABEL[level] : null;
+}
 /** Whether the lighter of the two suggested weights is used. */
 export const isLight = (w: Wod) => w.moves.some((m) => m.kg !== null && levelLoads(w, m)[1] === m.kg);
 
 /** "Intermediate, 30 kg" or, changed by hand, "35 kg, band pull-ups". */
 export function versionLine(w: Wod): string | null {
   const written = builtIn(w.id);
-  const level = levelOf(w);
   const weights = w.moves.flatMap((m) => (m.kg === null ? [] : [`${formatKg(m.kg)} kg`]));
-  if (written && level) return [levelsOf(written).length > 1 && LEVEL_LABEL[level], ...weights].filter(Boolean).join(", ") || null;
+  if (levelOf(w)) return [levelLabel(w), ...weights].filter(Boolean).join(", ") || null;
   const changes = w.moves.flatMap((m, i) => {
     const std = written?.moves[i];
     return [std && std.slug !== m.slug && m.name.toLowerCase(), std && std.amount !== m.amount && `${moveAmount(w, m)} ${m.name.toLowerCase()}`].filter((x): x is string => !!x);

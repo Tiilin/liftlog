@@ -8,8 +8,8 @@ import { exerciseListResponseSchema } from "@liftlog/shared";
 import { z } from "zod";
 
 const ORIGIN = "http://localhost:5173";
-const sent: { to: string; url: string }[] = [];
-const mailer: Mailer = { async sendCode() {}, async sendMagicLink(to, url) { sent.push({ to, url }); } };
+const sent: { to: string; code: string }[] = [];
+const mailer: Mailer = { async sendCode(to, code) { sent.push({ to, code }); } };
 
 let app: ReturnType<typeof createApp>;
 
@@ -48,12 +48,11 @@ const json = (body: unknown) => ({
 
 async function signIn(email: string): Promise<string | null> {
   const before = sent.length;
-  const res = await app.request("/api/auth/sign-in/magic-link", json({ email, callbackURL: "/" }));
+  const res = await app.request("/api/auth/email-otp/send-verification-otp", json({ email, type: "sign-in" }));
   expect(res.status).toBe(200);
   const mail = sent[before];
   if (!mail) return null;
-  const verify = new URL(mail.url);
-  const res2 = await app.request(verify.pathname + verify.search, { headers: { origin: ORIGIN } });
+  const res2 = await app.request("/api/auth/sign-in/email-otp", json({ email, otp: mail.code }));
   const cookie = res2.headers.get("set-cookie");
   return cookie ? cookie.split(";")[0]! : null;
 }
@@ -68,11 +67,11 @@ describe("api", () => {
     expect((await app.request("/api/exercises")).status).toBe(401);
   });
 
-  it("does not send magic links to non-invited emails", async () => {
+  it("does not send codes to non-invited emails", async () => {
     expect(await signIn("stranger@example.com")).toBeNull();
   });
 
-  it("signs in an invited email via magic link and lists exercises", async () => {
+  it("signs in an invited email with a code and lists exercises", async () => {
     const cookie = await signIn("friend@example.com");
     expect(cookie).toBeTruthy();
 

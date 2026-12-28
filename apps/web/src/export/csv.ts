@@ -1,7 +1,8 @@
-import type { Exercise, Routine, TrackingType, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import { formatWodResult, wodFormatLine, wodMoveLine, type Exercise, type LoggedWod, type Routine, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "../data/db";
 import { loadFinishedHistory } from "../data/history";
 import { effectiveTracking, trackingOverrides } from "../data/tracking";
+import { levelLabel } from "../data/wod-levels";
 
 /**
  * Workout history → CSV in the column layout of Hevy's "Export Workouts" file, so the file opens in
@@ -25,7 +26,7 @@ export const HEVY_COLUMNS = [
   "duration_seconds",
   "rpe",
 ] as const;
-export const LIFTLOG_COLUMNS = ["routine_name", "variant", "tracking_type"] as const;
+export const LIFTLOG_COLUMNS = ["routine_name", "variant", "tracking_type", "wod_name", "wod_format", "wod_level", "wod_moves", "wod_result"] as const;
 export const EXPORT_COLUMNS = [...HEVY_COLUMNS, ...LIFTLOG_COLUMNS] as const;
 
 export interface ExportInput {
@@ -65,12 +66,34 @@ function measures(s: WorkoutSet, t: TrackingType) {
   return { kg, reps, km, sec };
 }
 
-/** The workout's name: its routine, else the first line of its notes, else "Workout". */
+/** The workout's name: its WOD or routine, else the first line of its notes, else "Workout". */
 export function workoutTitle(w: Workout, routineName: string | undefined): string {
-  return routineName || w.notes?.split("\n")[0]?.trim() || "Workout";
+  return w.wod?.name || routineName || w.notes?.split("\n")[0]?.trim() || "Workout";
 }
 
-/** Finished workouts, oldest first, one row per completed set. */
+/**
+ * A WOD is scored as a whole, so it is one row: no exercise or set, the WOD columns instead.
+ * A time also goes in Hevy's seconds column, as a number to count with.
+ */
+function wodRow(head: string[], w: LoggedWod): string {
+  const row: Partial<Record<(typeof EXPORT_COLUMNS)[number], string | number | null>> = {
+    title: head[0],
+    start_time: head[1],
+    end_time: head[2],
+    description: head[3],
+    duration_seconds: w.format === "time" ? w.result?.seconds : null,
+    wod_name: w.name,
+    wod_format: wodFormatLine(w) + (w.alternate ? ", one move a minute" : ""),
+    wod_level: levelLabel(w),
+    wod_moves: w.moves.map((m) => wodMoveLine(w, m)).join("; "),
+    // The hard spaces are for the screen; in a spreadsheet they only get in the way of searching.
+    wod_result: w.result && formatWodResult(w, w.result).replace(/\u00a0/g, " "),
+  };
+  return EXPORT_COLUMNS.map((c) => csvField(row[c])).join(",");
+}
+const NO_WOD = ["", "", "", "", ""];
+
+/** Finished workouts, oldest first, one row per completed set or WOD. */
 export function buildWorkoutsCsv(input: ExportInput): string {
   const sets = new Map<string, WorkoutSet[]>();
   for (const s of input.workoutSets) {
@@ -88,6 +111,10 @@ export function buildWorkoutsCsv(input: ExportInput): string {
   for (const w of workouts) {
     const routine = w.routineId ? input.routines.get(w.routineId)?.name : undefined;
     const head = [workoutTitle(w, routine), formatHevyDate(w.startedAt), formatHevyDate(w.finishedAt!), w.notes ?? ""];
+    if (w.wod) {
+      lines.push(wodRow(head, w.wod));
+      continue;
+    }
     // Hevy numbers supersets from 0 within a workout.
     const supersets = new Map<number, number>();
     const wes = (blocks.get(w.id) ?? []).sort((a, b) => a.position - b.position);
@@ -118,6 +145,7 @@ export function buildWorkoutsCsv(input: ExportInput): string {
             routine ?? "",
             w.variant ?? "",
             tracking,
+            ...NO_WOD,
           ]
             .map(csvField)
             .join(","),
@@ -152,8 +180,7 @@ export function exportFileName(now = new Date()): string {
 export async function buildExportFile(db: LiftlogDB, userId: string, now = new Date()): Promise<{ file: File; workouts: number }> {
   const input = await loadExport(db, userId);
   const csv = buildWorkoutsCsv(input);
-  // WODs have no sets, so they have no rows in this format (issue #214).
-  return { file: new File([csv], exportFileName(now), { type: "text/csv" }), workouts: input.workouts.filter((w) => !w.wod).length };
+  return { file: new File([csv], exportFileName(now), { type: "text/csv" }), workouts: input.workouts.length };
 }
 
 type ShareNavigator = Pick<Navigator, "share" | "canShare">;
