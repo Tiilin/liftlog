@@ -146,9 +146,11 @@ export async function logSquatWorkout(page: Page, sets: [string, string][], { ke
     await table.getByLabel("Weight in kg").nth(i).fill(kg);
     await table.getByLabel("Reps").nth(i).fill(reps);
     await page.getByRole("button", { name: `Complete set ${i + 1}` }).click();
+    // The rest starts just after the set is saved. Wait for it: a late one would cover the page after finishing.
+    const timer = page.getByRole("timer", { name: "Rest timer" });
+    await timer.getByRole("button", { name: /Skip|Close/ }).click();
+    await timer.waitFor({ state: "detached" });
   }
-  const timer = page.getByRole("timer", { name: "Rest timer" });
-  if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
   await beforeFinish?.();
   await page.getByRole("button", { name: "Finish" }).click();
   await startButton(page).waitFor();
