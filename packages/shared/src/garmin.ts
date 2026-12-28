@@ -17,8 +17,8 @@ export const garminActivitySchema = z.object({
 export type GarminActivity = z.infer<typeof garminActivitySchema>;
 
 export const garminResponseSchema = z.object({
-  /** `unavailable`: not offered to this user. `expired`: there is a key, but Garmin no longer accepts it. */
-  status: z.enum(["unavailable", "off", "on", "expired"]),
+  /** `expired`: there is a key, but Garmin no longer accepts it. */
+  status: z.enum(["off", "on", "expired"]),
   /** Add new activities without asking. */
   auto: z.boolean(),
   /** The user has chosen what to bring over once. Until then nothing is added by itself. */

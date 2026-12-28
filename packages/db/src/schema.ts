@@ -663,6 +663,9 @@ export const garminConnections = pgTable("garmin_connections", {
   startedAt: timestamp("started_at", { withTimezone: true }),
   /** Garmin's ids of activities the user turned down. */
   skipped: jsonb("skipped").$type<string[]>().notNull().default([]),
+  /** How much of a UTC day's requests to Garmin went to this user, so that one can't use up everyone's. */
+  usageDay: text("usage_day"),
+  usageRequests: integer("usage_requests").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
