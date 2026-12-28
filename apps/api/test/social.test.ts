@@ -55,7 +55,7 @@ describe("friends", () => {
 
   it("the other person accepts; only friends see the shared summary", async () => {
     expect((await friends(tim)).outgoing.map((r) => r.email)).toEqual(["anna@example.com"]);
-    expect(await badge(anna)).toEqual({ incoming: 1, highFives: 0, cheers: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
+    expect(await badge(anna)).toEqual({ incoming: 1, highFives: 0, cheers: 0, cheerReplies: 0, newFriends: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
     const incoming = (await friends(anna)).incoming;
     expect(incoming).toMatchObject([{ name: "tim", email: "tim@example.com" }]);
     // Tim can't accept his own request.
@@ -66,6 +66,15 @@ describe("friends", () => {
     const seen = (await friends(tim)).friends;
     expect(seen).toMatchObject([{ name: "anna", summary: { streak: 5, records: [{ weightKg: 140 }] } }]);
     expect((await friends(bo)).friends).toEqual([]);
+
+    // Tim asked, so the yes is news to Tim, once.
+    expect((await badge(tim)).newFriends).toBe(1);
+    expect((await friends(tim)).newFriends).toMatchObject([{ userId: seen[0]!.userId, name: "anna" }]);
+    expect((await friends(anna)).newFriends).toEqual([]);
+    expect(pushed.at(-1)!.payload).toMatchObject({ title: "anna accepted your friend request", url: `/friends/${seen[0]!.userId}` });
+    await ctx.app.request("/api/friends/high-fives/seen", req(tim, "POST"));
+    expect((await badge(tim)).newFriends).toBe(0);
+    expect((await friends(tim)).newFriends).toEqual([]);
   });
 
   it("asking someone who already asked you makes you friends", async () => {
@@ -95,10 +104,10 @@ describe("friends", () => {
     expect((await ctx.app.request(`/api/friends/${annaId}/high-fives`, req(bo, "POST", five))).status).toBe(403); // bo and anna aren't friends
 
     expect((await friends(tim)).friends.find((f) => f.name === "anna")!.givenHighFives).toEqual([five]);
-    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 1, cheers: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
-    expect((await friends(anna)).highFives).toMatchObject([{ fromName: "tim", kind: "streak" }]);
+    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 1, cheers: 0, cheerReplies: 0, newFriends: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
+    expect((await friends(anna)).highFives).toMatchObject([{ fromName: "tim", kind: "streak", ref: "2026-12-14" }]);
     await ctx.app.request("/api/friends/high-fives/seen", req(anna, "POST"));
-    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 0, cheers: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
+    expect(await badge(anna)).toEqual({ incoming: 0, highFives: 0, cheers: 0, cheerReplies: 0, newFriends: 0, workoutInvites: 0, routineInvites: 0, partners: expect.any(Array) });
   });
 
   it("cheers: friends only, one a day with one push, then marked seen", async () => {
@@ -124,6 +133,47 @@ describe("friends", () => {
     await ctx.app.request("/api/friends/high-fives/seen", req(anna, "POST"));
     expect((await badge(anna)).cheers).toBe(0);
     expect((await friends(anna)).cheers).toEqual([]);
+  });
+
+  it("a cheer can be answered once, by the one who got it, with an answer that fits", async () => {
+    const annaId = (await friends(tim)).friends.find((f) => f.name === "anna")!.userId;
+    const timId = (await friends(anna)).friends[0]!.userId;
+    const send = async (from: string, to: string, cheer: string, offset: number) =>
+      (await ctx.app.request(`/api/friends/${to}/cheers`, req(from, "POST", { cheer, day: new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10) }))).status;
+    const reply = async (cookie: string, id: string, answer: string) => (await ctx.app.request(`/api/friends/cheers/${id}/reply`, req(cookie, "POST", { reply: answer }))).status;
+
+    expect(await send(anna, timId, "together", 0)).toBe(201);
+    expect(await send(anna, timId, "keep-it-up", 1)).toBe(201);
+    await ctx.app.request("/api/friends/high-fives/seen", req(tim, "POST"));
+    // The question stays until it's answered, but is no longer new.
+    expect((await badge(tim)).cheers).toBe(0);
+    const [question, ...rest] = (await friends(tim)).cheers!;
+    expect(rest).toEqual([]);
+    expect(question).toMatchObject({ fromName: "anna", cheer: "together", seen: true });
+
+    pushed.length = 0;
+    expect(await reply(anna, question!.id, "yes")).toBe(404); // her own cheer
+    expect(await reply(bo, question!.id, "yes")).toBe(404);
+    expect(await reply(tim, "nope", "yes")).toBe(400);
+    expect(await reply(tim, question!.id, "never")).toBe(400);
+    expect(await reply(tim, question!.id, "thanks")).toBe(400); // that's no answer to a question
+    expect(await reply(tim, question!.id, "yes")).toBe(200);
+    expect(await reply(tim, question!.id, "later")).toBe(200); // the first answer counts
+    expect(pushed.map((p) => [p.userId, p.payload.title, p.payload.body])).toEqual([[annaId, "tim: I'm in!", "You said: Want to train together?"]]);
+    expect((await friends(tim)).cheers).toEqual([]);
+    expect((await badge(anna)).cheerReplies).toBe(1);
+    expect((await friends(anna)).cheerReplies).toMatchObject([{ id: question!.id, fromName: "tim", cheer: "together", reply: "yes" }]);
+    await ctx.app.request("/api/friends/high-fives/seen", req(anna, "POST"));
+    expect((await badge(anna)).cheerReplies).toBe(0);
+    expect((await friends(anna)).cheerReplies).toEqual([]);
+
+    // A thank you is there to see, but doesn't buzz.
+    pushed.length = 0;
+    expect(await send(tim, annaId, "rooting", 1)).toBe(201);
+    const [cheer] = (await friends(anna)).cheers!;
+    expect(await reply(anna, cheer!.id, "thanks")).toBe(200);
+    expect(pushed.map((p) => p.payload.title)).toEqual(["tim is cheering for you"]);
+    expect((await friends(tim)).cheerReplies).toMatchObject([{ fromName: "anna", reply: "thanks" }]);
   });
 
   it("the feed has friends' last two weeks, without what they don't share", async () => {

@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "answer-friends", date: "2026-12-28", icon: <MegaphoneIcon />, title: "Answer your friends", text: "Say yes to \"Want to train together?\" or thank a friend for a cheer, right behind the bell on the Friends page. Tap a high-five to see the workout it was for." },
   { id: "activity-cards", date: "2026-12-28", icon: <UserIcon />, title: "New look for profiles and activities", text: "Your profile has an Activities tab with everything you have done, and friends' profiles look the same. Tap a friend's workout to see more, and who else gave it a high-five." },
   { id: "where-you-train", date: "2026-12-28", icon: <HouseIcon />, title: "Where did you train?", text: "Pick your gym or home on a workout and it shows on the card, for your friends too. They now also see the time of day, sets and distances, but never your weights or reps." },
   { id: "tidier-exercises", date: "2026-12-28", icon: <DumbbellIcon />, title: "A tidier exercise list", text: "24 exercises that were in the list twice or belong under Activity are gone. What you logged with them moved along. Runs, rides, walks and swims are under Start workout, in Activity." },

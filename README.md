@@ -122,7 +122,7 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 ### Achievements and friends
 
-Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away and who else gave one. Tap a workout for a page of its own, or a friend for their profile, laid out like yours. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification. Friends see when you trained, where (if you say so: pick a gym or home on the workout), which exercises and how many sets, and how far you ran or rode, never your weights and reps (except on the workout of the day, and personal records, which you can leave out).
+Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away and who else gave one. Tap a workout for a page of its own, or a friend for their profile, laid out like yours. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification and can answer with a tap: "Thanks!", or "I'm in!" when you asked to train together. Tap a high-five you got to open the workout it was for. Friends see when you trained, where (if you say so: pick a gym or home on the workout), which exercises and how many sets, and how far you ran or rode, never your weights and reps (except on the workout of the day, and personal records, which you can leave out).
 
 **Training together:** pick up to three friends with the *With…* chip on a workout. When you finish, each of them is asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
 
@@ -133,7 +133,7 @@ Only want one phone out? Turn on *Log Sam's sets too*, for each friend you like:
   <img src="docs/screenshots/friends.png" width="250" alt="Friends page with everyone's weekly ring and a feed of friends' workouts">
   <img src="docs/screenshots/friend-workout.png" width="250" alt="Sam's Push workout at Nordic Gym: time, exercises and sets, who gave it a high-five and the muscles trained">
   <img src="docs/screenshots/cheer.png" width="250" alt="Cheering Robin on with one of four phrases">
-  <img src="docs/screenshots/friends-notifications.png" width="250" alt="Notifications with a friend request, a shared routine and a cheer">
+  <img src="docs/screenshots/friends-notifications.png" width="250" alt="Notifications with a friend request, a shared routine, a friend asking to train together with two answers to pick from, and a high-five">
   <img src="docs/screenshots/train-together.png" width="250" alt="Workout tagged With Sam and Robin, with their sets from last time together on the bench press card">
   <img src="docs/screenshots/log-for-friend.png" width="250" alt="Bench press sets with a line each for Sam's and Robin's weight and reps">
   <img src="docs/screenshots/review-workout.png" width="250" alt="Checking the sets of a workout Sam logged before adding it to your history">
@@ -141,7 +141,7 @@ Only want one phone out? Turn on *Log Sam's sets too*, for each friend you like:
 
 ### Notifications
 
-Once Liftlog is on the Home Screen, turn on notifications in Settings → Notifications and pick what you want: news from friends (requests, shared routines, cheers), a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
+Once Liftlog is on the Home Screen, turn on notifications in Settings → Notifications and pick what you want: news from friends (requests, shared routines, cheers and answers), a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
 
 Tapping the Friday summary opens **Your week** (also linked from the weekly goal on Profile): the week's workouts and training days, time and volume, new personal records (the same ones that got a *New PR* badge while logging: weight, reps, time or distance), badges unlocked and sets per muscle group, with earlier weeks a swipe of the arrow away.
 

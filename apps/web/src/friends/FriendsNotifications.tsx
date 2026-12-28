@@ -1,35 +1,38 @@
-import { CHEERS, formatNames, type FriendsResponse, type PartnerInvite, type RoutineShare } from "@liftlog/shared";
+import { CHEER_REPLIES, CHEERS, formatNames, repliesTo, type CheerReplyId, type FriendsResponse, type NewFriend, type PartnerInvite, type ReceivedCheer, type ReceivedReply, type RoutineShare } from "@liftlog/shared";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState, type ReactNode } from "react";
+import { ownPost } from "../activity/post";
 import { Avatar } from "../Avatar";
 import { apiErrorText } from "../data/api";
 import { db } from "../data/db";
 import { answerPartnerInvite } from "../data/partners";
-import { acceptShare, declineShare } from "../data/routine-shares";
+import { workoutFacts } from "../data/profile-stats";
+import { acceptShare, declineShare, routineNameFor } from "../data/routine-shares";
 import { requestSync } from "../data/sync";
 import { confirmDialog } from "../dialog";
-import { BellIcon, HandIcon, MegaphoneIcon } from "../icons";
+import { BellIcon, ChevronRight, HandIcon, MegaphoneIcon } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { Button } from "../ui";
 import { Confirmed, useAccepted } from "./Confirmed";
 import { formatAmount } from "./format";
 import { RoutinePreview } from "./RoutinePreview";
-import { friendsAction, loadFriends, markHighFivesSeen, useFriendsState } from "./store";
+import { answerCheer, friendsAction, loadFriends, markHighFivesSeen, useFriendsState } from "./store";
 
 /** Behind the bell on the Friends page: what waits for an answer first, then high-fives and requests you sent. */
 export function FriendsNotifications({ userId }: { userId: string }) {
-  const { data, received: fives, receivedCheers: cheers } = useFriendsState(userId);
+  const { data, received: fives, receivedCheers: cheers, receivedReplies: replies, newFriends } = useFriendsState(userId);
 
   useEffect(() => {
     void loadFriends(userId);
   }, [userId]);
   useEffect(() => {
     markHighFivesSeen();
-  }, [fives, cheers]);
+  }, [fives, cheers, replies, newFriends]);
 
   const requests = useAccepted(data?.incoming ?? []);
   const routines = useAccepted(data?.routineInvites ?? []);
-  const empty = data && !fives.length && !cheers.length && !requests.shown.length && !data.outgoing.length && !data.workoutInvites?.length && !routines.shown.length;
+  const empty = data && !fives.length && !cheers.length && !replies.length && !newFriends.length && !requests.shown.length && !data.outgoing.length && !data.workoutInvites?.length && !routines.shown.length;
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
@@ -38,36 +41,13 @@ export function FriendsNotifications({ userId }: { userId: string }) {
 
       <FriendRequests userId={userId} answers={requests} />
 
+      <NewFriends people={newFriends} />
+
       <RoutineInvites userId={userId} answers={routines} />
 
-      {cheers.length > 0 && (
-        <section aria-label="Cheers" className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">Cheers</h2>
-          {cheers.map((c) => (
-            <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-              <span className="text-accent"><MegaphoneIcon /></span>
-              <div className="min-w-0">
-                <p className="text-sm text-muted">{c.fromName}</p>
-                <p className="font-semibold">{CHEERS[c.cheer]}</p>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      <Cheers cheers={cheers} replies={replies} />
 
-      {fives.length > 0 && (
-        <section aria-label="High-fives" className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">High-fives</h2>
-          {fives.map((h) => (
-            <p key={h.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-              <span className="text-accent"><HandIcon /></span>
-              <span>
-                <strong>{h.fromName}</strong> high-fived your {h.kind === "streak" ? "streak" : "workout"}
-              </span>
-            </p>
-          ))}
-        </section>
-      )}
+      <ReceivedHighFives userId={userId} fives={fives} />
 
       {data && data.outgoing.length > 0 && (
         <section aria-label="Sent requests" className="flex flex-col gap-2">
@@ -91,6 +71,126 @@ export function FriendsNotifications({ userId }: { userId: string }) {
         </div>
       )}
     </main>
+  );
+}
+
+/** Who said yes to a friend request from the user. A tap opens their profile. */
+function NewFriends({ people }: { people: NewFriend[] }) {
+  if (!people.length) return null;
+  return (
+    <section aria-label="New friends" className="flex flex-col gap-2">
+      <h2 className="text-lg font-bold">New friends</h2>
+      {people.map((p) => (
+        <CardLink key={p.id} to={`/friends/${encodeURIComponent(p.userId)}`}>
+          <Avatar name={p.name} userId={p.userId} hash={p.avatarHash} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">{p.name}</span>
+            <span className="block text-sm text-muted">Accepted your friend request</span>
+          </span>
+        </CardLink>
+      ))}
+    </section>
+  );
+}
+
+function CardLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <button onClick={() => navigate(to)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left active:bg-surface-2">
+      {children}
+      <span className="shrink-0 text-muted"><ChevronRight /></span>
+    </button>
+  );
+}
+
+/** What friends said, and what they answered. Each cheer can be answered right here. */
+function Cheers({ cheers, replies }: { cheers: ReceivedCheer[]; replies: ReceivedReply[] }) {
+  const { shown, accept, remove, isBusy, isDone, allDone } = useAccepted(cheers);
+  const [answers, setAnswers] = useState<Record<string, CheerReplyId>>({});
+  const [error, setError] = useState(false);
+  if (!shown.length && !replies.length) return null;
+  async function answer(c: ReceivedCheer, reply: CheerReplyId) {
+    setError(false);
+    setAnswers((all) => ({ ...all, [c.id]: reply }));
+    setError(!(await accept(c, () => answerCheer(c.id, reply))));
+  }
+  return (
+    <Section title="Cheers" label="Cheers" folding={allDone && !replies.length}>
+      {replies.map((r) => (
+        <Said key={r.id} name={r.fromName} text={CHEER_REPLIES[r.reply]} detail={`You said: ${CHEERS[r.cheer]}`} />
+      ))}
+      {shown.map((c) =>
+        isDone(c.id) ? (
+          <Confirmed key={c.id} id={c.id} title={`You said: ${CHEER_REPLIES[answers[c.id]!]}`} detail={`${c.fromName} gets your answer`} onGone={remove} />
+        ) : (
+          <Said key={c.id} name={c.fromName} text={CHEERS[c.cheer]}>
+            <div role="group" aria-label={`Answer ${c.fromName}`} className="mt-3 flex gap-2">
+              {repliesTo(c.cheer).map((id) => (
+                <Button key={id} variant={id === "yes" ? "primary" : "secondary"} disabled={isBusy(c.id)} onClick={() => void answer(c, id)} className="!py-2.5">{CHEER_REPLIES[id]}</Button>
+              ))}
+            </div>
+          </Said>
+        ),
+      )}
+      {error && <p role="alert" className="text-sm text-danger">Couldn't reach the server. Try again in a moment.</p>}
+    </Section>
+  );
+}
+
+function Said({ name, text, detail, children }: { name: string; text: string; detail?: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-surface p-4">
+      <div className="flex items-center gap-3">
+        <span className="text-accent"><MegaphoneIcon /></span>
+        <div className="min-w-0">
+          <p className="truncate text-sm text-muted">{name}</p>
+          <p className="font-semibold">{text}</p>
+          {detail && <p className="text-sm text-muted">{detail}</p>}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Who gave a high-five. One for a workout says which and opens it, one for a streak opens the week. */
+function ReceivedHighFives({ userId, fives }: { userId: string; fives: FriendsResponse["highFives"] }) {
+  const ids = fives.flatMap((h) => (h.kind === "workout" && h.ref ? [h.ref] : [])).join();
+  const workouts = useLiveQuery(async () => {
+    if (!ids) return new Map<string, string>();
+    const facts = await workoutFacts(db, userId);
+    const mine = facts.filter((f) => ids.includes(f.workout.id));
+    return new Map(
+      await Promise.all(
+        mine.map(async (f) => {
+          const post = ownPost(f, facts, await routineNameFor(db, f.workout.routineId ?? null), null);
+          return [f.workout.id, `${post.title} · ${post.when}`] as const;
+        }),
+      ),
+    );
+  }, [ids, userId]);
+  if (!fives.length) return null;
+  return (
+    <section aria-label="High-fives" className="flex flex-col gap-2">
+      <h2 className="text-lg font-bold">High-fives</h2>
+      {fives.map((h) => {
+        const which = h.ref && workouts?.get(h.ref);
+        const to = h.kind === "streak" ? "/week" : which ? `/workouts/${h.ref}` : null;
+        const content = (
+          <>
+            <span className="text-accent"><HandIcon /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block"><strong>{h.fromName}</strong> high-fived your {h.kind === "streak" ? "streak" : "workout"}</span>
+              {which && <span className="block truncate text-sm text-muted">{which}</span>}
+            </span>
+          </>
+        );
+        return to ? (
+          <CardLink key={h.id} to={to}>{content}</CardLink>
+        ) : (
+          <div key={h.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">{content}</div>
+        );
+      })}
+    </section>
   );
 }
 

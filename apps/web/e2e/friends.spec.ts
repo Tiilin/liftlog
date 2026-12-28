@@ -168,6 +168,71 @@ test("the bell holds what waits for an answer, and confirms what you accept", as
   await expect(page.getByRole("region", { name: "Your friends" }).getByRole("button", { name: "Bo" })).toBeVisible();
 });
 
+test("answer a cheer, and open what a high-five was for", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"]]);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await page.getByRole("article").first().getByRole("button").first().click();
+  await expect(page).toHaveURL(/\/workouts\//);
+  const workoutId = page.url().split("/").at(-1)!;
+
+  const at = "2026-12-16T09:00:00.000Z";
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const replies: Record<string, string> = {};
+  let online = false;
+  await page.route("**/api/friends/**", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/friends/cheers/*/reply", async (r) => {
+    if (!online) return r.fulfill({ status: 500, json: { error: "no" } });
+    replies[r.request().url().split("/").at(-2)!] = (r.request().postDataJSON() as { reply: string }).reply;
+    await r.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({
+      json: {
+        friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: at, givenHighFives: [] }],
+        incoming: [],
+        outgoing: [],
+        cheers: [{ id: id(1), fromName: "Anna", cheer: "together", createdAt: at, seen: true }, { id: id(2), fromName: "Bo", cheer: "got-this", createdAt: at }].filter((c) => !replies[c.id]),
+        cheerReplies: [{ id: id(3), fromName: "Cleo", cheer: "together", reply: "later", createdAt: at }],
+        newFriends: [{ id: id(4), userId: ANNA, name: "Anna" }],
+        highFives: [
+          { id: id(5), fromName: "Anna", kind: "workout", ref: workoutId, createdAt: at },
+          { id: id(6), fromName: "Bo", kind: "workout", ref: id(9), createdAt: at },
+          { id: id(7), fromName: "Cleo", kind: "streak", ref: "2026-12-14", createdAt: at },
+        ],
+      },
+    }),
+  );
+  await page.goto("/friends/notifications");
+
+  const cheers = page.getByRole("region", { name: "Cheers" });
+  await expect(cheers).toContainText("Another timeYou said: Want to train together?");
+  const question = cheers.getByRole("group", { name: "Answer Anna" });
+  await question.getByRole("button", { name: "I'm in!" }).click();
+  await expect(cheers.getByRole("alert")).toContainText("Couldn't reach the server");
+  online = true;
+  await question.getByRole("button", { name: "I'm in!" }).click();
+  await expect(cheers.getByRole("status")).toContainText("You said: I'm in!");
+  await expect(question).toHaveCount(0);
+  await cheers.getByRole("group", { name: "Answer Bo" }).getByRole("button", { name: "Thanks!" }).click();
+  await expect(cheers.getByRole("status").filter({ hasText: "Thanks!" })).toBeVisible();
+  expect(replies).toEqual({ [id(1)]: "yes", [id(2)]: "thanks" });
+
+  const fives = page.getByRole("region", { name: "High-fives" });
+  await expect(fives.getByRole("button")).toHaveCount(2); // Bo's was for a workout that is gone
+  await expect(fives).toContainText("Bo high-fived your workout");
+  await fives.getByRole("button", { name: /Anna high-fived your workout.*Today/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/workouts/${workoutId}$`));
+  await page.getByRole("button", { name: "Back" }).click();
+  await fives.getByRole("button", { name: /streak/ }).click();
+  await expect(page).toHaveURL(/\/week$/);
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("region", { name: "New friends" }).getByRole("button", { name: /Anna/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Anna" })).toBeVisible();
+});
+
 test("an old summary doesn't show a streak that has lapsed", async ({ page }) => {
   await page.clock.install({ time: new Date("2027-01-06T12:00:00") }); // three weeks later
   await signedIn(page);
