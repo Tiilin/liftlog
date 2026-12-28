@@ -4,6 +4,7 @@ import type { exercises } from "./schema";
 import { CALISTHENICS_EXERCISES, CALISTHENICS_SLUGS } from "./calisthenics";
 import { CROSSFIT_EXERCISES, CROSSFIT_SLUGS } from "./crossfit";
 import { isPregnancyFriendly } from "./pregnancy";
+import { isRemoved } from "./removed-exercises";
 import { uuidV5, YOGA_NAMESPACE } from "./uuid";
 import { YOGA_POSES } from "./yoga-poses";
 
@@ -98,5 +99,5 @@ export function toActivityRows(): ExerciseInsert[] {
 /** The whole library from free-exercise-db's JSON and our own additions, which win where both have an exercise. */
 export function toLibraryRows(raw: unknown): ExerciseInsert[] {
   const rows = [...toExerciseRows(raw), ...toYogaRows(), ...toCalisthenicsRows(), ...toCrossfitRows(), ...toActivityRows()];
-  return [...new Map(rows.map((r) => [r.id, r])).values()];
+  return [...new Map(rows.filter((r) => !isRemoved(r.slug)).map((r) => [r.id, r])).values()];
 }

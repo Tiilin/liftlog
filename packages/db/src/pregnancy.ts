@@ -35,7 +35,7 @@ export const PREGNANCY_FRIENDLY_LIBRARY = [
   "Incline_Push-Up",
   "Leverage_Chest_Press",
   "Cable_Chest_Press",
-  "Seated_Dumbbell_Press",
+  "Dumbbell_Shoulder_Press",
   "Leverage_Shoulder_Press",
   "Shoulder_Press_-_With_Bands",
   "Side_Lateral_Raise",

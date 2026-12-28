@@ -1,6 +1,7 @@
 import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { activityFor } from "../data/activities";
 import { db } from "../data/db";
 import { inLibrary } from "../data/own-exercises";
 import { recentExerciseIds } from "../data/workouts";
@@ -9,7 +10,7 @@ import { SheetSelect } from "../sheet";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { CategoryChips, useSessionCategory } from "../library/CategoryChips";
 import { ExerciseThumb } from "../library/ExerciseImage";
-import { EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "../library/filter";
+import { CROSSFIT_CHIP, EMPTY_FILTER, facets, filterExercises, PREGNANCY_CHIP, titleCase, type LibraryFilter } from "../library/filter";
 import { CreateNamed } from "../library/Library";
 import { OwnExerciseEditor } from "../library/OwnExerciseEditor";
 import { PregnancyNote } from "../library/PregnancyNote";
@@ -54,7 +55,12 @@ export function ExercisePicker({
   // Ignore a remembered category the library no longer has, so the list can't get stuck empty.
   const category = storedCategory && options.categories.includes(storedCategory) ? storedCategory : null;
   const deferred = useDeferredValue(useMemo(() => ({ ...filter, category }), [filter, category]));
-  const results = useMemo(() => filterExercises(all ?? [], deferred), [all, deferred]);
+  const results = useMemo(() => {
+    // Activities have a place of their own under Start workout. A run can still be part of a workout,
+    // so it is listed when searched for and under CrossFit (issue #210).
+    const listActivities = deferred.query.trim() !== "" || deferred.category === CROSSFIT_CHIP;
+    return filterExercises(listActivities ? (all ?? []) : (all ?? []).filter((e) => !activityFor(e)), deferred);
+  }, [all, deferred]);
   const byId = useMemo(() => new Map((all ?? []).map((e) => [e.id, e])), [all]);
   // From the live filter (not the deferred one) so "Recent" hides as soon as you type.
   const unfiltered = !filter.query && !filter.muscle && !filter.equipment && !category;

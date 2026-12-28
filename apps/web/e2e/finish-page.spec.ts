@@ -29,7 +29,7 @@ test("the finish page compares with the last workout of the same routine", async
     await table.getByLabel("Reps").first().fill("5");
     await page.getByRole("button", { name: "Complete set 1" }).click();
     const timer = page.getByRole("timer", { name: "Rest timer" });
-    if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
+    await timer.getByRole("button", { name: /Skip|Close/ }).click();
     await page.getByRole("button", { name: "Finish" }).click();
     await expect(finish).toBeVisible();
   }

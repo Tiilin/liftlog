@@ -259,3 +259,31 @@ test("a strength exercise shows its animation instead of the photos, also in lis
   await expect(page.locator("main img")).toHaveCount(0);
   expect(photos).toEqual([]);
 });
+
+test("activities are not listed, but a run can be added to a workout by searching", async ({ page }) => {
+  await signedIn(page);
+  const cardio = { category: "cardio", trackingType: "distance_duration" };
+  const exercises = [
+    ex(1, "Barbell Squat", "quadriceps", "barbell"),
+    { ...ex(2, "Running, Outdoor", "quadriceps", "body only"), ...cardio, slug: "Running_Outdoor" },
+    { ...ex(3, "Running, Treadmill", "quadriceps", "machine"), ...cardio, slug: "Running_Treadmill" },
+    { ...ex(4, "Neck Press", "chest", "barbell"), deletedAt: "2026-12-28T00:00:00.000Z" },
+  ];
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises, version: "2026-12-28T00:00:00.000Z" } }));
+  await page.goto("/exercises");
+  await expect(page.getByText("2 exercises")).toBeVisible();
+  await page.getByPlaceholder("Search exercise").fill("running");
+  await expect(page.getByText("1 exercise", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Running, Treadmill/ })).toBeVisible();
+
+  await page.goto("/");
+  await startEmptyWorkout(page);
+  await page.getByRole("button", { name: /Add exercise/i }).first().click();
+  const picker = page.getByRole("dialog", { name: "Add exercises" });
+  await expect(picker.getByText("Barbell Squat")).toBeVisible();
+  await expect(picker.getByText("Running, Outdoor")).toBeHidden();
+  await picker.getByRole("searchbox").fill("run");
+  await picker.getByText("Running, Outdoor").click();
+  await picker.getByRole("button", { name: /^Add 1/ }).click();
+  await expect(page.getByText("Running, Outdoor")).toBeVisible();
+});

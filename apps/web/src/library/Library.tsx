@@ -1,6 +1,7 @@
 import type { Exercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { activityFor } from "../data/activities";
 import { db } from "../data/db";
 import { inLibrary } from "../data/own-exercises";
 import { ChevronDown, ChevronLeft, SearchIcon } from "../icons";
@@ -16,8 +17,9 @@ import { PregnancyNote } from "./PregnancyNote";
 const PAGE = 50;
 
 export function Library({ syncing, syncError, userId }: { syncing: boolean; syncError: string | null; userId: string }) {
-  // Friends' custom exercises (used in routines they share) are not part of your library.
-  const all = useLiveQuery(() => db.exercises.filter((e) => inLibrary(e, userId)).toArray(), [userId]);
+  // Friends' custom exercises (used in routines they share) are not part of your library, and what
+  // is logged under Activity isn't listed here (issue #210).
+  const all = useLiveQuery(() => db.exercises.filter((e) => inLibrary(e, userId) && !activityFor(e)).toArray(), [userId]);
   const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
   const [storedCategory, setCategory] = useSessionCategory("library");
   const [limit, setLimit] = useState(PAGE);

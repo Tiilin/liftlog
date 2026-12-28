@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "tidier-exercises", date: "2026-12-28", icon: <DumbbellIcon />, title: "A tidier exercise list", text: "24 exercises that were in the list twice or belong under Activity are gone. What you logged with them moved along. Runs, rides, walks and swims are under Start workout, in Activity." },
   { id: "change-email", date: "2026-12-28", icon: <UserIcon />, title: "Change your email", text: "New address? Change it under Account in Settings. There you also see where you are signed in, and can sign out a lost or old phone." },
   { id: "garmin", date: "2026-12-28", icon: <WatchIcon />, title: "Connect your Garmin watch", text: "Runs, rides, walks and swims from your watch come in by themselves. Set it up under Data in Settings." },
   { id: "wod-export", date: "2026-12-28", icon: <ClipboardIcon />, title: "WODs in your export", text: "The file you get from Export data in Settings now has your WODs too, with moves, weights and result." },
