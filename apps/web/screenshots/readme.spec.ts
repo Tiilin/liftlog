@@ -25,11 +25,6 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
     const res = await fetch(`${FREE_EXERCISE_DB}/exercises/${path}`);
     await r.fulfill({ status: res.status, contentType: "image/jpeg", body: Buffer.from(await res.arrayBuffer()) });
   });
-  // Our own yoga illustrations: serve the committed files (jsDelivr has them only after merge).
-  await page.route("https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/**", async (r) => {
-    const path = new URL(r.request().url()).pathname.split("/assets/")[1]!;
-    await r.fulfill({ contentType: "image/svg+xml", body: readFileSync(new URL(`../../../assets/${decodeURIComponent(path)}`, import.meta.url)) });
-  });
   await page.route("**/api/sync/push", (r) => r.fulfill({ json: { applied: 0, skipped: 0 } }));
   await page.route("**/api/sync/pull*", (r) => {
     const since = new URL(r.request().url()).searchParams.get("since");
