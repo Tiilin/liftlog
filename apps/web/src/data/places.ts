@@ -1,7 +1,7 @@
 import { GEAR, type Exercise, type PlaceKind } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db as appDb, type LiftlogDB } from "./db";
-import { listPlaces, placeOfRoutine, type Place } from "./place-rows";
+import { listPlaces, placeFinder, placeOfRoutine, type Place } from "./place-rows";
 import { DEFAULT_BAR_KG, DEFAULT_PLATES_KG, getPlateSettings } from "./plates";
 import { getActiveWorkout } from "./workouts";
 
@@ -40,10 +40,10 @@ export async function deletePlace(db: LiftlogDB, id: string, now = new Date()) {
   await db.places.update(id, { deletedAt: stamp, updatedAt: stamp });
 }
 
-/** Where the bar and plates of the workout in progress are: the routine's place, else the first with a barbell. */
+/** Where the bar and plates of the workout in progress are: where it is done, else the first with a barbell. */
 export async function barPlace(db: LiftlogDB, userId: string): Promise<Place | null> {
   const active = await getActiveWorkout(db, userId);
-  const own = await placeOfRoutine(db, userId, active?.routineId ?? null);
+  const own = active && (await placeFinder(db, userId))(active);
   return own?.gear.includes("barbell") ? own : ((await listPlaces(db, userId)).find((p) => p.gear.includes("barbell")) ?? null);
 }
 

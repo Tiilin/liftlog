@@ -17,6 +17,8 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "activity-cards", date: "2026-12-28", icon: <UserIcon />, title: "New look for profiles and activities", text: "Your profile has an Activities tab with everything you have done, and friends' profiles look the same. Tap a friend's workout to see more, and who else gave it a high-five." },
+  { id: "where-you-train", date: "2026-12-28", icon: <HouseIcon />, title: "Where did you train?", text: "Pick your gym or home on a workout and it shows on the card, for your friends too. They now also see the time of day, sets and distances, but never your weights or reps." },
   { id: "tidier-exercises", date: "2026-12-28", icon: <DumbbellIcon />, title: "A tidier exercise list", text: "24 exercises that were in the list twice or belong under Activity are gone. What you logged with them moved along. Runs, rides, walks and swims are under Start workout, in Activity." },
   { id: "change-email", date: "2026-12-28", icon: <UserIcon />, title: "Change your email", text: "New address? Change it under Account in Settings. There you also see where you are signed in, and can sign out a lost or old phone." },
   { id: "garmin", date: "2026-12-28", icon: <WatchIcon />, title: "Connect your Garmin watch", text: "Runs, rides, walks and swims from your watch come in by themselves. Set it up under Data in Settings." },

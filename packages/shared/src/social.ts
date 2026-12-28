@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { avatarHashSchema } from "./avatar";
+import { PLACE_KINDS } from "./place";
 import { partnerInviteSchema, partnerSchema } from "./partner";
 import { routineShareSchema } from "./routine-share";
 
@@ -15,8 +16,8 @@ const sharedWorkoutSchema = z.object({
   day,
   /** When it started, in the owner's local time. Optional: older apps don't publish it. */
   time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-  /** The gym's name, when given. A home is never shared. */
-  gym: z.string().max(80).optional(),
+  /** Where, when the owner has said. */
+  place: z.object({ name: z.string().max(80), kind: z.enum(PLACE_KINDS) }).optional(),
   label: z.string().max(80),
   minutes: z.number().int().nonnegative(),
   exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), /** Working sets. Optional: older apps don't publish it. */ sets: z.number().int().positive().optional() })).max(40),

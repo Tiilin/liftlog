@@ -120,10 +120,9 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     label: (routineNames.get(f.workout.routineId ?? "") ?? f.activity?.label ?? muscleLabel(f)).slice(0, 80),
   });
 
-  /** Only gyms: where someone lives is nobody's business. */
-  const gymOf = (f: WorkoutFacts) => {
+  const where = (f: WorkoutFacts) => {
     const place = f.logged ? null : placeOf(f.workout);
-    return place?.kind === "gym" ? { gym: place.name.slice(0, 80) } : {};
+    return place ? { place: { name: place.name.slice(0, 80), kind: place.kind } } : {};
   };
 
   const summary: ProfileSummary = {
@@ -137,7 +136,7 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     recentWorkouts: recent.map((f) => ({
       ...shown(f),
       time: localTime(f.workout.startedAt),
-      ...gymOf(f),
+      ...where(f),
       minutes: Math.round(f.durationMin),
       exercises: [...new Map(f.exerciseSets.map(({ exercise: e }) => [e.id, { exerciseId: e.id, name: e.name.slice(0, 80), sets: f.exerciseSets.reduce((n, b) => n + (b.exercise.id === e.id ? b.sets : 0), 0) }])).values()].slice(0, 40),
       ...(f.logged ? { activity: { slug: f.logged.activity.slug, distanceM: f.logged.set.distanceM, seconds: f.logged.set.durationSeconds } } : {}),

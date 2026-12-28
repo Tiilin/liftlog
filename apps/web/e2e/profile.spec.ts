@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, logSquatWorkout, signedIn } from "./helpers";
+import { autoConfirm, logSquatWorkout, signedIn, startEmptyWorkout } from "./helpers";
 
 test("profile shows stats, weekly chart, dashboard and recent workouts", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-16T17:00:00") });
@@ -25,7 +25,14 @@ test("profile shows stats, weekly chart, dashboard and recent workouts", async (
   await page.getByRole("radio", { name: "Reps" }).click();
   await expect(page.getByRole("status", { name: "Selected week" })).toContainText("10 reps");
 
-  await expect(page.getByRole("region", { name: "Workouts" })).toContainText("1 exercise · 2 sets");
+  // Everything done, as cards.
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await expect(page).toHaveURL(/\/profile\/activities$/);
+  const card = page.getByRole("region", { name: "December 2026" }).getByRole("article");
+  await expect(card).toContainText("Today, 05:00 PM");
+  await expect(card).toContainText("1,000 kg");
+  await expect(card.getByRole("listitem")).toHaveText("2 ×Barbell Squat");
+  await page.getByRole("tab", { name: "Overview" }).click();
 
   await page.getByRole("button", { name: "Statistics" }).click();
   const distribution = page.getByRole("region", { name: "Muscle distribution" });
@@ -50,4 +57,30 @@ test("profile shows stats, weekly chart, dashboard and recent workouts", async (
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+});
+
+test("say where you trained, and the next workout starts there", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"]]);
+  await page.getByRole("region", { name: "Recent workouts" }).getByRole("button").first().click();
+
+  const place = page.getByRole("button", { name: "Where you trained", exact: true });
+  await expect(place).toHaveText("Where did you train?");
+  await place.click();
+  await page.getByRole("menuitem", { name: "Add a gym" }).click();
+  await page.getByRole("textbox").fill("Nordic Gym");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(place).toHaveText("Nordic Gym");
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await expect(page.getByRole("article")).toContainText("Nordic Gym");
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
+  await startEmptyWorkout(page);
+  await expect(place).toHaveText("Nordic Gym");
+  await place.click();
+  await page.getByRole("menuitem", { name: "Don't say where" }).click();
+  await expect(place).toHaveText("Where…");
 });

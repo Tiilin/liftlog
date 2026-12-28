@@ -315,7 +315,8 @@ describe("migrations", () => {
     const own = crypto.randomUUID();
     await db.insert(schema.exercises).values({ ...rows.find((r) => r.slug === "Neck_Press")!, id: own, isCustom: true, ownerId: "u1", updatedAt: past });
 
-    await db.insert(schema.workouts).values({ id: workoutId, userId: "u1", startedAt: past, ...stamps });
+    // By hand: the schema has columns from later migrations.
+    await db.execute(sql`insert into workouts (id, user_id, started_at, created_at, updated_at, synced_at) values (${workoutId}, 'u1', ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()})`);
     await db.insert(schema.workoutExercises).values([
       { id: moved, userId: "u1", workoutId, exerciseId: id("Seated_Dumbbell_Press"), position: 0, ...stamps },
       { id: untouched, userId: "u1", workoutId, exerciseId: id("Barbell_Squat"), position: 1, ...stamps },

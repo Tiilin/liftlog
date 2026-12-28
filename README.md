@@ -109,10 +109,11 @@ Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-e
 
 ### Profile, statistics and calendar
 
-Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with a muscle distribution chart (six muscle groups against the period before, tap one for its muscles and exercises), and a calendar of training days. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. *Body weight* keeps a log of weigh-ins (today and your last weight are filled in, so logging is one tap) with a week, month or year chart, and syncs between your devices. Everything except the picture is computed on the phone from your own data.
+Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with a muscle distribution chart (six muscle groups against the period before, tap one for its muscles and exercises), and a calendar of training days. **Activities**, the profile's second tab, has everything you have done as cards: when and where, the numbers, the muscles you trained or how a run compares with your last ones, and which friends gave it a high-five. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. *Body weight* keeps a log of weigh-ins (today and your last weight are filled in, so logging is one tap) with a week, month or year chart, and syncs between your devices. Everything except the picture is computed on the phone from your own data.
 
 <p align="center">
   <img src="docs/screenshots/profile.png" width="250" alt="Profile with workouts, weekly goal, streak and weekly chart">
+  <img src="docs/screenshots/activities.png" width="250" alt="Activities on the profile: each workout as a card with gym, time, volume, sets, exercises and trained muscles">
   <img src="docs/screenshots/my-exercises.png" width="250" alt="My exercises with sessions, last date and estimated 1RM per exercise">
   <img src="docs/screenshots/body-weight.png" width="250" alt="Body weight with the latest weigh-in, change over the last year and a weekly chart">
   <img src="docs/screenshots/statistics.png" width="250" alt="Statistics for the last 30 days with a radar chart of sets per muscle group">
@@ -121,7 +122,7 @@ Your own profile picture (picked from the photo library or camera, resized on th
 
 ### Achievements and friends
 
-Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification. Friends see which exercises you did and for how long, never your weights and reps (except on the workout of the day, and personal records, which you can leave out).
+Badges for milestones such as workout counts, streaks and total weight lifted, each a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away and who else gave one. Tap a workout for a page of its own, or a friend for their profile, laid out like yours. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification. Friends see when you trained, where (if you say so: pick a gym or home on the workout), which exercises and how many sets, and how far you ran or rode, never your weights and reps (except on the workout of the day, and personal records, which you can leave out).
 
 **Training together:** pick up to three friends with the *With…* chip on a workout. When you finish, each of them is asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
 
@@ -130,6 +131,7 @@ Only want one phone out? Turn on *Log Sam's sets too*, for each friend you like:
 <p align="center">
   <img src="docs/screenshots/achievements.png" width="250" alt="Achievements with unlocked badges and progress">
   <img src="docs/screenshots/friends.png" width="250" alt="Friends page with everyone's weekly ring and a feed of friends' workouts">
+  <img src="docs/screenshots/friend-workout.png" width="250" alt="Sam's Push workout at Nordic Gym: time, exercises and sets, who gave it a high-five and the muscles trained">
   <img src="docs/screenshots/cheer.png" width="250" alt="Cheering Robin on with one of four phrases">
   <img src="docs/screenshots/friends-notifications.png" width="250" alt="Notifications with a friend request, a shared routine and a cheer">
   <img src="docs/screenshots/train-together.png" width="250" alt="Workout tagged With Sam and Robin, with their sets from last time together on the bench press card">

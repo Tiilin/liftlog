@@ -99,6 +99,12 @@ export async function loadFriends(userId: string, attempt = 0): Promise<void> {
   }
 }
 
+/** Loads the list unless that has been done since the app started. */
+export function refreshIfOld(userId: string) {
+  init(userId);
+  if ((!state.data || state.stale) && !state.loading) void loadFriends(userId);
+}
+
 /** The high-fives and cheers have been shown. They stay on the page until the app restarts, but no longer count as new. */
 export function markHighFivesSeen() {
   const unseen = (state.data?.highFives.length ?? 0) + (state.data?.cheers?.length ?? 0);

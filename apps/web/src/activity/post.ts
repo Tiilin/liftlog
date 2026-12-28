@@ -128,7 +128,7 @@ export function friendPost(w: SharedWorkout, exercises: readonly (Exercise | und
     kind: activity ?? "strength",
     title: activity && at && w.label === activity.label ? activityTitle(activity, at) : w.label,
     when: [at ? whenLabel(at) : dayLabel(w.day), w.trainedWith && `with ${w.trainedWith}`].filter(Boolean).join(" · "),
-    place: w.gym ? { name: w.gym, kind: "gym" } : null,
+    place: w.place,
     stats: activity
       ? activityStats(activity, w.activity!.distanceM, w.activity!.seconds)
       : [["Time", formatWorkoutDuration(w.minutes * 60_000)], ["Exercises", String(w.exercises.length)], ...(sets ? [["Sets", String(sets)] satisfies Stat] : [])],

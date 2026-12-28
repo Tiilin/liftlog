@@ -1,13 +1,15 @@
 import { useEffect } from "react";
 import { HighFives } from "../activity/HighFives";
-import { loadFriends, useFriendsState } from "./store";
+import { refreshIfOld, useFriendsState } from "./store";
 
 /** Who has given each of the user's own workouts a high-five, by workout id. */
 export function useOwnHighFives(userId: string) {
-  const { data } = useFriendsState(userId);
+  const { data, partners } = useFriendsState(userId);
+  const hasFriends = partners.length > 0;
   useEffect(() => {
-    if (!data) void loadFriends(userId);
-  }, [data, userId]);
+    // Once per start of the app is enough here; someone without friends has nothing to fetch.
+    if (hasFriends) refreshIfOld(userId);
+  }, [hasFriends, userId]);
   return data?.workoutHighFives ?? {};
 }
 

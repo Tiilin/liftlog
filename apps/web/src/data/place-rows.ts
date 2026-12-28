@@ -1,4 +1,4 @@
-import type { PlaceRow, Workout } from "@liftlog/shared";
+import { NOWHERE, type PlaceRow, type Workout } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 
 /**
@@ -24,7 +24,7 @@ export async function placeOfRoutine(db: LiftlogDB, userId: string, routineId: s
 export async function placeFinder(db: LiftlogDB, userId: string): Promise<(w: Pick<Workout, "placeId" | "routineId">) => Place | null> {
   const places = new Map((await listPlaces(db, userId)).map((p) => [p.id, p]));
   const routines = new Map((await db.routines.where("userId").equals(userId).toArray()).map((r) => [r.id, r.placeId]));
-  return (w) => places.get((w.placeId === undefined ? routines.get(w.routineId ?? "") : w.placeId) ?? "") ?? null;
+  return (w) => places.get(w.placeId ?? routines.get(w.routineId ?? "") ?? "") ?? null;
 }
 
 /** Where a new workout probably is: the routine's place, else where that routine (or, without one, any workout) was done last. */
@@ -32,12 +32,12 @@ export async function usualPlace(db: LiftlogDB, userId: string, routineId: strin
   const own = await placeOfRoutine(db, userId, routineId);
   if (own) return own.id;
   const find = await placeFinder(db, userId);
-  const earlier = await db.workouts.where("userId").equals(userId).filter((w) => !w.deletedAt && w.placeId !== undefined && (!routineId || w.routineId === routineId)).toArray();
+  const earlier = await db.workouts.where("userId").equals(userId).filter((w) => !w.deletedAt && !!w.placeId && (!routineId || w.routineId === routineId)).toArray();
   const last = earlier.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
-  return last ? (find(last)?.id ?? null) : null;
+  return last ? (find(last)?.id ?? NOWHERE) : null;
 }
 
-/** Null when it shouldn't say where. */
-export async function setWorkoutPlace(db: LiftlogDB, workoutId: string, placeId: string | null, now = new Date()) {
+/** `NOWHERE` when it shouldn't say. */
+export async function setWorkoutPlace(db: LiftlogDB, workoutId: string, placeId: string, now = new Date()) {
   await db.workouts.update(workoutId, { placeId, updatedAt: now.toISOString() });
 }

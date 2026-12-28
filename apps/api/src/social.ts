@@ -8,10 +8,11 @@ import {
   highFiveRequestSchema,
   profileSettingsSchema,
   profileSummarySchema,
+  type HighFiver,
   type ProfileSettings,
   type ProfileSummary,
 } from "@liftlog/shared";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
 import type { AnyDb } from "./auth";
@@ -63,6 +64,34 @@ const accepted = (name: string) => ({ title: `${name} accepted your friend reque
 
 /** Pushes are sent in the background; a slow or failing push service never delays or fails the request. */
 const notifyLater = (p: Promise<unknown>) => void p.catch((err: unknown) => console.warn("push failed", err));
+
+/** Of the user's own workouts, the high-fives sent along with the friends list: the newest ones. */
+const OWN_HIGH_FIVES = 300;
+
+/**
+ * Who gave a high-five: to the friends' `workoutIds` (besides the viewer, whose own are in `givenHighFives`)
+ * and to the viewer's own workouts. On a friend's workout, someone who doesn't share their profile is left
+ * out, like in `trainedWith()`, and only the viewer's friends come with a picture.
+ */
+async function workoutHighFives(db: AnyDb, viewer: string, friends: string[], workoutIds: string[]) {
+  const given = (where: SQL | undefined) =>
+    db
+      .select({ workoutId: highFives.ref, userId: user.id, name: user.name, email: user.email, shareProfile: profiles.shareProfile, avatarHash: userAvatars.hash })
+      .from(highFives)
+      .innerJoin(user, eq(user.id, highFives.fromUserId))
+      .leftJoin(profiles, eq(profiles.userId, user.id))
+      .leftJoin(userAvatars, eq(userAvatars.userId, user.id))
+      .where(and(eq(highFives.kind, "workout"), where))
+      .orderBy(desc(highFives.createdAt));
+  const byWorkout = (rows: Awaited<ReturnType<typeof given>>) => {
+    const out = new Map<string, HighFiver[]>();
+    for (const r of rows) out.set(r.workoutId, [...(out.get(r.workoutId) ?? []), { userId: r.userId, name: displayName(r.name, r.email), avatarHash: friends.includes(r.userId) ? r.avatarHash : null }]);
+    return out;
+  };
+  const theirs = workoutIds.length ? await given(and(inArray(highFives.toUserId, friends), inArray(highFives.ref, workoutIds), ne(highFives.fromUserId, viewer))) : [];
+  const own = await given(eq(highFives.toUserId, viewer)).limit(OWN_HIGH_FIVES);
+  return { friends: byWorkout(theirs.filter((r) => r.shareProfile !== false)), own: Object.fromEntries(byWorkout(own)) };
+}
 
 /** Friend requests, friends' shared summaries, high-fives and cheers. */
 export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
@@ -146,6 +175,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
     );
     const workoutIds = [...shared.values()].flatMap((s) => [...(s.lastWorkout ? [s.lastWorkout.id] : []), ...(s.recentWorkouts ?? []).map((w) => w.id)]);
     const withWhom = await trainedWith(db, [...new Set(workoutIds)], me);
+    const givers = await workoutHighFives(db, me, ids, [...new Set(workoutIds)]);
 
     return c.json(
       friendsResponseSchema.parse({
@@ -173,7 +203,8 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
         cheers: receivedCheers.map((r) => ({ id: r.id, fromName: displayName(r.name, r.email), cheer: r.cheer, createdAt: r.createdAt.toISOString() })),
         routineInvites,
         workoutInvites: await loadInvites(db, me),
-        feed: buildFeed(people.map((p) => ({ userId: p.id, summary: shared.get(p.id) ?? null })), withWhom),
+        feed: buildFeed(people.map((p) => ({ userId: p.id, summary: shared.get(p.id) ?? null })), withWhom, givers.friends),
+        workoutHighFives: givers.own,
       }),
     );
   });

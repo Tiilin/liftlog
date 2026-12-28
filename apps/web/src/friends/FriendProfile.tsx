@@ -19,7 +19,7 @@ import { ExerciseThumb } from "../library/ExerciseImage";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import type { WeekBucket } from "../data/profile-stats";
-import type { SharedWorkout } from "../activity/post";
+import { dayLabel, type SharedWorkout } from "../activity/post";
 import { FriendPost } from "./FriendPost";
 import { confirmDialog } from "../dialog";
 
@@ -98,6 +98,20 @@ export function FriendProfile({ userId, friendId, tab }: { userId: string; frien
           {s.weekMinutes?.some((m) => m > 0) && (
             <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">
               <WeeklyChart buckets={bucketsOf(s, week)} metric="duration" />
+            </section>
+          )}
+
+          {!workouts[0] && s.lastWorkout && (
+            // Longer ago than the feed goes, or from an app that doesn't publish more than this.
+            <section aria-label="Latest activity" className="flex flex-col gap-3">
+              <h2 className="text-xl font-bold">Latest activity</h2>
+              <div className="flex items-center gap-3 rounded-2xl bg-surface p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{s.lastWorkout.label}</p>
+                  <p className="text-sm text-muted">{[dayLabel(s.lastWorkout.day), f.lastWorkoutWith && `with ${f.lastWorkoutWith}`].filter(Boolean).join(" · ")}</p>
+                </div>
+                <HighFiveButton sent={sent("workout", s.lastWorkout.id)} onSend={() => five("workout", s.lastWorkout!.id)} label={`High-five ${f.name}'s ${s.lastWorkout.label}`} />
+              </div>
             </section>
           )}
 
