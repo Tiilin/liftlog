@@ -31,7 +31,6 @@ export function GarminPage({ userId }: { userId: string }) {
   }
 
   if (!state) return <p role="status" className="text-sm text-muted">{error ?? "Loading…"}</p>;
-  if (state.status === "unavailable") return <p className="text-sm text-muted">Garmin isn't available for your account yet.</p>;
   if (state.status !== "on") return <Connect userId={userId} renew={state.status === "expired"} />;
   return (
     <>
@@ -137,7 +136,7 @@ function Connect({ userId, renew }: { userId: string; renew: boolean }) {
           </Step>
         </ol>
       </Card>
-      <p className="px-1 text-sm text-muted">The key can only read your Garmin data. It is kept safe on the server, never shown to friends, and you can disconnect any time.</p>
+      <p className="px-1 text-sm text-muted">The key can only read your Garmin data. It is stored encrypted on Liftlog's server and never shown to friends. Garmin decides over its keys and may turn one off if it doesn't like how it is used. You can disconnect any time.</p>
     </>
   );
 }
