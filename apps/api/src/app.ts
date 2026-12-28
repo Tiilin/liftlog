@@ -11,6 +11,7 @@ import { mcpResource, type AnyDb, type Auth } from "./auth";
 import { buildMcpServer } from "./mcp/server";
 import { createAccess, type Access } from "./access";
 import { createAccountRoutes } from "./account";
+import { createAccountSecurityRoutes } from "./account-security";
 import { createAdminRoutes, createInviteRoutes } from "./admin";
 import { inLibrary, visibleExercises } from "./exercises";
 import { createConnectedAppsRoutes, hasConsent } from "./connected-apps";
@@ -24,7 +25,7 @@ import { createWodRoutes } from "./wods";
 import { createJobRoutes, createNotificationRoutes } from "./notifications";
 import { noPush, type Push } from "./push";
 
-type Vars = { userId: string; email: string; name: string };
+type Vars = { userId: string; email: string; name: string; sessionId: string };
 
 export interface AppOptions {
   access?: Access;
@@ -42,7 +43,7 @@ export interface AppOptions {
 
 export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   const access = opts.access ?? createAccess(db, {});
-  const mailer = opts.mailer ?? { async sendCode() {} };
+  const mailer = opts.mailer ?? { async sendCode() {}, async sendEmailChanged() {} };
   const appUrl = opts.appUrl ?? String(auth.options.baseURL);
   const push = opts.push ?? noPush;
   const app = new Hono<{ Variables: Vars }>().basePath("/api");
@@ -95,6 +96,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
     c.set("userId", session.user.id);
     c.set("email", session.user.email);
     c.set("name", session.user.name);
+    c.set("sessionId", session.session.id);
     await next();
   });
 
@@ -142,6 +144,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/sync", createSyncRoutes(db, push));
   app.route("/connected-apps", createConnectedAppsRoutes(db));
   app.route("/me", createAccountRoutes(db, auth));
+  app.route("/me", createAccountSecurityRoutes(db, auth, mailer));
   app.route("/invites", createInviteRoutes(db, access, mailer, appUrl));
   app.route("/admin", createAdminRoutes(db, access));
   app.route("/profile", createProfileRoutes(db));

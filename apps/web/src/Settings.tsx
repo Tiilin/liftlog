@@ -19,7 +19,9 @@ import { formatDuration, formatKg, parseDecimal } from "./workout/format";
 import { BellIcon, ChevronDown, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, SparklesIcon, UserIcon, UsersIcon } from "./icons";
 import { navigate, usePath } from "./router";
 import { InstallApp } from "./InstallApp";
+import { ChangeEmail } from "./ChangeEmail";
 import { DeleteAccount } from "./DeleteAccount";
+import { SignedInDevices } from "./SignedInDevices";
 import { AllInvites } from "./AllInvites";
 import { PasskeySetup } from "./PasskeySetup";
 import { capitalized, unlockName } from "./device";
@@ -38,7 +40,7 @@ const SECTIONS = [
   { slug: "notifications", title: "Notifications", hint: "Requests, reminders, summary", icon: <BellIcon /> },
   { slug: "appearance", title: "Appearance", hint: "Light or dark", icon: <MoonIcon /> },
   { slug: "data", title: "Data", hint: "Sync, import from Hevy, export", icon: <DatabaseIcon /> },
-  { slug: "account", title: "Account", hint: "Sign-in, connected apps, delete account", icon: <UserIcon /> },
+  { slug: "account", title: "Account", hint: "Email, sign-in, devices, connected apps", icon: <UserIcon /> },
   { slug: "whats-new", title: "What's new", hint: "The latest changes in Liftlog", icon: <SparklesIcon /> },
 ] as const;
 
@@ -52,6 +54,13 @@ export function Settings(props: Props) {
     return (
       <Page title="Delete account" back="/settings/account" backLabel="Back to account">
         <DeleteAccount email={props.email} userId={props.userId} />
+      </Page>
+    );
+  }
+  if (path === "/settings/account/email") {
+    return (
+      <Page title="Change email" back="/settings/account" backLabel="Back to account">
+        <ChangeEmail email={props.email} />
       </Page>
     );
   }
@@ -158,11 +167,17 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
     case "account":
       return (
         <>
-          <Card>
-            <p className="text-sm text-muted">Signed in as</p>
-            <p className="font-medium">{email}</p>
+          <Card className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm text-muted">Signed in as</p>
+              <p className="truncate font-medium">{email}</p>
+            </div>
+            <button onClick={() => navigate("/settings/account/email")} aria-label="Change email" className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent active:bg-border">
+              Change
+            </button>
           </Card>
           <Passkeys email={email} />
+          <SignedInDevices />
           <ConnectedApps />
           <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
           <button onClick={() => navigate("/settings/account/delete")} className="py-2 text-sm font-semibold text-danger">Delete account</button>

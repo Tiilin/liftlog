@@ -175,13 +175,14 @@ Follows the system theme, or pick light or dark in Settings → Appearance.
   <img src="docs/screenshots/workout-detail-dark.png" width="250" alt="Workout detail in dark theme: exercises with sets, reps and weight in words, one opened to its sets with a trophy for its records">
 </p>
 
-### Invite friends, leave when you want
+### Invite friends, keep your account safe
 
-Liftlog is by invitation only. Everyone can invite friends by email, up to five unanswered invites at a time. The admin sees who invited whom and can turn invites off. You can also delete your account: everything in it goes at once, friends keep the workouts you did together under "Former friend", and you can export your workouts first.
+Liftlog is by invitation only. Everyone can invite friends by email, up to five unanswered invites at a time. The admin sees who invited whom and can turn invites off. You can change your email address, see where you are signed in and sign out a lost phone. You can also delete your account: everything in it goes at once, friends keep the workouts you did together under "Former friend", and you can export your workouts first.
 
 <p align="center">
   <img src="docs/screenshots/sign-in-code.png" width="250" alt="Signing in with a 6-digit code from the email">
   <img src="docs/screenshots/invite-friends.png" width="250" alt="Invite friends: two of five invites waiting, one friend joined">
+  <img src="docs/screenshots/account.png" width="250" alt="Account: the email with a Change button, Face ID and the devices you are signed in on">
   <img src="docs/screenshots/delete-account.png" width="250" alt="Delete account: what is deleted, what friends keep and an export to take along">
 </p>
 

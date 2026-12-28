@@ -30,3 +30,13 @@ export function blockedNotificationsHelp(p: Platform = platform()): string {
     ? "Notifications are blocked. In Chrome, tap the icon left of the address, then Permissions → Notifications. For the installed app: Android Settings → Apps → Liftlog → Notifications."
     : "Notifications are blocked. Allow them for Liftlog in your phone's Settings → Notifications.";
 }
+
+/** "iPhone · Home Screen app", for the list of places the user is signed in. */
+export function describeDevice(userAgent: string | null): string {
+  const ua = userAgent ?? "";
+  const device = /iPhone|iPod/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux|CrOS/.test(ua) ? "Computer" : null;
+  if (!device) return "Unknown device";
+  const browser = /Edg/.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : null;
+  // Only the Home Screen app leaves the browser's name out on iOS.
+  return `${device} · ${browser ?? (device === "iPhone" || device === "iPad" ? "Home Screen app" : "Browser")}`;
+}

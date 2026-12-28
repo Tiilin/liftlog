@@ -4,7 +4,7 @@ import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { schema } from "@liftlog/db";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { jwt } from "better-auth/plugins/jwt";
@@ -41,7 +41,8 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
     basePath: "/api/auth",
     trustedOrigins: [config.webOrigin],
     // The JWT plugin signs MCP access tokens; its own /token route must be off.
-    disabledPaths: ["/token"],
+    // Changing the email goes through /api/me/email, which asks for proof of the old address first.
+    disabledPaths: ["/token", "/email-otp/request-email-change", "/email-otp/change-email"],
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
@@ -70,6 +71,16 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
       // static site's rewrite, and refuses requests that bring their own. X-Forwarded-For keeps what the client sent.
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
     },
+    hooks: {
+      // Signing in again on the same device (to add a passkey, say) replaces its session, so the list
+      // of devices shows it once. Calls from our own routes have no request and leave it alone.
+      after: createAuthMiddleware(async (ctx) => {
+        const next = ctx.context.newSession;
+        if (!ctx.request || !next) return;
+        const old = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+        if (old && old !== next.session.token) await ctx.context.internalAdapter.deleteSession(old);
+      }),
+    },
     databaseHooks: {
       session: {
         create: {
@@ -90,12 +101,14 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
     plugins: [
       // Codes are typed into the app: on iPhone a link opens Safari, not the Home Screen app.
       emailOTP({
+        changeEmail: { enabled: true },
         otpLength: 6,
         expiresIn: CODE_MINUTES * 60,
         storeOTP: "hashed",
         sendVerificationOTP: async ({ email, otp, type }) => {
           // Silently skip others: don't leak who is invited, don't send spam.
-          if (type !== "sign-in" || !(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
+          // A new address for an existing account may be anyone's; /api/me/email has limits of its own.
+          if (type === "change-email" ? !mayMail(email.toLowerCase()) : type !== "sign-in" || !(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
           await mailer.sendCode(email, otp);
         },
       }),

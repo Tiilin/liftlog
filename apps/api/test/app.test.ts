@@ -9,7 +9,7 @@ import { z } from "zod";
 
 const ORIGIN = "http://localhost:5173";
 const sent: { to: string; code: string }[] = [];
-const mailer: Mailer = { async sendCode(to, code) { sent.push({ to, code }); } };
+const mailer: Mailer = { async sendCode(to, code) { sent.push({ to, code }); }, async sendEmailChanged() {} };
 
 let app: ReturnType<typeof createApp>;
 
