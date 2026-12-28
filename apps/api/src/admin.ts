@@ -121,9 +121,8 @@ export function createInviteRoutes(db: AnyDb, access: Access, mailer: Mailer, ap
 }
 
 /** Admin-only routes. The caller's email must be in ADMIN_EMAILS. */
-export function createAdminRoutes(db: AnyDb, access: Access, mailer: Mailer, appUrl: string) {
+export function createAdminRoutes(db: AnyDb, access: Access) {
   const app = new Hono<Vars>();
-  const { create, remove } = inviteHandlers(db, access, mailer, appUrl);
 
   app.use("*", async (c, next) => {
     if (!access.isAdmin(c.get("email"))) return c.json({ error: "forbidden" }, 403);
@@ -148,9 +147,5 @@ export function createAdminRoutes(db: AnyDb, access: Access, mailer: Mailer, app
       .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: new Date() } });
     return c.json({ ok: true });
   });
-
-  // For app versions from before /api/invites (issue #188).
-  app.post("/invites", create);
-  app.delete("/invites/:id", remove);
   return app;
 }

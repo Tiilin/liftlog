@@ -6,7 +6,7 @@ import { HEVY_ALIASES } from "./hevy-aliases";
  * One CSV row per set: title, start_time, end_time, description, exercise_title, superset_id,
  * exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles,
  * duration_seconds, rpe. Times are local wall-clock times.
- * Liftlog's own export (export/csv.ts) adds routine_name, variant and tracking_type at the end.
+ * Liftlog's own export (export/csv.ts) adds routine_name, variant, tracking_type and the WOD columns at the end.
  */
 
 export interface ParsedSet {
@@ -42,6 +42,8 @@ export interface ParseResult {
   exerciseNames: string[];
   /** Rows that couldn't be read (bad date etc.), 1-based line numbers. */
   skippedRows: number[];
+  /** WODs in a Liftlog export: one row each without an exercise, only there to be read, not imported. */
+  wods: number;
 }
 
 /** Minimal RFC 4180 reader: quotes, doubled quotes, commas and newlines inside quotes, CRLF, BOM. */
@@ -141,10 +143,15 @@ export function parseHevyCsv(text: string): ParseResult {
   const workouts: ParsedWorkout[] = [];
   const names: string[] = [];
   const skippedRows: number[] = [];
+  let wods = 0;
   const byKey = new Map<string, ParsedWorkout>();
 
   rows.slice(1).forEach((r, idx) => {
     const line = idx + 2;
+    if (liftlogExport && get(r, "wod_name")?.trim()) {
+      wods++;
+      return;
+    }
     const start = parseHevyDate(get(r, "start_time") ?? "");
     const exName = (get(r, "exercise_title") ?? "").trim();
     if (!start || !exName) {
@@ -197,7 +204,7 @@ export function parseHevyCsv(text: string): ParseResult {
   });
 
   workouts.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
-  return { workouts, exerciseNames: names, skippedRows };
+  return { workouts, exerciseNames: names, skippedRows, wods };
 }
 
 // ---------------------------------------------------------------- exercise matching

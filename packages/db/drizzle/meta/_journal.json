@@ -246,6 +246,13 @@
       "when": 1798399053320,
       "tag": "0034_wods",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798432849892,
+      "tag": "0035_yoga_pictures",
+      "breakpoints": true
     }
   ]
 }

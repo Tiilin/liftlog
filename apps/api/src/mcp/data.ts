@@ -8,12 +8,11 @@ import {
   buildWorkoutRows,
   countsForMuscles,
   effectiveTracking,
-  formatKg,
   formatNames,
   formatSet,
   formatWodResult,
-  moveAmount,
   wodFormatLine,
+  wodMoveLine,
   workoutPartners,
   workoutVolume,
   metricsFor,
@@ -207,7 +206,7 @@ const withNames = (w: Parameters<typeof workoutPartners>[0]) => {
 /** A workout of the day has a result and moves instead of sets. */
 const wodInfo = (w: LoggedWod | null) =>
   w?.result
-    ? { wod: { name: w.name, format: wodFormatLine(w), ...(w.level ? { level: w.level } : {}), moves: w.moves.map((m) => [moveAmount(w, m), m.name, m.kg !== null && `${formatKg(m.kg)} kg`].filter(Boolean).join(" ")), result: formatWodResult(w, w.result) } }
+    ? { wod: { name: w.name, format: wodFormatLine(w), ...(w.level ? { level: w.level } : {}), moves: w.moves.map((m) => wodMoveLine(w, m)), result: formatWodResult(w, w.result) } }
     : {};
 
 export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(30).default(10).describe("Max workouts to return (newest first)") });

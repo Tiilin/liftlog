@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "wod-export", date: "2026-12-28", icon: <ClipboardIcon />, title: "WODs in your export", text: "The file you get from Export data in Settings now has your WODs too, with moves, weights and result." },
   { id: "wod", date: "2026-12-27", icon: <FlameIcon />, title: "Workout of the day", text: "Start workout now has WOD: a new one every day, the same for everyone. Pick Beginner, Intermediate or Rx, build a streak and compare with your friends." },
   { id: "set-records", date: "2026-12-27", icon: <TrophyIcon size={24} />, title: "Records in your history", text: "Open a past workout and a trophy shows which sets were your best yet: weight, volume or 1RM." },
   { id: "crossfit-exercises", date: "2026-12-27", icon: <DumbbellIcon />, title: "CrossFit exercises", text: "The exercise list has a CrossFit filter, with 12 new ones like thruster, wall ball, double-unders and SkiErg." },
