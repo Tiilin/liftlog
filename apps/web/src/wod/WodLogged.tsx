@@ -14,6 +14,8 @@ import { PostHeader } from "../activity/PostHeader";
 import { ChevronLeft, TrophyIcon } from "../icons";
 import { navigate } from "../router";
 import { Button } from "../ui";
+import { OwnHighFives } from "../friends/OwnHighFives";
+import { PlaceChip } from "../workout/PlaceChip";
 import { PartnerChip } from "../workout/PartnerChip";
 import { MoveText } from "./parts";
 import { WodResultSheet } from "./WodResultSheet";
@@ -45,6 +47,7 @@ export function WodLogged({ workout, wod, result, partners, onBack }: { workout:
         line={[wodFormatLine(wod), versionLine(wod)].filter(Boolean).join(" · ")}
         stats={[["Result", formatWodResult(wod, result)]]}
       />
+      <OwnHighFives userId={workout.userId} workoutId={workout.id} />
       <section aria-label="Result" className="mt-2 rounded-2xl bg-surface p-4">
         {best?.workout.id === workout.id && <p className="mb-3 flex items-center gap-1.5 border-b border-border pb-3 text-sm font-semibold"><span className="text-amber-500"><TrophyIcon /></span>Your best</p>}
         <ul>
@@ -66,6 +69,7 @@ export function WodLogged({ workout, wod, result, partners, onBack }: { workout:
         </section>
       )}
       {workout.notes && <p aria-label="Note" className="whitespace-pre-line rounded-2xl bg-surface p-4 text-sm text-note">{workout.notes}</p>}
+      <PlaceChip workout={workout} finished />
       {(partners.length > 0 || tagged.length > 0) && <PartnerChip partners={partners} value={tagged} finished onChange={(p) => void setWorkoutPartners(db, workout.id, p).then(requestSync)} />}
       <Button variant="secondary" onClick={() => navigate(`/wods/${wod.id}`)}>See all {wod.name} results</Button>
       <Button variant="ghost" onClick={() => void remove()} className="text-danger">Delete workout</Button>

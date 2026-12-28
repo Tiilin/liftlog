@@ -69,7 +69,7 @@ export function Profile({ userId, email, name, tab }: { userId: string; email: s
         }
       />
       <ProfileTabs tab={tab} base="/profile" />
-      {tab === "activities" ? facts && <OwnActivities facts={facts} /> : (<>
+      {tab === "activities" ? facts && <OwnActivities userId={userId} facts={facts} /> : (<>
       {facts && <WeeklyGoal done={thisWeek} goal={goal} streak={streak} />}
 
       <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">

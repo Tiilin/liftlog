@@ -32,6 +32,8 @@ export const workoutSchema = z.object({
   climbM: z.number().int().nonnegative().nullish(),
   /** What was done and how it went, for a workout of the day (issue #203). Missing from older apps. */
   wod: loggedWodSchema.nullish(),
+  /** Where it was done. Undefined counts as the routine's place, null as not saying. Missing from older apps. */
+  placeId: z.uuid().nullish(),
   ...syncFields,
 });
 export type Workout = z.infer<typeof workoutSchema>;

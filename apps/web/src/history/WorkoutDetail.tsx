@@ -29,6 +29,8 @@ import { AddedWorkout } from "../friends/Confirmed";
 import { useFriendsToTag } from "../friends/store";
 import { WodLogged } from "../wod/WodLogged";
 import { ActivityDetail } from "./ActivityDetail";
+import { OwnHighFives } from "../friends/OwnHighFives";
+import { PlaceChip } from "../workout/PlaceChip";
 import { PartnerChip } from "../workout/PartnerChip";
 import { PartnerSession } from "../workout/PartnerSession";
 
@@ -83,6 +85,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
           ["Sets", String(sets)],
         ]}
       />
+      <OwnHighFives userId={userId} workoutId={workout.id} className="mt-4" />
       {!!mine?.records.length && (
         <p className="mt-4 flex items-center gap-1.5 font-semibold">
           <span className="text-amber-500"><TrophyIcon size={18} strokeWidth={2.5} /></span>
@@ -91,6 +94,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
       )}
       {workout.notes && <p aria-label="Note" className="mt-4 whitespace-pre-line text-note">{workout.notes}</p>}
       <AddedWorkout workoutId={workout.id} />
+      <PlaceChip workout={workout} finished className="mt-4" />
       {(partners.length > 0 || tagged.length > 0) && (
         <PartnerChip
           partners={partners}

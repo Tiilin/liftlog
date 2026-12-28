@@ -14,6 +14,7 @@ import type { useFriendsToTag } from "../friends/store";
 import { ChevronLeft, WatchIcon } from "../icons";
 import { Button } from "../ui";
 import { ActivityResultSheet } from "../workout/ActivityResultSheet";
+import { OwnHighFives } from "../friends/OwnHighFives";
 import { PartnerChip } from "../workout/PartnerChip";
 
 /** A finished run, ride, walk or swim. */
@@ -47,6 +48,7 @@ export function ActivityDetail({ workout, logged, trend, partners, onBack }: { w
           ...(workout.climbM != null && !inMetres(activity) ? [["Climb", `${workout.climbM} m`] satisfies Stat] : []),
         ]}
       />
+      <OwnHighFives userId={workout.userId} workoutId={workout.id} className="mt-4" />
       {trend && <TrendBars trend={trend} large className="mt-5 rounded-2xl bg-surface p-4" />}
       {workout.garminActivityId && <p className="mt-3 flex items-center gap-2 px-1 text-sm text-muted"><WatchIcon size={16} />From your Garmin watch</p>}
       {workout.notes && <p aria-label="Note" className="mt-3 whitespace-pre-line rounded-2xl bg-surface p-4 text-sm text-note">{workout.notes}</p>}

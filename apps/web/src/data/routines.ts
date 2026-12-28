@@ -19,6 +19,7 @@ import {
   type Workout,
   type WorkoutSet,
 } from "@liftlog/shared";
+import { usualPlace } from "./place-rows";
 import type { LiftlogDB } from "./db";
 import { getActiveWorkout, getPreviousSets, listSets, listWorkoutExercises } from "./workouts";
 
@@ -283,7 +284,7 @@ export async function startRoutineWorkout(
   if (!full) throw new Error("Routine not found");
   const now = clock().toISOString();
   const ctx = { userId, now, newId: uuid };
-  const workout = newWorkoutRow(ctx, { routineId, variant: full.routine.variantsEnabled ? variant : null, startedAt: now });
+  const workout = { ...newWorkoutRow(ctx, { routineId, variant: full.routine.variantsEnabled ? variant : null, startedAt: now }), placeId: await usualPlace(db, userId, routineId) };
   await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.routineExercises, db.routineExerciseTargets], async () => {
     await db.workouts.add(workout);
     for (const [position, { re, targets }] of exercisesForVariant(full, workout.variant ?? "heavy").entries()) {

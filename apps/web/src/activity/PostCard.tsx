@@ -5,6 +5,7 @@ import { navigate } from "../router";
 import { VariantBadge } from "../routines/VariantBadge";
 import { ActivityIcon } from "../workout/ActivityIcon";
 import type { Post } from "./post";
+import { PlaceLine } from "./PlaceLine";
 import { Stats } from "./Stats";
 import { TrendBars } from "./TrendBars";
 
@@ -51,6 +52,7 @@ export function PostCard({ post, person, footer }: { post: Post; person?: { avat
         {post.variant && <VariantBadge variant={post.variant} className="shrink-0" />}
       </h3>
       {post.line && <p className="mt-0.5 text-sm text-muted">{post.line}</p>}
+      {post.place && <PlaceLine place={post.place} className="mt-1" />}
       <Stats stats={post.stats} className="mt-2.5" />
       {(shown.length > 0 || muscles) && (
         <div className="mt-3 flex items-center gap-4 border-t border-border pt-3">
@@ -73,7 +75,7 @@ export function PostCard({ post, person, footer }: { post: Post; person?: { avat
           {post.records} new {post.records === 1 ? "record" : "records"}
         </p>
       )}
-      {footer && <div className="relative z-10 mt-3 flex w-fit items-center gap-3">{footer}</div>}
+      {footer && <div className="relative z-10 mt-3 flex w-fit max-w-full items-center gap-3">{footer}</div>}
     </article>
   );
 }

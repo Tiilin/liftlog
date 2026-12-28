@@ -1,11 +1,14 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { ownPost } from "../activity/post";
+import { HighFives } from "../activity/HighFives";
 import { PostCard } from "../activity/PostCard";
 import { db } from "../data/db";
 import { groupByMonth } from "../data/history";
 import type { WorkoutFacts } from "../data/profile-stats";
 import { routineNameFor } from "../data/routine-shares";
+import { placeFinder } from "../data/place-rows";
+import { useOwnHighFives } from "../friends/OwnHighFives";
 import { navigate } from "../router";
 import { formatWorkoutDuration } from "../workout/format";
 
@@ -13,14 +16,16 @@ const PAGE = 10;
 const kindOf = (f: WorkoutFacts) => (f.workout.wod ? "WOD" : (f.logged?.activity.label ?? "Strength"));
 
 /** Everything the user has done, as cards, newest first. Can be narrowed to one kind. */
-export function OwnActivities({ facts }: { facts: WorkoutFacts[] }) {
+export function OwnActivities({ userId, facts }: { userId: string; facts: WorkoutFacts[] }) {
   const [kind, setKind] = useState<string | null>(null);
   const [count, setCount] = useState(PAGE);
   const names = useLiveQuery(async () => {
     const ids = [...new Set(facts.flatMap((f) => f.workout.routineId ?? []))];
     return new Map(await Promise.all(ids.map(async (id) => [id, await routineNameFor(db, id)] as const)));
   }, [facts]);
-  if (!names) return null;
+  const placeOf = useLiveQuery(() => placeFinder(db, userId), [userId, facts]);
+  const highFives = useOwnHighFives(userId);
+  if (!names || !placeOf) return null;
   if (!facts.length) {
     return (
       <div className="rounded-2xl bg-surface p-6 text-center text-muted">
@@ -54,7 +59,7 @@ export function OwnActivities({ facts }: { facts: WorkoutFacts[] }) {
               <span className="text-lg font-bold">{g.month}</span>
               <span className="text-sm tabular-nums text-muted">{all.length} {all.length === 1 ? "activity" : "activities"} · {formatWorkoutDuration(all.reduce((n, f) => n + f.durationMin, 0) * 60_000)}</span>
             </h2>
-            {g.items.map((f) => <PostCard key={f.workout.id} post={ownPost(f, facts, names.get(f.workout.routineId ?? ""))} />)}
+            {g.items.map((f) => <PostCard key={f.workout.id} post={ownPost(f, facts, names.get(f.workout.routineId ?? ""), placeOf(f.workout))} footer={highFives[f.workout.id]?.length ? <HighFives from={highFives[f.workout.id]!} icon /> : undefined} />)}
           </section>
         );
       })}

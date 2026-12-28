@@ -2,6 +2,7 @@ import { bodyPartSets, BODY_PARTS, formatWodResult, isMuscleGroup, MUSCLE_GROUPS
 import { ACTIVITIES, formatDistance, formatRate, rateLabel, type Activity } from "../data/activities";
 import type { TrainedMuscles } from "../data/muscles";
 import { localDayKey, type WorkoutFacts } from "../data/profile-stats";
+import type { Place } from "../data/places";
 import { muscleLabel } from "../data/social";
 import { withPartners } from "../data/partners";
 import { formatWorkoutDuration } from "../workout/format";
@@ -16,6 +17,8 @@ export interface Post {
   title: string;
   /** "Yesterday, 18:20 · with Sam" */
   when: string;
+  /** Where, when it was given. */
+  place?: Pick<Place, "name" | "kind"> | null;
   variant?: Workout["variant"];
   stats: Stat[];
   exercises: { name: string; sets?: number }[];
@@ -48,7 +51,7 @@ export function dayLabel(day: string, now = new Date()): string {
   if (ago < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
   return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
-export const whenLabel = (iso: string) => {
+export const whenLabel = (iso: string | Date) => {
   const d = new Date(iso);
   return `${dayLabel(localDayKey(d))}, ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 };
@@ -87,7 +90,7 @@ export function trendOf(f: WorkoutFacts, facts: readonly WorkoutFacts[]): Trend 
   return distances.length > 2 ? { activity: logged.activity, distances } : null;
 }
 
-export function ownPost(f: WorkoutFacts, facts: readonly WorkoutFacts[], routineName: string | null | undefined): Post {
+export function ownPost(f: WorkoutFacts, facts: readonly WorkoutFacts[], routineName: string | null | undefined, place: Place | null): Post {
   const { workout, logged } = f;
   const wod = workout.wod;
   const time: Stat = ["Time", formatWorkoutDuration(f.durationMin * 60_000)];
@@ -98,6 +101,7 @@ export function ownPost(f: WorkoutFacts, facts: readonly WorkoutFacts[], routine
     kind: logged?.activity ?? (wod ? "wod" : "strength"),
     title: wod?.name ?? (logged ? activityTitle(logged.activity, new Date(workout.startedAt)) : (routineName ?? muscleLabel(f))),
     when: [whenLabel(workout.startedAt), withPartners(workout)].filter(Boolean).join(" · "),
+    place: logged ? null : place,
     variant: workout.variant,
     stats: logged
       ? activityStats(logged.activity, logged.set.distanceM, logged.set.durationSeconds)
@@ -117,12 +121,14 @@ export type SharedWorkout = Extract<FeedItem, { kind: "workout" }>;
 export function friendPost(w: SharedWorkout, exercises: readonly (Exercise | undefined)[]): Post {
   const activity = w.activity && ACTIVITIES.find((a) => a.slug === w.activity!.slug);
   const sets = w.exercises.reduce((n, e) => n + (e.sets ?? 0), 0);
+  const at = w.time ? new Date(`${w.day}T${w.time}`) : null;
   return {
     id: w.id,
     to: `/friends/${w.userId}/activities/${w.id}`,
     kind: activity ?? "strength",
-    title: w.label,
-    when: [dayLabel(w.day), w.trainedWith && `with ${w.trainedWith}`].filter(Boolean).join(" · "),
+    title: activity && at && w.label === activity.label ? activityTitle(activity, at) : w.label,
+    when: [at ? whenLabel(at) : dayLabel(w.day), w.trainedWith && `with ${w.trainedWith}`].filter(Boolean).join(" · "),
+    place: w.gym ? { name: w.gym, kind: "gym" } : null,
     stats: activity
       ? activityStats(activity, w.activity!.distanceM, w.activity!.seconds)
       : [["Time", formatWorkoutDuration(w.minutes * 60_000)], ["Exercises", String(w.exercises.length)], ...(sets ? [["Sets", String(sets)] satisfies Stat] : [])],

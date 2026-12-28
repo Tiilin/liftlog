@@ -1,5 +1,6 @@
 import { isTaggedFriend, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, partnerSetColumns, setAsPartner, setVolume, toggleSupersetLink, workoutPartners, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
+import { usualPlace } from "./place-rows";
 
 /**
  * Local workout operations. Everything is written to IndexedDB first; the sync
@@ -23,7 +24,7 @@ export async function startWorkout(db: LiftlogDB, userId: string, clock: Clock =
   const existing = await getActiveWorkout(db, userId);
   if (existing) return existing;
   const now = iso(clock);
-  const workout = newWorkoutRow({ userId, now, newId: uuid }, { startedAt: now });
+  const workout = { ...newWorkoutRow({ userId, now, newId: uuid }, { startedAt: now }), placeId: await usualPlace(db, userId, null) };
   await db.workouts.add(workout);
   return workout;
 }

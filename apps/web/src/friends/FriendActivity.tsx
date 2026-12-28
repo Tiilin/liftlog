@@ -36,8 +36,8 @@ export function FriendActivity({ userId, friendId, workoutId }: { userId: string
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
       <PageHeader title="" parent={`/friends/${friendId}`} />
-      <PostHeader kind={post.kind} avatar={<button aria-label={`${f.name}'s profile`} onClick={() => navigate(`/friends/${friendId}`)}><Avatar name={f.name} userId={f.userId} hash={f.avatarHash} /></button>} name={f.name} when={post.when} title={post.title} stats={post.stats} />
-      <div className="mt-5 flex"><WorkoutHighFive userId={userId} f={f} workout={w} /></div>
+      <PostHeader kind={post.kind} avatar={<button aria-label={`${f.name}'s profile`} onClick={() => navigate(`/friends/${friendId}`)}><Avatar name={f.name} userId={f.userId} hash={f.avatarHash} /></button>} name={f.name} when={post.when} title={post.title} place={post.place} stats={post.stats} />
+      <div className="mt-5 flex items-center gap-3"><WorkoutHighFive userId={userId} f={f} workout={w} /></div>
       {muscles && <MuscleSplit muscles={muscles} split={split} className="mt-5" />}
       {post.exercises.length > 0 && (
         <section aria-label="Exercises" className="mt-5">
