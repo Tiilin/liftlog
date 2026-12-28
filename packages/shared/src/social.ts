@@ -109,15 +109,22 @@ export const CHEERS_ON_THE_WAY: readonly CheerId[] = ["got-this", "rooting", "ke
 export const CHEERS_GOAL_REACHED: readonly CheerId[] = ["nicely-done", "crushed-it", "impressed", "same-again"];
 export const CHEER_IDS = Object.keys(CHEERS) as [CheerId, ...CheerId[]];
 
-/** Answers to "Want to train together?", as ready-made as the cheers. The no is a kind one. */
+/** What a cheer can be answered with, as ready-made as the cheers. The no is a kind one. */
 export const CHEER_REPLIES = {
+  "thanks": "Thanks!",
   "yes": "I'm in!",
   "later": "Another time",
 } as const;
 export type CheerReplyId = keyof typeof CHEER_REPLIES;
 export const CHEER_REPLY_IDS = Object.keys(CHEER_REPLIES) as [CheerReplyId, ...CheerReplyId[]];
-/** Cheers that ask something, so the receiver can answer. */
-export const isQuestion = (cheer: CheerId) => cheer === "together";
+/** Which answers fit a cheer: a question gets a real one, the rest a thank you. */
+export function repliesTo(cheer: CheerId): readonly CheerReplyId[] {
+  if (cheer === "together") return ["yes", "later"];
+  if (cheer === "same-again") return ["yes", "thanks"];
+  return ["thanks"];
+}
+/** How long "Want to train together?" stays on the notifications page without an answer. */
+export const QUESTION_DAYS = 7;
 
 export const friendSchema = z.object({
   userId: z.string(),
@@ -167,7 +174,7 @@ export const receivedCheerSchema = z.object({
 });
 export type ReceivedCheer = z.infer<typeof receivedCheerSchema>;
 
-/** A friend's answer to a question the user sent them. */
+/** A friend's answer to a cheer from the user. `id` is the cheer's. */
 export const receivedReplySchema = z.object({
   id: z.uuid(),
   fromName: z.string(),
@@ -176,6 +183,10 @@ export const receivedReplySchema = z.object({
   createdAt: z.iso.datetime(),
 });
 export type ReceivedReply = z.infer<typeof receivedReplySchema>;
+
+/** Someone who said yes to the user's friend request. */
+export const newFriendSchema = z.object({ id: z.uuid(), userId: z.string(), name: z.string(), avatarHash: avatarHashSchema.nullish() });
+export type NewFriend = z.infer<typeof newFriendSchema>;
 
 /** Someone who gave a workout a high-five. */
 export const highFiverSchema = z.object({ userId: z.string(), name: z.string(), avatarHash: avatarHashSchema.nullish() });
@@ -205,10 +216,12 @@ export const friendsResponseSchema = z.object({
   outgoing: z.array(friendRequestSchema),
   /** Not yet seen; marked seen with POST /api/friends/high-fives/seen. */
   highFives: z.array(receivedHighFiveSchema),
-  /** Not yet seen, like `highFives` and marked seen with them, and questions not yet answered. Optional for cached lists. */
+  /** Not yet seen, like `highFives` and marked seen with them, and "Want to train together?" until it's answered. Optional for cached lists. */
   cheers: z.array(receivedCheerSchema).optional(),
-  /** Friends' answers to the user's questions, not yet seen. Optional for cached lists. */
+  /** Friends' answers to the user's cheers, not yet seen. Optional for cached lists. */
   cheerReplies: z.array(receivedReplySchema).optional(),
+  /** Accepted the user's friend request, not yet seen. Optional for cached lists. */
+  newFriends: z.array(newFriendSchema).optional(),
   /** Routines friends want to share with you, waiting for Accept or Decline (issue #81). Optional for cached lists. */
   routineInvites: z.array(routineShareSchema).optional(),
   /** Workouts friends tagged the user on, waiting for an answer (issue #116). Optional for cached lists. */
@@ -223,8 +236,9 @@ export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 export const friendsBadgeResponseSchema = z.object({
   incoming: z.number().int(),
   highFives: z.number().int(),
-  /** Received cheers and answers. */
   cheers: z.number().int().optional(),
+  cheerReplies: z.number().int().optional(),
+  newFriends: z.number().int().optional(),
   routineInvites: z.number().int().optional(),
   workoutInvites: z.number().int().optional(),
   /** Who the user can tag on a workout; sent here so the app knows without loading the friends list. */

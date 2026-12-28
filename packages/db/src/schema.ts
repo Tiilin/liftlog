@@ -409,6 +409,8 @@ export const friendships = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Null while pending. */
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    /** When the requester saw that it was accepted. */
+    acceptedSeenAt: timestamp("accepted_seen_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -454,6 +456,10 @@ export const cheers = pgTable(
     day: text("day").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     seenAt: timestamp("seen_at", { withTimezone: true }),
+    /** The receiver's answer (id in `CHEER_REPLIES`), and when the sender saw it. */
+    reply: text("reply"),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    replySeenAt: timestamp("reply_seen_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("cheers_once_a_day_idx").on(t.fromUserId, t.toUserId, t.day), index("cheers_to_idx").on(t.toUserId)],
 );
