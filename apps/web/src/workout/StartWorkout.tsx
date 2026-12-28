@@ -12,11 +12,13 @@ import { StartRoutineSheet } from "../routines/StartRoutineSheet";
 import { useRoutineList, type ListedRoutine } from "../routines/useRoutineList";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
+import { NextUp, useNextUp } from "./NextUp";
 import { ActivityPicker, ReadySheet } from "./StartActivity";
 
-/** One button to start: an empty workout, an activity against the clock, one of your routines, or one a friend shares with you. */
+/** The routine that is next, or else one button to start. Everything there is to start: an empty workout, an activity against the clock, one of your routines, or one a friend shares with you. */
 export function StartWorkout({ userId }: { userId: string }) {
   const routines = useRoutineList(userId);
+  const next = useNextUp(routines);
   const [step, setStep] = useState<"choose" | "activity" | ListedRoutine | null>(null);
   const [ready, setReady] = useState<{ activity: Activity; exercise: Exercise } | null>(null);
   const daily = dailyWod(useToday());
@@ -24,7 +26,8 @@ export function StartWorkout({ userId }: { userId: string }) {
 
   return (
     <>
-      <Button onClick={() => setStep("choose")}>Start workout</Button>
+      {next === null && <Button onClick={() => setStep("choose")}>Start workout</Button>}
+      {next && <NextUp next={next} userId={userId} onOpen={() => setStep(next)} onOther={() => setStep("choose")} />}
       {step === "choose" && (
         <Sheet label="Start workout" title="Start workout" onClose={close}>
           <div className="flex flex-col gap-4 pb-1">
