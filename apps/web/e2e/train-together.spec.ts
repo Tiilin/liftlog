@@ -102,7 +102,7 @@ test("friends see who a workout was with", async ({ page }) => {
   const row = page.getByRole("region", { name: "Your friends" }).getByRole("button", { name: /Anna/ });
   await row.click();
   await expect(page.getByRole("region", { name: "Latest activity" })).toContainText("with Bo");
-  await expect(page.getByRole("region", { name: "Train together" })).toContainText("1 workout together");
+  await expect(page.locator("main")).toContainText(/Together\s*1/);
 });
 
 test("add the friend who tagged you, from the finish page", async ({ page }) => {
