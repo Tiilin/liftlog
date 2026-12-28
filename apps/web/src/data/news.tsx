@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
+import { ChartIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
 import { json, localSetting } from "./local-setting";
 
 /**
@@ -17,7 +17,11 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+<<<<<<< HEAD
   { id: "tidier-exercises", date: "2026-12-28", icon: <DumbbellIcon />, title: "A tidier exercise list", text: "24 exercises that were in the list twice or belong under Activity are gone. What you logged with them moved along. Runs, rides, walks and swims are under Start workout, in Activity." },
+=======
+  { id: "garmin", date: "2026-12-28", icon: <WatchIcon />, title: "Connect your Garmin watch", text: "Runs, rides, walks and swims from your watch come in by themselves. Set it up under Data in Settings." },
+>>>>>>> origin/main
   { id: "wod-export", date: "2026-12-28", icon: <ClipboardIcon />, title: "WODs in your export", text: "The file you get from Export data in Settings now has your WODs too, with moves, weights and result." },
   { id: "wod", date: "2026-12-27", icon: <FlameIcon />, title: "Workout of the day", text: "Start workout now has WOD: a new one every day, the same for everyone. Pick Beginner, Intermediate or Rx, build a streak and compare with your friends." },
   { id: "set-records", date: "2026-12-27", icon: <TrophyIcon size={24} />, title: "Records in your history", text: "Open a past workout and a trophy shows which sets were your best yet: weight, volume or 1RM." },

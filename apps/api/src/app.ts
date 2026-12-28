@@ -149,7 +149,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/routine-shares", createRoutineShareRoutes(db, push));
   app.route("/partners", createPartnerRoutes(db));
   app.route("/wods", createWodRoutes(db));
-  app.route("/garmin", createGarminRoutes(db, access, String(auth.options.secret), opts.garminFetch));
+  app.route("/garmin", createGarminRoutes(db, String(auth.options.secret), opts.garminFetch));
   app.route("/notifications", createNotificationRoutes(db, push));
 
   // OAuth/MCP discovery lives at the origin root (RFC 8414 / RFC 9728), outside /api.

@@ -45,7 +45,7 @@ function migrationsBefore(tag: string): string {
 }
 
 /** The migration behind issue #210. */
-const CLEANUP = "0036_library_cleanup";
+const CLEANUP = "0037_library_cleanup";
 
 /** Insert exercises into a database at an older migration, naming only columns that existed from the start. */
 async function insertOldRows(db: PgliteDatabase<typeof schema>, rows: (typeof schema.exercises.$inferInsert)[], updatedAt: Date) {

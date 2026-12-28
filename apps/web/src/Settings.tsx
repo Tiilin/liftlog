@@ -27,7 +27,6 @@ import { choices, FIELD, SheetSelect } from "./sheet";
 import { Button, Card, SWITCH } from "./ui";
 import { confirmDialog } from "./dialog";
 import { WhatsNewPage } from "./WhatsNew";
-import { useGarmin } from "./data/garmin";
 import { GarminPage } from "./garmin/GarminPage";
 
 type Props = { email: string; userId: string };
@@ -109,10 +108,7 @@ function Page({ title, back, backLabel, children }: { title: string; back: strin
   );
 }
 
-/** Only where the server offers it (admins, so far). */
-function GarminLink({ userId }: { userId: string }) {
-  const status = useGarmin(userId)?.status;
-  if (!status || status === "unavailable") return null;
+function GarminLink() {
   return (
     <button onClick={() => navigate("/settings/garmin")} className="flex items-center gap-4 rounded-2xl bg-surface p-5 text-left active:bg-surface-2">
       <span className="min-w-0 flex-1">
@@ -144,7 +140,7 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
       return (
         <>
           <SyncCard userId={userId} />
-          <GarminLink userId={userId} />
+          <GarminLink />
           <Card className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
               <span className="font-semibold">Import from Hevy</span>
