@@ -15,6 +15,7 @@ import { CROSSFIT_SLUGS } from "../src/crossfit";
 import { uuidV5 } from "../src/uuid";
 import { toActivityRows, toCalisthenicsRows, toExerciseRows, toCrossfitRows, toLibraryRows, toYogaRows } from "../src/exercise-import";
 import { PREGNANCY_FRIENDLY_LIBRARY } from "../src/pregnancy";
+import { REPLACED_EXERCISES } from "../src/removed-exercises";
 
 const sample = [
   {
@@ -42,6 +43,9 @@ function migrationsBefore(tag: string): string {
   writeFileSync(journalPath, JSON.stringify(journal));
   return dir;
 }
+
+/** The migration behind issue #210. */
+const CLEANUP = "0036_library_cleanup";
 
 /** Insert exercises into a database at an older migration, naming only columns that existed from the start. */
 async function insertOldRows(db: PgliteDatabase<typeof schema>, rows: (typeof schema.exercises.$inferInsert)[], updatedAt: Date) {
@@ -122,7 +126,7 @@ describe("migrations", () => {
     // On a fresh database the migration inserts nothing, so the release step still seeds.
     expect(await libraryExerciseCount(db)).toBe(0);
 
-    const flagged = PREGNANCY_FRIENDLY_LIBRARY.map((id) => ({ ...sample[0]!, id, name: id.replace(/_/g, " ") }));
+    const flagged = PREGNANCY_FRIENDLY_LIBRARY.filter((id) => id !== "Dumbbell_Shoulder_Press") /* on the list since the library clean-up */.map((id) => ({ ...sample[0]!, id, name: id.replace(/_/g, " ") }));
     const rows = toExerciseRows([...sample, ...flagged]);
     // As in prod before 0010: library imported without flags or yoga
     const past = new Date("2026-01-01T00:00:00Z");
@@ -295,6 +299,69 @@ describe("migrations", () => {
     const rows = await db.select().from(schema.exercises).where(eq(schema.exercises.slug, "Running_Outdoor"));
     expect(rows).toMatchObject(toActivityRows().filter((r) => r.slug === "Running_Outdoor"));
   }, 30_000);
+
+  it("the library clean-up moves what users have and removes the duplicates", async () => {
+    const db = drizzle(new PGlite(), { schema });
+    await migrate(db, { migrationsFolder: migrationsBefore(CLEANUP) });
+    const slugs = [...new Set([...Object.keys(REPLACED_EXERCISES), ...Object.values(REPLACED_EXERCISES), "Barbell_Squat"])];
+    const rows = toExerciseRows(slugs.map((id) => ({ ...sample[0]!, id, name: id })));
+    const past = new Date("2026-01-01T00:00:00Z");
+    await db.insert(schema.exercises).values(rows.map((r) => ({ ...r, updatedAt: past })));
+    await db.insert(schema.user).values([{ id: "u1", name: "Tim", email: "t@x.se" }, { id: "u2", name: "Bo", email: "b@x.se" }]);
+    const id = (slug: string) => rows.find((r) => r.slug === slug)!.id;
+    const stamps = { createdAt: past, updatedAt: past, syncedAt: past };
+    const [workoutId, routineId, moved, untouched] = [1, 2, 3, 4].map(() => crypto.randomUUID()) as [string, string, string, string];
+    // An own exercise with the slug of a duplicate isn't part of the library.
+    const own = crypto.randomUUID();
+    await db.insert(schema.exercises).values({ ...rows.find((r) => r.slug === "Neck_Press")!, id: own, isCustom: true, ownerId: "u1", updatedAt: past });
+
+    await db.insert(schema.workouts).values({ id: workoutId, userId: "u1", startedAt: past, ...stamps });
+    await db.insert(schema.workoutExercises).values([
+      { id: moved, userId: "u1", workoutId, exerciseId: id("Seated_Dumbbell_Press"), position: 0, ...stamps },
+      { id: untouched, userId: "u1", workoutId, exerciseId: id("Barbell_Squat"), position: 1, ...stamps },
+    ]);
+    await db.insert(schema.routines).values({ id: routineId, userId: "u1", name: "Push", ...stamps });
+    await db.insert(schema.routineExercises).values({ id: crypto.randomUUID(), userId: "u1", routineId, exerciseId: id("Rope_Crunch"), position: 0, ...stamps });
+    const goal = (userId: string, slug: string, kg: number) => ({ id: crypto.randomUUID(), userId, exerciseId: id(slug), pace: "steady" as const, kg, startKg: 10, startedAt: past, ...stamps });
+    // u1 has a goal on both, u2 only on the one that goes.
+    await db.insert(schema.exerciseGoals).values([goal("u1", "Neck_Press", 50), goal("u1", "Barbell_Guillotine_Bench_Press", 60), goal("u2", "Neck_Press", 70)]);
+    await db.insert(schema.exercisePrefs).values({ id: crypto.randomUUID(), userId: "u1", exerciseId: id("Step_Mill"), trackingType: "distance_duration", ...stamps });
+
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    const wes = await db.select().from(schema.workoutExercises);
+    const we = wes.find((r) => r.id === moved)!;
+    expect(we.exerciseId).toBe(id("Dumbbell_Shoulder_Press"));
+    // Phones pull what has a newer synced_at, and keep the newer updated_at.
+    expect(Math.min(we.syncedAt.getTime(), we.updatedAt.getTime())).toBeGreaterThan(past.getTime());
+    expect(wes.find((r) => r.id === untouched)).toMatchObject({ exerciseId: id("Barbell_Squat"), syncedAt: past, updatedAt: past });
+    expect((await db.select().from(schema.routineExercises))[0]!.exerciseId).toBe(id("Cable_Crunch"));
+    const goals = (await db.select().from(schema.exerciseGoals)).filter((g) => !g.deletedAt);
+    expect(goals.map((g) => [g.userId, g.exerciseId, g.kg]).sort()).toEqual([["u1", id("Barbell_Guillotine_Bench_Press"), 60], ["u2", id("Barbell_Guillotine_Bench_Press"), 70]]);
+    expect((await db.select().from(schema.exercisePrefs))[0]).toMatchObject({ exerciseId: id("Stairmaster"), trackingType: "distance_duration", deletedAt: null });
+
+    const after = await db.select().from(schema.exercises);
+    expect(after.filter((e) => e.deletedAt).map((e) => e.slug).sort()).toEqual(Object.keys(REPLACED_EXERCISES).sort());
+    expect(after.find((e) => e.id === own)).toMatchObject({ deletedAt: null, updatedAt: past });
+    expect(after.find((e) => e.slug === "Dumbbell_Shoulder_Press")?.pregnancyFriendly).toBe(true);
+    expect(after.find((e) => e.slug === "Barbell_Squat")?.updatedAt).toEqual(past);
+  }, 30_000);
+
+  it("a fresh library lacks the removed exercises, and none of our lists name them", () => {
+    const record = (id: string) => ({ ...sample[0]!, id, name: id });
+    const slugs = toLibraryRows([...Object.keys(REPLACED_EXERCISES), ...Object.values(REPLACED_EXERCISES)].map(record)).map((r) => r.slug);
+    for (const [gone, stays] of Object.entries(REPLACED_EXERCISES)) {
+      expect(slugs).not.toContain(gone);
+      expect(slugs).toContain(stays);
+    }
+    const listed = [...CALISTHENICS_SLUGS, ...CROSSFIT_SLUGS, ...PREGNANCY_FRIENDLY_LIBRARY];
+    expect(listed.filter((slug) => slug in REPLACED_EXERCISES)).toEqual([]);
+    // The app's own lists name exercises by slug too.
+    for (const file of ["apps/web/src/data/programs.ts", "apps/web/src/data/wods.ts", "apps/web/src/data/daily-wod.ts", "apps/web/src/import/hevy-aliases.ts", "packages/shared/src/garmin.ts"]) {
+      const code = readFileSync(join(import.meta.dirname, "../../..", file), "utf8");
+      expect(Object.keys(REPLACED_EXERCISES).filter((slug) => code.includes(`"${slug}"`)), file).toEqual([]);
+    }
+  });
 
   it("0014 adds weight_distance on an existing database and moves carries to it", async () => {
     // Migrate up to 0013 first, as prod is: a type created earlier can't use a value

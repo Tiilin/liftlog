@@ -130,7 +130,9 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
       db.select({ v: max(e.updatedAt) }).from(e).where(inLibrary()),
     ]);
 
-    const exercises: Exercise[] = rows.filter((r) => query.since || r.deletedAt === null).map(toExercise);
+    // Exercises taken out of the library come along, marked as deleted: a row logged offline on another
+    // phone, or a WOD, can still point to one and needs its name (issue #210).
+    const exercises: Exercise[] = rows.filter((r) => query.since || r.deletedAt === null || !r.isCustom).map(toExercise);
 
     const version = latest?.v ? latest.v.toISOString() : new Date(0).toISOString();
     return c.json(exerciseListResponseSchema.parse({ exercises, version }));

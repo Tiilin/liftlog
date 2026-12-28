@@ -1,5 +1,6 @@
 // Library exercises taken out in issue #210, by slug, with the one that stays in their place.
-// free-exercise-db still has them, so `toLibraryRows()` leaves them out of a fresh database too.
+// free-exercise-db still has them, so `toLibraryRows()` leaves them out of a fresh database too. Existing
+// databases: a data migration moves what users have on them and soft-deletes the rows.
 
 /** Removed slug → the exercise that covers it. */
 export const REPLACED_EXERCISES: Readonly<Record<string, string>> = {

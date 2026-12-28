@@ -16,18 +16,19 @@ describe("syncExercises", () => {
   it("does a full pull first, then incremental pulls with since", async () => {
     const squat = makeExercise({ name: "Squat" });
     const custom = makeExercise({ name: "My Row", isCustom: true, ownerId: "u1" });
+    const deleted = { deletedAt: "2026-12-18T10:00:00.000Z", updatedAt: "2026-12-18T10:00:00.000Z" };
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce(respond({ exercises: [squat, custom], version: "2026-12-17T20:56:00.000Z" }))
       .mockResolvedValueOnce(
         respond({
-          exercises: [{ ...custom, deletedAt: "2026-12-18T10:00:00.000Z", updatedAt: "2026-12-18T10:00:00.000Z" }],
+          exercises: [{ ...custom, ...deleted }, { ...squat, ...deleted }],
           version: "2026-12-18T10:00:00.000Z",
         }),
       );
 
     let now = 1_000;
-    expect(await syncExercises(db, fetchFn, () => now)).toEqual({ skipped: false, updated: 2, removed: 0 });
+    expect(await syncExercises(db, fetchFn, () => now)).toEqual({ skipped: false, updated: 2 });
     expect(fetchFn).toHaveBeenLastCalledWith("/api/exercises", expect.anything());
     expect(await db.exercises.count()).toBe(2);
 
@@ -36,13 +37,13 @@ describe("syncExercises", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
 
     now += EXERCISE_CHECK_INTERVAL_MS + 1;
-    expect(await syncExercises(db, fetchFn, () => now)).toEqual({ skipped: false, updated: 1, removed: 0 });
+    expect(await syncExercises(db, fetchFn, () => now)).toEqual({ skipped: false, updated: 2 });
     expect(fetchFn).toHaveBeenLastCalledWith(
       `/api/exercises?since=${encodeURIComponent("2026-12-17T20:56:00.000Z")}`,
       expect.anything(),
     );
     // Kept for its name in past workouts, but marked as deleted.
-    expect((await db.exercises.get(custom.id))?.deletedAt).toBe("2026-12-18T10:00:00.000Z");
+    for (const e of [custom, squat]) expect((await db.exercises.get(e.id))?.deletedAt).toBe("2026-12-18T10:00:00.000Z");
   });
 
   it("checks again at once after an app update, even within the check interval", async () => {
@@ -59,7 +60,7 @@ describe("syncExercises", () => {
     // Same build, same day: skipped.
     expect((await syncExercises(db, fetchFn, now, false, "build-1")).skipped).toBe(true);
     // New build (deployed after a data migration): incremental pull right away.
-    expect(await syncExercises(db, fetchFn, now, false, "build-2")).toEqual({ skipped: false, updated: 1, removed: 0 });
+    expect(await syncExercises(db, fetchFn, now, false, "build-2")).toEqual({ skipped: false, updated: 1 });
     expect(fetchFn).toHaveBeenLastCalledWith(`/api/exercises?since=${encodeURIComponent("2026-12-17T20:56:00.000Z")}`, expect.anything());
     expect((await db.exercises.get(squat.id))?.pregnancyFriendly).toBe(true);
     expect((await syncExercises(db, fetchFn, now, false, "build-2")).skipped).toBe(true);
