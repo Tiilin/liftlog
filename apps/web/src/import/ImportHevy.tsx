@@ -38,7 +38,7 @@ export function ImportHevy({ userId }: { userId: string }) {
     setError(null);
     try {
       const result = parseHevyCsv(await file.text());
-      if (!result.workouts.length) throw new Error("No workouts found in this file.");
+      if (!result.workouts.length) throw new Error(result.wods ? "There are only WODs in this file, and they can't be imported." : "No workouts found in this file.");
       // Read straight from the DB so a quick pick right after opening the page still works.
       let library = await db.exercises.toArray();
       if (!library.length) {
@@ -160,6 +160,7 @@ export function ImportHevy({ userId }: { userId: string }) {
           {fmt(first.startedAt)} – {fmt(last.startedAt)} · {names.length} exercises
         </p>
         {parsed.skippedRows.length > 0 && <p className="text-xs text-warn">{parsed.skippedRows.length} rows couldn't be read and will be left out.</p>}
+        {parsed.wods > 0 && <p className="text-xs text-muted">{parsed.wods === 1 ? "1 WOD" : `${parsed.wods} WODs`} in the file can't be imported and will be left out.</p>}
       </section>
 
       {unsure.length > 0 && (

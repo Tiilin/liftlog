@@ -94,6 +94,9 @@ export function moveAmount(w: Wod, m: WodMove, round?: number): string | null {
   return n === null ? null : amountText(m, n);
 }
 
+/** "21 Kettlebell swings 24 kg"; without the amount when it changes from round to round. */
+export const wodMoveLine = (w: Wod, m: WodMove): string => [moveAmount(w, m), m.name, m.kg !== null && `${formatKg(m.kg)} kg`].filter(Boolean).join(" ");
+
 export interface WodStep { round: number; move: WodMove; amount: string }
 /** Everything to get through, in order, for a WOD done for time. */
 export const wodSteps = (w: Wod): WodStep[] => Array.from({ length: w.rounds }, (_, round) => w.moves.map((m) => ({ round, move: m, amount: moveAmount(w, m, round) ?? "" }))).flat();
