@@ -1,26 +1,17 @@
-import { GEAR, type Exercise, type PlaceKind, type PlaceRow } from "@liftlog/shared";
+import { GEAR, type Exercise, type PlaceKind } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db as appDb, type LiftlogDB } from "./db";
+import { listPlaces, placeFinder, placeOfRoutine, type Place } from "./place-rows";
 import { DEFAULT_BAR_KG, DEFAULT_PLATES_KG, getPlateSettings } from "./plates";
 import { getActiveWorkout } from "./workouts";
 
-/**
- * Where the user trains and what is there: home, one or more gyms. Programs pick exercises from it,
- * and suggested weights are weights that can be loaded there.
- */
-export type Place = Omit<PlaceRow, "userId" | "createdAt" | "updatedAt" | "deletedAt">;
+export { listPlaces, placeOfRoutine, type Place };
 
 /** Training without anything, always there to choose. */
 export const NO_EQUIPMENT: Place = { id: "none", name: "No equipment", kind: "home", gear: [], dumbbells: null, kettlebells: null, barKg: DEFAULT_BAR_KG, platesKg: [], maxBarKg: null };
 
 export const DUMBBELL_CHOICES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40];
 export const KETTLEBELL_CHOICES = [4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
-
-/** The user's places in the order they were added. */
-export async function listPlaces(db: LiftlogDB, userId: string): Promise<PlaceRow[]> {
-  const rows = await db.places.where("userId").equals(userId).filter((p) => !p.deletedAt).toArray();
-  return rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
 
 export const usePlaces = (userId: string): Place[] | undefined => useLiveQuery(() => listPlaces(appDb, userId), [userId]);
 
@@ -49,17 +40,10 @@ export async function deletePlace(db: LiftlogDB, id: string, now = new Date()) {
   await db.places.update(id, { deletedAt: stamp, updatedAt: stamp });
 }
 
-/** Where a routine is done, when that is known. Null for a friend's routine: their place isn't the user's. */
-export async function placeOfRoutine(db: LiftlogDB, userId: string, routineId: string | null): Promise<Place | null> {
-  const placeId = routineId ? (await db.routines.get(routineId))?.placeId : null;
-  const place = placeId ? await db.places.get(placeId) : undefined;
-  return place && place.userId === userId && !place.deletedAt ? place : null;
-}
-
-/** Where the bar and plates of the workout in progress are: the routine's place, else the first with a barbell. */
+/** Where the bar and plates of the workout in progress are: where it is done, else the first with a barbell. */
 export async function barPlace(db: LiftlogDB, userId: string): Promise<Place | null> {
   const active = await getActiveWorkout(db, userId);
-  const own = await placeOfRoutine(db, userId, active?.routineId ?? null);
+  const own = active && (await placeFinder(db, userId))(active);
   return own?.gear.includes("barbell") ? own : ((await listPlaces(db, userId)).find((p) => p.gear.includes("barbell")) ?? null);
 }
 

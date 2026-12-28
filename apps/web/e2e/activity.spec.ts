@@ -52,8 +52,8 @@ test("a run against the clock: pause, reload, stop, enter the distance and corre
   await expect(finish.getByText("5:16 /km")).toBeVisible();
   await finish.getByRole("button", { name: "Done" }).click();
 
-  await page.getByRole("button", { name: /Run.*9\.2 km · 49 min · 5:16 \/km/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Run" })).toBeVisible();
+  await page.getByRole("button", { name: / run.*9\.2 km · 49 min · 5:16 \/km/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: / run$/ })).toBeVisible();
   await expect(page.getByText("Felt good")).toBeVisible();
   await page.getByRole("button", { name: "Edit" }).click();
   const edit = page.getByRole("dialog", { name: "Edit run" });
@@ -89,7 +89,7 @@ test("a run can be started before the new library rows have arrived", async ({ p
   await page.getByRole("button", { name: "Stop" }).click();
   await page.getByRole("dialog", { name: "Run done" }).getByRole("button", { name: "Save" }).click();
   await page.getByRole("dialog", { name: "Workout complete" }).getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: /Run/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: / run/ })).toBeVisible();
 });
 
 test("a pool swim counted in lengths, and a longer one in metres next time", async ({ page }) => {
@@ -115,7 +115,7 @@ test("a pool swim counted in lengths, and a longer one in metres next time", asy
   await finish.getByRole("button", { name: "Done" }).click();
 
   // The choice is remembered.
-  await page.getByRole("button", { name: /Pool swim.*1,750 m · 38 min · 2:11 \/100 m/ }).click();
+  await page.getByRole("button", { name: / pool swim.*1,750 m · 38 min · 2:11 \/100 m/ }).click();
   await page.getByRole("button", { name: "Edit" }).click();
   const edit = page.getByRole("dialog", { name: "Edit pool swim" });
   await expect(edit.getByRole("textbox", { name: "Lengths" })).toHaveValue("70");

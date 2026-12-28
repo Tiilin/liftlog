@@ -12,6 +12,9 @@ const syncFields = {
 /** A friend tagged on a workout. `userId` is null for someone who trained along but isn't the user's friend: only their name is kept. */
 export const taggedPartnerSchema = z.object({ userId: z.string().nullable(), name: z.string(), log: z.boolean().optional() });
 
+/** `placeId` of a workout whose user would rather not say where. Not null, which an older app also sends. */
+export const NOWHERE = "00000000-0000-0000-0000-000000000000";
+
 export const workoutSchema = z.object({
   id: z.uuid(),
   routineId: z.uuid().nullable(),
@@ -32,6 +35,8 @@ export const workoutSchema = z.object({
   climbM: z.number().int().nonnegative().nullish(),
   /** What was done and how it went, for a workout of the day (issue #203). Missing from older apps. */
   wod: loggedWodSchema.nullish(),
+  /** Where it was done, or `NOWHERE`. Without it the routine's place counts. Missing from older apps. */
+  placeId: z.uuid().nullish(),
   ...syncFields,
 });
 export type Workout = z.infer<typeof workoutSchema>;

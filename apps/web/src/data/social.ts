@@ -1,9 +1,10 @@
 import { FEED_DAYS, profileSettingsSchema, type ProfileSettings, type ProfileSummary } from "@liftlog/shared";
+import { placeFinder } from "./place-rows";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createApi, type Fetch } from "./api";
 import { computeAchievements, recentlyUnlocked } from "./achievements";
 import type { LiftlogDB } from "./db";
-import { localDayKey, weekStart, weekStreak, workoutFacts, type WorkoutFacts } from "./profile-stats";
+import { localDayKey, weekStart, weekStreak, weeklyBuckets, workoutFacts, type WorkoutFacts } from "./profile-stats";
 import { DEFAULT_WEEKLY_GOAL, shareProfile, shareRecords, weeklyGoal } from "./settings";
 
 /**
@@ -82,8 +83,14 @@ export async function syncSettings(db: LiftlogDB, fetchFn?: Fetch) {
   });
 }
 
+/** "18:20" */
+const localTime = (iso: string) => {
+  const d = new Date(iso);
+  return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+};
+
 /** Top muscle groups of a workout, e.g. "Chest & Triceps". */
-function muscleLabel(f: WorkoutFacts): string {
+export function muscleLabel(f: Pick<WorkoutFacts, "muscleSets">): string {
   const top = Object.entries(f.muscleSets)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2)
@@ -105,12 +112,18 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
   const recent = facts.filter((f) => Date.parse(f.workout.startedAt) >= since).slice(0, 30);
   const routines = await db.routines.bulkGet([...new Set([last, ...recent].flatMap((f) => f?.workout.routineId ?? []))]);
   const routineNames = new Map(routines.flatMap((r) => (r && !r.deletedAt ? [[r.id, r.name] as const] : [])));
-  /** How friends see a workout: which one and when, by day only. */
+  const placeOf = await placeFinder(db, userId);
+  /** How friends see a workout: which one and when. */
   const shown = (f: WorkoutFacts) => ({
     id: f.workout.id,
     day: localDayKey(new Date(f.workout.startedAt)),
     label: (routineNames.get(f.workout.routineId ?? "") ?? f.activity?.label ?? muscleLabel(f)).slice(0, 80),
   });
+
+  const where = (f: WorkoutFacts) => {
+    const place = f.logged ? null : placeOf(f.workout);
+    return place ? { place: { name: place.name.slice(0, 80), kind: place.kind } } : {};
+  };
 
   const summary: ProfileSummary = {
     weekStart: localDayKey(monday),
@@ -122,9 +135,13 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     lastWorkout: last ? shown(last) : null,
     recentWorkouts: recent.map((f) => ({
       ...shown(f),
+      time: localTime(f.workout.startedAt),
+      ...where(f),
       minutes: Math.round(f.durationMin),
-      exercises: [...new Map(f.exerciseSets.map(({ exercise: e }) => [e.id, { exerciseId: e.id, name: e.name.slice(0, 80) }])).values()].slice(0, 40),
+      exercises: [...new Map(f.exerciseSets.map(({ exercise: e }) => [e.id, { exerciseId: e.id, name: e.name.slice(0, 80), sets: f.exerciseSets.reduce((n, b) => n + (b.exercise.id === e.id ? b.sets : 0), 0) }])).values()].slice(0, 40),
+      ...(f.logged ? { activity: { slug: f.logged.activity.slug, distanceM: f.logged.set.distanceM, seconds: f.logged.set.durationSeconds } } : {}),
     })),
+    weekMinutes: weeklyBuckets(facts, now, 12).map((b) => Math.round(b.durationMin)),
     achievements: {
       unlocked: unlocked.length,
       total: achievements.length,

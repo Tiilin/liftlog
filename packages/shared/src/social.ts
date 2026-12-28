@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { avatarHashSchema } from "./avatar";
+import { PLACE_KINDS } from "./place";
 import { partnerInviteSchema, partnerSchema } from "./partner";
 import { routineShareSchema } from "./routine-share";
 
@@ -9,13 +10,19 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** How far back the feed on the Friends page goes. */
 export const FEED_DAYS = 14;
 
-/** A workout as friends see it: what was trained and for how long, never weights, reps or the time of day. */
+/** A workout as friends see it: what was trained, how many sets and for how long, where and when, never weights or reps. */
 const sharedWorkoutSchema = z.object({
   id: z.uuid(),
   day,
+  /** When it started, in the owner's local time. Optional: older apps don't publish it. */
+  time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  /** Where, when the owner has said. */
+  place: z.object({ name: z.string().max(80), kind: z.enum(PLACE_KINDS) }).optional(),
   label: z.string().max(80),
   minutes: z.number().int().nonnegative(),
-  exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80) })).max(40),
+  exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), /** Working sets. Optional: older apps don't publish it. */ sets: z.number().int().positive().optional() })).max(40),
+  /** A run, ride, walk or swim: which one (library slug), how far and how long. Optional: older apps don't publish it. */
+  activity: z.object({ slug: z.string().max(80), distanceM: z.number().nonnegative().nullable(), seconds: z.number().int().nonnegative().nullable() }).optional(),
 });
 
 /**
@@ -41,6 +48,8 @@ export const profileSummarySchema = z.object({
     .nullable(),
   /** The last `FEED_DAYS` days, newest first, for the feed. Optional: older apps don't publish it. */
   recentWorkouts: z.array(sharedWorkoutSchema).max(30).optional(),
+  /** Minutes trained per week, oldest first, ending with `weekStart`. Optional: older apps don't publish it. */
+  weekMinutes: z.array(z.number().int().nonnegative()).max(12).optional(),
   achievements: z.object({
     unlocked: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
@@ -144,6 +153,10 @@ export const receivedCheerSchema = z.object({
 });
 export type ReceivedCheer = z.infer<typeof receivedCheerSchema>;
 
+/** Someone who gave a workout a high-five. */
+export const highFiverSchema = z.object({ userId: z.string(), name: z.string(), avatarHash: avatarHashSchema.nullish() });
+export type HighFiver = z.infer<typeof highFiverSchema>;
+
 /**
  * One thing a friend did, for the feed on the Friends page. Workouts carry what was trained and for
  * how long, never weights or reps. Records only from friends who share theirs.
@@ -154,6 +167,8 @@ export const feedItemSchema = z.discriminatedUnion("kind", [
     userId: z.string(),
     /** Who they trained with: a name, or "you". */
     trainedWith: z.string().optional(),
+    /** Who else gave it a high-five; the user's own are in `givenHighFives`. */
+    highFives: z.array(highFiverSchema).optional(),
   }),
   z.object({ kind: z.literal("achievement"), id: z.string(), userId: z.string(), day, achievementId: z.string(), title: z.string().max(40) }),
   z.object({ kind: z.literal("record"), id: z.string(), userId: z.string(), day, exerciseId: z.uuid(), name: z.string().max(80), weightKg: z.number().nonnegative(), reps: z.number().int().positive() }),
@@ -174,6 +189,8 @@ export const friendsResponseSchema = z.object({
   workoutInvites: z.array(partnerInviteSchema).optional(),
   /** What friends did in the last two weeks, newest first. Optional for cached lists. */
   feed: z.array(feedItemSchema).optional(),
+  /** Who gave the user's own workouts a high-five, by workout id. Optional for cached lists. */
+  workoutHighFives: z.record(z.string(), z.array(highFiverSchema)).optional(),
 });
 export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
 

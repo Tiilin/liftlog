@@ -62,6 +62,10 @@ export const ShareIcon = () => (
   <svg {...base} width={22} height={22} aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
 );
 
+export const MoreIcon = () => (
+  <svg {...base} strokeWidth={3} aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
+);
+
 // From Lucide (ISC licence, https://lucide.dev), copied in as inline SVG. Sized per use.
 type Sized = { size?: number; strokeWidth?: number };
 /** A goal (Lucide "target"). */

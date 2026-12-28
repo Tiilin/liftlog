@@ -18,6 +18,7 @@ import { OAuthLogin } from "./oauth/OAuthLogin";
 import { AchievementsPage } from "./achievements/AchievementsPage";
 import { Celebration } from "./achievements/Celebration";
 import { ImportHevy } from "./import/ImportHevy";
+import { FriendActivity } from "./friends/FriendActivity";
 import { FriendProfile } from "./friends/FriendProfile";
 import { FriendsNotifications } from "./friends/FriendsNotifications";
 import { FriendsPage } from "./friends/FriendsPage";
@@ -115,6 +116,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
   const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const reviewId = path.match(/^\/friends\/workouts\/([0-9a-f-]{36})$/)?.[1];
+  const friendPath = decodeURIComponent(path).match(/^\/friends\/([^/]+)(?:\/activities(?:\/([0-9a-f-]{36}))?)?$/);
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
   const editingPlace = /^\/(places\/.|programs\/new-place)/.test(path);
@@ -161,8 +163,10 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <ReviewWorkout key={path + location.search} userId={userId} workoutId={reviewId} keepBoth={new URLSearchParams(location.search).get("keep") === "both"} />
       ) : path === "/friends/notifications" ? (
         <FriendsNotifications userId={userId} />
-      ) : path.startsWith("/friends/") ? (
-        <FriendProfile userId={userId} friendId={decodeURIComponent(path.slice("/friends/".length))} />
+      ) : friendPath?.[2] ? (
+        <FriendActivity userId={userId} friendId={friendPath[1]!} workoutId={friendPath[2]} />
+      ) : friendPath ? (
+        <FriendProfile userId={userId} friendId={friendPath[1]!} tab={path.endsWith("/activities") ? "activities" : "overview"} />
       ) : path.startsWith("/friends") ? (
         <FriendsPage userId={userId} />
       ) : path.startsWith("/import") ? (
@@ -174,7 +178,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : path.startsWith("/calendar") ? (
         <CalendarPage userId={userId} />
       ) : path.startsWith("/profile") ? (
-        <Profile email={email} userId={userId} name={name} />
+        <Profile email={email} userId={userId} name={name} tab={path === "/profile/activities" ? "activities" : "overview"} />
       ) : (
         <Workout userId={userId} email={email} />
       )}

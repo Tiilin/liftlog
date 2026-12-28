@@ -269,6 +269,8 @@ export const workouts = pgTable(
     climbM: integer("climb_m"),
     /** What was done and how it went, for a workout of the day (issue #203). It has no exercises or sets. */
     wod: jsonb("wod").$type<LoggedWod>(),
+    /** Where it was done; `NOWHERE` when the user would rather not say, null counts as the routine's place. No foreign key, like on routines. */
+    placeId: uuid("place_id"),
     ...timestamps,
     ...synced,
   },

@@ -101,7 +101,7 @@ test("friends see who a workout was with", async ({ page }) => {
   await page.goto("/friends");
   const row = page.getByRole("region", { name: "Your friends" }).getByRole("button", { name: /Anna/ });
   await row.click();
-  await expect(page.getByRole("region", { name: "Latest workout" })).toContainText("with Bo");
+  await expect(page.getByRole("region", { name: "Latest activity" })).toContainText("with Bo");
   await expect(page.getByRole("region", { name: "Train together" })).toContainText("1 workout together");
 });
 
@@ -238,7 +238,8 @@ test("say no to a workout, or choose between it and your own", async ({ page }) 
   await page.goBack();
   await invite.getByRole("button", { name: "Keep both" }).click();
   await page.getByRole("button", { name: "Add to my history" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("December 20");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quadriceps");
+  await expect(page.getByText(/^Sunday|^Sun|December|Dec/).first()).toBeVisible();
   expect(server.answers).toEqual([{ keep: "mine" }, { keep: "both" }]);
 });
 

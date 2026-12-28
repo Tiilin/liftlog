@@ -1,0 +1,1 @@
+ALTER TABLE "workouts" ADD COLUMN "place_id" uuid;

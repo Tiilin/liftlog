@@ -128,7 +128,7 @@ test("an AMRAP counts rounds until the time is up, and the result can be correct
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("button", { name: "More rounds" }).click();
   await page.getByRole("dialog", { name: "Edit result" }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("region", { name: "Result" })).toContainText(/3\srounds \+ 1\srep/);
+  await expect(page.getByRole("main")).toContainText(/3\srounds \+ 1\srep/);
   await page.getByRole("button", { name: "Delete workout" }).click();
   await expect(page.getByText(/3\srounds \+ 1\srep/)).toHaveCount(0);
 });

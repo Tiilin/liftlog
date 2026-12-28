@@ -152,6 +152,26 @@ describe("friends", () => {
     expect((await friends(bo)).feed).toEqual([]);
   });
 
+  it("shows who gave a workout a high-five, to its owner and to other friends", async () => {
+    const id = "00000000-0000-4000-8000-0000000000c1";
+    const recentWorkouts = [{ id, day: new Date().toISOString().slice(0, 10), time: "18:20", place: { name: "Nordic Gym", kind: "gym" }, label: "Legs", minutes: 61, exercises: [] }];
+    expect((await ctx.app.request("/api/profile/summary", req(tim, "PUT", { ...SUMMARY, recentWorkouts }))).status).toBe(204);
+    const timId = (await friends(anna)).friends[0]!.userId;
+    const five = { kind: "workout", ref: id };
+    await ctx.app.request(`/api/friends/${timId}/high-fives`, req(anna, "POST", five));
+    await ctx.app.request(`/api/friends/${timId}/high-fives`, req(bo, "POST", five));
+
+    expect((await friends(tim)).workoutHighFives![id]!.map((p) => p.name)).toEqual(["bo", "anna"]);
+    // Anna sees Bo's, by name only since they aren't friends. Her own is in givenHighFives.
+    const seen = await friends(anna);
+    expect(seen.feed!.find((i) => i.id === id)).toMatchObject({ time: "18:20", place: { name: "Nordic Gym", kind: "gym" }, highFives: [{ name: "bo", avatarHash: null }] });
+    expect(seen.friends[0]!.givenHighFives).toContainEqual(five);
+    // Bo stops sharing: only Tim, who got it, still sees who it was from.
+    await ctx.app.request("/api/profile/settings", req(bo, "PUT", { weeklyGoal: 3, shareProfile: false, shareRecords: true }));
+    expect((await friends(anna)).feed!.find((i) => i.id === id)).not.toHaveProperty("highFives");
+    expect((await friends(tim)).workoutHighFives![id]).toHaveLength(2);
+  });
+
   it("removing a friend stops sharing both ways", async () => {
     const boId = (await friends(tim)).friends.find((f) => f.name === "bo")!.userId;
     await ctx.app.request(`/api/friends/${boId}`, req(tim, "DELETE"));

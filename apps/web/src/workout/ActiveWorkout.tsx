@@ -15,6 +15,7 @@ import { VariantBadge } from "../routines/VariantBadge";
 import { Button, StatusBarFill } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
+import { PlaceChip } from "./PlaceChip";
 import { PartnerPicker } from "./PartnerPicker";
 import { usePartnerLastSets } from "./usePartnerLastSets";
 import { useWakeLock } from "./useWakeLock";
@@ -84,6 +85,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
       </header>
 
       <div className="flex flex-col gap-3 px-3 pt-3">
+        <PlaceChip workout={workout} />
         {(partners.length > 0 || tagged.length > 0) && (
           <PartnerPicker
             partners={partners}

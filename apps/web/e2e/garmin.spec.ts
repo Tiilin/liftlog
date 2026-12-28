@@ -70,7 +70,7 @@ test("asks first when automatic is off, and shows what the watch knew", async ({
   await expect(card).toHaveCount(0);
 
   await page.goto("/history");
-  await page.getByRole("button", { name: /Run/ }).first().click();
+  await page.getByRole("button", { name: / run/ }).first().click();
   await expect(page.getByText("151 bpm")).toBeVisible();
   await expect(page.getByText("84 m", { exact: true })).toBeVisible();
   await expect(page.getByText("From your Garmin watch")).toBeVisible();

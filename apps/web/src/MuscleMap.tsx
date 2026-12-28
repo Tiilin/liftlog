@@ -20,11 +20,11 @@ export function MuscleMap({ muscles, heading: Heading = "h2", className = "" }: 
 }
 
 /** `onPick`: a tap on a muscle. The names must be on the page too, the figures are hidden from screen readers. */
-export function BodyFigures({ muscles, onPick, className = "" }: { muscles: TrainedMuscles; onPick?: (m: MuscleGroup) => void; className?: string }) {
+export function BodyFigures({ muscles, onPick, small = false, className = "" }: { muscles: TrainedMuscles; onPick?: (m: MuscleGroup) => void; /** For a card: lower, without "Front" and "Back". */ small?: boolean; className?: string }) {
   return (
-    <div aria-hidden="true" className={`flex justify-center gap-6 ${className}`}>
-      <Figure view="front" muscles={muscles} onPick={onPick} />
-      <Figure view="back" muscles={muscles} onPick={onPick} />
+    <div aria-hidden="true" className={`flex justify-center ${small ? "gap-2" : "gap-6"} ${className}`}>
+      <Figure view="front" muscles={muscles} onPick={onPick} small={small} />
+      <Figure view="back" muscles={muscles} onPick={onPick} small={small} />
     </div>
   );
 }
@@ -42,7 +42,7 @@ function Legend({ label, swatch, muscles }: { label: string; swatch: string; mus
   );
 }
 
-function Figure({ view, muscles, onPick }: { view: BodyView; muscles: TrainedMuscles; onPick?: (m: MuscleGroup) => void }) {
+function Figure({ view, muscles, onPick, small }: { view: BodyView; small: boolean; muscles: TrainedMuscles; onPick?: (m: MuscleGroup) => void }) {
   const half = (
     <>
       <path d={BODY_HALF} className="fill-surface-2" />
@@ -54,12 +54,12 @@ function Figure({ view, muscles, onPick }: { view: BodyView; muscles: TrainedMus
   );
   return (
     <figure className="flex flex-col items-center gap-1">
-      <svg viewBox={`0 0 ${FIGURE_WIDTH} ${FIGURE_HEIGHT}`} className="h-52">
+      <svg viewBox={`0 0 ${FIGURE_WIDTH} ${FIGURE_HEIGHT}`} className={small ? "h-28" : "h-52"}>
         <ellipse cx={FIGURE_WIDTH / 2} cy="13" rx="8.5" ry="11.5" className="fill-surface-2" />
         <g transform={`translate(${FIGURE_WIDTH / 2} 0)`}>{half}</g>
         <g transform={`translate(${FIGURE_WIDTH / 2} 0) scale(-1 1)`}>{half}</g>
       </svg>
-      <figcaption className="text-xs text-muted">{view === "front" ? "Front" : "Back"}</figcaption>
+      {!small && <figcaption className="text-xs text-muted">{view === "front" ? "Front" : "Back"}</figcaption>}
     </figure>
   );
 }
