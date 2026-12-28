@@ -460,6 +460,17 @@ Planned work lives in GitHub issues, not in this file.
 - After the first sign-in the app offers to set up a passkey (Face ID); later sign-ins use the passkey. Better Auth only adds a passkey when the sign-in is less than 24 hours old; otherwise *Set up Face ID* asks for an email code first (`PasskeySetup.tsx`)
 - **Staying signed in when the API is unreachable:** the last signed-in user (id, email, name) is kept in `localStorage` (`session.ts`). If the session check fails (offline, the free Render instance asleep or returning 502, any 5xx) the app opens with that user and works from Dexie, with a "Can't reach Liftlog right now" line at the top; only a successful "no session" answer from the API shows the sign-in screen. Sign out clears the cached user and reloads. Sign-in errors caused by a 5xx or network failure say the server can't be reached instead of "Passkey sign-in failed"
 
+### Changing the email, and signed-in devices
+
+Settings → Account (issue #187; `apps/api/src/account-security.ts`, `ChangeEmail.tsx`, `SignedInDevices.tsx`).
+
+- **Changing the email** takes a code to the old address, then a code to the new one; nothing changes before the second. Someone who can't open the old inbox can use a passkey instead of the first code. The server remembers that first proof for 15 minutes, for that one new address (a row in `verification`). Better Auth's own change-email endpoints are switched off for the outside, since they skip it
+- An address that already has an account gets no mail, and the app only says that such an address can't be used. One user can send 15 mails a day this way
+- Afterwards the old address is told by mail, and the invite the account came from is closed: the old address can't sign up again with it, and the inviter gets the place back
+- Admin rights follow `ADMIN_EMAILS`, not the account, so the page tells an admin to add the new address in Render first
+- **Where you're signed in** lists the sessions, named from the user agent (`describeDevice()`; an iPhone Home Screen app is recognised by the missing browser name). *Active* is to the day, because a session is refreshed once a day. Signing in again on a device replaces its session, so it is listed once
+- Signing out a device deletes its session: it shows the sign-in page the next time it is online. What is stored on it stays there, as with *Sign out*. Connected apps such as Claude aren't affected; disconnect them on their own
+
 ### Invites
 
 Everyone can invite by email under Settings → Friends & privacy (issue #186; `apps/api/src/admin.ts`, `InviteFriends.tsx`, `AllInvites.tsx`).

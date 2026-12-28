@@ -33,6 +33,12 @@ describe("mailer", () => {
     expect(JSON.stringify(calls)).not.toContain("<b>");
   });
 
+  it("tells the old address about a new one", async () => {
+    const { client, calls } = fakeClient();
+    await createMailer(undefined, "x@y.se", client).sendEmailChanged("tim@example.com", "tim.new@example.com");
+    expect(calls).toMatchObject([{ to: "tim@example.com", text: expect.stringContaining("tim.new@example.com") }]);
+  });
+
   it("sends the invite template", async () => {
     const { client, calls } = fakeClient();
     expect(await createMailer(undefined, "x@y.se", client).sendInvite!("anna@example.com", "Timothy", "https://liftlog.lindb.se")).toBe(true);
