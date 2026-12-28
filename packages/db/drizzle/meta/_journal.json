@@ -253,6 +253,13 @@
       "when": 1798432849892,
       "tag": "0035_yoga_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798433414166,
+      "tag": "0036_garmin_shares",
+      "breakpoints": true
     }
   ]
 }
