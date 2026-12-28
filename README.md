@@ -190,7 +190,7 @@ Liftlog is by invitation only. Everyone can invite friends by email, up to five 
 - **Sign in with Face ID** (passkeys, fingerprint on Android), with a code by email as fallback, so there is no password to forget
 - **Android:** install from Settings → *Install app* in Chrome; notifications work in Chrome without installing
 - **Import from Hevy:** bring your history over from Hevy's CSV export (Settings → Data)
-- **Export your data:** all workouts as a CSV file in Hevy's format, saved through the phone's share sheet. Importing that file into another account brings back each workout's heavy/light tag and links it to the routine with the same name
+- **Export your data:** all workouts as a CSV file in Hevy's format, WODs included with their moves and result, saved through the phone's share sheet. Importing that file into another account brings back each workout's heavy/light tag and links it to the routine with the same name
 - **Save a workout as a routine**
 - **Claude integration:** an MCP server at `/api/mcp` lets Claude build routines (and see the ones friends share with you) and analyse your training and body weight, with OAuth and read/write scopes
 

@@ -1,7 +1,9 @@
 import "fake-indexeddb/auto";
-import type { Exercise, Routine, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import type { Exercise, LoggedWod, Routine, Wod, WodResult, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiftlogDB } from "../data/db";
+import { wodAt } from "../data/wod-levels";
+import { KNOWN_WODS } from "../data/wods";
 import { setTracking } from "../data/tracking";
 import { buildImportRows, matchExercises, parseCsv, parseHevyCsv } from "../import/hevy";
 import { buildExportFile, buildWorkoutsCsv, csvField, deliverFile, EXPORT_COLUMNS, exportFileName, formatHevyDate } from "./csv";
@@ -130,7 +132,7 @@ describe("buildWorkoutsCsv", () => {
 
     const rows = parseCsv(await file.text());
     expect(rows[0]).toEqual([...EXPORT_COLUMNS]);
-    expect(rows[0]!.slice(-3)).toEqual(["routine_name", "variant", "tracking_type"]);
+    expect(rows[0]!.slice(-8)).toEqual(["routine_name", "variant", "tracking_type", "wod_name", "wod_format", "wod_level", "wod_moves", "wod_result"]);
     const body = rows.slice(1).map((r) => Object.fromEntries(EXPORT_COLUMNS.map((c, i) => [c, r[i]])));
     expect(body).toHaveLength(7);
     expect(body[0]).toEqual({
@@ -151,6 +153,11 @@ describe("buildWorkoutsCsv", () => {
       routine_name: "Upper, A",
       variant: "heavy",
       tracking_type: "weight_reps",
+      wod_name: "",
+      wod_format: "",
+      wod_level: "",
+      wod_moves: "",
+      wod_result: "",
     });
     expect(body[1]).toMatchObject({ set_index: "1", weight_kg: "102.5", reps: "5", rpe: "8.5" });
     // Supersets are numbered from 0 per workout, like Hevy's.
@@ -166,7 +173,7 @@ describe("buildWorkoutsCsv", () => {
     await setTracking(db, U, PLANK.id, "reps_only");
     const rows = parseCsv(await (await buildExportFile(db, U)).file.text());
     const plank = rows.find((r) => r[4] === "Plank")!;
-    expect(plank.slice(-1)).toEqual(["reps_only"]);
+    expect(plank[EXPORT_COLUMNS.indexOf("tracking_type")]).toBe("reps_only");
     expect(plank[12]).toBe("");
   });
 
@@ -198,6 +205,63 @@ describe("buildWorkoutsCsv", () => {
   it("formats dates the way Hevy does, in local time", () => {
     expect(formatHevyDate(new Date(2024, 0, 5, 7, 3).toISOString())).toBe("5 Jan 2024, 07:03");
     expect(exportFileName(new Date(2027, 0, 2))).toBe("liftlog-workouts-2027-01-02.csv");
+  });
+});
+
+describe("WODs", () => {
+  const known = (wodId: string) => KNOWN_WODS.find((w) => w.id === wodId)!;
+  const done = (w: Wod, r: Partial<WodResult>): LoggedWod => ({ ...w, result: { seconds: 0, rounds: 0, reps: 0, parts: null, splits: [], ...r } });
+  const own: Wod = {
+    id: id(500), name: "Tuesday", format: "emom", minutes: 12, rounds: 1, scheme: null, alternate: true,
+    moves: [{ slug: "Rowing_Stationary", name: "Rowing, Stationary", amount: 200, unit: "m", kg: null }, { slug: null, name: "Swings", amount: 15, unit: "reps", kg: 24 }],
+  };
+  const fran = wodAt(known("fran"), "intermediate");
+  const WODS = [
+    workout(51, at(13, 18), at(13, 18, 6), { notes: "Hot, humid", wod: done(fran, { seconds: 272 }) }),
+    workout(52, at(15, 18), at(15, 18, 20), { wod: done(known("cindy"), { rounds: 15, reps: 8, seconds: 1200 }) }),
+    workout(53, at(16, 18), at(16, 18, 12), { wod: done(own, { rounds: 11 }) }),
+    workout(54, at(17, 18), at(17, 18, 5), { wod: done({ ...fran, moves: fran.moves.map((m) => (m.kg ? { ...m, kg: 35 } : m)) }, { seconds: 300, parts: 4 }) }),
+    workout(55, at(18, 18), null, { wod: { ...fran, result: null } }), // still in progress
+  ];
+
+  async function exported(withSets: boolean) {
+    const db = withSets ? await seed() : new LiftlogDB(`export-${crypto.randomUUID()}`);
+    await db.workouts.bulkAdd(WODS);
+    const { file, workouts } = await buildExportFile(db, U);
+    return { text: await file.text(), workouts };
+  }
+
+  it("are one row each, with format, level, moves and result", async () => {
+    const { text, workouts } = await exported(true);
+    expect(workouts).toBe(6);
+    const [header, ...rows] = parseCsv(text);
+    expect(rows.every((r) => r.length === header!.length)).toBe(true);
+    const wods = rows.map((r) => Object.fromEntries(EXPORT_COLUMNS.map((c, i) => [c, r[i]!]))).filter((r) => r.wod_name);
+    expect(wods).toHaveLength(4);
+    expect(Object.fromEntries(Object.entries(wods[0]!).filter(([, v]) => v !== ""))).toEqual({
+      title: "Fran",
+      start_time: "13 Dec 2026, 18:00",
+      end_time: "13 Dec 2026, 18:06",
+      description: "Hot, humid",
+      duration_seconds: "272",
+      wod_name: "Fran",
+      wod_format: "21-15-9 for time",
+      wod_level: "Intermediate",
+      wod_moves: "Thrusters 30 kg; Band pull-ups",
+      wod_result: "4:32",
+    });
+    expect(wods[1]).toMatchObject({ wod_format: "20 min AMRAP", wod_level: "Rx", wod_moves: "5 Pull-ups; 10 Push-ups; 15 Air squats", wod_result: "15 rounds + 8 reps", duration_seconds: "" });
+    expect(wods[2]).toMatchObject({ wod_format: "12 min EMOM, one move a minute", wod_level: "", wod_moves: "200 m Rowing, Stationary; 15 Swings 24 kg", wod_result: "11 of 12 min" });
+    // Changed by hand: no level, and stopped before the end.
+    expect(wods[3]).toMatchObject({ wod_level: "", wod_moves: "Thrusters 35 kg; Band pull-ups", wod_result: "4 of 6 parts" });
+  });
+
+  it("are left out when the file is imported, without errors or extra exercises", async () => {
+    const parsed = parseHevyCsv((await exported(true)).text);
+    expect(parsed).toMatchObject({ wods: 4, skippedRows: [] });
+    expect(parsed.workouts).toHaveLength(2);
+    expect(parsed.exerciseNames.every((name) => LIBRARY.some((e) => e.name === name))).toBe(true);
+    expect(parseHevyCsv((await exported(false)).text)).toMatchObject({ wods: 4, workouts: [], exerciseNames: [], skippedRows: [] });
   });
 });
 
