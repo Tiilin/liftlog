@@ -9,7 +9,9 @@ import { versionLine } from "../data/wod-levels";
 import { discardWorkout } from "../data/workouts";
 import { confirmDialog } from "../dialog";
 import type { useFriendsToTag } from "../friends/store";
-import { ChevronLeft, FlameIcon, TrophyIcon } from "../icons";
+import { whenLabel } from "../activity/post";
+import { PostHeader } from "../activity/PostHeader";
+import { ChevronLeft, TrophyIcon } from "../icons";
 import { navigate } from "../router";
 import { Button } from "../ui";
 import { PartnerChip } from "../workout/PartnerChip";
@@ -20,7 +22,6 @@ import { WodResultSheet } from "./WodResultSheet";
 export function WodLogged({ workout, wod, result, partners, onBack }: { workout: Workout; wod: LoggedWod; result: WodResult; partners: ReturnType<typeof useFriendsToTag>; onBack: () => void }) {
   const [editing, setEditing] = useState(false);
   const best = useLiveQuery(async () => bestAttempt(wod, await wodAttempts(db, workout.userId, wod.id)), [workout.id, wod]);
-  const started = new Date(workout.startedAt);
   const tagged = workoutPartners(workout);
   const slowest = Math.max(...result.splits, 1);
 
@@ -37,15 +38,16 @@ export function WodLogged({ workout, wod, result, partners, onBack }: { workout:
         <button onClick={onBack} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
         <button onClick={() => setEditing(true)} className="px-1 py-1 font-semibold text-accent">Edit</button>
       </div>
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold"><span className="text-accent"><FlameIcon size={28} /></span>{wod.name}</h1>
-        <p className="mt-1 text-muted">{started.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}, {started.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</p>
-      </div>
-      <section aria-label="Result" className="rounded-2xl bg-surface p-5">
-        <p className="text-sm text-muted">{[wodFormatLine(wod), versionLine(wod)].filter(Boolean).join(" · ")}</p>
-        <p className="mt-1 text-3xl font-bold tabular-nums">{formatWodResult(wod, result)}</p>
-        {best?.workout.id === workout.id && <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold"><span className="text-amber-500"><TrophyIcon /></span>Your best</p>}
-        <ul className="mt-4 border-t border-border pt-3">
+      <PostHeader
+        kind="wod"
+        when={whenLabel(workout.startedAt)}
+        title={wod.name}
+        line={[wodFormatLine(wod), versionLine(wod)].filter(Boolean).join(" · ")}
+        stats={[["Result", formatWodResult(wod, result)]]}
+      />
+      <section aria-label="Result" className="mt-2 rounded-2xl bg-surface p-4">
+        {best?.workout.id === workout.id && <p className="mb-3 flex items-center gap-1.5 border-b border-border pb-3 text-sm font-semibold"><span className="text-amber-500"><TrophyIcon /></span>Your best</p>}
+        <ul>
           {wod.moves.map((m, i) => <li key={i} className="flex py-1"><MoveText wod={wod} move={m} /></li>)}
         </ul>
       </section>

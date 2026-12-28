@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { createApi, type Fetch } from "./api";
 import { computeAchievements, recentlyUnlocked } from "./achievements";
 import type { LiftlogDB } from "./db";
-import { localDayKey, weekStart, weekStreak, workoutFacts, type WorkoutFacts } from "./profile-stats";
+import { localDayKey, weekStart, weekStreak, weeklyBuckets, workoutFacts, type WorkoutFacts } from "./profile-stats";
 import { DEFAULT_WEEKLY_GOAL, shareProfile, shareRecords, weeklyGoal } from "./settings";
 
 /**
@@ -83,7 +83,7 @@ export async function syncSettings(db: LiftlogDB, fetchFn?: Fetch) {
 }
 
 /** Top muscle groups of a workout, e.g. "Chest & Triceps". */
-function muscleLabel(f: WorkoutFacts): string {
+export function muscleLabel(f: Pick<WorkoutFacts, "muscleSets">): string {
   const top = Object.entries(f.muscleSets)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2)
@@ -123,8 +123,10 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     recentWorkouts: recent.map((f) => ({
       ...shown(f),
       minutes: Math.round(f.durationMin),
-      exercises: [...new Map(f.exerciseSets.map(({ exercise: e }) => [e.id, { exerciseId: e.id, name: e.name.slice(0, 80) }])).values()].slice(0, 40),
+      exercises: [...new Map(f.exerciseSets.map(({ exercise: e }) => [e.id, { exerciseId: e.id, name: e.name.slice(0, 80), sets: f.exerciseSets.reduce((n, b) => n + (b.exercise.id === e.id ? b.sets : 0), 0) }])).values()].slice(0, 40),
+      ...(f.logged ? { activity: { slug: f.logged.activity.slug, distanceM: f.logged.set.distanceM, seconds: f.logged.set.durationSeconds } } : {}),
     })),
+    weekMinutes: weeklyBuckets(facts, now, 12).map((b) => Math.round(b.durationMin)),
     achievements: {
       unlocked: unlocked.length,
       total: achievements.length,

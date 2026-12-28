@@ -1,6 +1,6 @@
-import { workoutPartners } from "@liftlog/shared";
+import { isWorkingSet, workoutPartners } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { db } from "../data/db";
 import { workoutActivity } from "../data/activities";
 import { workoutDetail } from "../data/history";
@@ -11,8 +11,13 @@ import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { trackingOverrides } from "../data/tracking";
 import { discardWorkout } from "../data/workouts";
-import { ChevronLeft } from "../icons";
-import { MuscleMap } from "../MuscleMap";
+import { MuscleSplit } from "../activity/MuscleSplit";
+import { muscleSplit, trendOf, whenLabel } from "../activity/post";
+import { PostHeader } from "../activity/PostHeader";
+import type { Stat } from "../activity/Stats";
+import { muscleLabel } from "../data/social";
+import { routineNameFor } from "../data/routine-shares";
+import { ChevronLeft, TrophyIcon } from "../icons";
 import { navigate } from "../router";
 import { Button } from "../ui";
 import { formatWorkoutDuration } from "../workout/format";
@@ -36,9 +41,12 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   }, [id]);
   const logged = useLiveQuery(() => workoutActivity(db, id), [id]);
   // Replays the whole history, so the page shows first and the records follow.
-  const records = useLiveQuery(async () => recordsBySet((await workoutFacts(db, userId)).find((f) => f.workout.id === id)?.records ?? []), [id, userId]);
+  const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
+  const mine = facts?.find((f) => f.workout.id === id);
+  const records = useMemo(() => recordsBySet(mine?.records ?? []), [mine]);
+  const routineName = useLiveQuery(async () => routineNameFor(db, (await db.workouts.get(id))?.routineId ?? null), [id]);
   const back = () => (history.length > 1 ? history.back() : navigate("/history", { replace: true }));
-  if (detail === undefined || logged === undefined) return null;
+  if (detail === undefined || logged === undefined || routineName === undefined) return null;
   if (detail === null) {
     return (
       <main className="mx-auto max-w-md px-4 pt-4">
@@ -49,10 +57,10 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   }
   const { workout, exercises } = detail;
   if (workout.wod?.result) return <WodLogged workout={workout} wod={workout.wod} result={workout.wod.result} partners={partners} onBack={back} />;
-  if (logged) return <ActivityDetail workout={workout} logged={logged} partners={partners} onBack={back} />;
+  if (logged) return <ActivityDetail workout={workout} logged={logged} trend={mine && facts ? trendOf(mine, facts) : null} partners={partners} onBack={back} />;
   const tagged = workoutPartners(workout);
   const volume = workoutVolume(exercises.flatMap((e) => e.sets));
-  const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
+  const sets = exercises.reduce((a, e) => a + e.sets.filter(isWorkingSet).length, 0);
 
   async function remove() {
     if (!(await confirmDialog({ title: "Delete this workout?", message: "This can't be undone.", confirmLabel: "Delete workout", destructive: true }))) return;
@@ -64,22 +72,25 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
       <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
-      <h1 className="mt-2 text-2xl font-bold">
-        {new Date(workout.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-      </h1>
-      <AddedWorkout workoutId={workout.id} />
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-        {[
-          ["Duration", workout.finishedAt ? formatWorkoutDuration(Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) : "–"],
+      <PostHeader
+        kind="strength"
+        when={whenLabel(workout.startedAt)}
+        title={routineName ?? (mine ? muscleLabel(mine) : "Workout")}
+        variant={workout.variant}
+        stats={[
+          ["Time", workout.finishedAt ? formatWorkoutDuration(Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) : "–"],
+          ...(volume ? [["Volume", `${Math.round(volume).toLocaleString()} kg`] satisfies Stat] : []),
           ["Sets", String(sets)],
-          ["Volume", volume ? `${Math.round(volume).toLocaleString()} kg` : "–"],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-xl bg-surface p-3">
-            <dt className="text-xs text-muted">{k}</dt>
-            <dd className="font-semibold tabular-nums">{v}</dd>
-          </div>
-        ))}
-      </dl>
+        ]}
+      />
+      {!!mine?.records.length && (
+        <p className="mt-4 flex items-center gap-1.5 font-semibold">
+          <span className="text-amber-500"><TrophyIcon size={18} strokeWidth={2.5} /></span>
+          {mine.records.length} new {mine.records.length === 1 ? "record" : "records"}
+        </p>
+      )}
+      {workout.notes && <p aria-label="Note" className="mt-4 whitespace-pre-line text-note">{workout.notes}</p>}
+      <AddedWorkout workoutId={workout.id} />
       {(partners.length > 0 || tagged.length > 0) && (
         <PartnerChip
           partners={partners}
@@ -91,7 +102,11 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
       )}
       <PartnerSession workoutId={workout.id} userId={userId} className="mt-3" />
       <WorkoutVolumeBadge volumeKg={volume} />
-      <MuscleMap muscles={trainedMuscles(exercises)} className="mt-4" />
+      <MuscleSplit
+        muscles={trainedMuscles(exercises)}
+        split={muscleSplit(exercises.flatMap((e) => (e.exercise ? [{ ...e.exercise, sets: e.sets.filter(isWorkingSet).length }] : [])))}
+        className="mt-4"
+      />
       <LoggedExercises exercises={exercises} overrides={overrides} records={records} />
       <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
         Save as routine

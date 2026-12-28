@@ -9,13 +9,15 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** How far back the feed on the Friends page goes. */
 export const FEED_DAYS = 14;
 
-/** A workout as friends see it: what was trained and for how long, never weights, reps or the time of day. */
+/** A workout as friends see it: what was trained, how many sets and for how long, never weights, reps or the time of day. */
 const sharedWorkoutSchema = z.object({
   id: z.uuid(),
   day,
   label: z.string().max(80),
   minutes: z.number().int().nonnegative(),
-  exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80) })).max(40),
+  exercises: z.array(z.object({ exerciseId: z.uuid(), name: z.string().max(80), /** Working sets. Optional: older apps don't publish it. */ sets: z.number().int().positive().optional() })).max(40),
+  /** A run, ride, walk or swim: which one (library slug), how far and how long. Optional: older apps don't publish it. */
+  activity: z.object({ slug: z.string().max(80), distanceM: z.number().nonnegative().nullable(), seconds: z.number().int().nonnegative().nullable() }).optional(),
 });
 
 /**
@@ -41,6 +43,8 @@ export const profileSummarySchema = z.object({
     .nullable(),
   /** The last `FEED_DAYS` days, newest first, for the feed. Optional: older apps don't publish it. */
   recentWorkouts: z.array(sharedWorkoutSchema).max(30).optional(),
+  /** Minutes trained per week, oldest first, ending with `weekStart`. Optional: older apps don't publish it. */
+  weekMinutes: z.array(z.number().int().nonnegative()).max(12).optional(),
   achievements: z.object({
     unlocked: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
