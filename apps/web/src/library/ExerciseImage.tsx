@@ -1,4 +1,4 @@
-import { type Exercise, exerciseImageUrl, isIllustration } from "@liftlog/shared";
+import { type Exercise, exerciseImageUrl } from "@liftlog/shared";
 import { useState } from "react";
 import { AnimationThumb } from "../exercise-animation/ExerciseAnimation";
 import { animationFor } from "../exercise-animation/moves";
@@ -43,7 +43,7 @@ export function ExerciseThumb({ exercise, name, className = "" }: { exercise: Pi
       decoding="async"
       onError={() => setFailed(true)}
       data-testid="exercise-thumb"
-      className={`shrink-0 rounded-xl bg-white ${isIllustration(path) ? "object-contain" : "object-cover"} ${className}`}
+      className={`shrink-0 rounded-xl bg-white object-cover ${className}`}
     />
   );
 }

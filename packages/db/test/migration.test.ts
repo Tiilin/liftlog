@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, is, isNull, sql } from "drizzle-orm";
@@ -15,9 +15,6 @@ import { CROSSFIT_SLUGS } from "../src/crossfit";
 import { uuidV5 } from "../src/uuid";
 import { toActivityRows, toCalisthenicsRows, toExerciseRows, toCrossfitRows, toLibraryRows, toYogaRows } from "../src/exercise-import";
 import { PREGNANCY_FRIENDLY_LIBRARY } from "../src/pregnancy";
-import { YOGA_IMAGES } from "../src/yoga-poses";
-
-const ASSETS = join(import.meta.dirname, "../../../assets/exercises");
 
 const sample = [
   {
@@ -151,7 +148,7 @@ describe("migrations", () => {
     }
     for (const r of yoga) {
       const got = library.find((x) => x.id === r.id)!;
-      expect({ ...got, createdAt: undefined, updatedAt: undefined, deletedAt: undefined }).toMatchObject({ ...r, imagePaths: [], calisthenics: false, createdAt: undefined }); // images come in 0011, calisthenics in 0022
+      expect({ ...got, createdAt: undefined, updatedAt: undefined, deletedAt: undefined }).toMatchObject({ ...r, imagePaths: [], calisthenics: false, createdAt: undefined }); // calisthenics in 0022
     }
     expect(library.find((x) => x.slug === "Barbell_Squat")?.updatedAt.getTime()).toBe(past.getTime());
     const [custom] = await db.select().from(schema.exercises).where(eq(schema.exercises.id, customId));
@@ -169,34 +166,24 @@ describe("migrations", () => {
     expect(yoga.find((e) => e.slug === "Yoga_Handstand")?.pregnancyFriendly).toBe(false);
   }, 30_000);
 
-  it("0011 sets the CC0 yoga illustrations, and every one exists in assets/", async () => {
-    const db = drizzle(new PGlite(), { schema });
-    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-    const yoga = toYogaRows();
+  it("0035 empties the pictures of the yoga poses, and only those", async () => {
+    const pg = new PGlite();
+    const db = drizzle(pg, { schema });
+    await migrate(db, { migrationsFolder: migrationsBefore("0035") });
     const past = new Date("2026-01-01T00:00:00Z");
-    await upsertLibraryExercises(db, [...toExerciseRows(sample), ...yoga.map((r) => ({ ...r, imagePaths: [] }))]);
+    const pictures: Record<string, string[]> = { Yoga_Tree_Pose: ["data:image/png;base64,AAAA"], Yoga_Warrior_II: ["yoga/Yoga_Warrior_II.svg"] };
+    await upsertLibraryExercises(db, [...toExerciseRows(sample), ...toYogaRows().map((r) => ({ ...r, imagePaths: pictures[r.slug] ?? [] }))]);
     await db.update(schema.exercises).set({ updatedAt: past });
+    const photos = async () => (await db.select().from(schema.exercises)).filter((e) => e.category !== "yoga").map((e) => [e.slug, e.imagePaths, e.updatedAt]);
+    const before = await photos();
 
-    await db.$client.exec(readFileSync(join(MIGRATIONS_FOLDER, "0011_yoga_images.sql"), "utf8"));
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
-    const rows = await db.select().from(schema.exercises).where(eq(schema.exercises.category, "yoga"));
-    expect(rows).toHaveLength(yoga.length);
-    const withImage = rows.filter((r) => r.imagePaths.length > 0);
-    expect(withImage.length).toBe(YOGA_IMAGES.size);
-    for (const r of rows) {
-      expect(r.imagePaths).toEqual(yoga.find((y) => y.id === r.id)!.imagePaths);
-      if (r.imagePaths.length) {
-        expect(r.updatedAt.getTime()).toBeGreaterThan(past.getTime());
-        expect(existsSync(join(ASSETS, r.imagePaths[0]!)), r.imagePaths[0]).toBe(true);
-      } else {
-        expect(r.updatedAt.getTime()).toBe(past.getTime());
-      }
-    }
-    // Every committed illustration belongs to a pose
-    const files = readdirSync(join(ASSETS, "yoga")).filter((f) => f.endsWith(".svg"));
-    expect(files.sort()).toEqual([...YOGA_IMAGES].map((s) => `${s}.svg`).sort());
-    const [squat] = await db.select().from(schema.exercises).where(eq(schema.exercises.slug, "Barbell_Squat"));
-    expect(squat?.updatedAt.getTime()).toBe(past.getTime());
+    const yoga = await db.select().from(schema.exercises).where(eq(schema.exercises.category, "yoga"));
+    expect(yoga.flatMap((e) => e.imagePaths)).toEqual([]);
+    // Phones pull the rows that changed, and no others.
+    expect(yoga.filter((e) => e.updatedAt > past).map((e) => e.slug).sort()).toEqual(Object.keys(pictures).sort());
+    expect(await photos()).toEqual(before);
   }, 30_000);
 
   it("0022 adds the missing calisthenics exercises and flags the existing ones", async () => {

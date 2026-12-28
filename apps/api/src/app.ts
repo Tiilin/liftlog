@@ -42,7 +42,7 @@ export interface AppOptions {
 
 export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   const access = opts.access ?? createAccess(db, {});
-  const mailer = opts.mailer ?? { async sendCode() {}, async sendMagicLink() {} };
+  const mailer = opts.mailer ?? { async sendCode() {} };
   const appUrl = opts.appUrl ?? String(auth.options.baseURL);
   const push = opts.push ?? noPush;
   const app = new Hono<{ Variables: Vars }>().basePath("/api");
@@ -141,7 +141,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/connected-apps", createConnectedAppsRoutes(db));
   app.route("/me", createAccountRoutes(db, auth));
   app.route("/invites", createInviteRoutes(db, access, mailer, appUrl));
-  app.route("/admin", createAdminRoutes(db, access, mailer, appUrl));
+  app.route("/admin", createAdminRoutes(db, access));
   app.route("/profile", createProfileRoutes(db));
   app.route("/friends", createFriendRoutes(db, push));
   app.route("/routine-shares", createRoutineShareRoutes(db, push));

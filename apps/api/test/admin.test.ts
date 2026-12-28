@@ -25,14 +25,13 @@ describe("admin and invites", () => {
 
   it("only admins see everyone's invites and change the setting", async () => {
     expect((await ctx.app.request("/api/admin/invites", { headers: { cookie: friend } })).status).toBe(403);
-    expect((await ctx.app.request("/api/admin/invites", json(friend, { email: "x@example.com" }))).status).toBe(403);
     expect((await ctx.app.request("/api/admin/invites/settings", { ...json(friend, { friendsCanInvite: true }), method: "PUT" })).status).toBe(403);
   });
 
   it("an invited email can sign up; a removed invite cannot", async () => {
     expect(await ctx.signIn("newbie@example.com")).toBeNull();
 
-    const res = await ctx.app.request("/api/admin/invites", json(admin, { email: " NewBie@Example.com " }));
+    const res = await ctx.app.request("/api/invites", json(admin, { email: " NewBie@Example.com " }));
     expect(res.status).toBe(201);
     const created = createInviteResponseSchema.parse(await res.json());
     expect(created).toMatchObject({ emailed: true, invite: { email: "newbie@example.com", joinedAt: null } });
@@ -42,13 +41,13 @@ describe("admin and invites", () => {
     const list = allInvitesResponseSchema.parse(await (await ctx.app.request("/api/admin/invites", { headers: { cookie: admin } })).json());
     expect(list.invites.find((i) => i.email === "newbie@example.com")?.joinedAt).not.toBeNull();
 
-    const pending = createInviteResponseSchema.parse(await (await ctx.app.request("/api/admin/invites", json(admin, { email: "later@example.com" }))).json());
-    await ctx.app.request(`/api/admin/invites/${pending.invite.id}`, { method: "DELETE", headers: { cookie: admin } });
+    const pending = createInviteResponseSchema.parse(await (await ctx.app.request("/api/invites", json(admin, { email: "later@example.com" }))).json());
+    await ctx.app.request(`/api/invites/${pending.invite.id}`, { method: "DELETE", headers: { cookie: admin } });
     expect(await ctx.signIn("later@example.com")).toBeNull();
   });
 
   it("rejects invalid emails", async () => {
-    expect((await ctx.app.request("/api/admin/invites", json(admin, { email: "nope" }))).status).toBe(400);
+    expect((await ctx.app.request("/api/invites", json(admin, { email: "nope" }))).status).toBe(400);
   });
 });
 
@@ -59,7 +58,7 @@ describe("invites for everyone", () => {
   const remove = (cookie: string, id: string) => ctx.app.request(`/api/invites/${id}`, { method: "DELETE", headers: { cookie } });
   const age = (email: string) => ctx.db.update(schema.invites).set({ createdAt: new Date(Date.now() - 25 * 3600_000) }).where(eq(schema.invites.email, email));
   const newUser = async (email: string) => {
-    await ctx.app.request("/api/admin/invites", json(admin, { email }));
+    await ctx.app.request("/api/invites", json(admin, { email }));
     return (await ctx.signIn(email))!;
   };
 

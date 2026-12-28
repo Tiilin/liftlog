@@ -64,7 +64,7 @@ A PR that adds a major feature or visibly changes the UI also updates `README.md
 
 - No WebSockets, no polling, no server-sent events
 - Sync is incremental (`since` timestamp); never fetch full history on load
-- Exercise images load from jsDelivr, never from Render. The one exception is licensed images that may not be redistributed (Flaticon): they live only in the private repo `Tiilin/liftlog-assets`, are loaded into the DB by CI and reach signed-in users through sync (see `SPEC.md`). Never commit such files to this public repo or serve them from jsDelivr
+- Exercise images load from jsDelivr, never from Render. Never commit images whose licence forbids redistribution (e.g. Flaticon) to this public repo
 - Service worker precaches the app shell only; images use runtime caching
 - Never commit secrets; use `.env` (gitignored) and Render env vars. The repo is public
 - GitHub Actions are pinned to a commit SHA with a version comment (`uses: owner/action@<sha> # vX.Y.Z`); pin any new one the same way. Keep the CI job names `checks`, `unit`, `e2e` and `migration-preview`: the `main` ruleset requires them
