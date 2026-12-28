@@ -66,7 +66,18 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
       expiresIn: 60 * 60 * 24 * 90,
       updateAge: 60 * 60 * 24,
     },
+    advanced: {
+      // Rate limits count per client. Render's edge (Cloudflare) sets this header, also through the
+      // static site's rewrite, and refuses requests that bring their own. X-Forwarded-For keeps what the client sent.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    },
     databaseHooks: {
+      session: {
+        create: {
+          // The address is only for the rate limits; don't keep it with the session.
+          before: async (session) => ({ data: { ...session, ipAddress: "" } }),
+        },
+      },
       user: {
         create: {
           before: async (user) => {
