@@ -101,6 +101,9 @@ describe("delete account", () => {
       workouts: [workout(TIM_WORKOUT, { routineId: ROUTINE })],
       workoutExercises: [logged(uuid(21), TIM_WORKOUT, UNUSED_EX)],
     });
+    // A change of email left halfway.
+    await send(users.tim.cookie, "POST", "/api/me/email", { newEmail: "tim.new@example.com" });
+    await send(users.tim.cookie, "POST", "/api/me/email/old", { newEmail: "tim.new@example.com", code: ctx.codes.at(-1)!.code });
     expect((await deleteTim()).status).toBe(200);
 
     for (const [name, table] of Object.entries(schema)) {
@@ -108,6 +111,7 @@ describe("delete account", () => {
       const rows = JSON.stringify(await ctx.db.select().from(table as PgTable));
       expect(rows, name).not.toContain(users.tim.id);
       expect(rows, name).not.toContain("tim@example.com");
+      expect(rows, name).not.toContain("tim.new@example.com");
     }
     expect(await ctx.db.select().from(schema.exercises).where(eq(schema.exercises.id, UNUSED_EX))).toHaveLength(0);
     expect((await send(users.tim.cookie, "GET", "/api/me")).status).toBe(401);

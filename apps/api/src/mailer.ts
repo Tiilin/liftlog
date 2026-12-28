@@ -2,6 +2,8 @@ import { Resend } from "resend";
 
 export interface Mailer {
   sendCode(to: string, code: string): Promise<void>;
+  /** Tells the old address that the account has a new one. */
+  sendEmailChanged(to: string, newEmail: string): Promise<void>;
   /** Returns false when no mail service is configured (the admin shares the link instead). */
   sendInvite?(to: string, inviter: string, appUrl: string): Promise<boolean>;
 }
@@ -32,6 +34,9 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
       async sendCode(to, code) {
         console.log(`[dev] Code for ${to}: ${code}`);
       },
+      async sendEmailChanged(to, newEmail) {
+        console.log(`[dev] Told ${to} that the account now uses ${newEmail}`);
+      },
       async sendInvite() {
         return false;
       },
@@ -61,6 +66,16 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
         },
         to,
       );
+    },
+    // Plain text: rarely sent, and nothing in it to tap.
+    async sendEmailChanged(to, newEmail) {
+      const res = await emails.send({
+        from,
+        to,
+        subject: "Your Liftlog email was changed",
+        text: `Your Liftlog account now uses ${newEmail}. Codes for signing in go there from now on.\n\nIf that wasn't you, contact the person who invited you to Liftlog.`,
+      });
+      if (res.error) throw new Error(`Resend: ${res.error.message}`);
     },
     async sendInvite(to, name, appUrl) {
       const inviter = nameForEmail(name);

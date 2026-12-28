@@ -588,8 +588,8 @@ test("your week", async ({ page }) => {
   await shot(page, "week");
 });
 
-test("signing in with a code, invites and deleting the account", async ({ page }) => {
-  const at = (day: number) => `2026-12-${day}T10:00:00.000Z`;
+test("signing in with a code, invites and the account", async ({ page }) => {
+  const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`;
   await page.route("**/api/invites", (r) =>
     r.fulfill({
       json: {
@@ -607,6 +607,17 @@ test("signing in with a code, invites and deleting the account", async ({ page }
   await page.getByRole("region", { name: "Invite friends" }).waitFor();
   await settle(page);
   await shot(page, "invite-friends");
+
+  const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const device = (id: string, userAgent: string, day: number) => ({ id, userAgent, signedInAt: at(1), lastActiveAt: at(day), current: id === "d1" });
+  await page.route("**/api/me/devices", (r) =>
+    r.fulfill({ json: { devices: [device("d1", `${iPhone} Mobile/15E148`, 17), device("d2", `${iPhone} Version/26.0 Mobile/15E148 Safari/604.1`, 12), device("d3", `${iPhone} Mobile/15E148`, 3)] } }),
+  );
+  await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1", name: "iPhone · liftlog.lindb.se", createdAt: at(1) }] }));
+  await page.goto("/settings/account");
+  await page.getByRole("list", { name: "Devices" }).waitFor();
+  await settle(page);
+  await shot(page, "account");
 
   await page.goto("/settings/account/delete");
   await page.getByRole("button", { name: "Delete my account" }).waitFor();

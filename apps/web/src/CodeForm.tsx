@@ -14,6 +14,7 @@ export function CodeForm({
   destructive = false,
   auto = false,
   onResent,
+  send = () => sendCode(email),
   onCode,
 }: {
   email: string;
@@ -22,6 +23,8 @@ export function CodeForm({
   destructive?: boolean;
   auto?: boolean;
   onResent?: () => void;
+  /** Sends a new code; the one for signing in unless told otherwise. */
+  send?: () => Promise<{ error?: { status?: number; message?: string } | null }>;
   onCode: (code: string) => Promise<string | null>;
 }) {
   const [code, setCode] = useState("");
@@ -45,7 +48,7 @@ export function CodeForm({
   async function resend() {
     setError(null);
     setCode("");
-    const { error } = await sendCode(email);
+    const { error } = await send();
     if (error) setError(authErrorMessage(error, "Couldn't send a new code."));
     else {
       setResent(true);
