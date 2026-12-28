@@ -1,4 +1,4 @@
-import { summaryAsOf, type Friend, type HighFiveKind } from "@liftlog/shared";
+import { summaryAsOf, type HighFiveKind } from "@liftlog/shared";
 import { useEffect, useState } from "react";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
@@ -10,7 +10,7 @@ import { currentWeekKey, relativeDay } from "./format";
 import { friendsAction, loadFriends, useFriendsState } from "./store";
 import { BadgeArt, BadgeMedal } from "../badge-art";
 import { achievementLook } from "../data/achievements";
-import { MoonIcon, HandshakeIcon, ChevronLeft, MoreIcon } from "../icons";
+import { MoonIcon, ChevronLeft, MoreIcon } from "../icons";
 import { MenuSheet } from "../sheet";
 import { ProfileHeader } from "../profile/ProfileHeader";
 import { ProfileTabs, type ProfileTab } from "../profile/ProfileTabs";
@@ -67,10 +67,7 @@ export function FriendProfile({ userId, friendId, tab }: { userId: string; frien
       />
 
       {!s || !now ? (
-        <>
-          <p className="rounded-2xl bg-surface p-6 text-center text-muted">{f.name} isn't sharing their progress right now.</p>
-          <TrainTogether f={f} />
-        </>
+        <p className="rounded-2xl bg-surface p-6 text-center text-muted">{f.name} isn't sharing their progress right now.</p>
       ) : (
         <>
           <ProfileTabs tab={tab} base={`/friends/${f.userId}`} />
@@ -165,8 +162,6 @@ export function FriendProfile({ userId, friendId, tab }: { userId: string; frien
               </div>
             )}
           </section>
-
-          <TrainTogether f={f} />
           </>)}
         </>
       )}
@@ -198,20 +193,4 @@ function bucketsOf(s: { weekStart: string; weekMinutes?: number[] }, week: strin
     start.setDate(start.getDate() - 7 * (all.length - 1 - behind - i));
     return { start, durationMin, workouts: durationMin > 0 ? 1 : 0, volumeKg: 0, reps: 0 };
   });
-}
-
-/** Workouts done with this friend, or how to log the first one (issue #116). */
-function TrainTogether({ f }: { f: Friend }) {
-  const n = f.workoutsTogether ?? 0;
-  return (
-    <section aria-label="Train together" className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-      <span className="shrink-0 text-accent"><HandshakeIcon size={28} strokeWidth={1.75} /></span>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold">{n > 0 ? `${n} ${n === 1 ? "workout" : "workouts"} together` : "Train together"}</p>
-        <p className="text-sm text-muted">
-          {n > 0 ? "You see each other's sets from these, and only these." : `Pick ${f.name} under “With…” on a workout, and ${f.name} can add it too.`}
-        </p>
-      </div>
-    </section>
-  );
 }
