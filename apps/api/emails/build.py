@@ -68,23 +68,6 @@ It works once, for {{{EXPIRES_MINUTES}}} minutes.
 
 Didn't ask for it? Ignore this email, and don't share the code with anyone."""
 
-magic = shell(
-    "Your Liftlog sign-in link. It expires in {{{EXPIRES_MINUTES}}} minutes.",
-    h1("Sign in to Liftlog")
-    + p("Tap the button to sign in as <strong style=\"color:#0f1115;\">{{{USER_EMAIL_ADDRESS}}}</strong>. The link works once and expires in {{{EXPIRES_MINUTES}}} minutes.")
-    + button("Sign in to Liftlog", "{{{SIGN_IN_URL}}}")
-    + p("Tip: once you're in, set up Face ID under Profile and you won't need these emails again.", color="#6b7280", size=14, top=26)
-    + fallback("{{{SIGN_IN_URL}}}")
-    + p("Didn't ask to sign in? You can safely ignore this email.", color="#8b93a1", size=13, top=20),
-)
-magic_text = """Sign in to Liftlog
-
-Open this link to sign in as {{{USER_EMAIL_ADDRESS}}}:
-{{{SIGN_IN_URL}}}
-
-The link works once and expires in {{{EXPIRES_MINUTES}}} minutes.
-Didn't ask to sign in? You can safely ignore this email."""
-
 invite = shell(
     "{{{INVITER_NAME}}} invited you to track your workouts with Liftlog.",
     h1("You're invited to Liftlog")
@@ -109,11 +92,10 @@ invite_text = """You're invited to Liftlog
 
 Weren't expecting this? You can safely ignore this email."""
 
-for name, html, txt in [("code", code, code_text), ("magic", magic, magic_text), ("invite", invite, invite_text)]:
-    open(f"{ {"magic": "magic-link"}.get(name, name)}.html", "w").write(html)
-    open(f"{ {"magic": "magic-link"}.get(name, name)}.txt", "w").write(txt)
-    sample = (html.replace("{{{SIGN_IN_URL}}}", "https://liftlog.lindb.se/api/auth/magic-link/verify?token=abc123")
-        .replace("{{{CODE}}}", "482913").replace("{{{USER_EMAIL_ADDRESS}}}", "tim@example.com").replace("{{{EXPIRES_MINUTES}}}", "15")
+for name, html, txt in [("code", code, code_text), ("invite", invite, invite_text)]:
+    open(f"{name}.html", "w").write(html)
+    open(f"{name}.txt", "w").write(txt)
+    sample = (html.replace("{{{CODE}}}", "482913").replace("{{{USER_EMAIL_ADDRESS}}}", "tim@example.com").replace("{{{EXPIRES_MINUTES}}}", "15")
         .replace("{{{INVITER_NAME}}}", "Timothy").replace("{{{APP_URL}}}", "https://liftlog.lindb.se").replace("{{{INVITEE_EMAIL}}}", "anna@example.com"))
     open(f"{name}-preview.html", "w").write(sample)
-print(len(code), len(magic), len(invite))
+print(len(code), len(invite))

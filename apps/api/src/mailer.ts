@@ -2,7 +2,6 @@ import { Resend } from "resend";
 
 export interface Mailer {
   sendCode(to: string, code: string): Promise<void>;
-  sendMagicLink(to: string, url: string): Promise<void>;
   /** Returns false when no mail service is configured (the admin shares the link instead). */
   sendInvite?(to: string, inviter: string, appUrl: string): Promise<boolean>;
 }
@@ -14,11 +13,9 @@ export interface Mailer {
  */
 export const TEMPLATES = {
   code: "liftlog-code",
-  magicLink: "liftlog-magic-link",
   invite: "liftlog-invite",
 } as const;
 
-export const MAGIC_LINK_MINUTES = 15;
 export const CODE_MINUTES = 15;
 
 /** Users choose their own name, and it ends up in an email to someone else: keep it a name, not a message or markup. */
@@ -35,9 +32,6 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
       async sendCode(to, code) {
         console.log(`[dev] Code for ${to}: ${code}`);
       },
-      async sendMagicLink(to, url) {
-        console.log(`[dev] Magic link for ${to}: ${url}`);
-      },
       async sendInvite() {
         return false;
       },
@@ -49,9 +43,8 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
     template: { id: string; variables: Record<string, string | number> },
     plain: { subject: string; text: string },
     to: string,
-    idempotencyKey?: string,
   ) {
-    const res = await emails.send({ from, to, template }, idempotencyKey ? { idempotencyKey } : undefined);
+    const res = await emails.send({ from, to, template });
     if (!res.error) return;
     console.error(`Template ${template.id} failed, sending plain text: ${res.error.message}`);
     const plainRes = await emails.send({ from, to, ...plain });
@@ -67,18 +60,6 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
           text: `Your Liftlog code is ${code}\n\nEnter it in the app. It works for ${CODE_MINUTES} minutes. If you didn't ask for this, ignore this email and don't share the code.`,
         },
         to,
-      );
-    },
-    async sendMagicLink(to, url) {
-      const token = new URL(url).searchParams.get("token") ?? url;
-      await sendWithFallback(
-        { id: TEMPLATES.magicLink, variables: { SIGN_IN_URL: url, USER_EMAIL_ADDRESS: to, EXPIRES_MINUTES: MAGIC_LINK_MINUTES } },
-        {
-          subject: "Sign in to Liftlog",
-          text: `Tap to sign in to Liftlog:\n\n${url}\n\nThe link expires in ${MAGIC_LINK_MINUTES} minutes. If you didn't ask for this, ignore this email.`,
-        },
-        to,
-        `magic-link/${token}`,
       );
     },
     async sendInvite(to, name, appUrl) {

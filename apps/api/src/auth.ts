@@ -7,12 +7,11 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { magicLink } from "better-auth/plugins/magic-link";
 import { jwt } from "better-auth/plugins/jwt";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { createAccess } from "./access";
 import { createLimiter } from "./limit";
-import { CODE_MINUTES, MAGIC_LINK_MINUTES, type Mailer } from "./mailer";
+import { CODE_MINUTES, type Mailer } from "./mailer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyDb = PgDatabase<PgQueryResultHKT, any>;
@@ -87,15 +86,6 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
           // Silently skip others: don't leak who is invited, don't send spam.
           if (type !== "sign-in" || !(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
           await mailer.sendCode(email, otp);
-        },
-      }),
-      // For app versions from before the codes (issue #188).
-      magicLink({
-        expiresIn: MAGIC_LINK_MINUTES * 60,
-        sendMagicLink: async ({ email, url }) => {
-          // Silently skip non-invited emails: don't leak who is invited, don't send spam.
-          if (!(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
-          await mailer.sendMagicLink(email, url);
         },
       }),
       passkey({
