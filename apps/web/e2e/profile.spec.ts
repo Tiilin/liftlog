@@ -50,9 +50,10 @@ test("profile shows stats, weekly chart, dashboard and recent workouts", async (
   await page.getByRole("button", { name: "Back", exact: true }).click();
 
   await page.getByRole("button", { name: "Calendar" }).click();
-  await expect(page.getByRole("button", { name: /December 16, workout/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Selected day" })).toContainText("1,000 kg");
-  await page.getByRole("button", { name: "Back" }).click();
+  const week = page.getByRole("region", { name: "Week", exact: true });
+  await expect(week.getByRole("heading")).toContainText("Week 51");
+  await expect(week).toContainText("1,000 kg");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
 
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
