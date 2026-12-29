@@ -90,7 +90,7 @@ test("notifications: in Safari (not on the Home Screen) it explains Add to Home 
   await signedIn(page);
   await notificationsApi(page);
   await page.goto("/settings/notifications");
-  await expect(page.getByText(/add Liftlog to your Home Screen first/)).toBeVisible();
+  await expect(page.getByText(/add Crosscut to your Home Screen first/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Enable notifications" })).toHaveCount(0);
 });
 

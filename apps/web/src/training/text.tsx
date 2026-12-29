@@ -5,7 +5,7 @@ import { BikeIcon, DumbbellIcon, FlameIcon, PullUpIcon, RunIcon, SnowflakeIcon, 
 
 export const SPORT_TEXT: Record<Sport, { label: string; about: string; icon: ReactNode }> = {
   strength: { label: "Strength", about: "Barbells, dumbbells and machines", icon: <DumbbellIcon /> },
-  crossfit: { label: "CrossFit", about: "WODs against the clock", icon: <FlameIcon /> },
+  crossfit: { label: "Functional fitness", about: "WODs against the clock", icon: <FlameIcon /> },
   calisthenics: { label: "Calisthenics", about: "Your own body as the weight", icon: <PullUpIcon /> },
   yoga: { label: "Yoga", about: "Poses held for time", icon: <YogaIcon /> },
   running: { label: "Running", about: "Road, trail or treadmill", icon: <RunIcon /> },
@@ -44,6 +44,6 @@ export const sportName = (p: TrainingProfile, s: Sport) => (s !== "strength" || 
 
 /** "Powerlifting, running and yoga" */
 export function profileTitle(p: TrainingProfile): string {
-  const names = p.sports.map((s, i) => (i && s !== "crossfit" ? sportName(p, s).toLowerCase() : sportName(p, s)));
+  const names = p.sports.map((s, i) => (i ? sportName(p, s).toLowerCase() : sportName(p, s)));
   return names.length < 2 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }

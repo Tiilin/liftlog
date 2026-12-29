@@ -77,7 +77,7 @@ export function toCalisthenicsRows(): ExerciseInsert[] {
   }));
 }
 
-/** Thrusters, wall balls and other CrossFit exercises that free-exercise-db lacks (issue #202). No images. */
+/** Thrusters, wall balls and other functional fitness exercises that free-exercise-db lacks (issue #202). No images. */
 export function toCrossfitRows(): ExerciseInsert[] {
   return CROSSFIT_EXERCISES.map((e) => ({
     ...e,

@@ -104,7 +104,7 @@ describe("invites for everyone", () => {
     expect((await invite(a, "d0@example.com")).status).toBe(429);
   });
 
-  it("doesn't take over someone else's invite, remove it, or tell who already uses Liftlog", async () => {
+  it("doesn't take over someone else's invite, remove it, or tell who already uses Crosscut", async () => {
     const [a, b] = [await newUser("one@example.com"), await newUser("two@example.com")];
     const id = createInviteResponseSchema.parse(await (await invite(a, "shared@example.com")).json()).invite.id;
     expect((await invite(b, "shared@example.com")).status).toBe(409);

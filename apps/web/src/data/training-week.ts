@@ -132,7 +132,7 @@ function calisthenics(level: Level): Plan[] {
   ];
 }
 
-const CROSSFIT_STRENGTH: Plan = { name: "Strength for CrossFit", slots: [slot(5, [2, 3], 150, ["Power_Clean", "barbell"]), slot(4, [4, 6], 180, FRONT), slot(4, [4, 6], 150, ["Standing_Military_Press", "barbell"]), slot(3, [5, 8], 120, ["Pullups", "pullupBar"], ROW)] };
+const CROSSFIT_STRENGTH: Plan = { name: "Strength for WODs", slots: [slot(5, [2, 3], 150, ["Power_Clean", "barbell"]), slot(4, [4, 6], 180, FRONT), slot(4, [4, 6], 150, ["Standing_Military_Press", "barbell"]), slot(3, [5, 8], 120, ["Pullups", "pullupBar"], ROW)] };
 
 const SKI_PULL: Pick[] = [["Pullups", "pullupBar"], ["Wide-Grip_Lat_Pulldown", "cables"], ROW, ["Pushups"]];
 /** What pushes the poles and the legs: back, triceps, core and one leg at a time. */

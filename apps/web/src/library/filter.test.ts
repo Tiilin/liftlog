@@ -138,7 +138,7 @@ describe("calisthenics chip", () => {
   });
 });
 
-describe("CrossFit chip", () => {
+describe("Functional chip", () => {
   const list = [
     makeExercise({ name: "Barbell Squat", crossfit: true }),
     makeExercise({ name: "Leg Press" }),
@@ -148,7 +148,7 @@ describe("CrossFit chip", () => {
   it("gathers flagged exercises across categories, after Calisthenics", () => {
     expect(facets(list).categories).toEqual(["strength", CALISTHENICS_CHIP, CROSSFIT_CHIP, "cardio"]);
     expect(names(filterExercises(list, { ...EMPTY_FILTER, category: CROSSFIT_CHIP }))).toEqual(["Barbell Squat", "Pullups", "Rowing, Stationary"]);
-    expect(categoryLabel(CROSSFIT_CHIP)).toBe("CrossFit");
+    expect(categoryLabel(CROSSFIT_CHIP)).toBe("Functional");
   });
   it("is hidden until the library has flagged exercises", () => {
     expect(facets(list.map((e) => ({ ...e, crossfit: undefined }))).categories).not.toContain(CROSSFIT_CHIP);

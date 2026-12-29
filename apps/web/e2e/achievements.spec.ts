@@ -60,7 +60,7 @@ test("finishing a first workout celebrates once; profile and achievements page s
   await expect(page.getByLabel("Weekly goal", { exact: true })).toHaveText("1 / week");
   await page.goto("/profile");
   await expect(page.getByRole("region", { name: "Overview" })).toContainText("Week streak1");
-  await expect(page.getByRole("region", { name: "Weekly goal" })).toContainText("Weekly goal reached");
+  await expect(page.getByRole("region", { name: "Your tree" })).toContainText("This week's ring is whole");
   await expect(page.getByRole("region", { name: "Achievements" })).toContainText("2 of");
 });
 

@@ -69,7 +69,7 @@ function AddFriend({ userId }: { userId: string }) {
     setMsg(null);
     try {
       await sendFriendRequest(email);
-      setMsg({ ok: true, text: `Request sent. If ${email.trim()} uses Liftlog, they'll see it next time they open the app.` });
+      setMsg({ ok: true, text: `Request sent. If ${email.trim()} uses Crosscut, they'll see it next time they open the app.` });
       setEmail("");
       await loadFriends(userId);
     } catch (e) {
@@ -104,7 +104,7 @@ function AddFriend({ userId }: { userId: string }) {
       )}
       <p className="text-xs text-muted">They need to accept before either of you sees anything.</p>
       <button type="button" onClick={() => navigate("/settings/friends")} className="self-start text-sm font-semibold text-accent">
-        Not on Liftlog yet? Invite them
+        Not on Crosscut yet? Invite them
       </button>
     </section>
   );

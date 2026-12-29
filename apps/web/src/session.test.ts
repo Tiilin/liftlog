@@ -44,7 +44,7 @@ describe("cached user", () => {
 
 describe("authErrorMessage", () => {
   it("says the server is unreachable on 5xx or network errors instead of blaming the passkey", () => {
-    expect(authErrorMessage({ status: 502 }, "Passkey sign-in failed")).toBe("Can't reach Liftlog right now. Try again in a minute.");
+    expect(authErrorMessage({ status: 502 }, "Passkey sign-in failed")).toBe("Can't reach Crosscut right now. Try again in a minute.");
     expect(authErrorMessage({ status: 0 }, "x")).toMatch(/Can't reach/);
   });
 

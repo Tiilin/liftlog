@@ -93,6 +93,6 @@ export async function signOut(): Promise<void> {
 /** User-facing text for a failed auth call: tell "server unreachable" apart from a real rejection. */
 export function authErrorMessage(error: { status?: number; message?: string } | null | undefined, fallback: string): string {
   const status = error?.status ?? 0;
-  if (status === 0 || status >= 500) return "Can't reach Liftlog right now. Try again in a minute.";
+  if (status === 0 || status >= 500) return "Can't reach Crosscut right now. Try again in a minute.";
   return error?.message || fallback;
 }

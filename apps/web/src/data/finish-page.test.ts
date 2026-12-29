@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
-import { comparisonLine, finishHeadline, finishPageFacts, finishSubtitle, formatDuration, weekRing } from "./finish-page";
+import { comparisonLine, finishHeadline, finishPageFacts, finishSubtitle, formatDuration } from "./finish-page";
 import type { FinishSummary } from "./rewards";
 import { saveRoutine, startRoutineWorkout } from "./routines";
 import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
@@ -40,12 +40,6 @@ describe("finish page copy", () => {
     expect(comparisonLine({ ...base, volumeKg: 900, previousVolumeKg: 0 })).toBeNull();
   });
 
-  it("weekly ring fills from before to after this workout", () => {
-    expect(weekRing({ ...base, weekCount: 2, weeklyGoal: 4 })).toEqual({ before: 0.25, after: 0.5, label: "2 of 4 this week" });
-    expect(weekRing({ ...base, weekCount: 4, weeklyGoal: 3 })).toEqual({ before: 1, after: 1, label: "4 this week, goal 3" });
-    expect(weekRing({ ...base })).toBeNull();
-  });
-
   it("formats the duration", () => {
     expect(formatDuration(47.6)).toBe("48 min");
     expect(formatDuration(72)).toBe("1 h 12 min");
@@ -59,7 +53,7 @@ describe("finish page copy", () => {
       { ...base, weekCount: 5, weeklyGoal: 3, volumeKg: 5_000, previousVolumeKg: 4_000, variant: "light" },
     ];
     for (const c of cases) {
-      const text = [finishHeadline(c), finishSubtitle(c), comparisonLine(c), weekRing(c)?.label].filter(Boolean).join(" ");
+      const text = [finishHeadline(c), finishSubtitle(c), comparisonLine(c)].filter(Boolean).join(" ");
       expect(text).not.toMatch(SHAME);
     }
   });

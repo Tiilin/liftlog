@@ -38,5 +38,5 @@ const push = createPush(db, vapid && createWebPushSender(vapid), vapid?.publicKe
 const garminFetch = env.GARMIN_PROXY_URL ? proxiedFetch(env.GARMIN_PROXY_URL) : undefined;
 
 serve({ fetch: createApp(db, auth, { access, mailer, appUrl: env.WEB_ORIGIN, push, jobSecret: env.NOTIFY_JOB_SECRET, garminFetch }).fetch, port: env.PORT }, (info) => {
-  console.log(`Liftlog API listening on :${info.port}`);
+  console.log(`Crosscut API listening on :${info.port}`);
 });

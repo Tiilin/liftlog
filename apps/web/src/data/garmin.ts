@@ -42,7 +42,7 @@ export interface Found {
   from: GarminActivity;
   activity: Activity;
   exercise: Exercise;
-  /** The same outing, already logged with Liftlog's own clock. */
+  /** The same outing, already logged with Crosscut's own clock. */
   same: { workout: Workout; logged: LoggedActivity } | null;
 }
 
@@ -65,7 +65,7 @@ function sameTime(from: GarminActivity, workout: Workout): boolean {
   return together > 0 && together >= Math.min(aEnd - a, bEnd - b) / 2;
 }
 
-/** What the watch has that isn't in Liftlog yet. */
+/** What the watch has that isn't in Crosscut yet. */
 export async function findNew(db: LiftlogDB, userId: string, activities: readonly GarminActivity[]): Promise<Found[]> {
   if (!activities.length) return [];
   const exercises = await activityExercises(db);
@@ -78,7 +78,7 @@ export async function findNew(db: LiftlogDB, userId: string, activities: readonl
   for (const from of activities) {
     const match = exercises.find((e) => e.activity.slug === from.slug);
     if (!match || have.has(from.id)) continue;
-    // The clock in Liftlog may be timing this very activity: wait until it is stopped.
+    // The clock in Crosscut may be timing this very activity: wait until it is stopped.
     if (alive.some((w) => !w.finishedAt && Date.parse(w.startedAt) < end(from))) continue;
     let same: Found["same"] = null;
     for (const workout of byHand) {

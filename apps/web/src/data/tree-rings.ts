@@ -43,6 +43,18 @@ function ringsOf(years: TreeYear[], week: Date, current: Date): TreeRing[] {
   return years.at(-1)!.rings;
 }
 
+/** A tree from half a year or more gets its whole size. One with fewer weeks stays smaller, or each ring would be as thick as a finger. */
+const HALF_YEAR = 26;
+
+/**
+ * How much wood a tree has room for: `weeks` rings fill the trunk, and `left` of them are still to come.
+ * Counted from the first ring, so someone who starts in the autumn also has a real tree by New Year.
+ */
+export function trunkOf(t: TreeYear): { weeks: number; left: number } {
+  const left = t.current ? t.weeks - isoWeek(t.rings.at(-1)!.start) + 1 : 0;
+  return { weeks: Math.max(HALF_YEAR, t.rings.length - (t.current ? 1 : 0) + left), left };
+}
+
 /** Every year as a tree, oldest first. Weeks without training are rings too. */
 export function treeYears(facts: readonly WorkoutFacts[], now: Date): TreeYear[] {
   const current = weekStart(now);

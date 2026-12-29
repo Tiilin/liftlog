@@ -57,7 +57,7 @@ export function ExercisePicker({
   const deferred = useDeferredValue(useMemo(() => ({ ...filter, category }), [filter, category]));
   const results = useMemo(() => {
     // Activities have a place of their own under Start workout. A run can still be part of a workout,
-    // so it is listed when searched for and under CrossFit (issue #210).
+    // so it is listed when searched for and under Functional (issue #210).
     const listActivities = deferred.query.trim() !== "" || deferred.category === CROSSFIT_CHIP;
     return filterExercises(listActivities ? (all ?? []) : (all ?? []).filter((e) => !onlyActivity(e)), deferred);
   }, [all, deferred]);

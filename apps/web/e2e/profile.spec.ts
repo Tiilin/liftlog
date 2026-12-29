@@ -17,7 +17,7 @@ test("profile shows stats, weekly chart, dashboard and recent workouts", async (
   await expect(overview).toContainText("Workouts1");
   await expect(overview).toContainText("This week1/3");
   await expect(overview).toContainText("Week streak0");
-  await expect(page.getByRole("region", { name: "Weekly goal" })).toContainText("2 more workouts this week to start a streak");
+  await expect(page.getByRole("region", { name: "Your tree" })).toContainText("1 of 3 this week. 2 more make the ring whole.");
 
   await page.getByRole("radio", { name: "Volume" }).click();
   await expect(page.getByRole("status", { name: "Selected week" })).toContainText("1,000 kg");

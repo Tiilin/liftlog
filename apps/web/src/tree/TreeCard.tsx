@@ -1,5 +1,5 @@
 import { isoWeek } from "@liftlog/shared";
-import type { TreeYear } from "../data/tree-rings";
+import { trunkOf, type TreeYear } from "../data/tree-rings";
 import { ChevronRight } from "../icons";
 import { navigate } from "../router";
 import { TreeSlice } from "./TreeSlice";
@@ -12,7 +12,7 @@ export function TreeCard({ userId, tree, goal }: { userId: string; tree: TreeYea
   return (
     <section aria-label="Your tree" className="flex items-center gap-4 rounded-2xl bg-surface p-4">
       <button onClick={() => navigate("/tree")} aria-label="Open your tree" className="relative shrink-0 rounded-full">
-        <TreeSlice rings={tree.rings.slice(0, -1)} weeks={tree.weeks} done={done} goal={goal} seed={`${userId}${tree.year}`} className="h-36 w-36 drop-shadow-md" />
+        <TreeSlice rings={tree.rings.slice(0, -1)} {...trunkOf(tree)} done={done} goal={goal} seed={`${userId}${tree.year}`} className="h-36 w-36 drop-shadow-md" />
       </button>
       <div className="min-w-0 flex-1">
         <h2 className="text-lg font-bold tabular-nums">Your {tree.year}</h2>

@@ -61,7 +61,7 @@ function MainApp() {
     <>
       {offline && (
         <p role="status" className="bg-surface-2 px-4 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 text-center text-sm text-muted">
-          Can't reach Liftlog right now. Your workouts are saved on this phone and sync later.
+          Can't reach Crosscut right now. Your workouts are saved on this phone and sync later.
         </p>
       )}
       <SignedIn userId={user.id} email={user.email} name={user.name} />

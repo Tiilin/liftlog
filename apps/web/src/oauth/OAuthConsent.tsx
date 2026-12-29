@@ -47,7 +47,7 @@ export function OAuthConsent() {
     <main className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-5 px-5 py-10">
       <header className="text-center">
         <img src="/favicon.svg" alt="" className="mx-auto mb-4 h-14 w-14" />
-        <h1 className="text-2xl font-bold">Connect {name} to Liftlog?</h1>
+        <h1 className="text-2xl font-bold">Connect {name} to Crosscut?</h1>
         {session && <p className="mt-1 text-sm text-muted">Signed in as {session.user.email}</p>}
       </header>
       <Card>

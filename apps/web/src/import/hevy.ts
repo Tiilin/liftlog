@@ -2,11 +2,11 @@ import { VARIANTS, type Exercise, type Routine, type SetType, type Variant, type
 import { HEVY_ALIASES } from "./hevy-aliases";
 
 /**
- * Hevy "Export Workouts" CSV → Liftlog rows.
+ * Hevy "Export Workouts" CSV → Crosscut rows.
  * One CSV row per set: title, start_time, end_time, description, exercise_title, superset_id,
  * exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles,
  * duration_seconds, rpe. Times are local wall-clock times.
- * Liftlog's own export (export/csv.ts) adds routine_name, variant, tracking_type and the WOD columns at the end.
+ * Crosscut's own export (export/csv.ts) adds routine_name, variant, tracking_type and the WOD columns at the end.
  */
 
 export interface ParsedSet {
@@ -30,7 +30,7 @@ export interface ParsedWorkout {
   startedAt: string;
   finishedAt: string;
   notes: string | null;
-  /** From a Liftlog export only: the routine's name and the heavy/light tag. */
+  /** From a Crosscut export only: the routine's name and the heavy/light tag. */
   routineName: string | null;
   variant: Variant | null;
   exercises: ParsedExercise[];
@@ -42,7 +42,7 @@ export interface ParseResult {
   exerciseNames: string[];
   /** Rows that couldn't be read (bad date etc.), 1-based line numbers. */
   skippedRows: number[];
-  /** WODs in a Liftlog export: one row each without an exercise, only there to be read, not imported. */
+  /** WODs in a Crosscut export: one row each without an exercise, only there to be read, not imported. */
   wods: number;
 }
 
@@ -132,7 +132,7 @@ export function parseHevyCsv(text: string): ParseResult {
   for (const required of ["title", "start_time", "exercise_title"]) {
     if (col(required) < 0) throw new Error("This doesn't look like a Hevy workout export (missing a “" + required + "” column).");
   }
-  // Liftlog's own export (export/csv.ts) puts the workout notes in "description" and a derived name in
+  // Crosscut's own export (export/csv.ts) puts the workout notes in "description" and a derived name in
   // "title", so the title must not be added to the notes again.
   const liftlogExport = col("tracking_type") >= 0;
   const get = (r: string[], name: string) => {
@@ -297,7 +297,7 @@ export function matchExercises(names: string[], exercises: Exercise[], saved: Re
   const bySlug = new Map(exercises.map((e) => [e.slug, e]));
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const toks = exercises.map((e) => [e, tokens(e.name)] as const);
-  // Exact names first (Liftlog's own export uses library names); library exercises win over custom ones.
+  // Exact names first (Crosscut's own export uses library names); library exercises win over custom ones.
   const byName = new Map<string, Exercise>();
   const live = exercises.filter((e) => !e.deletedAt).sort((a, b) => (b.isCustom ? 1 : 0) - (a.isCustom ? 1 : 0));
   for (const e of live) byName.set(e.name.trim().toLowerCase(), e);
@@ -350,7 +350,7 @@ const minuteKey = (iso: string) => iso.slice(0, 16);
 /**
  * `mapping`: Hevy name → exercise id, or null to leave that exercise out.
  * Workouts already present (same start minute) are skipped, so importing the same file twice is harmless.
- * `routines`: the user's routines; a Liftlog export's routine name links a workout to the routine with
+ * `routines`: the user's routines; a Crosscut export's routine name links a workout to the routine with
  * exactly that name (the most recently edited one if several share it). No routines are created.
  */
 export function buildImportRows(

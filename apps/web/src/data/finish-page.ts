@@ -115,15 +115,6 @@ export function comparisonLine(s: FinishSummary): string | null {
   return `+${formatKg(now - before)}${pct >= 1 ? ` (+${pct} %)` : ""} vs ${since}`;
 }
 
-/** Weekly goal ring: how full it is now and just before this workout (0–1), and its label. */
-export function weekRing(s: FinishSummary): { before: number; after: number; label: string } | null {
-  const goal = s.weeklyGoal ?? 0;
-  const count = s.weekCount ?? 0;
-  if (goal <= 0 || count <= 0) return null;
-  const label = count <= goal ? `${count} of ${goal} this week` : `${count} this week, goal ${goal}`;
-  return { before: Math.min(1, (count - 1) / goal), after: Math.min(1, count / goal), label };
-}
-
 /** "48 min" or "1 h 12 min". */
 export function formatDuration(min: number): string {
   const m = Math.round(min);

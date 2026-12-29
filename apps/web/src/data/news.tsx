@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
+import { RingMark } from "../tree/Rings";
 import { json, localSetting } from "./local-setting";
 
 /**
@@ -17,7 +18,9 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
-  { id: "training-profile", date: "2026-12-30", icon: <SparklesIcon />, title: "A week that fits you", text: "Tell Liftlog what you train, from powerlifting to yoga and cross-country skiing, and get a week of sessions made for you. Roller skis, skis and SkiErg are now under Activity too." },
+  { id: "crosscut", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Liftlog is now Crosscut", text: "Same app, new name and a new look. A crosscut is the cut through a tree that shows its rings. Everything you have logged is here as before." },
+  { id: "tree-rings", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Every week leaves a ring", text: "Your training now grows a tree, a new one every year. Lifting, running, yoga and the rest each have a wood of their own. Find it on your Profile, and your friends' trees on theirs." },
+  { id: "training-profile", date: "2026-12-30", icon: <SparklesIcon />, title: "A week that fits you", text: "Tell Crosscut what you train, from powerlifting to yoga and cross-country skiing, and get a week of sessions made for you. Roller skis, skis and SkiErg are now under Activity too." },
   { id: "more-achievements", date: "2026-12-30", icon: <TrophyIcon size={24} />, title: "Lots more achievements", text: "Your first 5 km, 100 km on the bike, trophies, workouts with friends, WODs, yoga and more. What you have already done counts. Find them on your Profile, and tap a group to see them all." },
   { id: "faster-logging", date: "2026-12-29", icon: <SparklesIcon />, title: "Swipe away a set", text: "Swipe a set to the left to delete it, in a workout or a routine. Changed your mind? Tap Undo. And the exercise list now starts with the ones you did last." },
   { id: "share-routine-button", date: "2026-12-29", icon: <ClipboardIcon />, title: "Share a routine faster", text: "The share button now sits next to Edit when you open one of your routines, so you no longer have to go into editing to find it." },
@@ -31,10 +34,10 @@ export const NEWS: readonly NewsItem[] = [
   { id: "wod-export", date: "2026-12-28", icon: <ClipboardIcon />, title: "WODs in your export", text: "The file you get from Export data in Settings now has your WODs too, with moves, weights and result." },
   { id: "wod", date: "2026-12-27", icon: <FlameIcon />, title: "Workout of the day", text: "Start workout now has WOD: a new one every day, the same for everyone. Pick Beginner, Intermediate or Rx, build a streak and compare with your friends." },
   { id: "set-records", date: "2026-12-27", icon: <TrophyIcon size={24} />, title: "Records in your history", text: "Open a past workout and a trophy shows which sets were your best yet: weight, volume or 1RM." },
-  { id: "crossfit-exercises", date: "2026-12-27", icon: <DumbbellIcon />, title: "CrossFit exercises", text: "The exercise list has a CrossFit filter, with 12 new ones like thruster, wall ball, double-unders and SkiErg." },
+  { id: "crossfit-exercises", date: "2026-12-27", icon: <DumbbellIcon />, title: "Functional fitness", text: "The exercise list has a Functional filter, with 12 new ones like thruster, wall ball, double-unders and SkiErg." },
   { id: "strength-animations", date: "2026-12-27", icon: <DumbbellIcon />, title: "Strength in motion", text: "Squat, bench press, deadlift, curls and 22 more now have an animation that shows the whole rep and which muscles work." },
-  { id: "swimming", date: "2026-12-27", icon: <SwimIcon />, title: "Swimming", text: "Activity now has pool and open water swims. Enter metres, or count lengths of the pool and let Liftlog do the maths." },
-  { id: "invite-friends", date: "2026-12-27", icon: <UsersIcon />, title: "Invite your friends", text: "Everyone can now invite friends to Liftlog, under Friends & privacy in Settings." },
+  { id: "swimming", date: "2026-12-27", icon: <SwimIcon />, title: "Swimming", text: "Activity now has pool and open water swims. Enter metres, or count lengths of the pool and let Crosscut do the maths." },
+  { id: "invite-friends", date: "2026-12-27", icon: <UsersIcon />, title: "Invite your friends", text: "Everyone can now invite friends to Crosscut, under Friends & privacy in Settings." },
   { id: "sign-in-code", date: "2026-12-27", icon: <UserIcon />, title: "Sign in with a code", text: "New phone or no Face ID? Get a 6-digit code by email and type it into the app. You can also delete your account in Settings." },
   { id: "yoga-animations", date: "2026-12-27", icon: <DumbbellIcon />, title: "Yoga in motion", text: "All 47 yoga poses now have a calm animation that shows the way in, the pose and the way out, and which muscles work." },
   { id: "programs", date: "2026-12-27", icon: <HouseIcon />, title: "Find a program", text: "Answer three questions under Routines and get a week of workouts that fits what you have at home or at the gym, down to the weights." },
@@ -42,7 +45,7 @@ export const NEWS: readonly NewsItem[] = [
   { id: "cheers", date: "2026-12-26", icon: <MegaphoneIcon />, title: "Cheer your friends on", text: "Press and hold a friend under This week and send them some encouragement, once a day." },
   { id: "activities", date: "2026-12-26", icon: <RunIcon />, title: "Run, ride and walk", text: "Start workout now has Activity: start the clock, stop when you are done and enter the distance." },
   { id: "own-exercises", date: "2026-12-26", icon: <DumbbellIcon />, title: "Create your own exercises", text: "Missing a machine or a variation? Tap Create in the exercise list and add it yourself." },
-  { id: "update-screen", date: "2026-12-26", icon: <SparklesIcon />, title: "Always up to date", text: "Liftlog now asks you to update when there is a new version, but never during a workout." },
+  { id: "update-screen", date: "2026-12-26", icon: <SparklesIcon />, title: "Always up to date", text: "Crosscut now asks you to update when there is a new version, but never during a workout." },
   { id: "smart-progression", date: "2026-12-26", icon: <TargetIcon />, title: "Set a goal, get a plan", text: "Set goals on your profile. Your routines then suggest today's weight and reps, at a pace that lasts." },
   { id: "exercise-animations-2", date: "2026-12-25", icon: <DumbbellIcon />, title: "13 more animations", text: "See how the bar muscle-up, skin the cat, shrimp squat and ten more calisthenics exercises are done." },
   { id: "exercise-animations", date: "2026-12-25", icon: <DumbbellIcon />, title: "See how it's done", text: "Front lever, pistol squat and 15 more calisthenics exercises now have an animation." },

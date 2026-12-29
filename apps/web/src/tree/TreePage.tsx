@@ -5,7 +5,7 @@ import { db } from "../data/db";
 import { workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
 import { useToday } from "../data/today";
-import { treeYears, type TreeRing, type TreeYear } from "../data/tree-rings";
+import { treeYears, trunkOf, type TreeRing, type TreeYear } from "../data/tree-rings";
 import { ChevronLeft, ChevronRight } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { formatWeekly } from "../profile/WeeklyChart";
@@ -37,6 +37,7 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
   const [picked, setPicked] = useState<number | null>(null);
   const tree = trees.find((t) => t.year === year) ?? trees.at(-1)!;
   const past = useMemo(() => pastOf(tree), [tree]);
+  const trunk = trunkOf(tree);
   const seed = `${userId}${tree.year}`;
   const at = trees.indexOf(tree);
   const last = tree.rings.length - 1;
@@ -51,7 +52,7 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     if (e.type === "pointermove" && !e.buttons) return;
     const box = e.currentTarget.getBoundingClientRect();
-    const ring = ringAt(past, tree.weeks, seed, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+    const ring = ringAt(past, trunk.weeks, seed, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
     if (ring !== null) setPicked(Math.min(ring, last));
   };
   return (
@@ -67,7 +68,7 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
       </div>
       {/* Above the tree, where the finger doesn't cover it, and always as tall, so the tree stays put. */}
       <section aria-label="Week" className="flex h-28 items-center gap-4 rounded-2xl bg-surface px-4">
-        <svg viewBox={closeUp(past, tree.weeks, seed, i)} aria-hidden="true" className="tree-glass h-20 w-20 shrink-0 rounded-full"><use href="#tree-drawing" /></svg>
+        <svg viewBox={closeUp(past, trunk.weeks, seed, i)} aria-hidden="true" className="tree-glass h-20 w-20 shrink-0 rounded-full"><use href="#tree-drawing" /></svg>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-bold tabular-nums">Week {isoWeek(week.start)}<span className="ml-2 text-sm font-normal text-muted">{days(week.start)}</span></h3>
           {week.workouts === 0 ? <p className="mt-0.5 text-sm">{current ? (friend ? "This ring is about to start." : "Your next workout starts this ring.") : "A week of rest. Trees need those too."}</p> : (<>
@@ -81,7 +82,7 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
         </div>
       </section>
       <div data-no-swipe onPointerDown={pick} onPointerMove={pick} className="mx-auto w-[20.5rem] max-w-full touch-none select-none">
-        <TreeSlice detail drawingId="tree-drawing" rings={past} weeks={tree.weeks} done={tree.current ? tree.rings[last]!.workouts : undefined} goal={goal} seed={seed} picked={picked === null ? null : i} className="w-full drop-shadow-xl" />
+        <TreeSlice detail drawingId="tree-drawing" rings={past} {...trunk} done={tree.current ? tree.rings[last]!.workouts : undefined} goal={goal} seed={seed} picked={picked === null ? null : i} className="w-full drop-shadow-xl" />
       </div>
       <input type="range" data-no-swipe aria-label="Week" aria-valuetext={days(week.start)} min={0} max={last} value={i} onChange={(e) => setPicked(Number(e.target.value))} className="tree-range w-full" />
       {trees.length > 1 && (
@@ -91,7 +92,7 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
             {[...trees].reverse().map((t) => (
               <li key={t.year} className="shrink-0">
                 <button aria-pressed={t === tree} onClick={() => { go(t); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`flex flex-col items-center rounded-2xl bg-surface p-2 ${t === tree ? "ring-2 ring-accent" : ""}`}>
-                  <TreeSlice rings={pastOf(t)} weeks={t.weeks} done={t.current ? t.rings.at(-1)!.workouts : undefined} goal={goal} seed={`${userId}${t.year}`} className="h-24 w-24" />
+                  <TreeSlice rings={pastOf(t)} {...trunkOf(t)} done={t.current ? t.rings.at(-1)!.workouts : undefined} goal={goal} seed={`${userId}${t.year}`} className="h-24 w-24" />
                   <span className="text-sm font-semibold tabular-nums">{t.year}</span>
                 </button>
               </li>

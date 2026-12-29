@@ -44,7 +44,7 @@ test("connect a watch, choose what to bring over, and get new activities by them
   await expect(page.getByRole("heading", { name: "From the last 30 days" })).toBeVisible();
   await page.getByRole("checkbox", { name: /^Ride/ }).click();
   await page.getByRole("button", { name: "Add 1 activity" }).click();
-  await expect(page.getByRole("status")).toContainText("1 activity in Liftlog");
+  await expect(page.getByRole("status")).toContainText("1 activity in Crosscut");
   await expect.poll(() => [...store.rows.values()].filter((r) => r.table === "workouts").map((r) => (r.row as unknown as { garminActivityId: string }).garminActivityId)).toEqual(["1"]);
 
   // A new one is there the next time the app opens (a check is made at most every half hour).

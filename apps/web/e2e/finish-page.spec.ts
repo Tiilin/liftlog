@@ -38,7 +38,7 @@ test("the finish page compares with the last workout of the same routine", async
   await doLegs("100");
   await expect(finish).toContainText("Legs · Workout 1");
   await expect(finish.getByLabel("Compared with last time")).toHaveCount(0);
-  await expect(finish.getByLabel("Weekly goal")).toHaveText("1 of 3 this week");
+  await expect(finish.getByLabel("Weekly goal")).toContainText("1 of 3 this week");
   await expect(finish.getByRole("region", { name: "Muscles trained" })).toContainText("Quadriceps");
   await finish.getByRole("button", { name: "Done" }).click();
   await expect(finish).toHaveCount(0);
@@ -46,7 +46,7 @@ test("the finish page compares with the last workout of the same routine", async
   // Heavier: the comparison shows the gain.
   await doLegs("110");
   await expect(finish.getByLabel("Compared with last time")).toHaveText("↑ +50 kg (+10 %) vs last time");
-  await expect(finish.getByLabel("Weekly goal")).toHaveText("2 of 3 this week");
+  await expect(finish.getByLabel("Weekly goal")).toContainText("2 of 3 this week");
   await finish.getByRole("button", { name: "Done" }).click();
 
   // Lighter: no comparison at all, never a minus.

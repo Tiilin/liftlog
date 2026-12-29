@@ -50,7 +50,7 @@ export function FoundList({ found, off, onToggle }: { found: readonly Found[]; o
               <span className={`min-w-0 flex-1 ${on ? "" : "opacity-50"}`}>
                 <span className="block font-semibold">{activity.label} <span className="font-normal text-muted">{day(from.startedAt)}</span></span>
                 <span className="block text-sm tabular-nums text-muted">{describeResult(activity, from)}</span>
-                {same && <span className="block text-sm text-accent">Already in Liftlog, gets the watch's numbers</span>}
+                {same && <span className="block text-sm text-accent">Already in Crosscut, gets the watch's numbers</span>}
               </span>
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${on ? "bg-emerald-500 text-white" : "border-2 border-border"}`}>{on && <CheckIcon />}</span>
             </button>

@@ -35,7 +35,7 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
   const mayMail = createLimiter(5, CODE_MINUTES * 60_000);
 
   return betterAuth({
-    appName: "Liftlog",
+    appName: "Crosscut",
     secret: config.secret,
     baseURL: config.baseURL,
     basePath: "/api/auth",
@@ -92,7 +92,7 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
         create: {
           before: async (user) => {
             if (!(await access.mayJoin(user.email))) {
-              throw new APIError("FORBIDDEN", { message: "This email is not invited to Liftlog" });
+              throw new APIError("FORBIDDEN", { message: "This email is not invited to Crosscut" });
             }
           },
         },
@@ -114,7 +114,7 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
       }),
       passkey({
         rpID: config.rpID,
-        rpName: "Liftlog",
+        rpName: "Crosscut",
         origin: config.webOrigin,
       }),
       // OAuth 2.1 authorization server for MCP clients such as Claude.

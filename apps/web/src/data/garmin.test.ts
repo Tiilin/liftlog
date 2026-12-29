@@ -71,7 +71,7 @@ describe("adding what the watch has", () => {
     expect(await db.workouts.count()).toBe(2);
   });
 
-  it("waits while Liftlog's own clock may be timing the same activity", async () => {
+  it("waits while Crosscut's own clock may be timing the same activity", async () => {
     await startActivity(db, U, run.id, T + MIN);
     expect(await findNew(db, U, [fromWatch("1")])).toEqual([]);
     expect(await findNew(db, U, [fromWatch("0", { startedAt: later(-60) })])).toHaveLength(1);

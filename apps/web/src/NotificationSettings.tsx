@@ -103,7 +103,7 @@ export function NotificationSettings() {
       {state.kind === "not-configured" && <p className="text-sm text-muted">Notifications aren't set up on the server yet.</p>}
       {state.kind === "needs-install" && (
         <p className="text-sm text-muted">
-          To get notifications on iPhone, add Liftlog to your Home Screen first: tap Share, then <strong>Add to Home Screen</strong>, and open Liftlog from there.
+          To get notifications on iPhone, add Crosscut to your Home Screen first: tap Share, then <strong>Add to Home Screen</strong>, and open Crosscut from there.
         </p>
       )}
       {state.kind === "ready" && !state.enabledHere && (

@@ -1,4 +1,4 @@
-// Library exercises shown under the "CrossFit" chip (issue #202), and the ones free-exercise-db lacks.
+// Library exercises shown under the "Functional" chip (issue #202), and the ones free-exercise-db lacks.
 // The list holds the common form of each move, not every variant, so the chip stays short.
 // The exercises keep their own category, so statistics don't change.
 // Names, muscle mapping and instructions of the added exercises are our own.

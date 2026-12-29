@@ -21,7 +21,7 @@ import {
   trainingSummary,
 } from "./data";
 
-const INSTRUCTIONS = `Liftlog is the user's personal workout tracker. Weights are in kg.
+const INSTRUCTIONS = `Crosscut is the user's personal workout tracker. Weights are in kg.
 Find exercise IDs with search_exercises before creating routines.
 Routines can have heavy and light variants that alternate (weekly by ISO week, or every other session);
 workouts started from such a routine are tagged heavy or light. An exercise can be limited to heavy or light days (onlyOn).
@@ -44,14 +44,14 @@ const ok = (data: unknown) => {
 
 /** One MCP server instance per request, bound to the authenticated user. */
 export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly string[]) {
-  const server = new McpServer({ name: "liftlog", title: "Liftlog", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "liftlog", title: "Crosscut", version: "1.0.0" }, { instructions: INSTRUCTIONS });
   const read = { readOnlyHint: true, openWorldHint: false } as const;
 
   server.registerTool(
     "search_exercises",
     {
       title: "Search exercises",
-      description: "Search the exercise library (about 900 exercises and 47 yoga poses, plus the user's own) by name, primary muscle, equipment, category, calisthenics, CrossFit, or pregnancy-friendly picks.",
+      description: "Search the exercise library (about 900 exercises and 47 yoga poses, plus the user's own) by name, primary muscle, equipment, category, calisthenics, functional fitness, or pregnancy-friendly picks.",
       inputSchema: searchExercisesInput,
       annotations: read,
     },

@@ -61,8 +61,8 @@ const GRAIN: Partial<Record<Wood, { dash: string; width: number; round?: boolean
 const mainWood = (r: RingLook) => WOODS.reduce<Wood | undefined>((best, w) => ((r.woods[w] ?? 0) > ((best && r.woods[best]) ?? 0) ? w : best), undefined);
 
 /**
- * Outer edge of every ring. The tree has its whole size when all `weeks` are there: a young year is
- * a thin trunk, with room for the weeks to come guessed from the ones so far.
+ * Outer edge of every ring. The tree has its whole size when all `weeks` are there: a young one is
+ * a thin trunk, with room for the weeks to come guessed from the ones so far. `next` is that guess for one week.
  */
 export function ringEdges(rings: readonly RingLook[], weeks: number, hollow = 4) {
   const widths = rings.map((r) => ringWidth(r.workouts));
@@ -70,19 +70,20 @@ export function ringEdges(rings: readonly RingLook[], weeks: number, hollow = 4)
   const usual = (sum + 4 * ringWidth(3)) / (widths.length + 4);
   const scale = (WOOD - hollow) / (sum + Math.max(0, weeks - rings.length) * usual || 1);
   let r = hollow;
-  return { heart: hollow, edges: widths.map((w) => (r += w * scale)) };
+  return { heart: hollow, edges: widths.map((w) => (r += w * scale)), next: usual * scale };
 }
 
 /**
  * A year seen from above, sawn through: a ring per week, the first in the middle. `rings` are the
  * weeks that are over. This week grows as a green line just inside the bark, a part per workout.
  */
-export const TreeSlice = memo(function TreeSlice({ rings, weeks, done, goal = 1, seed, picked, from, hollow, detail = false, drawingId, className }: { rings: readonly RingLook[]; /** Weeks in the whole year. */ weeks: number; /** Workouts this week; leave out for a year that is over. */ done?: number; goal?: number; seed: string; /** Index of a week to point out. */ picked?: number | null; /** Workouts before the one just finished, to let the new part grow. */ from?: number; /** Space in the middle for a picture. */ hollow?: number; /** Marks in the wood, for a big picture. */ detail?: boolean; /** Id of the drawing, for a magnifying glass. */ drawingId?: string; className?: string }) {
+export const TreeSlice = memo(function TreeSlice({ rings, weeks, left = 0, done, goal = 1, seed, picked, from, hollow, detail = false, drawingId, className }: { rings: readonly RingLook[]; /** Rings that fill the trunk, see `trunkOf()`. */ weeks: number; /** Of them, how many are still to come this year. */ left?: number; /** Workouts this week; leave out for a year that is over. */ done?: number; goal?: number; seed: string; /** Index of a week to point out. */ picked?: number | null; /** Workouts before the one just finished, to let the new part grow. */ from?: number; /** Space in the middle for a picture. */ hollow?: number; /** Marks in the wood, for a big picture. */ detail?: boolean; /** Id of the drawing, for a magnifying glass. */ drawingId?: string; className?: string }) {
   const id = useId();
   const shape = shapeOf(seed);
   const growing = done !== undefined;
-  const { heart, edges } = ringEdges(rings, weeks, hollow);
+  const { heart, edges, next } = ringEdges(rings, weeks, hollow);
   const end = edges.at(-1) ?? heart;
+  const later = Math.min(WOOD, end + left * next);
   // A young trunk has thinner bark.
   const size = 0.45 + 0.55 * (end / WOOD);
   const now = end + 5 * size;
@@ -102,7 +103,7 @@ export const TreeSlice = memo(function TreeSlice({ rings, weeks, done, goal = 1,
       </defs>
       <g id={drawingId}>
         {/* How big it will be when the year is over. */}
-        {growing && end < WOOD * 0.94 && <path d={line(shape, WOOD + 12)} className="tree-room" />}
+        {growing && later - end > WOOD * 0.06 && <path d={line(shape, later + 12)} className="tree-room" />}
         <path d={line(shape, bark)} className="tree-bark" />
         <path d={line(shape, growing ? now + 3.5 * size : end + 2.5 * size)} className="tree-inner-bark" />
         {rings.map((_, k) => {

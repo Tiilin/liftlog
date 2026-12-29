@@ -1,6 +1,6 @@
 import { isoWeek, type ProfileSummary } from "@liftlog/shared";
 import { useEffect } from "react";
-import { friendTrees } from "../data/tree-rings";
+import { friendTrees, trunkOf } from "../data/tree-rings";
 import { useToday } from "../data/today";
 import { ChevronRight } from "../icons";
 import { navigate } from "../router";
@@ -18,7 +18,7 @@ export function FriendTreeCard({ friendId, name, summary }: { friendId: string; 
   return (
     <section aria-label={`${name}'s trees`} className="rounded-2xl bg-surface p-4">
       <button onClick={() => open(tree.year)} aria-label={`Open ${name}'s ${tree.year}`} className="flex w-full items-center gap-4 text-left">
-        <TreeSlice rings={tree.rings.slice(0, -1)} weeks={tree.weeks} done={now.workouts} goal={summary.weeklyGoal} seed={`${friendId}${tree.year}`} className="h-36 w-36 shrink-0 drop-shadow-md" />
+        <TreeSlice rings={tree.rings.slice(0, -1)} {...trunkOf(tree)} done={now.workouts} goal={summary.weeklyGoal} seed={`${friendId}${tree.year}`} className="h-36 w-36 shrink-0 drop-shadow-md" />
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-bold tabular-nums">{name}'s {tree.year}</span>
           <span className="block text-sm text-muted">Week {isoWeek(now.start)} of {tree.weeks}</span>
@@ -30,7 +30,7 @@ export function FriendTreeCard({ friendId, name, summary }: { friendId: string; 
           {trees.slice(0, -1).reverse().map((t) => (
             <li key={t.year} className="shrink-0">
               <button onClick={() => open(t.year)} aria-label={`Open ${name}'s ${t.year}`} className="flex flex-col items-center">
-                <TreeSlice rings={t.rings} weeks={t.weeks} seed={`${friendId}${t.year}`} className="h-20 w-20" />
+                <TreeSlice rings={t.rings} {...trunkOf(t)} seed={`${friendId}${t.year}`} className="h-20 w-20" />
                 <span className="text-sm font-semibold tabular-nums">{t.year}</span>
               </button>
             </li>

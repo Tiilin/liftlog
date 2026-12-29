@@ -14,9 +14,9 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "Liftlog",
-        short_name: "Liftlog",
-        description: "Offline-first workout tracker",
+        name: "Crosscut",
+        short_name: "Crosscut",
+        description: "Workout tracker where every week leaves a ring",
         theme_color: "#15100c",
         background_color: "#15100c",
         display: "standalone",

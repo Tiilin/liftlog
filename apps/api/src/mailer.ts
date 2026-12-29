@@ -61,8 +61,8 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
       await sendWithFallback(
         { id: TEMPLATES.code, variables: { CODE: code, USER_EMAIL_ADDRESS: to, EXPIRES_MINUTES: CODE_MINUTES } },
         {
-          subject: `${code} is your Liftlog code`,
-          text: `Your Liftlog code is ${code}\n\nEnter it in the app. It works for ${CODE_MINUTES} minutes. If you didn't ask for this, ignore this email and don't share the code.`,
+          subject: `${code} is your Crosscut code`,
+          text: `Your Crosscut code is ${code}\n\nEnter it in the app. It works for ${CODE_MINUTES} minutes. If you didn't ask for this, ignore this email and don't share the code.`,
         },
         to,
       );
@@ -72,8 +72,8 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
       const res = await emails.send({
         from,
         to,
-        subject: "Your Liftlog email was changed",
-        text: `Your Liftlog account now uses ${newEmail}. Codes for signing in go there from now on.\n\nIf that wasn't you, contact the person who invited you to Liftlog.`,
+        subject: "Your Crosscut email was changed",
+        text: `Your Crosscut account now uses ${newEmail}. Codes for signing in go there from now on.\n\nIf that wasn't you, contact the person who invited you to Crosscut.`,
       });
       if (res.error) throw new Error(`Resend: ${res.error.message}`);
     },
@@ -82,8 +82,8 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
       await sendWithFallback(
         { id: TEMPLATES.invite, variables: { INVITER_NAME: inviter, APP_URL: appUrl, INVITEE_EMAIL: to } },
         {
-          subject: `${inviter} invited you to Liftlog`,
-          text: `${inviter} invited you to Liftlog, a simple workout tracker.\n\nOpen ${appUrl} on your phone and add it to your Home Screen. Open it from there, enter this email address (${to}) and tap "Email me a code".\n\nIf you weren't expecting this, you can ignore this email.`,
+          subject: `${inviter} invited you to Crosscut`,
+          text: `${inviter} invited you to Crosscut, a simple workout tracker.\n\nOpen ${appUrl} on your phone and add it to your Home Screen. Open it from there, enter this email address (${to}) and tap "Email me a code".\n\nIf you weren't expecting this, you can ignore this email.`,
         },
         to,
       );
