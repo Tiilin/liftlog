@@ -1,7 +1,7 @@
 import { WOODS, type Wood } from "@liftlog/shared";
 import { woodOf } from "../data/tree-rings";
 import type { WorkoutFacts } from "../data/profile-stats";
-import { cameraFor, datesOf, middleAt, pointAt, smooth, weekAt, type Camera, type JourneyWeek, type JourneyYear, type Look, type View } from "./journey";
+import { cameraFor, DATES, datesOf, LAYER, middleAt, pointAt, smooth, weekAt, type Camera, type JourneyWeek, type JourneyYear, type Look, type View } from "./journey";
 
 /** Same colours as the `wood-` classes in index.css. */
 const WOOD_COLOR: Record<Wood | "rest", string> = { rest: "#dcbf90", heavy: "#6b3f22", light: "#e3c28f", running: "#cf7f45", cycling: "#8f9a56", swimming: "#6f93a3", skiing: "#f0e6d3", yoga: "#8d5a78", crossfit: "#a5382f", calisthenics: "#dba53f" };
@@ -226,16 +226,16 @@ function drawYear(g: CanvasRenderingContext2D, scene: Scene, index: number, cam:
 
 /** The kinds of a week as bands, from the inside and out. */
 function bandsOf(w: JourneyWeek): { wood: Wood | "rest"; from: number; to: number }[] {
-  const total = w.ring.workouts;
-  if (!total) return [{ wood: "rest", from: w.inner, to: w.outer }];
+  if (!w.ring.workouts) return [{ wood: "rest", from: w.inner, to: w.outer }];
   let r = w.inner;
   const bands = WOODS.flatMap((wood) => {
     const n = w.ring.woods[wood];
     if (!n) return [];
     const from = r;
-    r += ((w.outer - w.inner) * n) / total;
+    r += LAYER * n;
     return [{ wood, from, to: r }];
   });
+  // The dates are written in the outermost layer.
   bands.at(-1)!.to = w.outer;
   return bands;
 }
@@ -267,12 +267,15 @@ function labels(g: CanvasRenderingContext2D, scene: Scene, y: JourneyYear, cam: 
     g.fillText(text, 0, 0);
     g.restore();
   };
-  const width = w.outer - w.inner;
   const rest = w.ring.workouts === 0;
   g.textAlign = "left";
   write(`${datesOf(w)}${rest && !(y.tree.current && w === y.weeks.at(-1)) ? "  ·  rest" : ""}`, rest ? (w.inner + w.outer) / 2 : w.outer - 13, 14, `600 12px ${FONT}`, focused ? 1 : 0.8);
   if (rest) return;
-  const mid = w.inner + (width - 14) / 2;
+  /** Middle of a layer, below the dates. */
+  const middle = (b: { from: number; to: number }) => (b.from + (b.to === w.outer ? b.to - DATES : b.to)) / 2;
+  const centre = (w.inner + w.outer - DATES) / 2;
+  const mid = middle(bands.find((b) => centre <= b.to) ?? bands.at(-1)!);
+  const size = 13.5;
   g.textAlign = "center";
   w.days.forEach((facts, d) => {
     const key = w.dates[d]!;
@@ -280,17 +283,18 @@ function labels(g: CanvasRenderingContext2D, scene: Scene, y: JourneyYear, cam: 
       if (key.toLocaleDateString("sv-SE") <= scene.today) write(String(key.getDate()), mid, dayX(d, view.w), `500 12px ${FONT}`, focused ? 0.65 : 0.4);
       return;
     }
-    facts.forEach((f, k) => {
-      const shift = (k - (facts.length - 1) / 2) * Math.min(38, (width - 46) / Math.max(1, facts.length - 1));
-      const p = place(mid + shift, dayX(d, view.w));
-      const size = facts.length > 1 && width < 90 ? 13 : 16;
+    facts.forEach((f) => {
+      const wood = woodOf(f);
+      // Several of a kind on the same day stand above each other in their layer, the first innermost.
+      const same = facts.filter((o) => woodOf(o) === wood);
+      const p = place(middle(bands.find((b) => b.wood === wood)!) + (same.indexOf(f) - (same.length - 1) / 2) * LAYER, dayX(d, view.w));
       g.save();
       g.translate(p.x, p.y); g.rotate(p.turn); g.globalAlpha = alpha * (focused ? 1 : 0.75);
       // The grain goes round the knot.
-      for (const [grow, a] of [[9, 0.25], [5, 0.5]] as const) { g.beginPath(); g.ellipse(0, 0, size + grow * 1.5, size + grow * 0.7, 0, 0, Math.PI * 2); g.strokeStyle = `rgba(43,22,8,${a})`; g.lineWidth = 1.2; g.stroke(); }
+      for (const [grow, a] of [[7, 0.25], [4, 0.5]] as const) { g.beginPath(); g.ellipse(0, 0, size + grow * 1.5, size + grow * 0.7, 0, 0, Math.PI * 2); g.strokeStyle = `rgba(43,22,8,${a})`; g.lineWidth = 1.2; g.stroke(); }
       g.beginPath(); g.ellipse(0, 0, size + 2.5, size, 0, 0, Math.PI * 2);
       g.fillStyle = "#2b180b"; g.fill();
-      g.strokeStyle = WOOD_COLOR[woodOf(f)]; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = WOOD_COLOR[wood]; g.lineWidth = 2; g.stroke();
       g.rotate(-p.turn);
       const icon = scene.icons(f);
       if (icon) g.drawImage(icon, -size * 0.62, -size * 0.62, size * 1.24, size * 1.24);

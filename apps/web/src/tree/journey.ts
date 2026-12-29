@@ -1,6 +1,6 @@
 import type { Wood } from "@liftlog/shared";
 import { localDayKey, type WorkoutFacts } from "../data/profile-stats";
-import { ringWidth, type TreeRing, type TreeYear } from "../data/tree-rings";
+import { type TreeRing, type TreeYear } from "../data/tree-rings";
 import { mainWood, OFF, shapeOf, WOOD } from "./TreeSlice";
 
 /**
@@ -9,8 +9,11 @@ import { mainWood, OFF, shapeOf, WOOD } from "./TreeSlice";
  * it starts over. Distances are in pixels as they are close up, where a pixel of scroll is a pixel of wood.
  */
 
-/** Wood per unit of `ringWidth()` close up. */
-const UNIT = 70;
+/** Wood a workout adds close up: room for its knot in its own layer. */
+export const LAYER = 32;
+/** Room for the dates in the outermost layer, and how thick a week of rest is. */
+export const DATES = 20;
+const REST = 32;
 /** Scroll from the whole tree to its weeks. */
 const DIVE = 520;
 
@@ -60,7 +63,7 @@ export function journeyOf(trees: readonly TreeYear[], facts: readonly WorkoutFac
     const weeks = tree.rings.map((ring): JourneyWeek => {
       const dates = Array.from({ length: 7 }, (_, d) => new Date(ring.start.getFullYear(), ring.start.getMonth(), ring.start.getDate() + d));
       const inner = r;
-      r += ringWidth(ring.workouts) * UNIT;
+      r += ring.workouts ? DATES + LAYER * ring.workouts : REST;
       return { ring, main: mainWood(ring), inner, outer: r, dates, days: dates.map((d) => byDay.get(localDayKey(d)) ?? []) };
     });
     const last = weeks.at(-1)!;
