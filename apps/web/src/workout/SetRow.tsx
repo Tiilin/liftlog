@@ -142,7 +142,7 @@ export function SetRow(props: {
   const row = (
     <div
       role="row"
-      className={`grid items-center gap-2 rounded-lg px-1 py-1 ${done && !props.partners?.length ? "bg-emerald-500/15" : ""}`}
+      className={`grid items-center gap-2 rounded-lg px-1 py-1 transition-colors duration-300 ${done && !props.partners?.length ? "bg-emerald-500/15" : ""}`}
       style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}
     >
       <SheetSelect
@@ -211,9 +211,10 @@ export function SetRow(props: {
           }
           else await completeAndRest();
         }}
-        className={`flex h-9 w-9 items-center justify-center justify-self-end rounded-lg text-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
+        data-done={done || undefined}
+        className={`set-check grid h-9 w-9 place-items-center justify-self-end rounded-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
       >
-        ✓
+        <SetCheck />
       </button>
       {platesOpen && plateWeight != null && <PlateSheet userId={set.userId} weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
     </div>
@@ -240,6 +241,16 @@ export function SetRow(props: {
         </div>
       ))}
     </div>
+  );
+}
+
+/** A grey check, and a white one that is drawn over it when the set is done (index.css). */
+function SetCheck() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path className="set-check-idle" d="M5 12.5l4.5 4.5L19 7.5" />
+      <path className="set-check-drawn" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
   );
 }
 

@@ -16,7 +16,7 @@ export function Button({
   }[variant];
   return (
     <button
-      className={`w-full rounded-xl px-4 py-3.5 text-base font-semibold transition disabled:opacity-50 ${styles} ${className}`}
+      className={`w-full rounded-xl px-4 py-3.5 text-base font-semibold disabled:opacity-50 ${styles} ${className}`}
       {...props}
     />
   );

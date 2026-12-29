@@ -102,7 +102,8 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
         {routine?.notes && (
           <p aria-label="Routine notes" className="whitespace-pre-line rounded-2xl bg-surface p-3 text-sm text-note">{routine.notes}</p>
         )}
-        {exercises?.map((we, i) => (
+        {/* Once the suggestions are known, so nothing moves when they arrive. */}
+        {steps && exercises?.map((we, i) => (
           <ExerciseBlock
             key={we.id}
             we={we}
@@ -111,7 +112,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
             linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)}
             hasNext={i < exercises.length - 1}
             workout={workout}
-            step={steps ? (steps.get(we.exerciseId) ?? null) : undefined}
+            step={steps.get(we.exerciseId) ?? null}
             friends={friends.map((f) => ({ ...f, last: lastTogether?.get(f.userId)?.sets.get(we.exerciseId), line: lastTogether?.get(f.userId)?.lines.get(we.exerciseId) }))}
           />
         ))}

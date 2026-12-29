@@ -43,37 +43,41 @@ export function LastTimeLine({ sets, tracking }: { sets: WorkoutSet[]; tracking:
   return working.length ? <p className="mb-2 px-1 text-sm tabular-nums text-muted">Last time {setsText(working, tracking)}</p> : null;
 }
 
-/** Today's numbers with last time under them. Exercises with a goal of their own stand out. The rest is a tap away. */
-export function NextStepLine({ userId, exercise, step, skipped, onSkip }: { userId: string; exercise: Exercise; step: NextStep; skipped: boolean; onSkip: (skip: boolean) => void }) {
-  const { name } = exercise;
+/** Whether a suggestion says anything the rows don't: the same as last time is no news. It is still in the exercise's menu. */
+export const hasNews = (step: NextStep) => step.change !== null || step.sessions.length === 0;
+
+/** Today's numbers with last time under them, when there is something new to suggest. Exercises with a goal of their own stand out. */
+export function NextStepLine({ name, step, skipped, onOpen }: { name: string; step: NextStep; skipped: boolean; onOpen: () => void }) {
   const { goal } = step;
-  const [open, setOpen] = useState<"step" | "goal" | null>(null);
   const same = skipped || lastText(step) === stepText(step);
   return (
-    <>
-      <button
-        type="button"
-        aria-label={`${name}: today's goal`}
-        aria-haspopup="dialog"
-        onClick={() => setOpen("step")}
-        className={`mb-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${goal ? "bg-accent/10 ring-1 ring-inset ring-accent/50 active:bg-accent/20" : "bg-surface-2 active:bg-border"}`}
-      >
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 font-semibold tabular-nums">{skipped ? lastText(step) : stepText(step)}{!skipped && <StepChip step={step} />}</span>
-          {step.sessions.length > 0 && <span className="block truncate text-sm tabular-nums text-muted">{same ? "Same as last time" : `Last time ${lastText(step)}`}</span>}
+    <button
+      type="button"
+      aria-label={`${name}: today's goal`}
+      aria-haspopup="dialog"
+      onClick={onOpen}
+      className={`mb-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${goal ? "bg-accent/10 ring-1 ring-inset ring-accent/50 active:bg-accent/20" : "bg-surface-2 active:bg-border"}`}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 font-semibold tabular-nums">{skipped ? lastText(step) : stepText(step)}{!skipped && <StepChip step={step} />}</span>
+        {step.sessions.length > 0 && <span className="block truncate text-sm tabular-nums text-muted">{same ? "Same as last time" : `Last time ${lastText(step)}`}</span>}
+      </span>
+      {goal && (
+        <span className="flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-accent">
+          <TargetIcon size={16} />
+          {goal.pace === "keep" ? "Keep" : `${formatKg(goal.kg)} kg`}
         </span>
-        {goal && (
-          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-accent">
-            <TargetIcon size={16} />
-            {goal.pace === "keep" ? "Keep" : `${formatKg(goal.kg)} kg`}
-          </span>
-        )}
-        <span className={`shrink-0 ${goal ? "-ml-2 text-accent" : "text-muted"}`}><ChevronRight /></span>
-      </button>
-      {open === "step" && <NextStepSheet name={name} step={step} skipped={skipped} onSkip={onSkip} onGoal={() => setOpen("goal")} onClose={() => setOpen(null)} />}
-      {open === "goal" && <GoalSheet userId={userId} items={[{ exercise, step }]} onClose={() => setOpen(null)} />}
-    </>
+      )}
+      <span className={`shrink-0 ${goal ? "-ml-2 text-accent" : "text-muted"}`}><ChevronRight /></span>
+    </button>
   );
+}
+
+/** What is suggested today and why, and from there the exercise's goal. */
+export function NextStepSheets({ userId, exercise, step, skipped, onSkip, onClose }: { userId: string; exercise: Exercise; step: NextStep; skipped: boolean; onSkip: (skip: boolean) => void; onClose: () => void }) {
+  const [goal, setGoal] = useState(false);
+  if (goal) return <GoalSheet userId={userId} items={[{ exercise, step }]} onClose={onClose} />;
+  return <NextStepSheet name={exercise.name} step={step} skipped={skipped} onSkip={onSkip} onGoal={() => setGoal(true)} onClose={onClose} />;
 }
 
 const value = (s: WorkoutSet, step: NextStep) => (step.tracking === "duration" ? s.durationSeconds : s.reps) ?? 0;

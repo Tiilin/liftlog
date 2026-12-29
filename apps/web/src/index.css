@@ -64,6 +64,30 @@ body {
   min-height: var(--page-min-height, auto);
 }
 
+/*
+ * Every button gives under the finger and springs back. Cards give less, being larger. Rows in a list
+ * and plain text buttons don't move: rows light up, text fades.
+ */
+@layer base {
+  button { transition: scale 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s; }
+  button:not([class*="rounded"], [class*="active:"], :disabled, .touch-none, .tab-bar *):active { opacity: 0.55; transition-duration: 0.08s; }
+  @media (prefers-reduced-motion: no-preference) {
+    button[class*="rounded"]:not(:disabled, .five, .set-check, .touch-none, .tab-bar *):active { scale: 0.95; transition-duration: 0.08s; }
+    button[class*="rounded-2xl"]:not(:disabled, .five, .touch-none):active { scale: 0.98; }
+  }
+}
+
+/* The check of a set: gives more than other buttons, springs back, and the check draws itself. Only transitions, so nothing plays when sets load. */
+.set-check { transition: scale 0.4s cubic-bezier(0.3, 2.2, 0.5, 1), background-color 0.15s ease-out; }
+.set-check:active { scale: 0.82; transition-duration: 0.08s, 0.15s; }
+.set-check-drawn { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; }
+.set-check[data-done] .set-check-drawn { stroke-dashoffset: 0; transition: stroke-dashoffset 0.28s ease-out 0.06s; }
+.set-check[data-done] .set-check-idle { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .set-check, .set-check[data-done] .set-check-drawn { transition: none; }
+  .set-check:active { scale: none; }
+}
+
 /* Achievement unlock: badge pops in, rays turn slowly, sparks burst once. */
 @keyframes celebrate-pop {
   0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
