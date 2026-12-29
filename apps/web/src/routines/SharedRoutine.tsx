@@ -37,7 +37,7 @@ export function SharedRoutine({ full, share, userId }: { full: RoutineFull; shar
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <header>
-        <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+        <button onClick={back} data-back className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
       </header>
       <div>
         <h1 className="text-2xl font-bold">{routine.name}</h1>

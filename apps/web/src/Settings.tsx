@@ -107,7 +107,7 @@ function Page({ title, back, backLabel, children }: { title: string; back: strin
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <header className="flex items-center gap-1">
-        <button onClick={() => (history.length > 1 ? history.back() : navigate(back))} className="-ml-2 flex items-center text-accent" aria-label={backLabel}>
+        <button onClick={() => (history.length > 1 ? history.back() : navigate(back))} data-back className="-ml-2 flex items-center text-accent" aria-label={backLabel}>
           <ChevronLeft />
         </button>
         <h1 className="text-2xl font-bold">{title}</h1>

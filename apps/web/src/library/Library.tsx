@@ -64,7 +64,7 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
       <header className="mb-3 flex items-center gap-1">
-        <button onClick={() => (history.length > 1 ? history.back() : navigate("/"))} className="-ml-2 flex items-center text-accent" aria-label="Back">
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/"))} data-back className="-ml-2 flex items-center text-accent" aria-label="Back">
           <ChevronLeft />
         </button>
         <h1 className="flex-1 text-2xl font-bold">Exercises</h1>

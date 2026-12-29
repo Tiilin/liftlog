@@ -37,7 +37,7 @@ export function WodLogged({ workout, wod, result, partners, onBack }: { workout:
   return (
     <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-28 pt-4">
       <div className="flex items-center justify-between">
-        <button onClick={onBack} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+        <button onClick={onBack} data-back className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
         <button onClick={() => setEditing(true)} className="px-1 py-1 font-semibold text-accent">Edit</button>
       </div>
       <PostHeader

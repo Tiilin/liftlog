@@ -165,7 +165,7 @@ function ShareButton({ id, name }: { id: string; name: string }) {
 
 function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button onClick={onClick} className="-ml-2 flex items-center text-accent">
+    <button onClick={onClick} data-back className="-ml-2 flex items-center text-accent">
       <ChevronLeft />
       {label}
     </button>

@@ -70,7 +70,7 @@ export function ReviewWorkout({ userId, workoutId, keepBoth }: { userId: string;
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-28 pt-4">
+    <main data-no-swipe className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-28 pt-4">
       <PageHeader title={`Workout with ${names}`} />
       <p className="text-sm text-muted">
         {new Date(invite.startedAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}. Check your sets and change what was different.

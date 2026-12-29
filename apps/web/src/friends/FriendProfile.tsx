@@ -57,7 +57,7 @@ export function FriendProfile({ userId, friendId, tab }: { userId: string; frien
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-4">
       <div className="-mb-2 flex items-center justify-between">
-        <button onClick={() => (history.length > 1 ? history.back() : navigate("/friends"))} aria-label="Back" className="-ml-2 flex items-center text-accent"><ChevronLeft /></button>
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/friends"))} aria-label="Back" data-back className="-ml-2 flex items-center text-accent"><ChevronLeft /></button>
         <button onClick={() => setMenu(true)} aria-label="More" aria-haspopup="dialog" className="rounded-full bg-surface p-2 active:bg-surface-2"><MoreIcon /></button>
       </div>
       <ProfileHeader
