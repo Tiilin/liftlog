@@ -71,7 +71,7 @@ Skiers get a whole year: snow in the season, then an easy month, roller skis, ru
 
 <p align="center">
   <img src="docs/screenshots/training-questions.png" width="250" alt="What do you train? Eight kinds of training to choose from, two of them picked">
-  <img src="docs/screenshots/training.png" width="250" alt="Your week is ready: running and strength sessions spread over four days">
+  <img src="docs/screenshots/training.png" width="250" alt="Your plan is ready: running and strength sessions spread over four days">
   <img src="docs/screenshots/training-year.png" width="250" alt="A skier's year in October: pre-season, with SkiErg intervals and roller skis in the week">
 </p>
 

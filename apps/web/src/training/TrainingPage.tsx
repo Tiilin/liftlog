@@ -52,7 +52,7 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
   ];
   return (
     <main className={`mx-auto flex max-w-md flex-col gap-4 px-4 pt-4 ${fresh ? "pb-44" : "pb-28"}`}>
-      <PageHeader title={fresh ? "Your week is ready" : "Your training"} />
+      <PageHeader title={fresh ? "Your plan is ready" : "Your training"} />
       <p className="-mt-2 text-lg text-muted">{profileTitle(p)}, {p.days} days a week</p>
       {part && <YearCard season={seasonOf(p)} month={month} part={part} />}
       <section aria-label="Your week">
@@ -102,7 +102,7 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
       </section>
       {fresh && (
         <div className="fixed inset-x-0 z-20 mx-auto max-w-md px-4" style={{ bottom: "calc(var(--tab-bar-bottom) + 5rem)" }}>
-          <Button className="shadow-lg shadow-black/30" onClick={() => navigate("/")}>Use this week</Button>
+          <Button className="shadow-lg shadow-black/30" onClick={() => navigate("/")}>Use this plan</Button>
         </div>
       )}
       {shown && <SessionSheet session={shown} week={week} userId={userId} onClose={() => setOpen(null)} />}

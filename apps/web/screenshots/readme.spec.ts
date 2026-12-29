@@ -361,7 +361,7 @@ test("a week from a few answers", async ({ page }) => {
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("radio", { name: "4 days" }).click();
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("heading", { level: 1, name: "Your week is ready" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Your plan is ready" }).waitFor();
   await settle(page);
   await shot(page, "training");
 });

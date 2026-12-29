@@ -42,9 +42,9 @@ test("answer the questions, use the week, and find it on another phone", async (
   await expect(page.getByRole("switch", { name: /weekly goal/ })).toBeChecked();
   await button(page, "Next").click();
 
-  await title(page, "Your week is ready");
+  await title(page, "Your plan is ready");
   await expect(page.getByRole("region", { name: "Your week" }).getByRole("listitem")).toHaveCount(4);
-  await button(page, "Use this week").click();
+  await button(page, "Use this plan").click();
   await expect(startButton(page)).toBeVisible();
   await expect(upNext(page)).toContainText("Intervals");
   await expect(upNext(page)).toContainText("0 of 4");
@@ -67,7 +67,7 @@ test("do a session, change an answer and remove the profile", async ({ page }) =
   await button(page, "Next").click();
   await page.getByRole("radio", { name: "3 days" }).click();
   await button(page, "Next").click();
-  await button(page, "Use this week").click();
+  await button(page, "Use this plan").click();
 
   await button(page, "See and start").click();
   await button(page, "Start clock").click();
@@ -79,7 +79,7 @@ test("do a session, change an answer and remove the profile", async ({ page }) =
 
   await button(page, "Your training").click();
   await title(page, "Your training");
-  await expect(button(page, "Use this week")).toHaveCount(0);
+  await expect(button(page, "Use this plan")).toHaveCount(0);
   await button(page, /^Days a week/).click();
   await page.getByRole("radio", { name: "5 days" }).click();
   await button(page, "Save").click();
