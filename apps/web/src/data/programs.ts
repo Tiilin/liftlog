@@ -285,10 +285,11 @@ export async function recentBests(db: LiftlogDB, userId: string, exerciseIds: st
   return out;
 }
 
-/** Minutes a day takes: about 40 s a set and its rest, a minute to change exercise and five to warm up. */
+/** Seconds of lifting: about 40 s a set and its rest, and a minute to change exercise. */
+export const secondsFor = (entries: { list: TargetSet[]; rest: number }[]): number => entries.reduce((n, e) => n + e.list.length * (40 + e.rest) + 60, 0);
+/** Minutes a day takes, with five to warm up. */
 export function minutesFor(entries: { list: TargetSet[]; rest: number }[]): number {
-  const seconds = entries.reduce((n, e) => n + e.list.length * (40 + e.rest) + 60, 300);
-  return Math.round(seconds / 300) * 5;
+  return Math.round((secondsFor(entries) + 300) / 300) * 5;
 }
 
 /** A day as an ordinary routine, done at `place`. */

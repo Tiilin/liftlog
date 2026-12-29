@@ -1,6 +1,6 @@
 import { circuitSeconds, expandTarget, suggestLight, targetFromSets, wodSteps, type CircuitMove, type Exercise, type PartItem, type PartKind, type SessionPart, type Wod, type WodLevel } from "@liftlog/shared";
 import type { Place } from "./places";
-import { minutesFor, setsFor, type Dose } from "./programs";
+import { secondsFor, setsFor, type Dose } from "./programs";
 import { DEFAULT_REST_SECONDS } from "./rest";
 import type { RoutineDraft } from "./routines";
 
@@ -64,9 +64,9 @@ export function warmupItems(areas: readonly Area[], short = false): PartItem[] {
     item(null, "A few easy reps of each move to come", null),
   ];
 }
-export function cooldownItems(areas: readonly Area[]): PartItem[] {
-  const use = areas.length ? areas : (["legs", "push"] as const);
-  return [item(null, "Easy walk until you breathe calmly", 2, "min"), ...use.flatMap((a) => COOLDOWN[a])];
+export function cooldownItems(areas: readonly Area[], long = false): PartItem[] {
+  const use = long ? (["legs", "hinge", "push", "pull"] as const) : areas.length ? areas : (["legs", "push"] as const);
+  return [item(null, "Easy walk until you breathe calmly", 2, "min"), ...use.flatMap((a) => COOLDOWN[a]), ...(long ? [item(null, "Lie down and breathe slowly", 2, "min")] : [])];
 }
 
 interface Skill { name: string; items: Record<"beginner" | "more", PartItem[]> }
@@ -118,7 +118,22 @@ export interface ClassInput {
 /** Another lift and skill every day, the same all day. */
 export const dayIndex = (today: string): number => Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
 
-/** Warm-up, skill, strength, WOD and cool-down. With less time, or a long WOD, the skill goes first, then the lift. */
+/**
+ * How long each part can be, and how much it is worth having. Of everything that fits, the class is the mix worth the
+ * most, where every minute left over counts against it. So a short WOD leaves room for more lifting, and a long one for less.
+ */
+const SIZES = {
+  warmup: [[6, 0], [10, 2]],
+  skill: [[0, 0], [8, 3], [10, 3.2], [12, 3.4]],
+  sets: [[0, 0], [3, 5], [4, 6], [5, 6.5]],
+  second: [[0, 0], [3, 2], [4, 2.2]],
+  core: [[0, 0], [2, 1], [3, 1.2]],
+  cooldown: [[0, 0], [5, 4], [8, 4.2]],
+} as const satisfies Record<string, readonly (readonly [size: number, worth: number])[]>;
+const EMPTY_MINUTE = 1.5;
+type Mix = [warmup: number, skill: number, sets: number, second: number, core: number, cooldown: number];
+
+/** Warm-up, skill, strength, WOD, core and cool-down, as much of it as there is time for beside the WOD. */
 export function crossfitClass({ minutes, wod, own = false, index, level, place, bySlug, bests }: ClassInput): RoutineDraft {
   const inWod = new Set(wod.moves.map((m) => m.slug));
   const moves = wod.moves.map((m) => bySlug.get(m.slug ?? ""));
@@ -126,29 +141,56 @@ export function crossfitClass({ minutes, wod, own = false, index, level, place, 
     const pick = l.picks.find(([slug, ...needs]) => bySlug.has(slug) && needs.every((g) => place.gear.includes(g)));
     return pick && !inWod.has(pick[0]) ? [{ ...l, exercise: bySlug.get(pick[0])! }] : [];
   });
-  const lift = minutes >= 45 ? lifts[index % (lifts.length || 1)] : undefined;
-  const dose = lift && { ...setsFor({ sets: minutes === 60 ? lift.sets : Math.min(4, lift.sets), reps: lift.reps, rest: minutes === 60 ? 120 : 90 }, lift.exercise, bests.get(lift.exercise.id), place) };
-  const areas = areasOf([...moves, lift?.exercise]);
-  const skill = SKILLS[index % SKILLS.length]!;
-
-  const warmup = newPart("warmup", "Warm-up", { minutes: minutes === 60 ? 10 : 6, items: warmupItems(areas, minutes < 60) });
-  const cool = newPart("cooldown", "Cool-down", { minutes: 5, items: cooldownItems(areas) });
+  const first = lifts[index % (lifts.length || 1)];
+  const other = lifts.map((_, i) => lifts[(index + 1 + i) % lifts.length]!).find((l) => l.exercise !== first?.exercise);
   const strength = newPart("strength", "Strength");
-  const parts: SessionPart[] = [
-    warmup,
-    ...(minutes === 60 ? [newPart("skill", skill.name, { minutes: 8, items: skill.items[level === "beginner" ? "beginner" : "more"] })] : []),
-    ...(lift ? [strength] : []),
-    newPart("wod", own ? wod.name : "WOD of the day", { wod: own ? wod : null }),
-    ...(minutes >= 45 ? [cool] : []),
-  ];
-  const heavy = dose && targetFromSets(dose.list);
-  const exercises: RoutineDraft["exercises"] = lift && heavy ? [{ exerciseId: lift.exercise.id, notes: "", supersetGroup: null, restSeconds: dose.rest, heavy, light: suggestLight(heavy), partId: strength.id }] : [];
-  let draft: RoutineDraft = { ...EMPTY_SESSION, name: CLASS_NAME, parts, exercises };
-  for (const drop of ["skill", "strength", "cooldown"] as const) {
-    if (sessionMinutes(draft, wod) <= minutes + 5) break;
-    draft = { ...draft, parts: draft.parts!.filter((p) => p.kind !== drop), exercises: drop === "strength" ? [] : draft.exercises };
+  const rest = minutes === 60 ? 120 : 90;
+  const exercise = (l: typeof first, sets: number, reps: Dose["reps"] | undefined, pause: number): RoutineDraft["exercises"] => {
+    if (!l || !reps || !sets) return [];
+    const dose = setsFor({ sets, reps, rest: pause }, l.exercise, bests.get(l.exercise.id), place);
+    const heavy = targetFromSets(dose.list);
+    return [{ exerciseId: l.exercise.id, notes: "", supersetGroup: null, restSeconds: dose.rest, heavy, light: suggestLight(heavy), partId: strength.id }];
+  };
+  const skill = SKILLS[index % SKILLS.length]!;
+  const wodPart = newPart("wod", own ? wod.name : "WOD of the day", { wod: own ? wod : null });
+  const circuit = readyCircuit("core", bySlug).parts![0]!.circuit!;
+  const coreMoves = circuit.moves.filter((m) => !moves.some((e) => e?.id === m.exerciseId));
+
+  const lifting = (sets: number, second: number) => [...exercise(first, sets, first?.reps, rest), ...exercise(other, second, [6, 8], 90)];
+  const core = (rounds: number) => newPart("circuit", "Core", { circuit: { ...circuit, rounds, moves: coreMoves } });
+
+  const make = ([warm, practice, sets, second, rounds, cool]: Mix): RoutineDraft => {
+    const exercises = lifting(sets, second);
+    const areas = areasOf([...moves, ...[sets ? first : undefined, second ? other : undefined].map((l) => l?.exercise)]);
+    return {
+      ...EMPTY_SESSION,
+      name: CLASS_NAME,
+      exercises,
+      parts: [
+        newPart("warmup", "Warm-up", { minutes: warm, items: warmupItems(areas, warm < 10) }),
+        ...(practice ? [newPart("skill", skill.name, { minutes: practice, items: [...skill.items[level === "beginner" ? "beginner" : "more"], item(null, "Again from the top, until the time is up", null)] })] : []),
+        ...(exercises.length ? [strength] : []),
+        wodPart,
+        ...(rounds ? [core(rounds)] : []),
+        ...(cool ? [newPart("cooldown", "Cool-down", { minutes: cool, items: cooldownItems(areas, cool > 5) })] : []),
+      ],
+    };
+  };
+  const free = minutes - partMinutes(wodPart, [], wod);
+  const coreTime = new Map(SIZES.core.map(([rounds]) => [rounds, rounds ? partMinutes(core(rounds), [], wod) : 0]));
+  // At least a warm-up and the WOD, also when that alone takes longer.
+  let best: { worth: number; mix: Mix } = { worth: -Infinity, mix: [6, 0, 0, 0, 0, 0] };
+  for (const [sets, c] of SIZES.sets) for (const [second, d] of SIZES.second) {
+    if ((sets && !first) || (second && (!other || !sets))) continue;
+    const liftTime = partMinutes(strength, lifting(sets, second), wod);
+    for (const [warm, a] of SIZES.warmup) for (const [practice, b] of SIZES.skill) for (const [rounds, e] of SIZES.core) for (const [cool, f] of SIZES.cooldown) {
+      if (rounds && coreMoves.length < 3) continue;
+      const left = free - liftTime - warm - practice - coreTime.get(rounds)! - cool;
+      const worth = a + b + c + d + e + f - left * EMPTY_MINUTE;
+      if (left >= 0 && worth > best.worth) best = { worth, mix: [warm, practice, sets, second, rounds, cool] };
+    }
   }
-  return draft;
+  return make(best.mix);
 }
 
 /* ---- Circuits to start from ---- */
@@ -189,7 +231,6 @@ export function partMinutes(part: SessionPart, exercises: RoutineDraft["exercise
   if (part.kind === "circuit") return part.circuit?.moves.length ? Math.max(1, Math.round(circuitSeconds(part.circuit) / 60)) : 0;
   if (part.kind !== "strength") return part.minutes ?? 5;
   const mine = exercises.filter((e) => e.partId === part.id);
-  // The five minutes to warm up are a part of their own here.
-  return mine.length ? Math.max(5, minutesFor(mine.map((e) => ({ list: expandTarget(e.heavy), rest: e.restSeconds ?? DEFAULT_REST_SECONDS }))) - 5) : 0;
+  return mine.length ? Math.max(5, Math.round(secondsFor(mine.map((e) => ({ list: expandTarget(e.heavy), rest: e.restSeconds ?? DEFAULT_REST_SECONDS }))) / 60)) : 0;
 }
 export const sessionMinutes = (d: Pick<RoutineDraft, "parts" | "exercises">, daily: Wod): number => (d.parts ?? []).reduce((n, p) => n + partMinutes(p, d.exercises, daily), 0);
