@@ -5,7 +5,7 @@ const at = "2026-12-10T10:00:00.000Z";
 const own = { createdAt: at, updatedAt: at, deletedAt: null };
 const routine = (n: number, name: string, userId: string) => ({ id: `aaaaaaaa-0000-4000-8000-00000000000${n}`, userId, name, notes: null, variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", ...own });
 
-test("Start workout offers an empty workout, your routines and friends' routines", async ({ page }) => {
+test("Start workout leads to an empty workout, and to your routines and friends' routines", async ({ page }) => {
   await autoConfirm(page);
   await signedIn(page, createSyncStore());
   const mine = routine(1, "Legs", "u1");
@@ -18,21 +18,23 @@ test("Start workout offers an empty workout, your routines and friends' routines
   const chooser = page.getByRole("dialog", { name: "Start workout", exact: true });
 
   await startButton(page).click();
-  await expect(chooser.getByRole("region", { name: "Your routines" })).toContainText("Legs");
-  await expect(chooser.getByRole("region", { name: "From friends" })).toContainText("Shared by Anna");
-  await chooser.getByRole("button", { name: /^Push day/ }).click();
+  await expect(chooser.getByRole("button", { name: /^(Empty workout|Cardio|Routines|Sessions)/ })).toHaveCount(4);
+  await chooser.getByRole("button", { name: /^Routines/ }).click();
+  await expect(page.getByRole("region", { name: "Your routines" })).toContainText("Legs");
+  await expect(page.getByRole("region", { name: "From friends" })).toContainText("Shared by Anna");
+  await page.getByRole("button", { name: /^Push day/ }).click();
   await page.getByRole("dialog", { name: "Start Push day" }).getByRole("button", { name: "Start workout" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Push day" })).toBeVisible();
   await page.getByRole("button", { name: "Discard workout" }).click();
 
   await startButton(page).click();
   await chooser.getByRole("button", { name: /^Empty workout/ }).click();
-  await expect(page.getByText("Add your first exercise to get started.")).toBeVisible();
+  await expect(page.getByText("Add exercises, or a part such as a circuit.")).toBeVisible();
   await page.getByRole("button", { name: "Discard workout" }).click();
 
   // Starting from the Routines page shows the workout, and back doesn't return to the list.
   await openRoutines(page);
-  await page.getByRole("button", { name: "Legs", exact: true }).click();
+  await page.getByRole("button", { name: /^Legs/ }).click();
   await page.getByRole("dialog", { name: "Start Legs" }).getByRole("button", { name: "Start workout" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Legs" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);

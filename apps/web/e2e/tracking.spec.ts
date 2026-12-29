@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, createSyncStore, dismissCelebration, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
+import { autoConfirm, choose, createSyncStore, dismissCelebration, newStrengthRoutine, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
 
 test("timed exercise: routine target in seconds, timer counts down and fills in the set", async ({ page }) => {
   await autoConfirm(page);
@@ -8,7 +8,7 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
   await page.goto("/");
 
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Core");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("plank");
@@ -23,7 +23,7 @@ test("timed exercise: routine target in seconds, timer counts down and fills in 
   await page.getByLabel(/^Plank set 1: time/).blur();
   await page.getByRole("button", { name: "Save" }).click();
 
-  await page.getByRole("button", { name: /^Core/ }).click();
+  await page.getByRole("button", { name: "Core", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Start Core" })).toContainText("2 sets 30 s");
   await page.getByRole("dialog", { name: "Start Core" }).getByRole("button", { name: /Start .*workout/ }).click();
 
@@ -138,7 +138,7 @@ test("weight & distance: carry targets in metres, logged as kg × m, with a dist
 
   // Routine targets: sets × metres @ kg.
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Carries");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");

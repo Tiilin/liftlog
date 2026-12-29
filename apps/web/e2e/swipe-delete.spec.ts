@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openRoutines, signedIn, startEmptyWorkout } from "./helpers";
+import { newStrengthRoutine, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
 
 /** Drags a finger from the middle of `el` by (dx, dy) and lets go. */
 async function drag(page: Page, el: Locator, dx: number, dy = 0, steps = 8) {
@@ -74,7 +74,7 @@ test("swipe works in the routine editor too, down to the last set", async ({ pag
   await signedIn(page);
   await page.goto("/");
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");

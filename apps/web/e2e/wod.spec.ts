@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, createSyncStore, signedIn, startButton } from "./helpers";
+import { autoConfirm, createSyncStore, openWods, signedIn, startButton } from "./helpers";
 
 /** Helen's day (three rounds for time, 24 or 16 kg). */
 const NOON = new Date("2026-12-27T12:00:00");
@@ -21,12 +21,6 @@ async function setup(page: Page, store = createSyncStore()) {
   );
   await page.goto("/");
   await startButton(page).waitFor();
-}
-
-async function openWods(page: Page) {
-  await startButton(page).click();
-  await page.getByRole("button", { name: /^WOD/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "WOD" })).toBeVisible();
 }
 
 /** The app ignores a second tap within 0.7 s. */

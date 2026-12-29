@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, createSyncStore, logSquatWorkout, openRoutines, signedIn, startEmptyWorkout, tagFriends } from "./helpers";
+import { autoConfirm, createSyncStore, logSquatWorkout, newStrengthRoutine, openRoutines, signedIn, startEmptyWorkout, tagFriends } from "./helpers";
 
 const SQUAT = "00000000-0000-5000-8000-000000000003";
 const INVITE = "00000000-0000-4000-8000-0000000000aa";
@@ -121,7 +121,7 @@ test("pick a friend when starting a routine, offline", async ({ page, context })
   await annasServer(page);
   await page.goto("/");
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");

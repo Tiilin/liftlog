@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
+import { autoConfirm, choose, newStrengthRoutine, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
 
 test("rest timer starts on a completed set, adjusts, ends and is configurable", async ({ page }) => {
   await page.clock.install();
@@ -81,7 +81,7 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   await page.goto("/");
 
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Core");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
@@ -98,7 +98,7 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   await page.getByRole("button", { name: "Save" }).click();
 
   // The editor keeps both after saving.
-  await page.getByRole("button", { name: "Core" }).click();
+  await page.getByRole("button", { name: "Core", exact: true }).click();
   const start = page.getByRole("dialog", { name: "Start Core" });
   await start.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByText("Rest: 0:45", { exact: true })).toBeVisible();
@@ -106,7 +106,7 @@ test("a routine sets rest and log type per exercise, and the workout uses them",
   await expect(page.getByLabel("Barbell Squat set 1: weight in kg")).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel" }).click();
 
-  await page.getByRole("button", { name: "Core" }).click();
+  await page.getByRole("button", { name: "Core", exact: true }).click();
   await start.getByRole("button", { name: "Start workout" }).click();
   const squat = page.getByRole("region", { name: "Barbell Squat" });
   await expect(squat.getByText("Rest: 0:45", { exact: true })).toBeVisible();

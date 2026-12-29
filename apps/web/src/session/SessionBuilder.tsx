@@ -60,6 +60,7 @@ const Choice = ({ icon, title, about, onClick }: { icon?: ReactNode; title: stri
   </button>
 );
 
+/** What is picked takes this page's place in the history, so Cancel and Save lead back to the routines. */
 function Kinds() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-2.5 px-4 pb-28 pt-4">
@@ -68,7 +69,7 @@ function Kinds() {
       <ul aria-label="Routine" className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
         {(["strength", "circuit", "wod", "warmup", "skill", "cooldown"] as const).map((k) => (
           <li key={k}>
-            <button onClick={() => navigate(k === "strength" ? "/routines/new" : `/sessions/new/${k}`)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-surface-2">
+            <button onClick={() => navigate(k === "strength" ? "/routines/new" : `/sessions/new/${k}`, { replace: true })} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-surface-2">
               <PartIcon kind={k} />
               <span className="min-w-0 flex-1"><span className="block font-semibold">{KIND_TEXT[k].label}</span><span className="block text-sm text-muted">{KIND_TEXT[k].about}</span></span>
               <span className="text-muted"><ChevronRight /></span>
@@ -84,8 +85,8 @@ function Circuits() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-2.5 px-4 pb-28 pt-4">
       <PageHeader title="New circuit" parent="/sessions/new" />
-      {READY_CIRCUITS.map((c) => <Choice key={c.id} title={c.name} about={`${c.about} · ${c.rounds} rounds of ${c.moves.length}`} onClick={() => navigate(`/sessions/new/circuit/${c.id}`)} />)}
-      <Choice title="Empty circuit" about="Pick your own exercises" onClick={() => navigate("/sessions/new/circuit/empty")} />
+      {READY_CIRCUITS.map((c) => <Choice key={c.id} title={c.name} about={`${c.about} · ${c.rounds} rounds of ${c.moves.length}`} onClick={() => navigate(`/sessions/new/circuit/${c.id}`, { replace: true })} />)}
+      <Choice title="Empty circuit" about="Pick your own exercises" onClick={() => navigate("/sessions/new/circuit/empty", { replace: true })} />
     </main>
   );
 }
