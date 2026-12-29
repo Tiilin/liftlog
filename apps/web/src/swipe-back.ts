@@ -27,6 +27,7 @@ export function swipeBack() {
   let trail: { x: number; t: number }[] = [];
   /** From letting go until the page is back in place. */
   let settling = false;
+  let touched = false;
 
   const place = (to: number, animate = false) => {
     if (!drag) return;
@@ -83,9 +84,11 @@ export function swipeBack() {
     const left = await frames(1000, () => !d.main.isConnected || location.href + JSON.stringify(history.state) !== from);
     reset(d); // the next page may be drawn in the same element
     const { page } = d.below;
-    // Lists are read from the phone after the page is shown. The picture stays until they are there.
+    // Lists are read from the phone after the page is shown. The picture stays until they are there, or
+    // until the next touch, which should meet the real page.
     if (left && page) {
-      await frames(600, () => (document.querySelector<HTMLElement>("#root > main")?.offsetHeight ?? 0) >= page.height - 1);
+      touched = false;
+      await frames(1500, () => touched || (document.querySelector<HTMLElement>("#root > main")?.offsetHeight ?? 0) >= page.height - 1);
       scrollTo(0, page.scrollY);
       await frames(50, () => false);
     }
@@ -93,6 +96,7 @@ export function swipeBack() {
   };
 
   const onStart = (e: TouchEvent) => {
+    touched = true;
     // A second finger is a pinch: let go of the page.
     if (e.touches.length !== 1) return drag && !settling ? release(false) : void (start = null);
     start = null;
