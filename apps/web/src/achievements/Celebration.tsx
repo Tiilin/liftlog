@@ -1,8 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
-import { computeAchievements, type AchievementState } from "../data/achievements";
+import { biggestFirst, computeAchievements, type AchievementState } from "../data/achievements";
 import { db } from "../data/db";
-import { markAchievementsSeen, seenSetting } from "../data/achievements-seen";
+import { ACHIEVEMENTS_REV, markAchievementsSeen, seenSetting, startWatching } from "../data/achievements-seen";
 import { lastSummary } from "../data/rewards";
 import { workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
@@ -13,7 +13,8 @@ import { Badge } from "./Badge";
 /**
  * Shows newly unlocked achievements once (typically right after finishing a workout).
  * Only achievements unlocked after this device started watching are celebrated, so a new
- * device that syncs down old history doesn't throw a party for everything at once.
+ * device that syncs down old history, or an app update that brings new achievements, doesn't throw a
+ * party for everything at once.
  * While a workout is in progress it reads nothing heavy, so logging sets stays snappy. While the
  * finish page is up it waits: that page shows what the workout unlocked and marks it seen.
  */
@@ -27,16 +28,15 @@ export function Celebration({ userId }: { userId: string }) {
   }, [userId, goal]);
 
   useEffect(() => {
-    if (state && state.seen === null) {
-      void seenSetting.set({ since: new Date().toISOString(), ids: state.unlocked.map((a) => a.id) });
-    }
+    const start = state && startWatching(state.seen, state.unlocked.map((a) => a.id));
+    if (start) void seenSetting.set(start);
   }, [state]);
 
   // Hidden the moment you tap, whatever happens with saving below.
   const [dismissed, setDismissed] = useState<string[]>([]);
   const seen = state?.seen;
-  const shown: AchievementState[] = seen
-    ? state.unlocked.filter((a) => !seen.ids.includes(a.id) && !dismissed.includes(a.id) && a.unlockedAt! > seen.since)
+  const shown: AchievementState[] = state && seen?.rev === ACHIEVEMENTS_REV
+    ? biggestFirst(state.unlocked).filter((a) => !seen.ids.includes(a.id) && !dismissed.includes(a.id) && a.unlockedAt! > seen.since)
     : [];
   if (!shown.length) return null;
 

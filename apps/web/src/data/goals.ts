@@ -1,5 +1,6 @@
-import { formatKg, type ExerciseGoal, type GoalPace } from "@liftlog/shared";
+import { formatKg, isWorkingSet, type ExerciseGoal, type GoalPace } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
+import { exerciseHistory } from "./history";
 import type { NextStep, Session } from "./progression";
 
 /**
@@ -23,18 +24,33 @@ export async function exerciseGoals(db: LiftlogDB, userId: string): Promise<Map<
   return new Map(rows.map((r) => [r.exerciseId, r]));
 }
 
-/** Sets the goal of each exercise. Null removes it. */
+/** Whether these sets, from a workout started at `at`, reach the goal. "Keep" has nothing to reach. */
+export const reachesGoal = (goal: Goal, bestKg: number, at: string) => goal.pace !== "keep" && bestKg >= goal.kg && at >= goal.startedAt;
+
+/** When the goal was first reached: the end of that workout. */
+async function firstReached(db: LiftlogDB, goal: ExerciseGoal): Promise<string | null> {
+  const hit = (await exerciseHistory(db, goal.userId, goal.exerciseId))
+    .filter(({ workout, sets }) => reachesGoal(goal, Math.max(0, ...sets.filter((s) => isWorkingSet(s) && (s.reps ?? 0) >= 1).map((s) => s.weightKg ?? 0)), workout.startedAt))
+    .map(({ workout }) => workout.finishedAt!)
+    .sort();
+  return hit[0] ?? null;
+}
+
+/** Sets the goal of each exercise. Null removes it. A goal that was reached leaves the date behind, for its achievement. */
 export async function saveGoals(db: LiftlogDB, userId: string, goals: ReadonlyMap<string, Goal | null>, now = new Date()) {
   const stamp = now.toISOString();
+  const reached = new Map<string, string | null>();
+  for (const [exerciseId, old] of await exerciseGoals(db, userId)) if (goals.has(exerciseId)) reached.set(exerciseId, old.reachedAt ?? (await firstReached(db, old)));
   await db.transaction("rw", db.exerciseGoals, async () => {
     for (const [exerciseId, goal] of goals) {
       const [keep, ...dupes] = (await db.exerciseGoals.where("exerciseId").equals(exerciseId).toArray())
         .filter((r) => r.userId === userId && !r.deletedAt)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      for (const row of goal ? dupes : [keep, ...dupes]) if (row) await db.exerciseGoals.update(row.id, { deletedAt: stamp, updatedAt: stamp });
+      const reachedAt = reached.get(exerciseId) ?? null;
+      for (const row of goal ? dupes : [keep, ...dupes]) if (row) await db.exerciseGoals.update(row.id, { reachedAt: row.reachedAt ?? (row === keep ? reachedAt : null), deletedAt: stamp, updatedAt: stamp });
       if (!goal) continue;
       const { pace, kg, startKg, startedAt } = goal;
-      await db.exerciseGoals.put({ id: keep?.id ?? crypto.randomUUID(), userId, exerciseId, pace, kg, startKg, startedAt, createdAt: keep?.createdAt ?? stamp, updatedAt: stamp, deletedAt: null });
+      await db.exerciseGoals.put({ id: keep?.id ?? crypto.randomUUID(), userId, exerciseId, pace, kg, startKg, startedAt, reachedAt, createdAt: keep?.createdAt ?? stamp, updatedAt: stamp, deletedAt: null });
     }
   });
 }

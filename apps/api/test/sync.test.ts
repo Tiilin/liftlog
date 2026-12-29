@@ -173,7 +173,7 @@ describe("sync round trip", () => {
     workoutSets: { id: id(6), workoutExerciseId: id(5), position: 0, setType: "failure", weightKg: 100, reps: 5, durationSeconds: 30, distanceM: 20, rpe: 9.5, completedAt: "2026-12-18T08:10:00.000Z", morePartnerSets: { someone: { weightKg: 40, reps: 12 }, other: { weightKg: 42.5, reps: null } }, ...ts },
     exercisePrefs: { id: id(7), exerciseId: SQUAT_ID, trackingType: "reps_only", ...ts },
     bodyWeights: { id: id(8), measuredAt: "2026-12-18T07:00:00.000Z", weightKg: 82.4, notes: "n", ...ts },
-    exerciseGoals: { id: id(9), exerciseId: SQUAT_ID, pace: "faster", kg: 140, startKg: 127.5, startedAt: "2026-12-18T07:00:00.000Z", ...ts },
+    exerciseGoals: { id: id(9), exerciseId: SQUAT_ID, pace: "faster", kg: 140, startKg: 127.5, startedAt: "2026-12-18T07:00:00.000Z", reachedAt: "2026-12-18T08:30:00.000Z", ...ts },
     places: { id: id(10), name: "Home", kind: "home", gear: ["barbell", "dumbbells"], dumbbells: [8, 12.5], kettlebells: null, barKg: 17.5, platesKg: [10, 1.25], maxBarKg: 60, ...ts },
     wods: { id: id(11), wod: WOD, ...ts },
   };
@@ -195,6 +195,12 @@ describe("sync round trip", () => {
     const { wod, ...older } = rows.workouts;
     await push(friend, { ...empty(), workouts: [{ ...older, notes: "Older app", updatedAt: "2026-12-18T12:00:00.000Z" }] });
     expect((await pull(friend)).changes.workouts.find((w) => w.id === older.id)).toMatchObject({ notes: "Older app", wod });
+  });
+
+  it("an older app that doesn't know when a goal was reached leaves it", async () => {
+    const { reachedAt, ...older } = rows.exerciseGoals;
+    await push(friend, { ...empty(), exerciseGoals: [{ ...older, kg: 150, updatedAt: "2026-12-18T12:00:00.000Z" }] });
+    expect((await pull(friend)).changes.exerciseGoals.find((g) => g.id === older.id)).toMatchObject({ kg: 150, reachedAt });
   });
 
   it("an older app that doesn't know about places leaves the place of a routine and a workout", async () => {

@@ -31,7 +31,7 @@ const NOW = new Date(2026, 11, 18, 17, 30); // Friday 18 Dec 2026, local time
 const THIS_WEEK = weekStartBefore(NOW, 0);
 const LAST_WEEK = weekStartBefore(NOW, 1);
 const at = (day: number, hour = 18) => new Date(2026, 11, day, hour).toISOString();
-const badge = (id: string, unlockedAt: string | null) => ({ id, icon: "star", tier: "gold", title: id, description: "", group: "workouts", unlockedAt, value: 1 }) as AchievementState;
+const badge = (id: string, unlockedAt: string | null) => ({ id, icon: "star", tier: "gold", title: id, description: "", group: "training", unlockedAt, value: 1 }) as AchievementState;
 
 const lines = (w: WeekSummary) => w.prs.map((r) => [r.exerciseId, recordText(r).set, recordText(r).gain]);
 

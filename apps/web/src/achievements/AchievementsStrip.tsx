@@ -5,8 +5,9 @@ import { Badge } from "./Badge";
 /** Profile teaser: latest unlocked badges, topped up with what's closest to unlocking. */
 export function AchievementsStrip({ all }: { all: AchievementState[] }) {
   const unlocked = recentlyUnlocked(all);
+  // Only the next step of each series.
   const next = all
-    .filter((a) => !a.unlockedAt && a.target)
+    .filter((a, i) => !a.unlockedAt && a.target && !all.slice(0, i).some((b) => a.series && b.series === a.series && !b.unlockedAt))
     .sort((a, b) => b.value / b.target! - a.value / a.target!);
   const shown = [...unlocked.slice(0, 4), ...next].slice(0, 4);
   return (

@@ -61,6 +61,11 @@ test("a run against the clock: pause, reload, stop, enter the distance and corre
   await edit.getByLabel("Distance (km)").fill("10");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
+  // The corrected distance is far enough for one more achievement.
+  const party = page.getByRole("dialog", { name: "Achievement unlocked" });
+  await expect(party).toContainText("Ten K");
+  await party.getByRole("button", { name: "Nice!" }).click();
+  await expect(party).toHaveCount(0);
   await expect(page.getByText("10 km", { exact: true })).toBeVisible();
   await expect(page.getByText("4:51 /km")).toBeVisible();
 
