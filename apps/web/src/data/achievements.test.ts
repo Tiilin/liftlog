@@ -139,6 +139,8 @@ describe("achievements for activities, trophies and the rest (#211)", () => {
   it("the first activity counts without a distance; a triathlete needs all three in the same week", () => {
     expect(open([done("Walking_Outdoor", null, 2)], "activity-first")).toHaveLength(1);
     expect(open([fact(at(2))], "activity-first")).toEqual([]);
+    expect(open([done("Cross_Country_Skiing", 90, 2)], "activity-first")).toHaveLength(1);
+    expect(open([done("Cross_Country_Skiing", 90, 2), done("SkiErg", 90, 3)], "foot-")).toEqual([]);
     // Monday 2 to Sunday 8 November.
     expect(open([done("Running_Outdoor", 1, 2), done("Bicycling", 1, 4), done("Swimming_Pool", 1, 8)], "triathlete")).toHaveLength(1);
     expect(open([done("Running_Outdoor", 1, 2), done("Bicycling", 1, 4), done("Swimming_Pool", 1, 9)], "triathlete")).toEqual([]);

@@ -127,7 +127,7 @@ export function buildDemoRows(library: Exercise[]) {
   };
   const created = new Date("2026-09-01T12:00:00Z");
   const rows: Record<string, Record<string, unknown>[]> = {
-    routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [], places: [], wods: [],
+    routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [], places: [], wods: [], trainingProfiles: [],
   };
 
   const routineIds = new Map<string, string>();

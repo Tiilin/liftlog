@@ -18,10 +18,16 @@ export const ACTIVITIES = [
   { slug: "Walking_Outdoor", label: "Walk", icon: "walk", rate: "pace" },
   { slug: "Swimming_Pool", label: "Pool swim", icon: "swim", rate: "per100" },
   { slug: "Swimming_Open_Water", label: "Open water swim", icon: "waves", rate: "per100" },
+  { slug: "Cross_Country_Skiing", label: "Cross-country ski", icon: "snow", rate: "speed" },
+  { slug: "Roller_Skiing", label: "Roller ski", icon: "rollerSki", rate: "speed" },
+  { slug: "SkiErg", label: "SkiErg", icon: "skiErg", rate: "pace" },
 ] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
 export const activityFor = (exercise: Pick<Exercise, "slug"> | undefined): Activity | null => ACTIVITIES.find((a) => a.slug === exercise?.slug) ?? null;
+
+/** Logged under Activity instead of listed with the exercises. A machine is both. */
+export const onlyActivity = (exercise: Pick<Exercise, "slug"> | undefined): boolean => activityFor(exercise) !== null && exercise?.slug !== "SkiErg";
 
 /**
  * The activity a workout is, or null for a normal one: also for a run among other exercises, in
@@ -50,6 +56,11 @@ export const clockMs = (c: ActivityClock, now = Date.now()) => c.beforeMs + (c.r
 export const pauseClock = (db: LiftlogDB, c: ActivityClock, now = Date.now()) => clock.set({ ...c, runningSince: null, beforeMs: clockMs(c, now) }, db);
 export const resumeClock = (db: LiftlogDB, c: ActivityClock, now = Date.now()) => (c.runningSince === null ? clock.set({ ...c, runningSince: now }, db) : Promise.resolve());
 export const clearClock = (db: LiftlogDB) => clock.clear(db);
+
+/** What was planned for the activity in progress, to look at on the way. */
+const planSchema = z.object({ workoutId: z.string(), name: z.string(), steps: z.array(z.object({ amount: z.string(), text: z.string() })) });
+export type ActivityPlan = z.infer<typeof planSchema>;
+export const activityPlan = localSetting<ActivityPlan, null>("activity.plan", null, json(planSchema));
 
 /**
  * The exercise behind each activity. Run, mountain bike, walk and swims come with the app until the

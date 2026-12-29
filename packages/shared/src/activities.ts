@@ -95,4 +95,32 @@ export const ACTIVITY_EXERCISES: readonly Omit<Exercise, "updatedAt" | "deletedA
       "Follow the shore instead of heading straight out.",
     ],
   },
+  {
+    ...common,
+    id: "41b620d4-a85f-5412-9011-eef91d5e68ef",
+    slug: "Cross_Country_Skiing",
+    name: "Cross-Country Skiing",
+    equipment: "other",
+    secondaryMuscles: ["calves", "glutes", "hamstrings", "lats", "shoulders", "triceps"],
+    instructions: [
+      "Start easy until you are warm.",
+      "Keep your weight over one ski at a time and let it glide.",
+      "Push the poles past your hips and swing the arms forward again relaxed.",
+      "Shorten the steps uphill instead of pushing harder.",
+    ],
+  },
+  {
+    ...common,
+    id: "2e5ddbfe-0ed5-5661-add1-cc64bf2e0358",
+    slug: "Roller_Skiing",
+    name: "Roller Skiing",
+    equipment: "other",
+    secondaryMuscles: ["calves", "glutes", "hamstrings", "lats", "shoulders", "triceps"],
+    instructions: [
+      "Wear a helmet and gloves, and pick a flat, quiet road with good asphalt.",
+      "Learn to brake before you go anywhere with hills.",
+      "Keep your weight over one ski at a time, as on snow.",
+      "Push the poles past your hips and keep the tips sharp.",
+    ],
+  },
 ];

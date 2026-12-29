@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { choose, openRoutines, setMeta } from "../e2e/helpers";
-import { GEAR, type WodLevel } from "@liftlog/shared";
+import { GEAR, type TrainingProfile, type WodLevel } from "@liftlog/shared";
 import { dailyWod } from "../src/data/daily-wod";
 import { wodAt } from "../src/data/wod-levels";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
@@ -13,13 +13,17 @@ mkdirSync(OUT, { recursive: true });
 const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
 
 /** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
-async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean; wod?: boolean; noPlaces?: boolean } = {}) {
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean; wod?: boolean; noPlaces?: boolean; training?: Partial<TrainingProfile> | null; now?: Date } = {}) {
   const library = await loadLibrary();
   const rows = buildDemoRows(library);
   if (!opts.noPlaces) trainAtTheGym(rows);
+  if (opts.training !== null) {
+    const profile: TrainingProfile = { sports: ["strength", "running"], focus: "general", aim: "further", yogaAim: null, levels: { strength: "advanced", running: "intermediate" }, season: null, days: 4, routines: {}, ...opts.training };
+    rows.trainingProfiles!.push({ id: "00000000-0000-4000-8000-0000000b1001", userId: user.id, profile, createdAt: user.createdAt, updatedAt: user.createdAt, deletedAt: null });
+  }
   if (opts.wod) await wodApi(page, rows);
   const shares = opts.shares?.(rows) ?? [];
-  await page.clock.install({ time: NOW });
+  await page.clock.install({ time: opts.now ?? NOW });
   // Exercise images come from jsDelivr in the app; serve the same files from GitHub here.
   await page.route("https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/**", async (r) => {
     const path = new URL(r.request().url()).pathname.split("/exercises/")[1];
@@ -339,6 +343,37 @@ test("routine editor with heavy and light days", async ({ page }) => {
   await page.mouse.wheel(0, 250);
   await settle(page);
   await shot(page, "routine-editor");
+});
+
+test("a week from a few answers", async ({ page }) => {
+  await open(page, "/", { training: null });
+  await page.getByRole("button", { name: "Let's go" }).click();
+  for (const sport of [/^Strength/, /^Running/]) await page.getByRole("checkbox", { name: sport }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settle(page);
+  await shot(page, "training-questions");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: /^Strength/ }).click();
+  await page.getByRole("button", { name: /^Build muscle/ }).click();
+  await page.getByRole("button", { name: /^Get faster/ }).click();
+  await page.getByRole("radiogroup", { name: "Strength" }).getByRole("radio", { name: "A lot" }).click();
+  await page.getByRole("radiogroup", { name: "Running" }).getByRole("radio", { name: "Some" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("radio", { name: "4 days" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("heading", { level: 1, name: "Your plan is ready" }).waitFor();
+  await settle(page);
+  await shot(page, "training");
+});
+
+test("a skier's year", async ({ page }) => {
+  await demo(page, { now: new Date("2026-10-14T18:00:00+02:00"), training: { sports: ["skiing"], focus: null, aim: "faster", levels: { skiing: "advanced" }, days: 5 } });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nice!" }).click();
+  await page.getByRole("region", { name: "Up next" }).getByRole("button", { name: "Your training" }).click();
+  await page.getByRole("region", { name: "Your year" }).waitFor();
+  await settle(page);
+  await shot(page, "training-year");
 });
 
 test("a program for home and the gym", async ({ page }) => {

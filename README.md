@@ -5,7 +5,7 @@ An offline-first workout tracker for the gym, built as a PWA for iPhone, and it 
 Liftlog is a hobby project for personal use and a few friends. It is not published to an app store or monetized.
 
 <p align="center">
-  <img src="docs/screenshots/workout.png" width="250" alt="Workout tab: Start workout, Routines, Exercises and recent workouts">
+  <img src="docs/screenshots/workout.png" width="250" alt="Workout tab: the next session of the week, Start workout, Routines and Exercises">
   <img src="docs/screenshots/logging.png" width="250" alt="Logging sets with personal record badges and a rest timer">
   <img src="docs/screenshots/progress.png" width="250" alt="Estimated one-rep max chart for Barbell Squat">
 </p>
@@ -14,7 +14,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Log a workout, even offline
 
-*Start workout* asks what to train: an empty workout, an [activity](#run-ride-walk-and-swim) such as a run, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
+*Start workout* asks what to train: an empty workout, an [activity](#run-ride-walk-swim-and-ski) such as a run, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Smart progression:** when you train a routine, each exercise says when there is something new to aim for today, such as 97.5 kg × 5 with +2.5 kg, based on how last time went and on the [2026 ACSM guidelines](https://acsm.org/science-spotlight-acsm-releases-new-position-stand-on-resistance-training/) for strength training. Tap it to see why, or to repeat last time instead. Turn it off in Settings and the *Previous* column is back
 - **Goals:** pick one or several exercises on the Profile, a weight and a pace, and the suggestions follow that plan so the weight doesn't run away. Or choose to keep your level
@@ -38,11 +38,11 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
   <img src="docs/screenshots/exercise-menu.png" width="250" alt="Exercise menu sheet with Log as choices, Superset with next and Remove exercise">
 </p>
 
-### Run, ride, walk and swim
+### Run, ride, walk, swim and ski
 
-*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride, walk, pool swim or open water swim. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Liftlog works out your pace (min/km) or average speed (km/h); swims are in metres with pace per 100 m, and a pool swim can be entered as lengths of a 25 or 50 m pool; time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
+*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride, walk, pool swim, open water swim, or cross-country skiing on snow, roller skis or a SkiErg. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Liftlog works out your pace (min/km) or average speed (km/h); swims are in metres with pace per 100 m, and a pool swim can be entered as lengths of a 25 or 50 m pool; time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
 
-**From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides, walks and swims are there when you open Liftlog, with average heart rate and climb. An activity you also timed in Liftlog gets the watch's numbers instead of showing up twice. Everyone connects with a key of their own; Garmin's keys are personal and for non-commercial use.
+**From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides, walks, swims and cross-country skiing are there when you open Liftlog, with average heart rate and climb. An activity you also timed in Liftlog gets the watch's numbers instead of showing up twice. Everyone connects with a key of their own; Garmin's keys are personal and for non-commercial use.
 
 <p align="center">
   <img src="docs/screenshots/activity-clock.png" width="250" alt="A run in progress: a large clock at 48:30 with Pause and Stop">
@@ -61,6 +61,18 @@ A big clock and one large button keep count while you work, with beeps when it's
   <img src="docs/screenshots/wod.png" width="250" alt="Today's WOD, a 15 minute AMRAP, with a streak and how Sam and Robin did">
   <img src="docs/screenshots/wod-level.png" width="250" alt="Fran at Intermediate: 21-15-9 of thrusters at 30 kg and band pull-ups">
   <img src="docs/screenshots/wod-clock.png" width="250" alt="Cindy in progress: time left and a large button counting rounds">
+</p>
+
+### A week that fits you
+
+Tell Liftlog what you train: strength (all-round, muscle, powerlifting or Olympic lifts), CrossFit, calisthenics, yoga, running, cycling, swimming or cross-country skiing, one or several, and which matters most. A few taps later you have a week with a session for each day, from squat days with weights to intervals and yoga flows. *Up next* on the Workout tab shows what is left this week, and anything you log ticks off a session of its kind. Use one of your own routines for a day if you like that better. What you train also comes first in the exercise list, the charts and *Start workout*, and nothing is hidden.
+
+Skiers get a whole year: snow in the season, then an easy month, roller skis, running and strength over the summer, and SkiErg intervals as winter gets closer. Any ski session can be moved between snow, roller skis and SkiErg.
+
+<p align="center">
+  <img src="docs/screenshots/training-questions.png" width="250" alt="What do you train? Eight kinds of training to choose from, two of them picked">
+  <img src="docs/screenshots/training.png" width="250" alt="Your plan is ready: running and strength sessions spread over four days">
+  <img src="docs/screenshots/training-year.png" width="250" alt="A skier's year in October: pre-season, with SkiErg intervals and roller skis in the week">
 </p>
 
 ### Find a program

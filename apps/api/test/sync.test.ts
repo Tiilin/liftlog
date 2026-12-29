@@ -22,7 +22,7 @@ const WOD: Wod = {
   moves: [{ slug: "Barbell_Thruster", name: "Thrusters", amount: null, unit: "reps", kg: 30 }, { slug: "Band_Assisted_Pull-Up", name: "Band pull-ups", amount: null, unit: "reps", kg: null }],
 };
 
-const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [], places: [], wods: [] });
+const empty = (): SyncChanges => ({ routines: [], routineExercises: [], routineExerciseTargets: [], workouts: [], workoutExercises: [], workoutSets: [], exercisePrefs: [], bodyWeights: [], exerciseGoals: [], places: [], wods: [], trainingProfiles: [] });
 
 function workoutChanges(updatedAt: string, weightKg: number): SyncChanges {
   const ts = { userId: "ignored-by-server", createdAt: "2026-12-17T10:00:00.000Z", updatedAt, deletedAt: null };
@@ -176,6 +176,7 @@ describe("sync round trip", () => {
     exerciseGoals: { id: id(9), exerciseId: SQUAT_ID, pace: "faster", kg: 140, startKg: 127.5, startedAt: "2026-12-18T07:00:00.000Z", reachedAt: "2026-12-18T08:30:00.000Z", ...ts },
     places: { id: id(10), name: "Home", kind: "home", gear: ["barbell", "dumbbells"], dumbbells: [8, 12.5], kettlebells: null, barKg: 17.5, platesKg: [10, 1.25], maxBarKg: 60, ...ts },
     wods: { id: id(11), wod: WOD, ...ts },
+    trainingProfiles: { id: id(12), profile: { sports: ["skiing", "strength"], focus: "general", aim: "faster", yogaAim: null, levels: { skiing: "advanced", strength: "beginner" }, season: { from: 11, to: 3 }, days: 5, routines: { "strength/general/2/0": id(1) } }, ...ts },
   };
 
   it("every synced table comes back exactly as pushed, timestamps included", async () => {

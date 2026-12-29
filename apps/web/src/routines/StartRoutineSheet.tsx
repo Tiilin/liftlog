@@ -1,6 +1,6 @@
 import { isoWeek, type TaggedPartner, type Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, type RoutineFull } from "../data/routines";
 import { routineSteps, useProgression } from "../data/progression";
@@ -28,6 +28,7 @@ export function StartRoutineSheet({
   onEdit,
   onStarted = onClose,
   sharedBy,
+  extra,
 }: {
   full: RoutineFull;
   suggested: Variant;
@@ -38,6 +39,8 @@ export function StartRoutineSheet({
   onStarted?: () => void;
   /** A friend's routine (read-only): "Edit" becomes "Details". */
   sharedBy?: string;
+  /** Below the heading, e.g. a way to pick another routine. */
+  extra?: ReactNode;
 }) {
   const { routine } = full;
   const [variant, setVariant] = useState<Variant>(suggested);
@@ -95,6 +98,7 @@ export function StartRoutineSheet({
         </div>
         <p className="mt-0.5 text-sm text-muted">{facts}</p>
 
+        {extra}
         {routine.variantsEnabled && (
           <>
             <div role="radiogroup" aria-label="Variant" className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">

@@ -43,6 +43,7 @@ const TABLES = {
   exerciseGoals: schema.exerciseGoals,
   places: schema.places,
   wods: schema.wods,
+  trainingProfiles: schema.trainingProfiles,
 } satisfies Record<SyncTable, PgTable>;
 
 /** Re-send the last few seconds on each pull so concurrent writes are never missed. */

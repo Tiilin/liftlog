@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { categoryLabel } from "./filter";
+import { chipsFor, useTrainingProfile } from "../data/training-profile";
+import { categoryLabel, OWN_CHIP } from "./filter";
 
 /** A category choice that survives navigation and reloads for this browser session (sessionStorage), per screen. */
 export function useSessionCategory(key: string) {
@@ -24,8 +25,12 @@ export function useSessionCategory(key: string) {
 }
 
 /** Horizontally scrolling single-select chips: All · Strength · Stretching · … */
-export function CategoryChips({ value, options, onChange }: { value: string | null; options: string[]; onChange: (v: string | null) => void }) {
+export function CategoryChips({ userId, value, options, onChange }: { userId: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
+  // What you train comes first, the rest keep their order.
+  const mine = chipsFor(useTrainingProfile(userId));
   if (options.length < 2) return null;
+  const place = (o: string) => (o === OWN_CHIP ? -1 : mine.includes(o) ? mine.indexOf(o) : mine.length);
+  const sorted = [...options].sort((a, b) => place(a) - place(b));
   const chip = (v: string | null, label: string) => {
     const active = value === v;
     return (
@@ -43,7 +48,7 @@ export function CategoryChips({ value, options, onChange }: { value: string | nu
   return (
     <div role="group" aria-label="Category" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
       {chip(null, "All")}
-      {options.map((o) => chip(o, categoryLabel(o)))}
+      {sorted.map((o) => chip(o, categoryLabel(o)))}
     </div>
   );
 }

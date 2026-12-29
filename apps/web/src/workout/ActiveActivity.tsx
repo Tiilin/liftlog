@@ -1,7 +1,7 @@
 import { formatElapsed, type Workout } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
-import { clearClock, clockMs, pauseClock, resumeClock, saveActivity, workoutActivity, type ActivityClock, type ActivityResult } from "../data/activities";
+import { activityPlan, clearClock, clockMs, pauseClock, resumeClock, saveActivity, workoutActivity, type ActivityClock, type ActivityResult } from "../data/activities";
 import { db } from "../data/db";
 import { finishPageFacts } from "../data/finish-page";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
@@ -11,11 +11,13 @@ import { discardWorkout } from "../data/workouts";
 import { confirmDialog } from "../dialog";
 import { Button } from "../ui";
 import { ActivityIcon } from "./ActivityIcon";
+import { PlanSteps } from "./StartActivity";
 import { ActivityResultSheet } from "./ActivityResultSheet";
 
 /** A run or ride in progress: just the clock. The distance is entered after Stop. */
 export function ActiveActivity({ workout, clock }: { workout: Workout; clock: ActivityClock }) {
   const logged = useLiveQuery(() => workoutActivity(db, workout.id), [workout.id]);
+  const plan = useLiveQuery(() => activityPlan.get(db), []);
   const rewardsOn = useRewards();
   const weeklyGoal = useWeeklyGoal();
   const running = clock.runningSince !== null;
@@ -69,7 +71,7 @@ export function ActiveActivity({ workout, clock }: { workout: Workout; clock: Ac
     <main className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top))] max-w-md flex-col px-4 pb-32 pt-6">
       <h1 className="flex items-center justify-center gap-2 text-lg font-bold">
         <span className="text-accent"><ActivityIcon activity={activity} /></span>
-        {activity.label}
+        {plan?.workoutId === workout.id ? plan.name : activity.label}
       </h1>
       <div className="flex flex-1 flex-col items-center justify-center py-10">
         <p role="timer" aria-label="Elapsed time" className={`text-7xl font-bold tabular-nums tracking-tight ${running ? "" : "text-muted"}`}>
@@ -78,6 +80,7 @@ export function ActiveActivity({ workout, clock }: { workout: Workout; clock: Ac
         <p role="status" className="mt-3 text-sm text-muted">
           {running ? `Started ${new Date(workout.startedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : "Paused"}
         </p>
+        {plan?.workoutId === workout.id && <PlanSteps steps={plan.steps} className="mt-8 bg-surface" />}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Button variant="secondary" onClick={() => void (running ? pauseClock(db, clock) : resumeClock(db, clock))}>{running ? "Pause" : "Resume"}</Button>

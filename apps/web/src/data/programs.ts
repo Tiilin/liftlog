@@ -152,7 +152,7 @@ const WEEKS: Record<ProgramDays, { title: string; why: string; weekdays: number[
   5: { title: "Upper, lower, push, pull, legs", why: "Every big muscle group twice a week, spread over five workouts.", weekdays: [0, 1, 3, 4, 5], plans: [UPPER_A, LOWER_A, PUSH, PULL, { ...LOWER_B, name: "Legs" }] },
 };
 
-type Dose = { sets: number; reps: [number, number]; rest: number };
+export type Dose = { sets: number; reps: [number, number]; rest: number };
 const DOSES: Record<ProgramGoal, Record<Exclude<Role, "core">, Dose>> = {
   strength: { main: { sets: 4, reps: [4, 6], rest: 180 }, support: { sets: 3, reps: [6, 8], rest: 120 }, extra: { sets: 2, reps: [8, 12], rest: 90 } },
   muscle: { main: { sets: 4, reps: [8, 10], rest: 120 }, support: { sets: 3, reps: [8, 12], rest: 90 }, extra: { sets: 3, reps: [10, 15], rest: 60 } },
@@ -229,12 +229,16 @@ const MOST_REPS = 25;
  * from the log. Where the weights are few, the reps make up for it, and `note` says why.
  */
 export function doseFor(goal: ProgramGoal, role: Role, exercise: Exercise, best: number | undefined, place: Place): { list: TargetSet[]; rest: number; note: string | null } {
-  const dose: Dose = role === "core" ? { sets: 3, reps: [10, 15], rest: 60 } : DOSES[goal][role];
+  return setsFor(role === "core" ? { sets: 3, reps: [10, 15], rest: 60 } : DOSES[goal][role], exercise, best, place);
+}
+
+/** The sets for a dose. "exact" keeps its reps for body-weight moves too, and reads them as seconds for holds. */
+export function setsFor(dose: Dose, exercise: Exercise, best: number | undefined, place: Place, range: "wide" | "exact" = "wide"): { list: TargetSet[]; rest: number; note: string | null } {
   const tracking = effectiveTracking(exercise, undefined);
   const set: TargetSet = { setType: "normal", reps: null, repsMax: null, weightKg: null, durationSeconds: null, distanceM: null };
   let note: string | null = null;
-  if (tracking === "duration") set.durationSeconds = HOLD_SECONDS;
-  else [set.reps, set.repsMax] = tracking === "reps_only" || exercise.equipment === "bands" ? BODY_REPS : dose.reps;
+  if (tracking === "duration") set.durationSeconds = range === "exact" ? dose.reps[1] : HOLD_SECONDS;
+  else [set.reps, set.repsMax] = range === "wide" && (tracking === "reps_only" || exercise.equipment === "bands") ? BODY_REPS : dose.reps;
   if (tracking === "weight_reps" && exercise.equipment !== "bands") {
     const [low, top] = dose.reps;
     const weights = weightsAt(place, exercise);

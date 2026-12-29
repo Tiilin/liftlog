@@ -198,7 +198,7 @@ const trophyDefs: AchievementDef[] = [
 ];
 
 const distanceDefs: AchievementDef[] = [
-  { id: "activity-first", group: "distance", icon: "door", tier: "bronze", title: "Out the door", description: "Finish your first run, ride, walk or swim" },
+  { id: "activity-first", group: "distance", icon: "door", tier: "bronze", title: "Out the door", description: "Finish your first run, ride, walk, swim or ski" },
   ...steps("foot", "distance", "footKm", "km", "shoe", [
     [25, "bronze", "Warmed up", "Run and walk 25 km in total"],
     [100, "silver", "On foot", "Run and walk 100 km in total"],
@@ -298,8 +298,9 @@ export function achievementLook(id: string): { icon: BadgeArtKey; tier: BadgeTie
   return looks.get(id) ?? { icon: FALLBACK_ART, tier: "gold" };
 }
 
-const SPORT: Record<Activity["slug"], "run" | "walk" | "ride" | "swim"> = {
-  Running_Outdoor: "run", Trail_Running_Walking: "run", Walking_Outdoor: "walk", Mountain_Biking: "ride", Bicycling: "ride", Swimming_Pool: "swim", Swimming_Open_Water: "swim",
+/** Skiing has no distances of its own to collect (issue #251). */
+const SPORT: Record<Activity["slug"], "run" | "walk" | "ride" | "swim" | "ski"> = {
+  Running_Outdoor: "run", Trail_Running_Walking: "run", Walking_Outdoor: "walk", Mountain_Biking: "ride", Bicycling: "ride", Swimming_Pool: "swim", Swimming_Open_Water: "swim", Cross_Country_Skiing: "ski", Roller_Skiing: "ski", SkiErg: "ski",
 };
 
 /** Replay finished workouts (any order) and report every achievement's state. */
@@ -376,7 +377,7 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
       if (sport === "ride") sums.wheelsKm += km;
       if (sport === "swim") sums.waterKm += km;
       if (sport === "swim") sums.swimM = Math.max(sums.swimM, km * 1000);
-      else sums[`${sport}Km`] = Math.max(sums[`${sport}Km`], km);
+      else if (sport !== "ski") sums[`${sport}Km`] = Math.max(sums[`${sport}Km`], km);
       const sports = sportsByWeek.get(wk) ?? new Set<string>();
       sportsByWeek.set(wk, sports.add(sport));
       done.triathlete = ["swim", "ride", "run"].every((x) => sports.has(x));

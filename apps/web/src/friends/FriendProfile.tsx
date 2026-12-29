@@ -191,6 +191,6 @@ function bucketsOf(s: { weekStart: string; weekMinutes?: number[] }, week: strin
   return [...minutes, ...Array.from({ length: behind }, () => 0)].slice(-12).map((durationMin, i, all) => {
     const start = new Date(last);
     start.setDate(start.getDate() - 7 * (all.length - 1 - behind - i));
-    return { start, durationMin, workouts: durationMin > 0 ? 1 : 0, volumeKg: 0, reps: 0 };
+    return { start, durationMin, workouts: durationMin > 0 ? 1 : 0, volumeKg: 0, reps: 0, distanceM: 0 };
   });
 }

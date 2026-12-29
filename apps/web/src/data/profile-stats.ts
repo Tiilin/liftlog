@@ -115,15 +115,16 @@ export interface WeekBucket {
   durationMin: number;
   volumeKg: number;
   reps: number;
+  distanceM: number;
 }
 
-/** The last `weeks` weeks (oldest first), including empty ones. */
-export function weeklyBuckets(facts: WorkoutFacts[], now: Date, weeks = 12): WeekBucket[] {
+/** The last `weeks` weeks (oldest first), including empty ones. Distance counts the activities in `slugs`. */
+export function weeklyBuckets(facts: WorkoutFacts[], now: Date, weeks = 12, slugs: readonly string[] = []): WeekBucket[] {
   const current = weekStart(now);
   const buckets: WeekBucket[] = Array.from({ length: weeks }, (_, i) => {
     const start = new Date(current);
     start.setDate(start.getDate() - 7 * (weeks - 1 - i));
-    return { start, workouts: 0, durationMin: 0, volumeKg: 0, reps: 0 };
+    return { start, workouts: 0, durationMin: 0, volumeKg: 0, reps: 0, distanceM: 0 };
   });
   for (const f of facts) {
     const ws = weekStart(new Date(f.workout.startedAt)).getTime();
@@ -133,6 +134,7 @@ export function weeklyBuckets(facts: WorkoutFacts[], now: Date, weeks = 12): Wee
     b.durationMin += f.durationMin;
     b.volumeKg += f.volumeKg;
     b.reps += f.reps;
+    if (f.logged && slugs.includes(f.logged.activity.slug)) b.distanceM += f.logged.set.distanceM ?? 0;
   }
   return buckets;
 }
