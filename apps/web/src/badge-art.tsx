@@ -56,7 +56,67 @@ const medal = (tier: BadgeTier) => (g: G) => (
   </>
 );
 
+/** A cup with what it was won for on the front. */
+const cup = (emblem: ReactNode) => (g: G) => (
+  <>
+    <path d="M18 14H9C9 26 13 32 21 33M46 14H55C55 26 51 32 43 33" stroke="#e7a414" strokeWidth={4} strokeLinecap="round" fill="none" />
+    <path d="M15 7H49V26C49 37 42 44 32 44C22 44 15 37 15 26Z" fill={g("gold")} />
+    <rect x={28} y={43} width={8} height={7} fill="#d99312" />
+    <rect x={18} y={49} width={28} height={9} rx={3} fill={g("wood")} />
+    <circle cx={32} cy={24} r={13} fill="#fff7d6" />
+    {emblem}
+    <path d="M19 12V26" {...hl} strokeOpacity={0.7} />
+  </>
+);
+const miniCup = (x: number, y: number, k: number, fill: string) => (
+  <g transform={`translate(${x} ${y}) scale(${k})`}>
+    <path d="M-9 -12H-15C-15 -3 -12 1 -7 1M9 -12H15C15 -3 12 1 7 1" stroke={fill} strokeWidth={3.5} strokeLinecap="round" fill="none" />
+    <path d="M-11 -17H11V-4C11 4 6 8 0 8C-6 8 -11 4 -11 -4Z" fill={fill} />
+    <rect x={-2.5} y={7} width={5} height={6} fill={fill} />
+    <rect x={-10} y={12} width={20} height={6} rx={2} fill="#7a4a12" />
+    <path d="M-7 -13V-4" {...hl} strokeOpacity={0.7} />
+  </g>
+);
+
 const ART = {
+  "cup-weight": cup(
+    <>
+      <circle cx={32} cy={24} r={10} fill="#d42a1f" />
+      <circle cx={32} cy={24} r={6.5} fill="none" stroke={W} strokeOpacity={0.6} strokeWidth={1.5} />
+      <circle cx={32} cy={24} r={2.8} fill={W} />
+    </>,
+  ),
+  "cup-volume": cup(
+    <>
+      <rect x={23} y={25} width={5} height={7} rx={1.2} fill="#5b9dff" />
+      <rect x={29.5} y={20} width={5} height={12} rx={1.2} fill="#2563eb" />
+      <rect x={36} y={15} width={5} height={17} rx={1.2} fill="#1d4fd8" />
+    </>,
+  ),
+  "cup-reps": cup(<path d="M23 24A9 9 0 0 1 39 18.5M39.5 13V19.500H33M41 24A9 9 0 0 1 25 29.500M24.5 35V28.500H31" stroke="#15803d" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />),
+  "cup-full": (g: G) => (
+    <>
+      {cup(<path d="M25 24L30 29.500L39.5 18.5" stroke="#15803d" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />)(g)}
+      <path d={starPath(9, 46, 6, 2.6)} fill="#d42a1f" />
+      <path d={starPath(55, 46, 6, 2.6)} fill="#2563eb" />
+    </>
+  ),
+  cups: (g: G) => (
+    <>
+      {miniCup(14, 38, 0.8, g("silver"))}
+      {miniCup(50, 38, 0.8, g("bronze"))}
+      {miniCup(32, 32, 1.25, g("gold"))}
+    </>
+  ),
+  "step-up": (g: G) => (
+    <>
+      <rect x={5} y={44} width={16} height={14} rx={2.5} fill={g("teal")} />
+      <rect x={23} y={35} width={16} height={23} rx={2.5} fill={g("blue")} />
+      <rect x={41} y={25} width={16} height={33} rx={2.5} fill={g("purple")} />
+      <path d="M8 34L42 9" stroke="#f59e0b" strokeWidth={5} strokeLinecap="round" />
+      <path d="M31 6L46 6L42 20" stroke="#f59e0b" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
   party: (g: G) => (
     <>
       <path d="M30 22C30 15 36 12 38 5" stroke="#a855f7" strokeWidth={3} strokeLinecap="round" fill="none" />

@@ -2,6 +2,7 @@ import { FALLBACK_ART, type BadgeArtKey, type BadgeTier } from "../badge-art";
 import { BODY_PART_OF, countsForMuscles, workoutPartners, type BodyPart, type MuscleGroup } from "@liftlog/shared";
 import type { Activity } from "./activities";
 import { weekStart, type WorkoutFacts } from "./profile-stats";
+import { recordLabels } from "./records";
 import { levelOf } from "./wod-levels";
 
 /**
@@ -10,7 +11,7 @@ import { levelOf } from "./wod-levels";
  * celebrated" is kept (locally) so the unlock animation shows once.
  */
 
-export type AchievementGroup = "training" | "distance" | "variety" | "wod" | "together" | "goals" | "fun";
+export type AchievementGroup = "training" | "trophies" | "distance" | "variety" | "wod" | "together" | "goals" | "fun";
 
 export interface AchievementDef {
   id: string;
@@ -27,7 +28,7 @@ export interface AchievementDef {
   mark?: string;
   /** Target for the progress bar; omitted for one-off achievements. */
   target?: number;
-  unit?: "workouts" | "weeks" | "kg" | "records" | "hours" | "exercises" | "km" | "m" | "poses" | "WODs" | "goals";
+  unit?: "workouts" | "weeks" | "kg" | "records" | "hours" | "exercises" | "km" | "m" | "poses" | "WODs" | "goals" | "sets" | "trophies";
   /** What `target` is compared with. */
   metric?: Metric;
 }
@@ -42,7 +43,8 @@ export type SeriesId = keyof typeof SERIES;
 export type Metric =
   | "workouts" | "weeks" | "kg" | "records" | "hours" | "exercises"
   | "footKm" | "wheelsKm" | "waterKm" | "runKm" | "walkKm" | "rideKm" | "swimM"
-  | "yoga" | "calisthenics" | "crossfit" | "bodyWeeks" | "wods" | "together" | "goals";
+  | "yoga" | "calisthenics" | "crossfit" | "bodyWeeks" | "wods" | "together" | "goals"
+  | "beaten" | "cupWeight" | "cupVolume" | "cupReps";
 
 /** In the order they are shown within their group. */
 export const SERIES = {
@@ -50,6 +52,10 @@ export const SERIES = {
   streak: { title: "Week streaks", about: "Weeks in a row with your goal met" },
   volume: { title: "Total lifted", about: "Every set added up" },
   records: { title: "Personal records", about: "Set in total" },
+  beaten: { title: "Better than last time", about: "Sets with more weight or reps than the time before" },
+  cupWeight: { title: "Weight trophies", about: "Heavier than ever on an exercise" },
+  cupVolume: { title: "Volume trophies", about: "Your best set yet, weight times reps" },
+  cupReps: { title: "Reps trophies", about: "More reps than ever with your own body weight" },
   hours: { title: "Time", about: "Hours of training" },
   foot: { title: "On foot", about: "Running and walking in total" },
   wheels: { title: "On wheels", about: "Riding in total" },
@@ -69,6 +75,7 @@ export const SERIES = {
 
 export const GROUP_LABEL: Record<AchievementGroup, string> = {
   training: "Training",
+  trophies: "Trophies",
   distance: "Distance",
   variety: "Ways to train",
   wod: "WOD",
@@ -139,10 +146,10 @@ const volumeDefs: AchievementDef[] = [
 }));
 
 const recordDefs: AchievementDef[] = [
-  { id: "records-1", series: "records", metric: "records", mark: "1", group: "training", icon: "chart-up", tier: "bronze", title: "New best", description: "Beat your best on an exercise", target: 1, unit: "records" },
-  { id: "records-10", series: "records", metric: "records", mark: "10", group: "training", icon: "rocket", tier: "silver", title: "Climbing", description: "Set 10 personal records", target: 10, unit: "records" },
-  { id: "records-50", series: "records", metric: "records", mark: "50", group: "training", icon: "star", tier: "gold", title: "Record breaker", description: "Set 50 personal records", target: 50, unit: "records" },
-  { id: "records-100", series: "records", metric: "records", mark: "100", group: "training", icon: "comet", tier: "gold", title: "Out of this world", description: "Set 100 personal records", target: 100, unit: "records" },
+  { id: "records-1", series: "records", metric: "records", mark: "1", group: "trophies", icon: "chart-up", tier: "bronze", title: "New best", description: "Beat your best on an exercise", target: 1, unit: "records" },
+  { id: "records-10", series: "records", metric: "records", mark: "10", group: "trophies", icon: "rocket", tier: "silver", title: "Climbing", description: "Set 10 personal records", target: 10, unit: "records" },
+  { id: "records-50", series: "records", metric: "records", mark: "50", group: "trophies", icon: "star", tier: "gold", title: "Record breaker", description: "Set 50 personal records", target: 50, unit: "records" },
+  { id: "records-100", series: "records", metric: "records", mark: "100", group: "trophies", icon: "comet", tier: "gold", title: "Out of this world", description: "Set 100 personal records", target: 100, unit: "records" },
 ];
 
 const timeDefs: AchievementDef[] = [
@@ -163,6 +170,31 @@ const funDefs: AchievementDef[] = [
   { id: "night-owl", group: "fun", icon: "owl", tier: "silver", title: "Night owl", description: "Start a workout after 21:00" },
   { id: "weekend", group: "fun", icon: "sofa", tier: "silver", title: "No days off", description: "Train on both Saturday and Sunday of the same weekend" },
   { id: "heavy-light", group: "fun", icon: "wave", tier: "silver", title: "Wave rider", description: "Do both the heavy and the light variant of a routine" },
+];
+
+const trophyDefs: AchievementDef[] = [
+  ...steps("beaten", "trophies", "beaten", "sets", "step-up", [
+    [25, "bronze", "One better", "Beat last time in 25 sets"],
+    [100, "silver", "Step by step", "Beat last time in 100 sets"],
+    [500, "gold", "Always forward", "Beat last time in 500 sets"],
+    [1000, "gold", "Unstoppable", "Beat last time in 1,000 sets"],
+  ]),
+  ...steps("cupWeight", "trophies", "cupWeight", "trophies", "cup-weight", [
+    [10, "bronze", "Heavier", "Win 10 weight trophies"],
+    [50, "silver", "Plate collector", "Win 50 weight trophies"],
+    [100, "gold", "Heavyweight", "Win 100 weight trophies"],
+  ]),
+  ...steps("cupVolume", "trophies", "cupVolume", "trophies", "cup-volume", [
+    [10, "bronze", "Big sets", "Win 10 volume trophies"],
+    [50, "silver", "Bigger sets", "Win 50 volume trophies"],
+    [100, "gold", "Trophy cabinet", "Win 100 volume trophies"],
+  ]),
+  ...steps("cupReps", "trophies", "cupReps", "trophies", "cup-reps", [
+    [10, "bronze", "One more", "Win 10 reps trophies"],
+    [50, "gold", "And one more", "Win 50 reps trophies"],
+  ]),
+  { id: "full-set", group: "trophies", icon: "cup-full", tier: "silver", title: "Full set", description: "Win the weight, volume and 1RM trophies on one exercise in one workout" },
+  { id: "hat-trick", group: "trophies", icon: "cups", tier: "gold", title: "Hat trick", description: "Win trophies on three exercises in one workout" },
 ];
 
 const distanceDefs: AchievementDef[] = [
@@ -249,11 +281,11 @@ const goalDefs: AchievementDef[] = steps("goals", "goals", "goals", "goals", "ta
 ]);
 
 export function achievementDefs(goal: number): AchievementDef[] {
-  return [...workoutDefs, ...streakDefs(goal), ...volumeDefs, ...recordDefs, ...timeDefs, ...distanceDefs, ...varietyDefs, ...waysDefs, ...wodDefs, ...togetherDefs, ...goalDefs, ...funDefs];
+  return [...workoutDefs, ...streakDefs(goal), ...volumeDefs, ...timeDefs, ...recordDefs, ...trophyDefs, ...distanceDefs, ...varietyDefs, ...waysDefs, ...wodDefs, ...togetherDefs, ...goalDefs, ...funDefs];
 }
 
 /** Older badges have a drawing of their own per step; the new series share one, so the step is on the medal. */
-export const isNew = (d: Pick<AchievementDef, "series" | "group">) => d.group !== "training" && d.series !== "exercises" && d.series !== undefined;
+export const isNew = (d: Pick<AchievementDef, "series" | "group">) => d.group !== "training" && d.series !== "records" && d.series !== "exercises" && d.series !== undefined;
 
 const looks = new Map(achievementDefs(1).map((d) => [d.id, { icon: d.icon, tier: d.tier, mark: isNew(d) ? d.mark : undefined }]));
 
@@ -286,7 +318,7 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
   const metWeeks = new Set<number>();
   const weekendDays = new Map<number, Set<number>>();
   const variants = new Map<string, Set<string>>();
-  const sums = { footKm: 0, wheelsKm: 0, waterKm: 0, runKm: 0, walkKm: 0, rideKm: 0, swimM: 0, wods: 0, together: 0 };
+  const sums = { footKm: 0, wheelsKm: 0, waterKm: 0, runKm: 0, walkKm: 0, rideKm: 0, swimM: 0, wods: 0, together: 0, beaten: 0, cupWeight: 0, cupVolume: 0, cupReps: 0 };
   const seen = { yoga: new Set<string>(), calisthenics: new Set<string>(), crossfit: new Set<string>(), goals: new Set<string>() };
   const partsByWeek = new Map<number, Set<BodyPart>>();
   const fullWeeks = new Set<number>();
@@ -326,7 +358,16 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
       variants.set(w.routineId, v);
     }
 
-    const done = { "activity-first": !!f.logged, triathlete: false, inventor: false, "wod-rx": false, "full-house": false } as Record<string, boolean>;
+    const done = { "activity-first": !!f.logged, triathlete: false, inventor: false, "wod-rx": false, "full-house": false, "full-set": false, "hat-trick": f.records.length >= 3 } as Record<string, boolean>;
+    sums.beaten += f.beaten ?? 0;
+    for (const r of f.records) {
+      // The same marks as in the history: one per metric, exercise and workout.
+      const won = recordLabels(r.values);
+      if (won.includes("Weight")) sums.cupWeight += 1;
+      if (won.includes("Volume")) sums.cupVolume += 1;
+      if (won.includes("Reps")) sums.cupReps += 1;
+      if (["Weight", "Volume", "1RM"].every((x) => won.includes(x))) done["full-set"] = true;
+    }
     if (f.logged) {
       const km = (f.logged.set.distanceM ?? 0) / 1000;
       const sport = SPORT[f.logged.activity.slug];
