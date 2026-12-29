@@ -8,7 +8,7 @@ import { computeAchievements } from "../data/achievements";
 import { weekStreak, weeklyBuckets, workoutFacts } from "../data/profile-stats";
 import { useWeeklyGoal } from "../data/settings";
 import { GoalsSection } from "../goals/GoalsSection";
-import { CalendarIcon, ChartIcon, ChevronRight, GearIcon, ListIcon, PencilIcon, ScaleIcon } from "../icons";
+import { CalendarIcon, ChartIcon, GearIcon, ListIcon, PencilIcon, ScaleIcon } from "../icons";
 import { navigate } from "../router";
 import { OwnActivities } from "./OwnActivities";
 import { ProfileAvatar } from "./ProfileAvatar";
@@ -19,6 +19,8 @@ import { TrainingLink } from "../training/WeekCards";
 import { activitiesOf, isEndurance, mainActivity, useTrainingProfile } from "../data/training-profile";
 import { SPORT_TEXT } from "../training/text";
 import { promptDialog } from "../dialog";
+import { treeRings } from "../data/tree-rings";
+import { TreeCard } from "../tree/TreeCard";
 
 const METRICS: { id: WeeklyMetric; label: string }[] = [
   { id: "duration", label: "Duration" },
@@ -80,7 +82,7 @@ export function Profile({ userId, email, name, tab }: { userId: string; email: s
       />
       <ProfileTabs tab={tab} base="/profile" />
       {tab === "activities" ? facts && <OwnActivities userId={userId} facts={facts} /> : (<>
-      {facts && <WeeklyGoal done={thisWeek} goal={goal} streak={streak} />}
+      {facts && <TreeCard userId={userId} rings={treeRings(facts, now)} goal={goal} />}
 
       <TrainingLink userId={userId} />
 
@@ -131,30 +133,5 @@ export function Profile({ userId, email, name, tab }: { userId: string; email: s
 
       </>)}
     </main>
-  );
-}
-
-/** This week's goal as dots, with a nudge that names what's at stake. */
-function WeeklyGoal({ done, goal, streak }: { done: number; goal: number; streak: number }) {
-  const left = Math.max(0, goal - done);
-  const message =
-    left === 0
-      ? `Weekly goal reached${streak > 1 ? ` – ${streak} weeks in a row` : ""}!`
-      : streak > 0
-        ? `${left} more ${left === 1 ? "workout" : "workouts"} this week to make it ${streak + 1} weeks in a row`
-        : `${left} more ${left === 1 ? "workout" : "workouts"} this week to start a streak`;
-  return (
-    <section aria-label="Weekly goal" className="flex items-center gap-4 rounded-2xl bg-surface p-4">
-      <div className="flex shrink-0 gap-1.5" aria-hidden="true">
-        {Array.from({ length: goal }, (_, i) => (
-          <span key={i} className={`h-3.5 w-3.5 rounded-full ${i < done ? "bg-accent" : "bg-surface-2 ring-1 ring-border"}`} />
-        ))}
-      </div>
-      <p className="min-w-0 flex-1 text-sm">{message}</p>
-      <button onClick={() => navigate("/week")} className="flex shrink-0 items-center text-sm font-semibold text-accent">
-        Your week
-        <ChevronRight />
-      </button>
-    </section>
   );
 }

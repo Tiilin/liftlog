@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { achievementLook } from "../data/achievements";
 import { markAchievementsSeen } from "../data/achievements-seen";
 import { db } from "../data/db";
-import { comparisonLine, finishHeadline, finishSubtitle, formatDuration, weekRing } from "../data/finish-page";
+import { comparisonLine, finishHeadline, finishSubtitle, formatDuration } from "../data/finish-page";
 import { dismissFinishSummary, getFinishSummary, type FinishSummary } from "../data/rewards";
 import { formatKg, workoutVolumeTier } from "../data/workout-badges";
 import { BadgeArt, BadgeMedal } from "../badge-art";
 import { CircleCheckIcon, TrophyIcon } from "../icons";
 import { MuscleMap } from "../MuscleMap";
+import { FinishTree } from "../tree/FinishTree";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
 import { DayBoard } from "../wod/DayBoard";
@@ -19,6 +20,7 @@ export function FinishPage({ userId }: { userId: string }) {
   const summary = useLiveQuery(() => getFinishSummary(db), []);
   if (!summary || summary.ready === false) return null;
   return <FinishPageView summary={summary} onDone={() => void done(summary)} partner={<>
+    <FinishTree userId={userId} />
     {summary.wod?.day && <div className="mt-3"><DayBoard userId={userId} day={summary.wod.day} /></div>}
     <PartnerSession workoutId={summary.workoutId} userId={userId} className="mt-3" onLeave={() => done(summary)} />
   </>} />;
@@ -34,7 +36,6 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
   const volume = summary.volumeKg ?? 0;
   const tier = workoutVolumeTier(volume);
   const compare = summary.wod?.compare ?? comparisonLine(summary);
-  const ring = weekRing(summary);
   const subtitle = finishSubtitle(summary);
   const achievements = summary.achievements ?? [];
   const stats: [string, string][] = [];
@@ -81,9 +82,8 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
           </dl>
         )}
 
-        {(tier || compare || ring) && (
+        {(tier || compare) && (
           <div className="mt-3 flex items-center gap-4 rounded-2xl bg-surface p-4">
-            {ring && <GoalRing before={ring.before} after={ring.after} />}
             <div className="flex min-w-0 flex-col gap-1 text-sm">
               {tier && <p>That's about <span className="font-semibold">{tier.object}</span></p>}
               {compare && (
@@ -91,7 +91,6 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
                   <span aria-hidden="true">↑ </span>{compare}
                 </p>
               )}
-              {ring && <p aria-label="Weekly goal" className="text-muted">{ring.label}</p>}
             </div>
           </div>
         )}
@@ -161,27 +160,5 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
         </div>
       </div>
     </div>
-  );
-}
-
-/** Weekly goal ring that fills from where it was before this workout to where it is now. */
-function GoalRing({ before, after }: { before: number; after: number }) {
-  const r = 22;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" className="shrink-0 -rotate-90">
-      <circle cx="28" cy="28" r={r} fill="none" strokeWidth="6" className="stroke-surface-2" />
-      <circle
-        cx="28"
-        cy="28"
-        r={r}
-        fill="none"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeDasharray={c}
-        className="finish-ring stroke-good"
-        style={{ ["--ring-from" as string]: c * (1 - before), ["--ring-to" as string]: c * (1 - after), strokeDashoffset: c * (1 - after) }}
-      />
-    </svg>
   );
 }

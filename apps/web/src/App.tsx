@@ -28,6 +28,7 @@ import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
 import { WeekPage } from "./profile/WeekPage";
+import { TreePage } from "./tree/TreePage";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
 import { RoutinesPage } from "./routines/RoutinesPage";
@@ -158,6 +159,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Library syncing={syncing} syncError={syncError} userId={userId} />
       ) : path.startsWith("/settings") ? (
         <Settings email={email} userId={userId} />
+      ) : path === "/tree" ? (
+        <TreePage userId={userId} />
       ) : path.startsWith("/week") ? (
         <WeekPage userId={userId} />
       ) : path.startsWith("/statistics") ? (
