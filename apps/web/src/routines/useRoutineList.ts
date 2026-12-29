@@ -23,7 +23,7 @@ export function useRoutineList(userId: string): { own: ListedRoutine[]; shared: 
     const describe = async (r: { full: RoutineFull; sharedBy?: string }): Promise<ListedRoutine> => ({
       ...r,
       suggested: await suggestedVariant(db, r.full.routine),
-      preview: r.full.exercises.map((e) => names.get(e.re.exerciseId) ?? "").filter(Boolean).join(", "),
+      preview: r.full.routine.parts?.map((p) => p.name).join(" · ") ?? r.full.exercises.map((e) => names.get(e.re.exerciseId) ?? "").filter(Boolean).join(", "),
     });
     return { own: await Promise.all(own.map(describe)), shared: await Promise.all(shared.map(describe)) };
   }, [userId]);

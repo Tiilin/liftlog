@@ -20,7 +20,7 @@ import { WodResultSheet } from "./WodResultSheet";
 const DOUBLE_TAP_MS = 700;
 
 /** A WOD in progress: the clock, what to do now, and one big button for sweaty hands. */
-export function ActiveWod({ workout, wod }: { workout: Workout; wod: LoggedWod }) {
+export function ActiveWod({ workout, wod, within }: { workout: Workout; wod: LoggedWod; /** When it is one part of a session, which goes on afterwards. */ within?: { onSave: (wod: LoggedWod, result: WodResult, notes: string | null) => Promise<void>; onCancel: () => Promise<void> } }) {
   useWakeLock();
   const run = useLiveQuery(() => wodRun.get(db), []);
   const attempts = useLiveQuery(() => wodAttempts(db, workout.userId, wod.id), [workout.userId, wod.id]);
@@ -47,6 +47,10 @@ export function ActiveWod({ workout, wod }: { workout: Workout; wod: LoggedWod }
   useClockSounds(wod, mine ? Math.floor(ms / 1000) : null, endedAt !== null);
 
   async function discard() {
+    if (within) {
+      if (await confirmDialog({ title: `Leave ${wod.name}?`, message: "The rest of your session is kept.", confirmLabel: "Leave", destructive: true })) await within.onCancel();
+      return;
+    }
     if (!(await confirmDialog({ title: `Discard ${wod.name}?`, message: "Nothing will be saved.", confirmLabel: "Discard", destructive: true }))) return;
     await discardWorkout(db, workout.id);
     await wodRun.clear(db);
@@ -72,6 +76,7 @@ export function ActiveWod({ workout, wod }: { workout: Workout; wod: LoggedWod }
   }
 
   async function save(result: WodResult, notes: string | null) {
+    if (within) return within.onSave(wod, result, notes);
     if (rewardsOn) await saveFinishSummary(db, { beat: [], prs: [], workoutId: workout.id, ready: false });
     await saveWodResult(db, workout, wod, result, notes, mine ? new Date(mine.startsAt).toISOString() : undefined);
     const page = rewardsOn ? await finishPageFacts(db, workout.id, { beat: [], prs: [] }, weeklyGoal).catch(() => null) : null;

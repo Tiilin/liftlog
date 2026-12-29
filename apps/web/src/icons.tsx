@@ -151,6 +151,14 @@ export const SparklesIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
 export const FlameIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>
 );
+/** Rounds of the same exercises (Lucide "repeat"). */
+export const RepeatIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg>
+);
+/** A workout made of several parts (Lucide "layers"). */
+export const LayersIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m12 2 10 5-10 5L2 7l10-5Z" /><path d="m2 12 10 5 10-5M2 17l10 5 10-5" /></svg>
+);
 export const SwapIcon = ({ size = 20, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" /></svg>
 );

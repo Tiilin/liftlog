@@ -1,0 +1,82 @@
+import type { Exercise, PartKind, SessionPart, Wod } from "@liftlog/shared";
+import { useLiveQuery } from "dexie-react-hooks";
+import type { ReactNode } from "react";
+import { partMinutes } from "../data/class-plan";
+import { dailyWod } from "../data/daily-wod";
+import { db } from "../data/db";
+import { inLibrary } from "../data/own-exercises";
+import { DEFAULT_PLATES_KG } from "../data/plates";
+import { NO_EQUIPMENT, usePlaces, type Place } from "../data/places";
+import { recentBests } from "../data/programs";
+import type { RoutineDraft } from "../data/routines";
+import { partLine } from "../data/sessions";
+import { useToday } from "../data/today";
+import { wodAt, wodLevel } from "../data/wod-levels";
+import { KNOWN_WODS, useOwnWods } from "../data/wods";
+import { CheckIcon, DumbbellIcon, FlameIcon, HeartPulseIcon, RepeatIcon, TargetIcon, YogaIcon } from "../icons";
+import { MenuSheet } from "../sheet";
+import { GEAR, wodFormatLine } from "@liftlog/shared";
+
+export const KIND_TEXT: Record<PartKind, { label: string; about: string }> = {
+  warmup: { label: "Warm-up", about: "A list to tick off" },
+  skill: { label: "Skill", about: "Time to practise one thing" },
+  strength: { label: "Strength", about: "Exercises with sets and weights" },
+  circuit: { label: "Circuit", about: "Rounds of several exercises, by the clock or by reps" },
+  wod: { label: "WOD", about: "The one of the day, a well-known one or your own" },
+  cooldown: { label: "Cool-down", about: "Stretches to tick off" },
+};
+const ICON: Record<PartKind, ReactNode> = {
+  warmup: <HeartPulseIcon size={22} />, skill: <TargetIcon size={22} />, strength: <DumbbellIcon />, circuit: <RepeatIcon size={22} />, wod: <FlameIcon size={22} />, cooldown: <YogaIcon size={22} />,
+};
+export function PartIcon({ kind, done = false }: { kind: PartKind; done?: boolean }) {
+  return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{done ? <CheckIcon /> : ICON[kind]}</span>;
+}
+
+/** Until the user has said where they train: a gym with everything. */
+const ANY_GYM: Place = { ...NO_EQUIPMENT, id: "any", name: "Gym", kind: "gym", gear: [...GEAR], platesKg: DEFAULT_PLATES_KG };
+export interface Kit { bySlug: ReadonlyMap<string, Exercise>; byId: ReadonlyMap<string, Exercise>; bests: ReadonlyMap<string, number>; place: Place }
+/** What a suggested session is made from. */
+export function useKit(userId: string): Kit | undefined {
+  const places = usePlaces(userId);
+  const data = useLiveQuery(async () => {
+    const rows = await db.exercises.filter((e) => inLibrary(e, userId)).toArray();
+    return { bySlug: new Map(rows.map((e) => [e.slug, e])), byId: new Map(rows.map((e) => [e.id, e])), bests: await recentBests(db, userId, rows.map((e) => e.id)) };
+  }, [userId]);
+  return places && data && { ...data, place: places[0] ?? ANY_GYM };
+}
+
+/** Today's WOD at the level picked last. */
+export function useDailyWod(): Wod {
+  const level = wodLevel.use();
+  return wodAt(dailyWod(useToday()), level);
+}
+
+/** A part as a row: what it is, what it holds and about how long it takes. */
+export function PartSummary({ part, draft, kit, daily }: { part: SessionPart; draft: Pick<RoutineDraft, "exercises">; kit: Kit; daily: Wod }) {
+  const names = draft.exercises.filter((e) => e.partId === part.id).map((e) => kit.byId.get(e.exerciseId)?.name ?? "");
+  const minutes = partMinutes(part, draft.exercises, daily);
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="font-semibold">{part.name}</span>
+        {minutes > 0 && <span className="shrink-0 text-sm tabular-nums text-muted">{minutes} min</span>}
+      </span>
+      <span className="mt-0.5 line-clamp-2 text-sm text-muted">{partLine(part, names, daily)}</span>
+    </span>
+  );
+}
+
+/** The day's, the user's own, or a well-known one. Null = the one of the day it is done. */
+export function WodPicker({ userId, value, onPick, onClose }: { userId: string; value: Wod | null; onPick: (w: Wod | null) => void; onClose: () => void }) {
+  const own = useOwnWods(userId) ?? [];
+  const row = (w: Wod) => ({ value: w as Wod | null, label: `${w.name}, ${wodFormatLine(w)}`, checked: value?.id === w.id });
+  return (
+    <MenuSheet
+      label="Choose WOD"
+      title="Choose WOD"
+      sections={[{ items: [{ value: null as Wod | null, label: "WOD of the day, new every day", checked: value === null }] }, ...(own.length ? [{ title: "Yours", items: own.map(row) }] : []), { title: "Well-known", items: KNOWN_WODS.map(row) }]}
+      onSelect={onPick}
+      onClose={onClose}
+    />
+  );
+}

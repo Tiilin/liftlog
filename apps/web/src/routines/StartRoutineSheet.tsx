@@ -2,7 +2,7 @@ import { isoWeek, type TaggedPartner, type Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
-import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, type RoutineFull } from "../data/routines";
+import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, toDraft, type RoutineFull } from "../data/routines";
 import { routineSteps, useProgression } from "../data/progression";
 import { effectiveTracking, useTrackingOverrides } from "../data/tracking";
 import { ShareIcon } from "../icons";
@@ -16,20 +16,12 @@ import { requestSync } from "../data/sync";
 import { useFriendsToTag } from "../friends/store";
 import { PartnerPicker } from "../workout/PartnerPicker";
 import { formatWorkoutDuration } from "../workout/format";
+import { useKit } from "../session/parts";
+import { SessionStart } from "../session/SessionStart";
 import { ExerciseLines } from "./ExerciseLines";
 import { ShareRoutineSheet } from "./ShareRoutineSheet";
 
-/** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
-export function StartRoutineSheet({
-  full,
-  suggested,
-  userId,
-  onClose,
-  onEdit,
-  onStarted = onClose,
-  sharedBy,
-  extra,
-}: {
+interface Props {
   full: RoutineFull;
   suggested: Variant;
   userId: string;
@@ -41,7 +33,29 @@ export function StartRoutineSheet({
   sharedBy?: string;
   /** Below the heading, e.g. a way to pick another routine. */
   extra?: ReactNode;
-}) {
+}
+
+/** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
+export function StartRoutineSheet(props: Props) {
+  return props.full.routine.parts ? <StartSavedSession {...props} /> : <StartRoutine {...props} />;
+}
+
+/** A routine made of several parts (issue #217). */
+function StartSavedSession({ full, userId, onClose, onEdit, onStarted = onClose, extra }: Props) {
+  const kit = useKit(userId);
+  return kit ? <SessionStart draft={toDraft(full)} kit={kit} userId={userId} onClose={onClose} onStarted={onStarted} onEdit={onEdit} extra={extra} /> : null;
+}
+
+function StartRoutine({
+  full,
+  suggested,
+  userId,
+  onClose,
+  onEdit,
+  onStarted = onClose,
+  sharedBy,
+  extra,
+}: Props) {
   const { routine } = full;
   const [variant, setVariant] = useState<Variant>(suggested);
   // Preview what this session will contain: "both" exercises plus the chosen variant's own.

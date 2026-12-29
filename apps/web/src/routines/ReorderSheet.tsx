@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { GripIcon } from "../icons";
 import { ExerciseThumb, type Pictured } from "../library/ExerciseImage";
 import { Sheet } from "../sheet";
@@ -11,10 +11,12 @@ export interface ReorderItem {
   name: string;
   exercise: Pictured | undefined;
   inSuperset: boolean;
+  /** Instead of the exercise's picture. */
+  icon?: ReactNode;
 }
 
 /** Drag exercises into a new order by the handle; arrow keys move the focused one. */
-export function ReorderSheet({ items, onMove, onClose }: { items: ReorderItem[]; onMove: (from: number, to: number) => void; onClose: () => void }) {
+export function ReorderSheet({ items, onMove, onClose, title = "Reorder exercises" }: { title?: string; items: ReorderItem[]; onMove: (from: number, to: number) => void; onClose: () => void }) {
   /** The list keeps its order until the finger lifts (a moved element would lose the pointer); rows only shift out of the way. */
   const [drag, setDrag] = useState<{ from: number; startY: number; dy: number } | null>(null);
   const to = drag && Math.min(items.length - 1, Math.max(0, drag.from + Math.round(drag.dy / ROW)));
@@ -26,7 +28,7 @@ export function ReorderSheet({ items, onMove, onClose }: { items: ReorderItem[];
   };
 
   return (
-    <Sheet label="Reorder exercises" title="Reorder exercises" onClose={onClose}>
+    <Sheet label={title} title={title} onClose={onClose}>
       <ul data-no-swipe className="overflow-hidden rounded-2xl bg-surface-2">
         {items.map((it, i) => {
           const dragging = drag?.from === i;
@@ -36,7 +38,7 @@ export function ReorderSheet({ items, onMove, onClose }: { items: ReorderItem[];
               style={{ height: ROW, transform: `translateY(${shift(i)}px)` }}
               className={`flex select-none items-center gap-3 pl-3 ${it.inSuperset ? "border-l-4 border-violet-500" : ""} ${dragging ? "relative z-10 rounded-xl bg-border shadow-lg" : drag ? "transition-transform" : ""}`}
             >
-              <ExerciseThumb exercise={it.exercise} name={it.name} className="h-10 w-10" />
+              {it.icon ?? <ExerciseThumb exercise={it.exercise} name={it.name} className="h-10 w-10" />}
               <span className="min-w-0 flex-1 truncate font-medium">{it.name}</span>
               <button
                 type="button"

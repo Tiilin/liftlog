@@ -11,6 +11,7 @@ import { CircleCheckIcon, TrophyIcon } from "../icons";
 import { MuscleMap } from "../MuscleMap";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
+import { PartIcon } from "../session/parts";
 import { DayBoard } from "../wod/DayBoard";
 import { PartnerSession } from "./PartnerSession";
 
@@ -38,7 +39,8 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
   const subtitle = finishSubtitle(summary);
   const achievements = summary.achievements ?? [];
   const stats: [string, string][] = [];
-  if (summary.wod) stats.push(...summary.wod.stats);
+  if (summary.session) stats.push(["Duration", formatDuration(summary.durationMin ?? 0)]);
+  else if (summary.wod) stats.push(...summary.wod.stats);
   else if (summary.activity) {
     const a = summary.activity;
     if (a.distance) stats.push(["Distance", a.distance]);
@@ -94,6 +96,20 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
               {ring && <p aria-label="Weekly goal" className="text-muted">{ring.label}</p>}
             </div>
           </div>
+        )}
+
+        {summary.session && summary.session.parts.length > 0 && (
+          <section aria-label="What you did" className="mt-3 rounded-2xl bg-surface px-4 py-2">
+            <ul className="divide-y divide-border">
+              {summary.session.parts.map((p, i) => (
+                <li key={i} className="flex items-center gap-3 py-2.5">
+                  <PartIcon kind={p.kind} />
+                  <span className="min-w-0 flex-1 font-semibold">{p.name}</span>
+                  <span className="shrink-0 tabular-nums text-muted">{p.result}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {partner}

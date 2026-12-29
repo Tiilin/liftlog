@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { wodSchema } from "./wod";
+
+/**
+ * A workout made of parts done in order (issue #217): warm-up, skill, strength, circuit, WOD, cool-down.
+ * A routine holds the plan and a workout a copy of it with how it went. Exercises with sets are ordinary
+ * rows that point at their part with `partId`, so they count like any others.
+ */
+export const PART_KINDS = ["warmup", "skill", "strength", "circuit", "wod", "cooldown"] as const;
+export type PartKind = (typeof PART_KINDS)[number];
+
+/** One line of a warm-up, a skill part or a cool-down: ticked off, never logged as sets. */
+export const partItemSchema = z.object({
+  slug: z.string().max(200).nullable(),
+  name: z.string().max(200),
+  amount: z.number().int().positive().nullable(),
+  unit: z.enum(["reps", "s", "min"]),
+});
+export type PartItem = z.infer<typeof partItemSchema>;
+
+export const circuitMoveSchema = z.object({
+  exerciseId: z.uuid(),
+  name: z.string().max(200),
+  /** Per round. Not used when the clock decides. */
+  amount: z.number().int().positive().nullable(),
+  unit: z.enum(["reps", "s"]),
+  kg: z.number().nonnegative().nullable(),
+});
+export type CircuitMove = z.infer<typeof circuitMoveSchema>;
+
+export const circuitSchema = z.object({
+  rounds: z.number().int().min(1).max(30),
+  /** Seconds of work and rest for each exercise; null = by reps, in your own time. */
+  clock: z.object({ work: z.number().int().positive(), rest: z.number().int().nonnegative() }).nullable(),
+  /** Seconds of rest after each round. */
+  between: z.number().int().nonnegative(),
+  moves: z.array(circuitMoveSchema).max(30),
+});
+export type Circuit = z.infer<typeof circuitSchema>;
+
+export const sessionPartSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(PART_KINDS),
+  name: z.string().max(100),
+  /** Planned; the other kinds are worked out from what they hold. */
+  minutes: z.number().int().positive().nullable(),
+  items: z.array(partItemSchema).max(50).nullish(),
+  circuit: circuitSchema.nullish(),
+  /** Null = the WOD of the day it is done. */
+  wod: wodSchema.nullish(),
+  /** How it went, in a workout. */
+  state: z.enum(["done", "skipped"]).nullish(),
+  seconds: z.number().int().nonnegative().nullish(),
+  /** Ticked items, by index. */
+  ticked: z.array(z.number().int().nonnegative()).nullish(),
+});
+export type SessionPart = z.infer<typeof sessionPartSchema>;
+
+export const partsSchema = z.array(sessionPartSchema).max(20);
+export const workoutSessionSchema = z.object({ name: z.string().max(200), parts: partsSchema });
+export type WorkoutSession = z.infer<typeof workoutSessionSchema>;
+
+/** A stretch of the circuit's clock. */
+export interface CircuitPhase {
+  kind: "work" | "rest" | "round";
+  round: number;
+  move: number;
+  seconds: number;
+}
+
+/** Work, rest, work… for a circuit by the clock. No rest after the very last exercise. */
+export function circuitPhases(c: Circuit): CircuitPhase[] {
+  if (!c.clock) return [];
+  const { work, rest } = c.clock;
+  const out: CircuitPhase[] = [];
+  for (let round = 0; round < c.rounds; round++) {
+    for (let move = 0; move < c.moves.length; move++) {
+      out.push({ kind: "work", round, move, seconds: work });
+      const lastMove = move === c.moves.length - 1;
+      if (lastMove && round === c.rounds - 1) break;
+      if (lastMove && c.between > 0) out.push({ kind: "round", round, move, seconds: c.between });
+      else if (rest > 0) out.push({ kind: "rest", round, move, seconds: rest });
+    }
+  }
+  return out;
+}
+
+/** About 3 s a rep and 10 s to change exercise when it isn't by the clock. */
+export function circuitSeconds(c: Circuit): number {
+  if (c.clock) return circuitPhases(c).reduce((n, p) => n + p.seconds, 0);
+  const round = c.moves.reduce((n, m) => n + (m.unit === "s" ? (m.amount ?? 30) : (m.amount ?? 10) * 3) + 10, 0);
+  return c.rounds * round + (c.rounds - 1) * c.between;
+}

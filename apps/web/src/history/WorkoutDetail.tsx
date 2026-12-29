@@ -1,4 +1,4 @@
-import { isWorkingSet, workoutPartners } from "@liftlog/shared";
+import { formatWodResult, isWorkingSet, workoutPartners } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
 import { db } from "../data/db";
@@ -28,6 +28,7 @@ import { confirmDialog } from "../dialog";
 import { AddedWorkout } from "../friends/Confirmed";
 import { useFriendsToTag } from "../friends/store";
 import { WodLogged } from "../wod/WodLogged";
+import { SessionLogged } from "../session/SessionLogged";
 import { ActivityDetail } from "./ActivityDetail";
 import { OwnHighFives } from "../friends/OwnHighFives";
 import { PlaceChip } from "../workout/PlaceChip";
@@ -58,7 +59,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     );
   }
   const { workout, exercises } = detail;
-  if (workout.wod?.result) return <WodLogged workout={workout} wod={workout.wod} result={workout.wod.result} partners={partners} onBack={back} />;
+  if (workout.wod?.result && !workout.session) return <WodLogged workout={workout} wod={workout.wod} result={workout.wod.result} partners={partners} onBack={back} />;
   if (logged) return <ActivityDetail workout={workout} logged={logged} trend={mine && facts ? trendOf(mine, facts) : null} partners={partners} onBack={back} />;
   const tagged = workoutPartners(workout);
   const volume = workoutVolume(exercises.flatMap((e) => e.sets));
@@ -75,14 +76,15 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
       <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
       <PostHeader
-        kind="strength"
+        kind={workout.session ? "session" : "strength"}
         when={whenLabel(workout.startedAt)}
-        title={routineName ?? (mine ? muscleLabel(mine) : "Workout")}
+        title={workout.session?.name ?? routineName ?? (mine ? muscleLabel(mine) : "Workout")}
         variant={workout.variant}
         stats={[
           ["Time", workout.finishedAt ? formatWorkoutDuration(Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) : "–"],
           ...(volume ? [["Volume", `${Math.round(volume).toLocaleString()} kg`] satisfies Stat] : []),
-          ["Sets", String(sets)],
+          ...(sets || !workout.session ? [["Sets", String(sets)] satisfies Stat] : []),
+          ...(workout.session && workout.wod?.result ? [[workout.wod.name, formatWodResult(workout.wod, workout.wod.result)] satisfies Stat] : []),
         ]}
       />
       <OwnHighFives userId={userId} workoutId={workout.id} className="mt-4" />
@@ -106,15 +108,15 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
       )}
       <PartnerSession workoutId={workout.id} userId={userId} className="mt-3" />
       <WorkoutVolumeBadge volumeKg={volume} />
-      <MuscleSplit
+      {exercises.length > 0 && <MuscleSplit
         muscles={trainedMuscles(exercises)}
         split={muscleSplit(exercises.flatMap((e) => (e.exercise ? [{ ...e.exercise, sets: e.sets.filter(isWorkingSet).length }] : [])))}
         className="mt-4"
-      />
-      <LoggedExercises exercises={exercises} overrides={overrides} records={records} />
-      <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
+      />}
+      {workout.session ? <SessionLogged workout={workout} session={workout.session} exercises={exercises} overrides={overrides} records={records} /> : <LoggedExercises exercises={exercises} overrides={overrides} records={records} />}
+      {!workout.session && <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
         Save as routine
-      </Button>
+      </Button>}
       <Button variant="ghost" onClick={remove} className="text-danger">Delete workout</Button>
     </main>
   );

@@ -11,6 +11,7 @@ import { Button, NoteField, StatusBarFill } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { confirmDialog } from "../dialog";
 import { copyDraft, incomingShare } from "../data/routine-shares";
+import { EditSession } from "../session/SessionBuilder";
 import { EditorExercise } from "./EditorExercise";
 import { ReorderSheet } from "./ReorderSheet";
 import { ScheduleSheet, scheduleText } from "./ScheduleSheet";
@@ -34,6 +35,7 @@ export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = n
   if (loaded && loaded.routine.userId !== userId) {
     return share ? <SharedRoutine full={loaded} share={share} userId={userId} /> : <main className="mx-auto max-w-md px-4 pt-6 text-center text-muted">Routine not found.</main>;
   }
+  if (loaded?.routine.parts) return <EditSession initial={toDraft(loaded)} userId={userId} />;
   if (fromWorkoutId && fromWorkout === undefined) return null;
   if (copyFromId && copyOf === undefined) return null;
   const initial: RoutineDraft = loaded

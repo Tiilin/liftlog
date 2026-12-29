@@ -26,16 +26,16 @@ export function WorkoutCard({ summary: { workout, exerciseCount, setCount, volum
   return (
     <button onClick={() => navigate(`/workouts/${workout.id}`)} className="w-full rounded-2xl bg-surface p-4 text-left active:bg-surface-2">
       <span className="flex items-center gap-2 font-semibold">
-        {workout.wod?.name ?? (logged ? activityTitle(logged.activity, new Date(workout.startedAt)) : (routineName ?? muscles ?? "Workout"))}
+        {workout.session?.name ?? workout.wod?.name ?? (logged ? activityTitle(logged.activity, new Date(workout.startedAt)) : (routineName ?? muscles ?? "Workout"))}
         {workout.variant && <VariantBadge variant={workout.variant} />}
       </span>
       <span className="block text-sm">{[whenLabel(workout.startedAt), partners].filter(Boolean).join(" · ")}</span>
       <span className="mt-1 block text-sm text-muted">
         {[
-          workout.wod?.result && formatWodResult(workout.wod, workout.wod.result),
+          workout.wod?.result && (workout.session ? `${workout.wod.name} ` : "") + formatWodResult(workout.wod, workout.wod.result),
           logged?.set.distanceM && formatDistance(logged.activity, logged.set.distanceM),
           formatWorkoutDuration(Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)),
-          ...(workout.wod ? [] : logged
+          ...(workout.session ? [`${workout.session.parts.filter((p) => p.state === "done").length} parts`] : workout.wod ? [] : logged
             ? [formatRate(logged.activity, logged.set.distanceM, logged.set.durationSeconds)]
             : [`${exerciseCount} ${exerciseCount === 1 ? "exercise" : "exercises"}`, `${setCount} ${setCount === 1 ? "set" : "sets"}`]),
         ].filter(Boolean).join(" · ")}

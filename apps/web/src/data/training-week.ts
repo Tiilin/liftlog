@@ -30,7 +30,7 @@ export interface Session {
   name: string;
   weekday: number;
   minutes: number | null;
-  plan: { kind: "routine"; entries: PlannedExercise[]; place: Place } | { kind: "activity"; activity: Activity; about: string; steps: Step[] } | { kind: "wod" };
+  plan: { kind: "routine"; entries: PlannedExercise[]; place: Place } | { kind: "activity"; activity: Activity; about: string; steps: Step[] } | { kind: "wod"; /** Which of the week's, so that the lift and the skill change. */ index: number };
 }
 export interface TrainingWeek {
   sessions: Session[];
@@ -131,8 +131,6 @@ function calisthenics(level: Level): Plan[] {
     { name: "Pistols and core", slots: [s([4, 8], [c("Pistol_Squat")]), s([4, 8], [c("Shrimp_Squat")]), s([4, 6], [c("Hanging_Windshield_Wipers"), "pullupBar"], ["Side_Bridge"]), s([15, 20], [c("L_Sit")])] },
   ];
 }
-
-const CROSSFIT_STRENGTH: Plan = { name: "Strength for CrossFit", slots: [slot(5, [2, 3], 150, ["Power_Clean", "barbell"]), slot(4, [4, 6], 180, FRONT), slot(4, [4, 6], 150, ["Standing_Military_Press", "barbell"]), slot(3, [5, 8], 120, ["Pullups", "pullupBar"], ROW)] };
 
 const SKI_PULL: Pick[] = [["Pullups", "pullupBar"], ["Wide-Grip_Lat_Pulldown", "cables"], ROW, ["Pushups"]];
 /** What pushes the poles and the legs: back, triceps, core and one leg at a time. */
@@ -251,9 +249,8 @@ export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): 
     }
     if (sport === "yoga") return keyed(Array.from({ length: n }, (_, i) => yoga(profile.yogaAim ?? "mobility", i, level)), profile.yogaAim ?? "mobility");
     if (sport === "crossfit") {
-      // Every third day is for getting stronger, where there is a bar.
-      const bar = place.gear.includes("barbell") && place.gear.includes("rack");
-      return keyed(Array.from({ length: n }, (_, i) => (bar && i % 3 === 1 && n > 2 ? fromPlan(CROSSFIT_STRENGTH, level) : { name: "WOD of the day", minutes: null, plan: { kind: "wod" } })), "wod");
+      // Every day is a whole class around the day's WOD, with another lift and skill each time.
+      return keyed(Array.from({ length: n }, (_, i) => ({ name: "CrossFit session", minutes: null, plan: { kind: "wod" as const, index: i } })), "wod");
     }
     if (sport === "calisthenics") {
       const plans = calisthenics(level);
@@ -341,5 +338,5 @@ const lighter = (entries: PlannedExercise[], level: Level): PlannedExercise[] =>
 export function sessionLine(s: Session): string {
   if (s.plan.kind === "routine") return s.plan.entries.map((e) => e.exercise.name.replace(/ \(.*\)$/, "")).join(", ");
   if (s.plan.kind === "activity") return s.plan.about;
-  return "A new one every day, the same for everyone";
+  return "Warm-up, skill, strength, the WOD of the day and a cool-down";
 }

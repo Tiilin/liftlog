@@ -1,6 +1,7 @@
 import type { Alternation, SetType, Variant, WeekParity } from "./enums";
 import { normalizeSupersets } from "./superset";
 import { suggestLight, targetFromSets, type Routine, type RoutineExercise, type RoutineExerciseTarget, type TargetValues } from "./routine";
+import type { SessionPart } from "./session";
 import type { Workout, WorkoutExercise, WorkoutSet } from "./workout";
 
 /**
@@ -32,6 +33,8 @@ export interface RoutineInput {
   heavyWeekParity: WeekParity;
   /** Where it is trained. Undefined keeps the saved place. */
   placeId?: string | null;
+  /** For a session made of several parts. */
+  parts?: SessionPart[] | null;
   exercises: {
     /** Keep an existing routine exercise (and its targets' ids); omit for a new one. */
     id?: string;
@@ -41,6 +44,8 @@ export interface RoutineInput {
     supersetGroup?: number | null;
     /** Variant scope: null/undefined = both days. Ignored while variants are off. */
     variant?: Variant | null;
+    /** The part it belongs to, in a session. */
+    partId?: string | null;
     /** Undefined keeps the saved value (null for a new exercise). */
     restSeconds?: number | null;
     heavy: TargetValues;
@@ -78,6 +83,7 @@ export function buildRoutineRows(routineId: string, input: RoutineInput, ctx: Ro
     alternation: input.alternation,
     heavyWeekParity: input.heavyWeekParity,
     placeId: input.placeId !== undefined ? input.placeId : (existing.routine?.placeId ?? null),
+    ...(input.parts ? { parts: input.parts } : {}),
     createdAt: existing.routine?.createdAt ?? now,
     ...alive,
   };
@@ -99,6 +105,7 @@ export function buildRoutineRows(routineId: string, input: RoutineInput, ctx: Ro
       supersetGroup: groups[position] ?? null,
       // Scope only applies while the routine has heavy and light days.
       variant: input.variantsEnabled ? (e.variant ?? null) : null,
+      ...(e.partId ? { partId: e.partId } : {}),
       createdAt: prev?.createdAt ?? now,
       ...alive,
     });
@@ -172,7 +179,7 @@ export function newWorkoutRow(
 
 export function newWorkoutExerciseRow(
   ctx: RowContext,
-  fields: Pick<WorkoutExercise, "workoutId" | "exerciseId" | "position"> & Partial<Pick<WorkoutExercise, "notes" | "supersetGroup">>,
+  fields: Pick<WorkoutExercise, "workoutId" | "exerciseId" | "position"> & Partial<Pick<WorkoutExercise, "notes" | "supersetGroup" | "partId">>,
 ): WorkoutExercise {
   return {
     id: ctx.newId(),
@@ -182,6 +189,7 @@ export function newWorkoutExerciseRow(
     position: fields.position,
     notes: text(fields.notes),
     supersetGroup: fields.supersetGroup ?? null,
+    ...(fields.partId ? { partId: fields.partId } : {}),
     createdAt: ctx.now,
     updatedAt: ctx.now,
     deletedAt: null,

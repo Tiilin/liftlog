@@ -52,13 +52,14 @@ export async function addExercises(
   workout: Workout,
   exerciseIds: string[],
   clock: Clock = () => new Date(),
+  partId: string | null = null,
 ): Promise<void> {
   const now = iso(clock);
   await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
     const current = await listWorkoutExercises(db, workout.id);
     let position = current.length ? Math.max(...current.map((c) => c.position)) + 1 : 0;
     for (const exerciseId of exerciseIds) {
-      const we = newWorkoutExerciseRow({ userId: workout.userId, now, newId: uuid }, { workoutId: workout.id, exerciseId, position: position++ });
+      const we = newWorkoutExerciseRow({ userId: workout.userId, now, newId: uuid }, { workoutId: workout.id, exerciseId, position: position++, partId });
       await db.workoutExercises.add(we);
       const previous = await getPreviousSets(db, workout.userId, exerciseId, workout.id);
       const template = previous.length ? previous : [undefined];
@@ -190,7 +191,11 @@ export async function toggleWorkoutSuperset(db: LiftlogDB, workoutExerciseId: st
 /** Count sets that are not completed, to warn before finishing. */
 export async function countIncompleteSets(db: LiftlogDB, workoutId: string): Promise<number> {
   let n = 0;
+  // Of a session only the sets in strength parts that were done: the rest was asked about when the part was left.
+  const parts = (await db.workouts.get(workoutId))?.session?.parts;
   for (const we of await listWorkoutExercises(db, workoutId)) {
+    const part = we.partId && parts?.find((p) => p.id === we.partId);
+    if (part && (part.state !== "done" || part.circuit)) continue;
     n += (await listSets(db, we.id)).filter((s) => !s.completedAt).length;
   }
   return n;
@@ -213,7 +218,9 @@ export async function finishWorkout(db: LiftlogDB, workoutId: string, clock: Clo
       }
       if (!done.length) await db.workoutExercises.update(we.id, { deletedAt: now, updatedAt: now });
     }
-    if (completed === 0) {
+    // A warm-up or a WOD has no sets.
+    const partDone = !!(await db.workouts.get(workoutId))?.session?.parts.some((p) => p.state === "done");
+    if (completed === 0 && !partDone) {
       await db.workouts.update(workoutId, { deletedAt: now, updatedAt: now });
       return false;
     }

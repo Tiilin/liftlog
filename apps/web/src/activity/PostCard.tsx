@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FlameIcon, TrophyIcon, DumbbellIcon } from "../icons";
+import { FlameIcon, LayersIcon, TrophyIcon, DumbbellIcon } from "../icons";
 import { BodyFigures } from "../MuscleMap";
 import { navigate } from "../router";
 import { VariantBadge } from "../routines/VariantBadge";
@@ -13,7 +13,7 @@ import { TrendBars } from "./TrendBars";
 export function KindMark({ kind }: { kind: Post["kind"] }) {
   return (
     <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
-      {kind === "strength" ? <DumbbellIcon /> : kind === "wod" ? <FlameIcon size={22} /> : <ActivityIcon activity={kind} size={22} />}
+      {kind === "strength" ? <DumbbellIcon /> : kind === "wod" ? <FlameIcon size={22} /> : kind === "session" ? <LayersIcon size={22} /> : <ActivityIcon activity={kind} size={22} />}
     </span>
   );
 }

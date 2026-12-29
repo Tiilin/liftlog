@@ -4,6 +4,7 @@ import { formatDistance, formatRate, inMetres, workoutActivity } from "./activit
 import type { LiftlogDB } from "./db";
 import { workoutDetail } from "./history";
 import { progressionOn, stepText, workoutSteps } from "./progression";
+import { partResult } from "./sessions";
 import { trainedMuscles } from "./muscles";
 import { weekStart, workoutFacts } from "./profile-stats";
 import type { FinishSummary, RewardSummary } from "./rewards";
@@ -52,7 +53,10 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
     weeklyGoal,
     previousVolumeKg: previous ? await loggedVolume(db, previous.id) : null,
     wod: workout.wod?.result ? await wodFinish(db, workout, workout.wod, workout.wod.result) : undefined,
-    muscles: logged || workout.wod ? undefined : trainedMuscles(exercises),
+    session: workout.session
+      ? { name: workout.session.name, parts: workout.session.parts.filter((p) => p.state === "done").map((p) => ({ kind: p.kind, name: p.name, result: partResult(p, workout, exercises.filter((e) => e.we.partId === p.id).reduce((n, e) => n + e.sets.length, 0)) })) }
+      : undefined,
+    muscles: logged || !exercises.length ? undefined : trainedMuscles(exercises),
     activity: logged
       ? {
           label: logged.activity.label,
@@ -90,6 +94,7 @@ export function finishHeadline(s: FinishSummary): string {
   const n = s.workoutNumber ?? 0;
   if (n === 1) return "First workout done";
   if (isMilestone(n)) return `Workout ${n} done`;
+  if (s.session) return `${s.session.name} done`;
   if (s.wod) return `${s.wod.name} done`;
   return s.activity ? `${s.activity.label} done` : "Workout done";
 }
@@ -98,8 +103,9 @@ export function finishHeadline(s: FinishSummary): string {
 export function finishSubtitle(s: FinishSummary): string {
   const parts: string[] = [];
   if (s.activity) parts.push(s.activity.label);
-  if (s.wod) parts.push(s.wod.name);
-  if (s.routineName) parts.push(s.routineName);
+  if (s.session) parts.push(s.session.name);
+  else if (s.wod) parts.push(s.wod.name);
+  if (s.routineName && s.routineName !== s.session?.name) parts.push(s.routineName);
   if (s.workoutNumber) parts.push(`Workout ${s.workoutNumber}`);
   return parts.join(" · ");
 }

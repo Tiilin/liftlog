@@ -7,7 +7,7 @@ import { useToday } from "../data/today";
 import { startWorkout } from "../data/workouts";
 import { activityExercises, type Activity } from "../data/activities";
 import { mainActivity, useTrainingProfile } from "../data/training-profile";
-import { DumbbellIcon, FlameIcon, RunIcon } from "../icons";
+import { DumbbellIcon, FlameIcon, LayersIcon, RunIcon } from "../icons";
 import { navigate } from "../router";
 import { RoutineGroup } from "../routines/RoutineGroup";
 import { StartRoutineSheet } from "../routines/StartRoutineSheet";
@@ -32,7 +32,7 @@ export function StartWorkout({ userId }: { userId: string }) {
   const sport = mainActivity(profile, Number(today.slice(5, 7)) - 1);
   const found = useLiveQuery(() => (sport ? activityExercises(db) : []), [sport]);
   const mine = sport ? (found ?? []).filter((a) => a.activity === sport) : [];
-  const order = main === "crossfit" ? (["wod", "empty", "activity"] as const) : sport ? (["activity", "empty", "wod"] as const) : (["empty", "activity", "wod"] as const);
+  const order = main === "crossfit" ? (["session", "wod", "empty", "activity"] as const) : sport ? (["activity", "empty", "session", "wod"] as const) : (["empty", "session", "activity", "wod"] as const);
   const starts = {
     empty: (
             <button key="empty" onClick={() => void startWorkout(db, userId)} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-4 text-left active:bg-border">
@@ -40,6 +40,15 @@ export function StartWorkout({ userId }: { userId: string }) {
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Empty workout</span>
                 <span className="block text-sm text-muted">Add exercises as you go</span>
+              </span>
+            </button>
+    ),
+    session: (
+            <button key="session" onClick={() => navigate("/sessions/new")} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-4 text-left active:bg-border">
+              <span className="text-accent"><LayersIcon /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Session with parts</span>
+                <span className="block text-sm text-muted">A CrossFit class, a circuit or your own mix</span>
               </span>
             </button>
     ),

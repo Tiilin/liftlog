@@ -9,6 +9,7 @@ import { Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
 import { ActiveActivity } from "./workout/ActiveActivity";
 import { ActiveWod } from "./wod/ActiveWod";
+import { SessionWorkout } from "./session/SessionWorkout";
 import { FinishPage } from "./workout/FinishPage";
 import { WorkoutCard } from "./history/WorkoutCard";
 import { StartWorkout } from "./workout/StartWorkout";
@@ -28,6 +29,7 @@ export function Workout({ userId, email }: { userId: string; email: string }) {
 
   if (active === undefined || clock === undefined) return null;
   if (active && clock?.workoutId === active.id) return <ActiveActivity workout={active} clock={clock} />;
+  if (active?.session) return <SessionWorkout workout={active} session={active.session} />;
   if (active?.wod) return <ActiveWod workout={active} wod={active.wod} />;
   if (active) return <ActiveWorkout workout={active} />;
 

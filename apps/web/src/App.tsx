@@ -35,6 +35,7 @@ import { PlacesPage } from "./places/PlacesPage";
 import { ProgramFinder } from "./programs/ProgramFinder";
 import { usePath } from "./router";
 import { TrainingPage } from "./training/TrainingPage";
+import { SessionsPage } from "./session/SessionBuilder";
 import { TabBar } from "./TabBar";
 import { UpdateScreen, useMustUpdate } from "./WhatsNew";
 import { WodsPage } from "./wod/WodsPage";
@@ -120,10 +121,12 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const friendPath = decodeURIComponent(path).match(/^\/friends\/([^/]+)(?:\/activities(?:\/([0-9a-f-]{36}))?)?$/);
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
+  /** The session builder, once the kind is chosen. */
+  const building = /^\/sessions\/new\/(crossfit|draft|circuit\/.)/.test(path);
   const editingPlace = /^\/(places\/.|programs\/new-place)/.test(path);
 
   // Pages that hold changes not saved yet are left alone; the update waits until you go on.
-  if (mustUpdate && !routineMatch && !reviewId && !editingPlace && !path.startsWith("/import")) return <UpdateScreen />;
+  if (mustUpdate && !routineMatch && !reviewId && !editingPlace && !building && !path.startsWith("/import")) return <UpdateScreen />;
 
   return (
     <>
@@ -142,6 +145,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <PlacesPage userId={userId} />
       ) : path.startsWith("/wods") ? (
         <WodsPage userId={userId} path={path} />
+      ) : path.startsWith("/sessions/new") ? (
+        <SessionsPage userId={userId} path={path} />
       ) : path.startsWith("/training") ? (
         <TrainingPage userId={userId} path={path} />
       ) : path.startsWith("/programs") ? (
@@ -188,7 +193,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       <RestTimerBar />
       <Celebration userId={userId} />
       {/* The editors have unsaved changes, and Cancel and Save of their own. */}
-      {!routineMatch && !editingPlace && <TabBar path={path} userId={userId} />}
+      {!routineMatch && !editingPlace && !building && <TabBar path={path} userId={userId} />}
     </>
   );
 }

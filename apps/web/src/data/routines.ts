@@ -12,6 +12,7 @@ import {
   type Routine,
   type RoutineExercise,
   type RoutineExerciseTarget,
+  type SessionPart,
   type SetType,
   type TargetSet,
   type Variant,
@@ -46,6 +47,8 @@ export interface RoutineDraft {
   heavyWeekParity: WeekParity;
   /** Where it is trained. Undefined keeps the saved place. */
   placeId?: string | null;
+  /** For a session made of several parts (issue #217). */
+  parts?: SessionPart[] | null;
   /** lightAuto: editor-only flag – light targets follow heavy until edited by hand. */
   exercises: {
     id?: string;
@@ -55,6 +58,7 @@ export interface RoutineDraft {
     supersetGroup: number | null;
     /** Variant scope: null/undefined = both heavy and light days, otherwise only that variant. */
     variant?: Variant | null;
+    partId?: string | null;
     /** Rest between sets; null = the exercise's own rest (or the default). Undefined keeps the saved value. */
     restSeconds?: number | null;
     heavy: TargetDraft;
@@ -126,12 +130,14 @@ export function toDraft(full: RoutineFull): RoutineDraft {
     variantsEnabled: full.routine.variantsEnabled,
     alternation: full.routine.alternation,
     heavyWeekParity: full.routine.heavyWeekParity,
+    parts: full.routine.parts ?? null,
     exercises: full.exercises.map((e) => ({
       id: e.re.id,
       exerciseId: e.re.exerciseId,
       notes: e.re.notes ?? "",
       supersetGroup: e.re.supersetGroup ?? null,
       variant: e.re.variant ?? null,
+      partId: e.re.partId ?? null,
       restSeconds: e.re.restSeconds ?? null,
       heavy: t(e.targets.heavy),
       light: t(e.targets.light),

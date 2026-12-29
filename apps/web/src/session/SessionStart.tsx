@@ -1,0 +1,70 @@
+import { useState, type ReactNode } from "react";
+import { CLASS_MINUTES, partMinutes } from "../data/class-plan";
+import { db } from "../data/db";
+import type { RoutineDraft } from "../data/routines";
+import { classMinutes, startSession } from "../data/sessions";
+import { CheckIcon } from "../icons";
+import { Sheet } from "../sheet";
+import { Button } from "../ui";
+import { Segments } from "../wod/parts";
+import { PartIcon, PartSummary, useDailyWod, type Kit } from "./parts";
+
+/** A session before it starts: its parts, each of which can be left out today. */
+export function SessionStart({ draft, kit, userId, onClose, onStarted, onEdit, editLabel = "Edit", extra, timed = false }: {
+  draft: RoutineDraft;
+  kit: Kit;
+  userId: string;
+  onClose: () => void;
+  onStarted: () => void;
+  onEdit: () => void;
+  editLabel?: string;
+  extra?: ReactNode;
+  /** The suggested class comes in three lengths. */
+  timed?: boolean;
+}) {
+  const daily = useDailyWod();
+  const minutes = classMinutes.use();
+  const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
+  const parts = draft.parts ?? [];
+  const total = parts.reduce((n, p) => n + (skip.has(p.id) ? 0 : partMinutes(p, draft.exercises, daily)), 0);
+  const left = parts.filter((p) => !skip.has(p.id)).length;
+  const toggle = (id: string) => setSkip((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });
+  return (
+    <Sheet label={`Start ${draft.name}`} onClose={onClose}>
+      <div className="px-1">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="min-w-0 text-2xl font-bold">{draft.name}</h2>
+          <button onClick={onEdit} className="shrink-0 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{editLabel}</button>
+        </div>
+        <p aria-live="polite" className="mt-0.5 text-sm text-muted">{left} {left === 1 ? "part" : "parts"} · about {total} min</p>
+        {extra}
+        {timed && (
+          <div className="mt-4">
+            <p aria-hidden="true" className="mb-1.5 text-sm text-muted">Time you have, at most</p>
+            <Segments label="Time you have" options={CLASS_MINUTES.map((m) => [String(m), `${m} min`] as const)} value={String(minutes)} onPick={(m) => void classMinutes.set(Number(m) as (typeof CLASS_MINUTES)[number])} />
+          </div>
+        )}
+        <ul aria-label="Parts" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
+          {parts.map((p) => {
+            const on = !skip.has(p.id);
+            return (
+              <li key={p.id}>
+                <button role="checkbox" aria-checked={on} aria-label={p.name} onClick={() => toggle(p.id)} className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-border">
+                  <span className={`flex min-w-0 flex-1 items-center gap-3 ${on ? "" : "opacity-40"}`}>
+                    <PartIcon kind={p.kind} />
+                    <PartSummary part={p} draft={draft} kit={kit} daily={daily} />
+                  </span>
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${on ? "bg-accent text-white" : "bg-border"}`}>{on && <CheckIcon />}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
+          <Button disabled={!left} onClick={() => void startSession(db, userId, draft, skip).then(onStarted)}>Start session</Button>
+          <p className="pt-2 text-center text-sm text-muted">Untick what you don't have time for today.</p>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

@@ -1,25 +1,29 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
-import { wodFormatLine } from "@liftlog/shared";
 import { activityExercises } from "../data/activities";
+import { crossfitClass } from "../data/class-plan";
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
 import { dayDraft, freeName } from "../data/programs";
 import { getRoutineFull, saveRoutine, type RoutineFull } from "../data/routines";
+import { classMinutes } from "../data/sessions";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
 import { describeSets, effectiveTracking } from "../data/tracking";
 import { saveTrainingProfile } from "../data/training-profile";
 import { wodAt, wodLevel } from "../data/wod-levels";
-import { ChevronDown, FlameIcon } from "../icons";
+import { ChevronDown } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { ExerciseSummary } from "../library/ExerciseSummary";
 import { navigate } from "../router";
+import { useKit } from "../session/parts";
+import { changeFirst } from "../session/SessionBuilder";
+import { SessionStart } from "../session/SessionStart";
 import { StartRoutineSheet } from "../routines/StartRoutineSheet";
 import { Sheet, SheetSelect } from "../sheet";
 import { Button } from "../ui";
-import { MoveText, Segments } from "../wod/parts";
+import { Segments } from "../wod/parts";
 import { ReadySheet } from "../workout/StartActivity";
 import type { MyWeek, PlannedSession } from "./useWeek";
 
@@ -37,6 +41,17 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
   const slug = on ?? planned;
   const activity = useLiveQuery(async () => (slug ? (await activityExercises(db)).find((a) => a.activity.slug === slug) : undefined), [slug]);
   const wod = wodAt(dailyWod(useToday()), wodLevel.use());
+  const kit = useKit(userId);
+  const minutes = classMinutes.use();
+  const level = week.profile.levels.crossfit ?? "beginner";
+  const index = plan.kind === "wod" ? plan.index : null;
+  const ready = kit !== undefined;
+  // Made once, so that a part left out stays out.
+  const suggested = useMemo(
+    () => (kit && index !== null ? crossfitClass({ minutes, wod, index, level: level === "advanced" ? "rx" : level, place: kit.place, bySlug: kit.bySlug, bests: kit.bests }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the WOD is a new object every time, its id isn't
+    [ready, minutes, index, level, wod.id],
+  );
   const choose = (routineId: string | null) => {
     const rest = Object.fromEntries(Object.entries(week.profile.routines).filter(([key]) => key !== session.key));
     void saveTrainingProfile(db, userId, { ...week.profile, routines: routineId ? { ...rest, [session.key]: routineId } : rest });
@@ -56,19 +71,6 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
 
   if (plan.kind === "activity")
     return activity ? <ReadySheet {...activity} userId={userId} onClose={onClose} onStarted={started} plan={{ name: on && on !== planned ? WAY_NAME[on]! : session.name, about: plan.about, steps: plan.steps }} extra={skis} /> : null;
-  if (plan.kind === "wod")
-    return (
-      <Sheet label="WOD of the day" onClose={onClose}>
-        <div className="px-1 pb-1">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-accent"><FlameIcon size={18} />Today's WOD</p>
-          <h2 className="mt-1 text-2xl font-bold">{wod.name}</h2>
-          <p className="text-muted">{wodFormatLine(wod)}</p>
-          <ul className="mt-3 border-t border-border py-2">{wod.moves.map((m, i) => <li key={i} className="flex py-1"><MoveText wod={wod} move={m} /></li>)}</ul>
-          <Button className="mt-3" onClick={() => { onClose(); navigate(`/wods/${wod.id}`); }}>Let's go</Button>
-        </div>
-      </Sheet>
-    );
-
   const swap = week.routines.length > 0 && (
     <SheetSelect
       label="Choose routine"
@@ -83,6 +85,11 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
   const own = made ?? session.own?.full;
   if (own)
     return <StartRoutineSheet full={own} suggested={session.own?.suggested ?? "heavy"} userId={userId} onClose={onClose} onStarted={started} onEdit={() => edit(own.routine.id)} extra={!made && swap} />;
+
+  if (plan.kind === "wod")
+    return kit && suggested ? (
+      <SessionStart draft={suggested} kit={kit} userId={userId} onClose={onClose} onStarted={started} timed editLabel="Change" onEdit={() => { onClose(); changeFirst(suggested); }} extra={swap} />
+    ) : null;
 
   async function save() {
     if (plan.kind !== "routine") return;
