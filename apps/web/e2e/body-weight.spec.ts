@@ -9,8 +9,7 @@ test("log, chart, edit and delete body weight from the profile @android", async 
   await page.goto("/profile");
   await dismissCelebration(page);
 
-  const tile = page.getByRole("region", { name: "Dashboard" }).getByRole("button", { name: /Body weight/ });
-  await expect(tile).toContainText("Log weight");
+  const tile = page.getByRole("region", { name: "Dashboard" }).getByRole("button", { name: "Weight" });
   await tile.click();
   await expect(page.getByRole("heading", { name: "Body weight" })).toBeVisible();
   await expect(page.getByText("Log your weight now and then")).toBeVisible();

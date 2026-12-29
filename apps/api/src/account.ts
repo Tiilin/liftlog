@@ -27,11 +27,10 @@ export async function deleteUser(db: AnyDb, userId: string): Promise<void> {
     await tx
       .update(workouts)
       .set({
-        partnerName: sql`case when ${workouts.partnerUserId} = ${userId} then ${FORMER_FRIEND}::text else ${workouts.partnerName} end`,
-        morePartners: sql`case when ${workouts.morePartners} @> jsonb_build_array(${tag}) then ${renamed} else ${workouts.morePartners} end`,
+        morePartners: renamed,
         syncedAt: sql`clock_timestamp()`,
       })
-      .where(and(ne(workouts.userId, userId), or(eq(workouts.partnerUserId, userId), sql`${workouts.morePartners} @> jsonb_build_array(${tag})`)));
+      .where(and(ne(workouts.userId, userId), sql`${workouts.morePartners} @> jsonb_build_array(${tag})`));
 
     const usedBy = (t: typeof workoutExercises | typeof routineExercises) => exists(tx.select({ one: sql`1` }).from(t).where(and(eq(t.exerciseId, exercises.id), ne(t.userId, userId))));
     const wasShared = exists(
@@ -46,7 +45,7 @@ export async function deleteUser(db: AnyDb, userId: string): Promise<void> {
         .select({ one: sql`1` })
         .from(workoutExercises)
         .innerJoin(workouts, eq(workouts.id, workoutExercises.workoutId))
-        .where(and(eq(workoutExercises.exerciseId, exercises.id), isNotNull(workouts.partnerUserId))),
+        .where(and(eq(workoutExercises.exerciseId, exercises.id), sql`jsonb_array_length(${workouts.morePartners}) > 0`)),
     );
     await tx
       .update(exercises)
@@ -58,6 +57,8 @@ export async function deleteUser(db: AnyDb, userId: string): Promise<void> {
     await tx.delete(routines).where(eq(routines.userId, userId));
     await tx.delete(invites).where(eq(invites.email, email));
     await tx.delete(verification).where(eq(verification.identifier, `sign-in-otp-${email}`));
+    // A change of email under way: its keys end with the user id, or hold it before the new address.
+    await tx.delete(verification).where(sql`position(${userId} in ${verification.identifier}) > 0`);
     await tx.delete(user).where(eq(user.id, userId));
   });
 }
@@ -68,19 +69,22 @@ const CODE_ERRORS: Record<string, string> = {
   TOO_MANY_ATTEMPTS: "Too many tries. Send a new code.",
 };
 
+/** Why a code was refused, for the user. Null = it wasn't even six digits. */
+export const codeError = (e: APIError | null): string => (e ? (CODE_ERRORS[String(e.body?.code)] ?? "That code didn't work. Send a new one.") : CODE_ERRORS.INVALID_OTP!);
+
 /** The signed-in user's own account. `GET /me` is in app.ts. */
 export function createAccountRoutes(db: AnyDb, auth: Auth) {
   const app = new Hono<{ Variables: { userId: string; email: string; name: string } }>();
 
   app.delete("/", async (c) => {
     const body = deleteAccountRequestSchema.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: CODE_ERRORS.INVALID_OTP }, 400);
+    if (!body.success) return c.json({ error: codeError(null) }, 400);
     try {
       // Uses the code up and counts wrong tries. The session it starts goes with the account.
       await auth.api.signInEmailOTP({ body: { email: c.get("email"), otp: body.data.code } });
     } catch (e) {
       if (!(e instanceof APIError)) throw e;
-      return c.json({ error: CODE_ERRORS[String(e.body?.code)] ?? "That code didn't work. Send a new one." }, 400);
+      return c.json({ error: codeError(e) }, 400);
     }
     await deleteUser(db, c.get("userId"));
     return c.json({ ok: true });

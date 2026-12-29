@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { choose, ex, openExercises, signedIn, startEmptyWorkout } from "./helpers";
+import { autoConfirm, choose, ex, logSquatWorkout, openExercises, signedIn, startEmptyWorkout } from "./helpers";
 
 test("browse, search and filter the exercise library", async ({ page }) => {
   await signedIn(page);
@@ -100,7 +100,7 @@ test("the workout exercise picker has the same category filter", async ({ page }
 const yogaAndPregnancy = [
   { ...ex(1, "Barbell Squat", "quadriceps", "barbell") },
   { ...ex(2, "Leg Press", "quadriceps", "machine"), pregnancyFriendly: true },
-  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), slug: "Yoga_Warrior_II", category: "yoga", trackingType: "duration", pregnancyFriendly: true, imagePaths: ["yoga/Yoga_Warrior_II.svg"] },
+  { ...ex(3, "Warrior II (Virabhadrasana II)", "quadriceps", "body only"), slug: "Yoga_Warrior_II", category: "yoga", trackingType: "duration", pregnancyFriendly: true },
   { ...ex(4, "Handstand (Adho Mukha Vrksasana)", "shoulders", "body only"), category: "yoga", trackingType: "duration", pregnancyFriendly: false },
 ];
 
@@ -223,15 +223,13 @@ test("an exercise without photos shows an animation that can be paused", async (
   await expect(page.getByRole("button", { name: "Pause animation" })).toBeVisible();
 });
 
-test("a yoga pose shows its animation instead of the picture it was synced with", async ({ page }) => {
+test("a yoga pose shows its animation", async ({ page }) => {
   await signedIn(page);
-  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>').toString("base64");
   const tree = {
     ...ex(1, "Tree Pose (Vrksasana)", "glutes", "body only"),
     slug: "Yoga_Tree_Pose",
     category: "yoga",
     trackingType: "duration",
-    imagePaths: [`data:image/svg+xml;base64,${svg}`],
   };
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: [tree], version: "2026-12-18T00:00:00.000Z" } }));
   await page.goto("/exercises");
@@ -242,7 +240,6 @@ test("a yoga pose shows its animation instead of the picture it was synced with"
   const start = await pose();
   await expect.poll(pose).not.toBe(start);
   await expect(page.locator("main img")).toHaveCount(0);
-  await expect(page.getByText("Illustration by")).toHaveCount(0);
 });
 
 test("a strength exercise shows its animation instead of the photos, also in lists", async ({ page }) => {
@@ -261,4 +258,54 @@ test("a strength exercise shows its animation instead of the photos, also in lis
   await expect.poll(pose).not.toBe(start);
   await expect(page.locator("main img")).toHaveCount(0);
   expect(photos).toEqual([]);
+});
+
+test("activities are not listed, but a run can be added to a workout by searching", async ({ page }) => {
+  await signedIn(page);
+  const cardio = { category: "cardio", trackingType: "distance_duration" };
+  const exercises = [
+    ex(1, "Barbell Squat", "quadriceps", "barbell"),
+    { ...ex(2, "Running, Outdoor", "quadriceps", "body only"), ...cardio, slug: "Running_Outdoor" },
+    { ...ex(3, "Running, Treadmill", "quadriceps", "machine"), ...cardio, slug: "Running_Treadmill" },
+    { ...ex(4, "Neck Press", "chest", "barbell"), deletedAt: "2026-12-28T00:00:00.000Z" },
+  ];
+  await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises, version: "2026-12-28T00:00:00.000Z" } }));
+  await page.goto("/exercises");
+  await expect(page.getByText("2 exercises")).toBeVisible();
+  await page.getByPlaceholder("Search exercise").fill("running");
+  await expect(page.getByText("1 exercise", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Running, Treadmill/ })).toBeVisible();
+
+  await page.goto("/");
+  await startEmptyWorkout(page);
+  await page.getByRole("button", { name: /Add exercise/i }).first().click();
+  const picker = page.getByRole("dialog", { name: "Add exercises" });
+  await expect(picker.getByText("Barbell Squat")).toBeVisible();
+  await expect(picker.getByText("Running, Outdoor")).toBeHidden();
+  await picker.getByRole("searchbox").fill("run");
+  await picker.getByText("Running, Outdoor").click();
+  await picker.getByRole("button", { name: /^Add 1/ }).click();
+  await expect(page.getByText("Running, Outdoor")).toBeVisible();
+});
+
+// Issue #238.
+test("the Exercises page starts with recent ones, but not while searching or filtering", async ({ page }) => {
+  await autoConfirm(page);
+  await signedIn(page);
+  await page.goto("/");
+  await openExercises(page);
+  await expect(page.getByText("4 exercises")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent Exercises" })).toHaveCount(0);
+
+  await logSquatWorkout(page, [["100", "5"]]);
+  await openExercises(page);
+  const recent = page.getByRole("region", { name: "Recent Exercises" });
+  await expect(recent.getByRole("button")).toHaveText([/Barbell Squat/]);
+  await expect(page.getByRole("heading", { name: "All Exercises" })).toBeVisible();
+  await page.getByPlaceholder("Search exercise").fill("bench");
+  await expect(recent).toHaveCount(0);
+  await expect(page.getByText("2 exercises")).toBeVisible();
+  await page.getByPlaceholder("Search exercise").fill("");
+  await choose(page, "Muscle", "Chest");
+  await expect(recent).toHaveCount(0);
 });

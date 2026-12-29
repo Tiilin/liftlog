@@ -1,8 +1,10 @@
 import "fake-indexeddb/auto";
 import type { Exercise } from "@liftlog/shared";
-import { profileSummarySchema } from "@liftlog/shared";
+import { NOWHERE, profileSummarySchema } from "@liftlog/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
+import { setWorkoutPlace } from "./place-rows";
+import { newPlace, savePlace } from "./places";
 import { afterSync, buildSummary, publishSummary, readSettings, syncSettings, updateSettings } from "./social";
 import { addExercises, addSet, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
@@ -54,16 +56,36 @@ describe("sharing", () => {
     expect(s.achievements.recent[0]).not.toHaveProperty("icon"); // friends look the art up by id
     expect(s.achievements.unlocked).toBeGreaterThan(0);
     expect(s.records).toEqual([{ exerciseId: SQUAT, name: "Barbell Squat", weightKg: 110, reps: 4, day: "2026-12-14", improved: true }]);
-    // For the feed: what was trained and how long, without a single number from the sets.
+    // For the feed: what was trained and how long, how many sets and when, never weights or reps.
     expect(s.recentWorkouts).toHaveLength(2);
-    expect(s.recentWorkouts![0]).toEqual({ id: s.lastWorkout!.id, day: "2026-12-14", label: "Quadriceps", minutes: 0, exercises: [{ exerciseId: SQUAT, name: "Barbell Squat" }] });
+    expect(s.recentWorkouts![0]).toEqual({ id: s.lastWorkout!.id, day: "2026-12-14", time: "17:00", label: "Quadriceps", minutes: 0, exercises: [{ exerciseId: SQUAT, name: "Barbell Squat", sets: 1 }] });
     const later = await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: true }, new Date(t + 15 * 86_400_000));
     expect(later.recentWorkouts).toEqual([]);
     expect(later.lastWorkout).toEqual(s.lastWorkout);
-    expect(JSON.stringify(s)).not.toMatch(/T\d\d:\d\d/); // no clock times leak
 
     const noRecords = await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: false }, new Date(t));
     expect(noRecords.records).toBeUndefined();
+  });
+
+  it("says where a workout was, when that is known", async () => {
+    const summary = async () => (await buildSummary(db, U, { weeklyGoal: 2, shareProfile: true, shareRecords: true }, new Date(t))).recentWorkouts!.map((w) => w.place);
+    await logSquat([[100, 5]]);
+    expect(await summary()).toEqual([undefined]);
+    const gym = { ...(await newPlace("gym", "Nordic Gym")), barKg: 20 };
+    const home = await newPlace("home", "Home");
+    await savePlace(db, U, gym);
+    await savePlace(db, U, home);
+    const [first] = await db.workouts.toArray();
+    await setWorkoutPlace(db, first!.id, home.id);
+    expect(await summary()).toEqual([{ name: "Home", kind: "home" }]);
+    // The next one is probably at the same place, until the user says otherwise.
+    await logSquat([[100, 5]]);
+    expect(await summary()).toEqual([{ name: "Home", kind: "home" }, { name: "Home", kind: "home" }]);
+    const latest = (await db.workouts.toArray()).find((w) => w.id !== first!.id)!;
+    await setWorkoutPlace(db, latest.id, NOWHERE);
+    expect(await summary()).toEqual([undefined, { name: "Home", kind: "home" }]);
+    await logSquat([[100, 5]]);
+    expect((await summary())[0]).toBeUndefined();
   });
 
   it("a first time with an exercise is a record to show, but not news", async () => {

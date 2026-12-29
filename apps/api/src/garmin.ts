@@ -1,12 +1,12 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { schema } from "@liftlog/db";
 import { garminActivitySchema, garminAnswerRequestSchema, garminAutoRequestSchema, garminKeyRequestSchema, garminResponseSchema, garminTypeSlug, type GarminActivity, type GarminResponse } from "@liftlog/shared";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { fetch as undiciFetch, ProxyAgent } from "undici";
 import { z } from "zod";
-import type { Access } from "./access";
 import type { AnyDb } from "./auth";
+import { createLimiter } from "./limit";
 
 const { garminConnections, garminUsage, workouts } = schema;
 type Vars = { Variables: { userId: string; email: string; name: string } };
@@ -42,6 +42,10 @@ class UsedUp extends Error {}
  */
 const REQUESTS_PER_DAY = 15;
 const BYTES_PER_DAY = 3_000_000;
+/** The day's requests are shared equally between those who are connected, but it takes two to get anything: one for a token, one for the activities. */
+const LEAST_PER_USER = 2;
+/** New keys a user can try in a day; each costs a request or two. */
+const KEYS_PER_DAY = 5;
 /** Roughly what setting up a connection and the headers take, on top of the body. */
 const BYTES_PER_REQUEST = 10_000;
 /** How long to leave Garmin alone after a 429 that doesn't say, and at most. */
@@ -112,9 +116,23 @@ export function proxiedFetch(proxyUrl: string): typeof fetch {
 /** Counts in the database, since the server's memory is lost whenever it sleeps. */
 function createBudget(db: AnyDb) {
   const today = () => new Date().toISOString().slice(0, 10);
+  /** Counts a request as the user's, or throws when their share of the day is used up. */
+  async function takeShare(userId: string) {
+    const share = Math.max(LEAST_PER_USER, Math.floor(REQUESTS_PER_DAY / Math.max(1, await db.$count(garminConnections))));
+    const { usageDay, usageRequests } = garminConnections;
+    const newDay = or(isNull(usageDay), ne(usageDay, today()));
+    const taken = await db
+      .update(garminConnections)
+      .set({ usageDay: today(), usageRequests: sql`case when ${newDay} then 1 else ${usageRequests} + 1 end` })
+      .where(and(eq(garminConnections.userId, userId), or(newDay, lt(usageRequests, share))))
+      .returning({ userId: garminConnections.userId });
+    if (taken.length === 0) throw new UsedUp("a user's share of the day's requests is used up");
+  }
+
   return {
     /** Takes one request from the day's, or throws when there is none left. One statement, so two at once can't both get the last. */
-    async take() {
+    async take(userId: string | null) {
+      if (userId) await takeShare(userId);
       const taken = await db
         .insert(garminUsage)
         .values({ day: today(), requests: 1, bytes: BYTES_PER_REQUEST })
@@ -136,9 +154,9 @@ function createBudget(db: AnyDb) {
 function createGarminClient(fetchFn: typeof fetch, budget: ReturnType<typeof createBudget>) {
   let pausedUntil = 0;
 
-  async function get(url: string, method: string, authorization: string): Promise<{ status: number; body: string }> {
+  async function get(by: string | null, url: string, method: string, authorization: string): Promise<{ status: number; body: string }> {
     if (Date.now() < pausedUntil) throw new Limited("paused after a 429", pausedUntil);
-    await budget.take();
+    await budget.take(by);
     // Never follow a redirect: the key must not travel anywhere else.
     const res = await fetchFn(url, { method, headers: { accept: "*/*", authorization, "user-agent": "Liftlog/1.0" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
     const body = await res.text();
@@ -152,18 +170,18 @@ function createGarminClient(fetchFn: typeof fetch, budget: ReturnType<typeof cre
     throw new Limited(`HTTP 429 from ${new URL(url).pathname}: ${about} (${code})`, pausedUntil);
   }
 
-  async function newToken(key: string): Promise<string> {
-    const res = await get(TOKEN_URL, "POST", `ApiKey ${key}`);
+  async function newToken(by: string | null, key: string): Promise<string> {
+    const res = await get(by, TOKEN_URL, "POST", `ApiKey ${key}`);
     if (res.status === 401 || res.status === 403) throw new KeyRefused();
     if (res.status !== 200) throw new Error(`Garmin token: HTTP ${res.status}`);
     return res.body.trim();
   }
 
   return {
-    /** `saved` is the token from last time; `keep` gets a new one as soon as there is one, since Garmin limits how many it gives out. */
-    async activities(key: string, saved: string | null, keep: (token: string) => Promise<unknown>): Promise<GarminActivity[]> {
+    /** `by` is whose share of the day's requests to use, null for a key that isn't saved yet. `saved` is the token from last time; `keep` gets a new one as soon as there is one, since Garmin limits how many it gives out. */
+    async activities(by: string | null, key: string, saved: string | null, keep: (token: string) => Promise<unknown>): Promise<GarminActivity[]> {
       const fresh = async () => {
-        const token = await newToken(key);
+        const token = await newToken(by, key);
         await keep(token);
         return token;
       };
@@ -171,8 +189,8 @@ function createGarminClient(fetchFn: typeof fetch, budget: ReturnType<typeof cre
       // Garmin's dates are the watch's local ones, so ask for a day more on the late side.
       const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
       const url = `${ACTIVITIES_URL}?startDate=${day(-DAYS)}&endDate=${day(1)}`;
-      let res = await get(url, "GET", `Bearer ${cached ?? (await fresh())}`);
-      if (res.status === 401 && cached) res = await get(url, "GET", `Bearer ${await fresh()}`);
+      let res = await get(by, url, "GET", `Bearer ${cached ?? (await fresh())}`);
+      if (res.status === 401 && cached) res = await get(by, url, "GET", `Bearer ${await fresh()}`);
       if (res.status === 401) throw new KeyRefused();
       if (res.status !== 200) throw new Error(`Garmin activities: HTTP ${res.status}`);
       return z.array(z.unknown()).parse(JSON.parse(res.body)).flatMap((a) => toActivity(a) ?? []);
@@ -189,13 +207,11 @@ function expiryOf(token: string): number {
   }
 }
 
-/**
- * Only for admins so far: Garmin's Personal API is for your own data and non-commercial, and its
- * terms don't say whether friends may connect their own keys here (issue #193).
- */
-export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fetchFn: typeof fetch = fetch) {
+/** For every signed-in user, each with a key of their own (issue #193). */
+export function createGarminRoutes(db: AnyDb, secret: string, fetchFn: typeof fetch = fetch) {
   const app = new Hono<Vars>();
   const vault = createVault(secret);
+  const mayTryKey = createLimiter(KEYS_PER_DAY, DAY);
   const garmin = createGarminClient(fetchFn, createBudget(db));
   const nothing: GarminResponse = { status: "off", auto: true, started: false, activities: [] };
   const TRY_LATER = "Couldn't reach Garmin right now. Try again in a moment.";
@@ -227,14 +243,13 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
   }
 
   app.get("/", async (c) => {
-    if (!access.isAdmin(c.get("email"))) return c.json({ ...nothing, status: "unavailable" } satisfies GarminResponse);
     const userId = c.get("userId");
     const row = await connection(userId);
     if (!row) return c.json(nothing);
     try {
       const key = vault.open(userId, row.key);
       if (key === null) throw new KeyRefused();
-      return c.json(await answer(userId, await garmin.activities(key, row.token && vault.open(userId, row.token), (token) =>
+      return c.json(await answer(userId, await garmin.activities(userId, key, row.token && vault.open(userId, row.token), (token) =>
         // Not if the key was replaced or removed meanwhile.
         db.update(garminConnections).set({ token: vault.seal(userId, token) }).where(and(eq(garminConnections.userId, userId), eq(garminConnections.key, row.key))))));
     } catch (err) {
@@ -244,18 +259,17 @@ export function createGarminRoutes(db: AnyDb, access: Access, secret: string, fe
     }
   });
 
-  app.use("*", async (c, next) => (access.isAdmin(c.get("email")) ? next() : c.json({ error: "forbidden" }, 403)));
-
   /** Connects, or replaces the key. It is tried on Garmin before it is saved. */
   app.put("/", async (c) => {
     const body = garminKeyRequestSchema.safeParse(await c.req.json().catch(() => null));
     // A key with spaces or line breaks inside can't be sent, so it can't be right either.
     if (!body.success || !/^[\x21-\x7e]+$/.test(body.data.key)) return c.json({ error: "That doesn't look like a Garmin key. Copy it again and try once more." }, 400);
     const userId = c.get("userId");
+    if (!mayTryKey(userId)) return c.json({ error: "That's a lot of keys for one day. Try again tomorrow." }, 429);
     let fetched: string | null = null;
     let activities: GarminActivity[] = [];
     try {
-      activities = await garmin.activities(body.data.key, null, async (token) => (fetched = token));
+      activities = await garmin.activities(null, body.data.key, null, async (token) => (fetched = token));
     } catch (err) {
       if (err instanceof KeyRefused) return c.json({ error: "Garmin didn't accept the key. Copy it again and try once more." }, 400);
       warn(err);

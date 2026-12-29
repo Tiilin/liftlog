@@ -6,7 +6,7 @@ import { dailyWod } from "../data/daily-wod";
 import { useToday } from "../data/today";
 import { startWorkout } from "../data/workouts";
 import { activityExercises, type Activity } from "../data/activities";
-import { activitiesOf, isEndurance, useTrainingProfile } from "../data/training-profile";
+import { mainActivity, useTrainingProfile } from "../data/training-profile";
 import { DumbbellIcon, FlameIcon, RunIcon } from "../icons";
 import { navigate } from "../router";
 import { RoutineGroup } from "../routines/RoutineGroup";
@@ -22,14 +22,16 @@ export function StartWorkout({ userId }: { userId: string }) {
   const routines = useRoutineList(userId);
   const [step, setStep] = useState<"choose" | "activity" | ListedRoutine | null>(null);
   const [ready, setReady] = useState<{ activity: Activity; exercise: Exercise } | null>(null);
-  const daily = dailyWod(useToday());
+  const today = useToday();
+  const daily = dailyWod(today);
   const close = () => setStep(null);
 
   /** What your main kind of training starts with comes first. */
-  const main = useTrainingProfile()?.sports[0];
-  const sport = main && isEndurance(main) ? main : null;
+  const profile = useTrainingProfile();
+  const main = profile?.sports[0];
+  const sport = mainActivity(profile, Number(today.slice(5, 7)) - 1);
   const found = useLiveQuery(() => (sport ? activityExercises(db) : []), [sport]);
-  const mine = sport ? (found ?? []).filter((a) => a.activity === activitiesOf(sport)[0]) : [];
+  const mine = sport ? (found ?? []).filter((a) => a.activity === sport) : [];
   const order = main === "crossfit" ? (["wod", "empty", "activity"] as const) : sport ? (["activity", "empty", "wod"] as const) : (["empty", "activity", "wod"] as const);
   const starts = {
     empty: (

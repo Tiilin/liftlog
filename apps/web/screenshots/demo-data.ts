@@ -4,6 +4,7 @@ import { toActivityRows, toCalisthenicsRows, toCrossfitRows, toYogaRows } from "
 import { CALISTHENICS_SLUGS } from "../../../packages/db/src/calisthenics";
 import { CROSSFIT_SLUGS } from "../../../packages/db/src/crossfit";
 import { isPregnancyFriendly } from "../../../packages/db/src/pregnancy";
+import { isRemoved } from "../../../packages/db/src/removed-exercises";
 
 /**
  * Fake demo data for the README screenshots: a made-up user ("Alex") training three times a
@@ -56,7 +57,7 @@ export async function loadLibrary(): Promise<Exercise[]> {
     updatedAt: "2026-12-01T00:00:00.000Z",
     deletedAt: null,
   })) as Exercise[];
-  return [...new Map([...library, ...added].map((e) => [e.id, e])).values()];
+  return [...new Map([...library, ...added].filter((e) => !isRemoved(e.slug)).map((e) => [e.id, e])).values()];
 }
 
 let seq = 0;

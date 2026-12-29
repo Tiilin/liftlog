@@ -88,11 +88,11 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
 
   // History shows variant badges; exercise chart can filter by variant.
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
-  await page.getByRole("region", { name: "Dashboard" }).getByRole("button", { name: "History" }).click();
+  await page.getByRole("tab", { name: "Activities" }).click();
   await expect(page.getByRole("main")).toContainText("Heavy");
   await expect(page.getByRole("main")).toContainText("Light");
   await openExercises(page);
-  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("region", { name: "Recent Exercises" }).getByRole("button", { name: /Barbell Squat/ }).click();
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByRole("img", { name: /over 2 sessions/ })).toBeVisible();
   await history.getByRole("radio", { name: "Light days" }).click();
@@ -117,7 +117,8 @@ test("save a logged workout as a routine", async ({ page }) => {
   await logSquatWorkout(page, [["100", "5"], ["105", "5"], ["105", "5"]]);
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
-  await page.getByRole("region", { name: "Workouts" }).getByRole("button", { name: /1 exercise/ }).click();
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await page.getByRole("article", { name: "Quadriceps" }).getByRole("button").first().click();
   await page.getByRole("button", { name: "Save as routine" }).click();
 
   // Prefilled from what was done; name it and save.

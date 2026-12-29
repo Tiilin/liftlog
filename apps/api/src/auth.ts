@@ -4,15 +4,14 @@ import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { schema } from "@liftlog/db";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { magicLink } from "better-auth/plugins/magic-link";
 import { jwt } from "better-auth/plugins/jwt";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { createAccess } from "./access";
 import { createLimiter } from "./limit";
-import { CODE_MINUTES, MAGIC_LINK_MINUTES, type Mailer } from "./mailer";
+import { CODE_MINUTES, type Mailer } from "./mailer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyDb = PgDatabase<PgQueryResultHKT, any>;
@@ -42,7 +41,8 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
     basePath: "/api/auth",
     trustedOrigins: [config.webOrigin],
     // The JWT plugin signs MCP access tokens; its own /token route must be off.
-    disabledPaths: ["/token"],
+    // Changing the email goes through /api/me/email, which asks for proof of the old address first.
+    disabledPaths: ["/token", "/email-otp/request-email-change", "/email-otp/change-email"],
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
@@ -66,7 +66,28 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
       expiresIn: 60 * 60 * 24 * 90,
       updateAge: 60 * 60 * 24,
     },
+    advanced: {
+      // Rate limits count per client. Render's edge (Cloudflare) sets this header, also through the
+      // static site's rewrite, and refuses requests that bring their own. X-Forwarded-For keeps what the client sent.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    },
+    hooks: {
+      // Signing in again on the same device (to add a passkey, say) replaces its session, so the list
+      // of devices shows it once. Calls from our own routes have no request and leave it alone.
+      after: createAuthMiddleware(async (ctx) => {
+        const next = ctx.context.newSession;
+        if (!ctx.request || !next) return;
+        const old = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+        if (old && old !== next.session.token) await ctx.context.internalAdapter.deleteSession(old);
+      }),
+    },
     databaseHooks: {
+      session: {
+        create: {
+          // The address is only for the rate limits; don't keep it with the session.
+          before: async (session) => ({ data: { ...session, ipAddress: "" } }),
+        },
+      },
       user: {
         create: {
           before: async (user) => {
@@ -80,22 +101,15 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
     plugins: [
       // Codes are typed into the app: on iPhone a link opens Safari, not the Home Screen app.
       emailOTP({
+        changeEmail: { enabled: true },
         otpLength: 6,
         expiresIn: CODE_MINUTES * 60,
         storeOTP: "hashed",
         sendVerificationOTP: async ({ email, otp, type }) => {
           // Silently skip others: don't leak who is invited, don't send spam.
-          if (type !== "sign-in" || !(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
+          // A new address for an existing account may be anyone's; /api/me/email has limits of its own.
+          if (type === "change-email" ? !mayMail(email.toLowerCase()) : type !== "sign-in" || !(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
           await mailer.sendCode(email, otp);
-        },
-      }),
-      // For app versions from before the codes (issue #188).
-      magicLink({
-        expiresIn: MAGIC_LINK_MINUTES * 60,
-        sendMagicLink: async ({ email, url }) => {
-          // Silently skip non-invited emails: don't leak who is invited, don't send spam.
-          if (!(await access.maySignIn(email)) || !mayMail(email.toLowerCase())) return;
-          await mailer.sendMagicLink(email, url);
         },
       }),
       passkey({

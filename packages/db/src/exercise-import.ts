@@ -4,8 +4,9 @@ import type { exercises } from "./schema";
 import { CALISTHENICS_EXERCISES, CALISTHENICS_SLUGS } from "./calisthenics";
 import { CROSSFIT_EXERCISES, CROSSFIT_SLUGS } from "./crossfit";
 import { isPregnancyFriendly } from "./pregnancy";
+import { isRemoved } from "./removed-exercises";
 import { uuidV5, YOGA_NAMESPACE } from "./uuid";
-import { YOGA_IMAGES, YOGA_POSES } from "./yoga-poses";
+import { YOGA_POSES } from "./yoga-poses";
 
 export const FREE_EXERCISE_DB_URL =
   "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json";
@@ -37,10 +38,7 @@ export function toExerciseRows(raw: unknown): ExerciseInsert[] {
   }));
 }
 
-/** Illustration for a yoga pose, under assets/exercises/ (see exerciseImageUrl). */
-export const yogaImagePath = (slug: string) => `yoga/${slug}.svg`;
-
-/** Yoga poses (issue #14): category "yoga", held for time, no equipment. */
+/** Yoga poses (issue #14): category "yoga", held for time, no equipment. No images: the app draws them. */
 export function toYogaRows(): ExerciseInsert[] {
   return YOGA_POSES.map((p) => ({
     id: uuidV5(p.slug, YOGA_NAMESPACE),
@@ -54,7 +52,7 @@ export function toYogaRows(): ExerciseInsert[] {
     force: "static",
     mechanic: null,
     instructions: p.instructions,
-    imagePaths: YOGA_IMAGES.has(p.slug) ? [yogaImagePath(p.slug)] : [],
+    imagePaths: [],
     trackingType: "duration",
     pregnancyFriendly: isPregnancyFriendly(p.slug),
     calisthenics: CALISTHENICS_SLUGS.has(p.slug),
@@ -101,5 +99,5 @@ export function toActivityRows(): ExerciseInsert[] {
 /** The whole library from free-exercise-db's JSON and our own additions, which win where both have an exercise. */
 export function toLibraryRows(raw: unknown): ExerciseInsert[] {
   const rows = [...toExerciseRows(raw), ...toYogaRows(), ...toCalisthenicsRows(), ...toCrossfitRows(), ...toActivityRows()];
-  return [...new Map(rows.map((r) => [r.id, r])).values()];
+  return [...new Map(rows.filter((r) => !isRemoved(r.slug)).map((r) => [r.id, r])).values()];
 }

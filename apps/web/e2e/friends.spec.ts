@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { autoConfirm, createSocialApi, createSyncStore, logSquatWorkout, signedIn } from "./helpers";
 
 const ANNA = "user-anna";
@@ -17,7 +17,7 @@ const annaSummary = {
 const SQUAT = { exerciseId: "00000000-0000-5000-8000-000000000003", name: "Barbell Squat" };
 const LEGS = "00000000-0000-4000-8000-0000000000aa";
 const feed = [
-  { kind: "workout", id: LEGS, userId: ANNA, day: "2026-12-15", label: "Legs", minutes: 58, trainedWith: "Bo", exercises: [SQUAT, ...["Leg press", "Leg curl", "Calf raise", "Plank"].map((name, i) => ({ exerciseId: `00000000-0000-4000-8000-0000000000c${i}`, name }))] },
+  { kind: "workout", id: LEGS, userId: ANNA, day: "2026-12-15", time: "18:20", place: { name: "Nordic Gym", kind: "gym" }, label: "Legs", minutes: 58, trainedWith: "Bo", highFives: [{ userId: "user-bo", name: "Bo" }, { userId: "user-cleo", name: "Cleo" }], exercises: [{ ...SQUAT, sets: 4 }, ...["Leg press", "Leg curl", "Calf raise", "Plank"].map((name, i) => ({ exerciseId: `00000000-0000-4000-8000-0000000000c${i}`, name }))] },
   { kind: "achievement", id: "a1", userId: ANNA, day: "2026-12-15", achievementId: "workouts-100", title: "Centurion" },
   { kind: "record", id: "r1", userId: ANNA, day: "2026-12-10", ...SQUAT, weightKg: 140, reps: 3 },
 ];
@@ -35,7 +35,7 @@ test("the high-five button says Sent at the tap and goes back if it didn't get t
     await r.fulfill({ status: 500, json: { error: "no" } });
   });
   await page.goto("/friends");
-  const button = page.getByRole("button", { name: "High-five Anna's workout" });
+  const button = page.getByRole("button", { name: "High-five Anna's Legs" });
   await button.click();
   await expect(button).toBeDisabled();
   await expect(button.getByText("Sent")).toHaveCSS("opacity", "1");
@@ -43,6 +43,58 @@ test("the high-five button says Sent at the tap and goes back if it didn't get t
   answer();
   await expect(button).toBeEnabled();
   await expect(button.getByText("High-five")).toHaveCSS("opacity", "1");
+});
+
+test("what a card holds scrolls behind the tab bar, not over it", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T12:00:00") });
+  await signedIn(page);
+  const more = Array.from({ length: 4 }, (_, i) => ({ ...feed[0]!, id: `00000000-0000-4000-8000-0000000000d${i}` }));
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [] }], incoming: [], outgoing: [], highFives: [], feed: [...feed, ...more] } }),
+  );
+  await page.goto("/friends");
+  const bar = page.getByRole("navigation", { name: "Main" });
+  const card = page.getByRole("article", { name: "Anna: Legs" }).nth(1);
+  for (const part of [card.getByRole("button", { name: "High-five Anna's Legs" }), card.getByRole("button", { name: /^Anna/ })]) {
+    await expect(part).toBeVisible();
+    const onTop = await part.evaluate((el, nav) => {
+      const middle = (e: Element) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; };
+      window.scrollBy(0, middle(el) - middle(nav!));
+      const a = el.getBoundingClientRect();
+      const b = nav!.getBoundingClientRect();
+      const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
+      return { overlap: Math.abs(middle(el) - middle(nav!)) < 2 && x > b.left && x < a.right, bar: nav!.contains(document.elementFromPoint(x, middle(nav!))) };
+    }, await bar.elementHandle());
+    expect(onTop).toEqual({ overlap: true, bar: true });
+  }
+});
+
+/** Presses the middle of a card, below its title, long enough for the press effect to show. */
+async function pressCard(page: Page, card: Locator) {
+  await card.scrollIntoViewIfNeeded();
+  const [box, title] = [(await card.boundingBox())!, (await card.locator("[data-open]").boundingBox())!];
+  const y = Math.max(box.y + box.height / 2, title.y + title.height + 12);
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await expect(card).toHaveCSS("scale", "0.98");
+  await page.mouse.up();
+}
+
+test("a tap anywhere on a workout card opens it, on Friends and on the profile @android", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [] }], incoming: [], outgoing: [], highFives: [], feed } }),
+  );
+  await page.goto("/friends");
+  await pressCard(page, page.getByRole("article", { name: "Anna: Legs" }));
+  await expect(page.getByRole("heading", { level: 1, name: "Legs" })).toBeVisible();
+
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"]]);
+  await page.goto("/profile");
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await pressCard(page, page.getByRole("article").first());
+  await expect(page).toHaveURL(/\/workouts\//);
 });
 
 test("friends: everyone's week, the feed, a high-five, a friend's page and adding someone", async ({ page }) => {
@@ -66,16 +118,21 @@ test("friends: everyone's week, the feed, a high-five, a friend's page and addin
   const anna = people.getByRole("button", { name: "Anna: 3 of 3 workouts this week, 5 week streak" });
   await expect(anna).toBeVisible();
 
-  const workout = page.getByRole("region", { name: "yesterday" }).getByRole("article", { name: "Anna: Legs" });
-  await expect(workout).toContainText("Anna with Bo");
-  await expect(workout).toContainText("58 min · 5 exercises");
-  await expect(workout.getByRole("listitem")).toHaveCount(3);
-  await workout.getByRole("button", { name: "2 more" }).click();
-  await expect(workout.getByRole("listitem")).toHaveCount(5);
-  await expect(page.getByRole("region", { name: "yesterday" })).toContainText("Anna earned a badge");
+  const workout = page.getByRole("region", { name: "Latest" }).getByRole("article", { name: "Anna: Legs" });
+  await expect(workout).toContainText("Yesterday, 06:20 PM · with Bo");
+  await expect(workout).toContainText("Nordic Gym");
+  await expect(workout).toContainText("Time58 min");
+  await expect(workout.getByRole("listitem").first()).toHaveText("4 ×Barbell Squat");
+  // Who else gave it one.
+  await workout.getByRole("button", { name: "High-fives from Bo and Cleo" }).click();
+  const givers = page.getByRole("dialog", { name: "High-fives" });
+  await expect(givers.getByRole("listitem")).toHaveText(["BBo", "CCleo"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Latest" })).toContainText("Anna earned a badge");
   await expect(page.getByRole("button", { name: /Anna set a new record/ })).toContainText("Barbell Squat · 140 kg × 3");
-  await workout.getByRole("button", { name: "High-five Anna's workout" }).click();
-  await expect(workout.getByRole("button", { name: "High-five Anna's workout – sent" })).toBeDisabled();
+  await workout.getByRole("button", { name: "High-five Anna's Legs" }).click();
+  await expect(workout.getByRole("button", { name: "High-five Anna's Legs – sent" })).toBeDisabled();
+  await expect(workout.getByRole("button", { name: "High-fives from You, Bo and Cleo" })).toBeVisible();
   expect(given).toEqual([{ kind: "workout", ref: LEGS }]);
 
   await anna.click();
@@ -90,9 +147,17 @@ test("friends: everyone's week, the feed, a high-five, a friend's page and addin
   await page.getByRole("button", { name: "High-five Anna's streak" }).click();
   await expect(page.getByRole("button", { name: "High-five Anna's streak – sent" })).toBeDisabled();
   expect(given[1]).toEqual({ kind: "streak", ref: "2026-12-14" });
-  await expect(page.getByRole("button", { name: "High-five Anna's workout – sent" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "High-five Anna's Legs – sent" })).toBeDisabled();
 
-  await page.getByRole("button", { name: "Back" }).click();
+  // The workout on a page of its own.
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await page.getByRole("article", { name: "Legs" }).getByRole("button", { name: "Legs", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Legs" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Exercises" }).getByRole("listitem")).toHaveCount(5);
+  await page.getByRole("button", { name: "Anna's profile" }).click();
+  await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Friends" }).click();
   await page.getByRole("button", { name: "Add friend" }).click();
   const add = page.getByRole("dialog", { name: "Add a friend" });
   await add.getByLabel("Friend's email").fill("cleo@example.com");
@@ -153,6 +218,71 @@ test("the bell holds what waits for an answer, and confirms what you accept", as
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your friends" }).getByRole("button", { name: "Bo" })).toBeVisible();
+});
+
+test("answer a cheer, and open what a high-five was for", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"]]);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await page.getByRole("article").first().getByRole("button").first().click();
+  await expect(page).toHaveURL(/\/workouts\//);
+  const workoutId = page.url().split("/").at(-1)!;
+
+  const at = "2026-12-16T09:00:00.000Z";
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const replies: Record<string, string> = {};
+  let online = false;
+  await page.route("**/api/friends/**", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/friends/cheers/*/reply", async (r) => {
+    if (!online) return r.fulfill({ status: 500, json: { error: "no" } });
+    replies[r.request().url().split("/").at(-2)!] = (r.request().postDataJSON() as { reply: string }).reply;
+    await r.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({
+      json: {
+        friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: at, givenHighFives: [] }],
+        incoming: [],
+        outgoing: [],
+        cheers: [{ id: id(1), fromName: "Anna", cheer: "together", createdAt: at, seen: true }, { id: id(2), fromName: "Bo", cheer: "got-this", createdAt: at }].filter((c) => !replies[c.id]),
+        cheerReplies: [{ id: id(3), fromName: "Cleo", cheer: "together", reply: "later", createdAt: at }],
+        newFriends: [{ id: id(4), userId: ANNA, name: "Anna" }],
+        highFives: [
+          { id: id(5), fromName: "Anna", kind: "workout", ref: workoutId, createdAt: at },
+          { id: id(6), fromName: "Bo", kind: "workout", ref: id(9), createdAt: at },
+          { id: id(7), fromName: "Cleo", kind: "streak", ref: "2026-12-14", createdAt: at },
+        ],
+      },
+    }),
+  );
+  await page.goto("/friends/notifications");
+
+  const cheers = page.getByRole("region", { name: "Cheers" });
+  await expect(cheers).toContainText("Another timeYou said: Want to train together?");
+  const question = cheers.getByRole("group", { name: "Answer Anna" });
+  await question.getByRole("button", { name: "I'm in!" }).click();
+  await expect(cheers.getByRole("alert")).toContainText("Couldn't reach the server");
+  online = true;
+  await question.getByRole("button", { name: "I'm in!" }).click();
+  await expect(cheers.getByRole("status")).toContainText("You said: I'm in!");
+  await expect(question).toHaveCount(0);
+  await cheers.getByRole("group", { name: "Answer Bo" }).getByRole("button", { name: "Thanks!" }).click();
+  await expect(cheers.getByRole("status").filter({ hasText: "Thanks!" })).toBeVisible();
+  expect(replies).toEqual({ [id(1)]: "yes", [id(2)]: "thanks" });
+
+  const fives = page.getByRole("region", { name: "High-fives" });
+  await expect(fives.getByRole("button")).toHaveCount(2); // Bo's was for a workout that is gone
+  await expect(fives).toContainText("Bo high-fived your workout");
+  await fives.getByRole("button", { name: /Anna high-fived your workout.*Today/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/workouts/${workoutId}$`));
+  await page.getByRole("button", { name: "Back" }).click();
+  await fives.getByRole("button", { name: /streak/ }).click();
+  await expect(page).toHaveURL(/\/week$/);
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("region", { name: "New friends" }).getByRole("button", { name: /Anna/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Anna" })).toBeVisible();
 });
 
 test("an old summary doesn't show a streak that has lapsed", async ({ page }) => {

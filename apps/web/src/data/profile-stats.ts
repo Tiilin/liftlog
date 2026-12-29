@@ -24,9 +24,8 @@ export interface WorkoutFacts {
   bestRepsByExercise: Record<string, number>;
   /** Set when the workout is a run, ride, walk or swim of its own. */
   activity?: { label: Activity["label"] | (string & {}); distance: string | null } | null;
-  /** Which run, ride or swim it was, and how far. */
-  activitySlug?: Activity["slug"] | null;
-  distanceM?: number;
+  /** The same activity with what was logged; null for everything else, WODs too. */
+  logged?: { activity: Activity; set: WorkoutSet } | null;
   /** Personal records set in this workout, at most one per exercise. */
   records: ExerciseRecord[];
 }
@@ -79,7 +78,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     const blocks = byWorkout.get(workout.id)!.map((we) => ({ exercise: exercises.get(we.exerciseId), sets: setsByWorkoutExercise.get(we.id)! }));
     const activity = activityOf(workout, blocks);
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, activitySlug: activity?.activity.slug ?? null, distanceM: activity?.set.distanceM ?? 0, records });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, logged: activity, records });
   }
   return out.reverse();
 }
@@ -116,7 +115,7 @@ export function weeklyBuckets(facts: WorkoutFacts[], now: Date, weeks = 12, slug
     b.durationMin += f.durationMin;
     b.volumeKg += f.volumeKg;
     b.reps += f.reps;
-    if (f.activitySlug && slugs.includes(f.activitySlug)) b.distanceM += f.distanceM ?? 0;
+    if (f.logged && slugs.includes(f.logged.activity.slug)) b.distanceM += f.logged.set.distanceM ?? 0;
   }
   return buckets;
 }

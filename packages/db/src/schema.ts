@@ -254,14 +254,9 @@ export const workouts = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     notes: text("notes"),
     /**
-     * The friend the user tagged on this workout (issue #82), with their name then. No
-     * foreign key: a stale id must never fail a sync push. Only acted on while the two are friends.
+     * The friends the user tagged on this workout, with their names then (issues #82 and #132). No
+     * foreign key: a stale id must never fail a sync push. Only acted on while they are friends.
      */
-    partnerUserId: text("partner_user_id"),
-    partnerName: text("partner_name"),
-    /** The user logged the partner's sets too on this phone (issue #111). */
-    logForPartner: boolean("log_for_partner"),
-    /** Friends tagged besides the one above (issue #132); null in rows from older apps. */
     morePartners: jsonb("more_partners").$type<NonNullable<Workout["morePartners"]>>(),
     /** The activity on Garmin it came from (issue #192), and what the watch knew besides distance and time. */
     garminActivityId: text("garmin_activity_id"),
@@ -269,6 +264,8 @@ export const workouts = pgTable(
     climbM: integer("climb_m"),
     /** What was done and how it went, for a workout of the day (issue #203). It has no exercises or sets. */
     wod: jsonb("wod").$type<LoggedWod>(),
+    /** Where it was done; `NOWHERE` when the user would rather not say, null counts as the routine's place. No foreign key, like on routines. */
+    placeId: uuid("place_id"),
     ...timestamps,
     ...synced,
   },
@@ -316,10 +313,7 @@ export const workoutSets = pgTable(
     distanceM: real("distance_m"),
     rpe: real("rpe"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
-    /** The tagged friend's weight and reps on this set, when the user logs for both (issue #111). */
-    partnerWeightKg: real("partner_weight_kg"),
-    partnerReps: integer("partner_reps"),
-    /** The same for the friends in `workouts.more_partners`, by user id (issue #132). */
+    /** The tagged friends' weight and reps on this set by user id, when the user logs for them too (issue #111). */
     morePartnerSets: jsonb("more_partner_sets").$type<NonNullable<WorkoutSet["morePartnerSets"]>>(),
     ...timestamps,
     ...synced,
@@ -407,6 +401,8 @@ export const friendships = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Null while pending. */
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    /** When the requester saw that it was accepted. */
+    acceptedSeenAt: timestamp("accepted_seen_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -452,6 +448,10 @@ export const cheers = pgTable(
     day: text("day").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     seenAt: timestamp("seen_at", { withTimezone: true }),
+    /** The receiver's answer (id in `CHEER_REPLIES`), and when the sender saw it. */
+    reply: text("reply"),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    replySeenAt: timestamp("reply_seen_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("cheers_once_a_day_idx").on(t.fromUserId, t.toUserId, t.day), index("cheers_to_idx").on(t.toUserId)],
 );
@@ -663,6 +663,9 @@ export const garminConnections = pgTable("garmin_connections", {
   startedAt: timestamp("started_at", { withTimezone: true }),
   /** Garmin's ids of activities the user turned down. */
   skipped: jsonb("skipped").$type<string[]>().notNull().default([]),
+  /** How much of a UTC day's requests to Garmin went to this user, so that one can't use up everyone's. */
+  usageDay: text("usage_day"),
+  usageRequests: integer("usage_requests").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

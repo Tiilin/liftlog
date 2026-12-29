@@ -5,6 +5,7 @@ import { db } from "../data/db";
 import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, type RoutineFull } from "../data/routines";
 import { routineSteps, useProgression } from "../data/progression";
 import { effectiveTracking, useTrackingOverrides } from "../data/tracking";
+import { ShareIcon } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { Button } from "../ui";
 import { createPortal } from "react-dom";
@@ -16,6 +17,7 @@ import { useFriendsToTag } from "../friends/store";
 import { PartnerPicker } from "../workout/PartnerPicker";
 import { formatWorkoutDuration } from "../workout/format";
 import { ExerciseLines } from "./ExerciseLines";
+import { ShareRoutineSheet } from "./ShareRoutineSheet";
 
 /** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
 export function StartRoutineSheet({
@@ -49,6 +51,7 @@ export function StartRoutineSheet({
   const partners = useFriendsToTag(userId);
   /** Exercise shown on top of the sheet; Back returns to the routine. */
   const [info, setInfo] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const done = useLiveQuery(() => finishedRoutineWorkouts(db, routine.id), [routine.id]);
   const last = done?.[0]?.variant;
   const day: Variant = routine.variantsEnabled ? variant : "heavy";
@@ -83,10 +86,17 @@ export function StartRoutineSheet({
           <div className="min-w-0">
             <h2 className="text-2xl font-bold">{routine.name}</h2>
             {sharedBy && <p className="text-sm font-medium text-accent">Shared by {sharedBy}</p>}
-            <p className="mt-0.5 text-sm text-muted">{facts}</p>
           </div>
-          <button onClick={onEdit} className="shrink-0 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{sharedBy ? "Details" : "Edit"}</button>
+          <div className="flex shrink-0 items-center gap-2">
+            {!sharedBy && (
+              <button onClick={() => setSharing(true)} aria-label="Share with friends" className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-accent active:bg-border">
+                <ShareIcon />
+              </button>
+            )}
+            <button onClick={onEdit} className="rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{sharedBy ? "Details" : "Edit"}</button>
+          </div>
         </div>
+        <p className="mt-0.5 text-sm text-muted">{facts}</p>
 
         {extra}
         {routine.variantsEnabled && (
@@ -143,6 +153,7 @@ export function StartRoutineSheet({
           </Button>
         </div>
       </div>
+      {sharing && <ShareRoutineSheet routineId={routine.id} routineName={routine.name} userId={userId} onClose={() => setSharing(false)} />}
       {info &&
         createPortal(
           <div className="fixed inset-0 z-50 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }} onClick={(e) => e.stopPropagation()}>

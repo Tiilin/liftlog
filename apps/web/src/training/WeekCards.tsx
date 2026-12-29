@@ -1,16 +1,18 @@
 import { useState, type ReactNode } from "react";
-import { hideOffer, useOfferHidden, useTrainingProfile } from "../data/training-profile";
+import { hideOffer, seasonOf, useOfferHidden, useTrainingProfile } from "../data/training-profile";
+import { partOf } from "../data/season";
 import { sessionLine } from "../data/training-week";
 import { CheckIcon, ChevronRight, SparklesIcon } from "../icons";
 import { navigate } from "../router";
 import { Button } from "../ui";
+import { ActivityIcon } from "../workout/ActivityIcon";
 import { SessionSheet } from "./SessionSheet";
-import { profileTitle, SPORT_TEXT } from "./text";
+import { PART_TEXT, profileTitle, SPORT_TEXT } from "./text";
 import { sessionTitle, useMyWeek, type PlannedSession } from "./useWeek";
 
 /** A small tile with the sport's icon, or a tick once the session is done. */
 export function SessionIcon({ session }: { session: PlannedSession }) {
-  return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${session.done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{session.done ? <CheckIcon /> : SPORT_TEXT[session.sport].icon}</span>;
+  return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${session.done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{session.done ? <CheckIcon /> : session.plan.kind === "activity" ? <ActivityIcon activity={session.plan.activity} /> : SPORT_TEXT[session.as ?? session.sport].icon}</span>;
 }
 
 /** On the Workout page: the next session of the week, or an offer to answer the questions. */
@@ -35,7 +37,9 @@ export function NextSession({ userId }: { userId: string }) {
         </div>
       </section>
     );
-  const { next, sessions } = week;
+  const { next, sessions, part, month } = week;
+  // Never a new kind of week without a word about it.
+  const isNew = part !== null && partOf(seasonOf(week.profile), (month + 11) % 12) !== part;
   const done = sessions.filter((s) => s.done).length;
   const shown = sessions.find((s) => s.key === open);
   return (
@@ -44,9 +48,14 @@ export function NextSession({ userId }: { userId: string }) {
         <h2 className="text-sm font-semibold text-accent">{next ? "Up next" : "This week is done"}</h2>
         <button onClick={() => navigate("/training")} className="-my-2 flex min-h-10 items-center text-sm font-semibold text-accent">Your training<ChevronRight /></button>
       </div>
+      {part && (
+        <button onClick={() => navigate("/training")} className="mt-1 block text-left text-sm text-muted">
+          <span className="font-semibold text-fg">{PART_TEXT[part].label}</span>{isNew ? ` started this month. ${PART_TEXT[part].about}` : ""}
+        </button>
+      )}
       {next ? (
         <>
-          <button onClick={() => setOpen(next.key)} className="mt-2 flex w-full items-center gap-3 text-left">
+          <button onClick={() => setOpen(next.key)} className="mt-3 flex w-full items-center gap-3 text-left">
             <SessionIcon session={next} />
             <span className="min-w-0 flex-1">
               <span className="block text-xl font-bold leading-tight">{sessionTitle(next)}</span>

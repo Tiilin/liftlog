@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { choose, openRoutines, setMeta } from "../e2e/helpers";
-import type { WodLevel } from "@liftlog/shared";
+import { GEAR, type WodLevel } from "@liftlog/shared";
 import { dailyWod } from "../src/data/daily-wod";
 import { wodAt } from "../src/data/wod-levels";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
@@ -13,9 +13,10 @@ mkdirSync(OUT, { recursive: true });
 const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
 
 /** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
-async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean; wod?: boolean } = {}) {
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean; wod?: boolean; noPlaces?: boolean } = {}) {
   const library = await loadLibrary();
   const rows = buildDemoRows(library);
+  if (!opts.noPlaces) trainAtTheGym(rows);
   if (opts.wod) await wodApi(page, rows);
   const shares = opts.shares?.(rows) ?? [];
   await page.clock.install({ time: NOW });
@@ -24,11 +25,6 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
     const path = new URL(r.request().url()).pathname.split("/exercises/")[1];
     const res = await fetch(`${FREE_EXERCISE_DB}/exercises/${path}`);
     await r.fulfill({ status: res.status, contentType: "image/jpeg", body: Buffer.from(await res.arrayBuffer()) });
-  });
-  // Our own yoga illustrations: serve the committed files (jsDelivr has them only after merge).
-  await page.route("https://cdn.jsdelivr.net/gh/Tiilin/liftlog@main/assets/**", async (r) => {
-    const path = new URL(r.request().url()).pathname.split("/assets/")[1]!;
-    await r.fulfill({ contentType: "image/svg+xml", body: readFileSync(new URL(`../../../assets/${decodeURIComponent(path)}`, import.meta.url)) });
   });
   await page.route("**/api/sync/push", (r) => r.fulfill({ json: { applied: 0, skipped: 0 } }));
   await page.route("**/api/sync/pull*", (r) => {
@@ -52,6 +48,14 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));
   await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1" }] }));
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
+}
+
+/** A made-up gym, where all the workouts were. */
+function trainAtTheGym(rows: ReturnType<typeof buildDemoRows>) {
+  const id = "00000000-0000-4000-8000-0000000a1001";
+  const at = user.createdAt;
+  rows.places!.push({ id, userId: user.id, name: "Nordic Gym", kind: "gym", gear: [...GEAR], dumbbells: null, kettlebells: null, barKg: 20, platesKg: [25, 20, 15, 10, 5, 2.5, 1.25], maxBarKg: null, createdAt: at, updatedAt: at, deletedAt: null });
+  for (const w of rows.workouts!) w.placeId = id;
 }
 
 /** Training with Sam and Robin: made-up sets and total from a workout done together. */
@@ -128,7 +132,7 @@ const friends = (library: Awaited<ReturnType<typeof loadLibrary>>, notifications
   incoming: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0001", name: "Kim", email: "kim@example.com", createdAt: "2026-12-17T06:00:00.000Z" }] : [],
   outgoing: [],
   highFives: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0002", fromName: "Sam", kind: "streak", createdAt: "2026-12-17T07:30:00.000Z" }] : [],
-  cheers: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0003", fromName: "Robin", cheer: "got-this", createdAt: "2026-12-17T07:40:00.000Z" }] : [],
+  cheers: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0003", fromName: "Robin", cheer: "together", createdAt: "2026-12-17T07:40:00.000Z" }] : [],
   routineInvites: notifications ? [LEG_DAY] : [],
   feed: feed(library),
 });
@@ -144,9 +148,10 @@ function feed(library: Awaited<ReturnType<typeof loadLibrary>>) {
     const e = library.find((x) => x.slug === slug)!;
     return { exerciseId: e.id, name: e.name };
   };
+  const done = (slug: string, i: number) => ({ ...exercise(slug), sets: i < 2 ? 4 : 3 });
   return [
-    { kind: "workout", id: "00000000-0000-4000-8000-0000000f0001", userId: "f1", day: "2026-12-17", label: "Push", minutes: 58, trainedWith: "Robin", exercises: ["Barbell_Bench_Press_-_Medium_Grip", "Standing_Military_Press", "Incline_Dumbbell_Press", "Side_Lateral_Raise", "Triceps_Pushdown"].map(exercise) },
-    { kind: "workout", id: "00000000-0000-4000-8000-0000000f0002", userId: "f2", day: "2026-12-16", label: "Legs", minutes: 64, exercises: ["Barbell_Squat", "Romanian_Deadlift", "Leg_Press", "Standing_Calf_Raises"].map(exercise) },
+    { kind: "workout", time: "06:45", place: { name: "Nordic Gym", kind: "gym" }, highFives: [{ userId: "f2", name: "Robin", avatarHash: AVATAR_HASH }, { userId: "f4", name: "Noa" }], id: "00000000-0000-4000-8000-0000000f0001", userId: "f1", day: "2026-12-17", label: "Push", minutes: 58, trainedWith: "Robin", exercises: ["Barbell_Bench_Press_-_Medium_Grip", "Standing_Military_Press", "Incline_Dumbbell_Press", "Side_Lateral_Raise", "Triceps_Pushdown"].map(done) },
+    { kind: "workout", time: "18:30", place: { name: "Home", kind: "home" }, id: "00000000-0000-4000-8000-0000000f0002", userId: "f2", day: "2026-12-16", label: "Legs", minutes: 64, exercises: ["Barbell_Squat", "Romanian_Deadlift", "Leg_Press", "Standing_Calf_Raises"].map(done) },
     { kind: "record", id: "r1", userId: "f2", day: "2026-12-16", ...exercise("Barbell_Squat"), weightKg: 95, reps: 5 },
   ];
 }
@@ -157,7 +162,7 @@ async function open(page: Page, path = "/", opts: Parameters<typeof demo>[1] = {
   await demo(page, opts);
   // Wait on the Workout tab for the first sync to land in Dexie, then open the page.
   await page.goto("/");
-  await page.getByRole("button", { name: /Wednesday, Dec 16/ }).first().waitFor();
+  await page.getByRole("button", { name: /Yesterday/ }).first().waitFor();
   if (path !== "/") await page.goto(path);
   await page.getByRole("navigation", { name: "Main" }).waitFor();
   await page.waitForLoadState("networkidle");
@@ -337,7 +342,7 @@ test("routine editor with heavy and light days", async ({ page }) => {
 });
 
 test("a program for home and the gym", async ({ page }) => {
-  await open(page);
+  await open(page, "/", { noPlaces: true });
   await openRoutines(page);
   await page.getByRole("button", { name: /^Find a program/ }).click();
   await page.getByRole("button", { name: /^Build muscle/ }).click();
@@ -383,7 +388,6 @@ test("sharing a routine with friends", async ({ page }) => {
   });
   await openRoutines(page);
   await page.getByRole("button", { name: /^Lower, suggested/ }).click();
-  await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("button", { name: "Share with friends" }).click();
   await page.getByRole("dialog", { name: "Share Lower" }).getByText("Following this routine").waitFor();
   await settle(page);
@@ -488,6 +492,9 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await goals.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70));
   await settle(page);
   await shot(page, "goals");
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await settle(page);
+  await shot(page, "activities");
   await page.goto("/my-exercises");
   await settle(page);
   await page.waitForTimeout(800);
@@ -510,6 +517,10 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await page.goto("/friends");
   await settle(page);
   await shot(page, "friends");
+  await page.getByRole("article", { name: "Sam: Push" }).getByRole("button", { name: "Push", exact: true }).click();
+  await settle(page);
+  await shot(page, "friend-workout");
+  await page.goto("/friends");
   await page.getByRole("button", { name: /^Robin: / }).click({ delay: 700 });
   await page.getByRole("radio", { name: "I'm rooting for you" }).click();
   await settle(page);
@@ -530,7 +541,7 @@ test("dark theme", async ({ page }) => {
   await shot(page, "profile-dark");
   await page.goto("/history");
   await settle(page);
-  await page.getByRole("button", { name: /Wednesday, Dec 16/ }).click();
+  await page.getByRole("button", { name: /Yesterday/ }).first().click();
   const exercises = page.getByRole("region", { name: "Exercises" });
   await exercises.getByRole("button", { name: /^Barbell Squat/ }).click();
   await exercises.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 24));
@@ -593,8 +604,8 @@ test("your week", async ({ page }) => {
   await shot(page, "week");
 });
 
-test("signing in with a code, invites and deleting the account", async ({ page }) => {
-  const at = (day: number) => `2026-12-${day}T10:00:00.000Z`;
+test("signing in with a code, invites and the account", async ({ page }) => {
+  const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`;
   await page.route("**/api/invites", (r) =>
     r.fulfill({
       json: {
@@ -612,6 +623,17 @@ test("signing in with a code, invites and deleting the account", async ({ page }
   await page.getByRole("region", { name: "Invite friends" }).waitFor();
   await settle(page);
   await shot(page, "invite-friends");
+
+  const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const device = (id: string, userAgent: string, day: number) => ({ id, userAgent, signedInAt: at(1), lastActiveAt: at(day), current: id === "d1" });
+  await page.route("**/api/me/devices", (r) =>
+    r.fulfill({ json: { devices: [device("d1", `${iPhone} Mobile/15E148`, 17), device("d2", `${iPhone} Version/26.0 Mobile/15E148 Safari/604.1`, 12), device("d3", `${iPhone} Mobile/15E148`, 3)] } }),
+  );
+  await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1", name: "iPhone · liftlog.lindb.se", createdAt: at(1) }] }));
+  await page.goto("/settings/account");
+  await page.getByRole("list", { name: "Devices" }).waitFor();
+  await settle(page);
+  await shot(page, "account");
 
   await page.goto("/settings/account/delete");
   await page.getByRole("button", { name: "Delete my account" }).waitFor();

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "../icons";
+import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
 import { json, localSetting } from "./local-setting";
 
 /**
@@ -17,6 +17,16 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "faster-logging", date: "2026-12-29", icon: <SparklesIcon />, title: "Swipe away a set", text: "Swipe a set to the left to delete it, in a workout or a routine. Changed your mind? Tap Undo. And the exercise list now starts with the ones you did last." },
+  { id: "share-routine-button", date: "2026-12-29", icon: <ClipboardIcon />, title: "Share a routine faster", text: "The share button now sits next to Edit when you open one of your routines, so you no longer have to go into editing to find it." },
+  { id: "set-checks", date: "2026-12-29", icon: <CircleCheckIcon size={24} strokeWidth={2} />, title: "A nicer tick", text: "Finishing a set now feels as good as it should. And today's suggestion only shows up when there is something new to try. Find it any time in the menu of the exercise." },
+  { id: "answer-friends", date: "2026-12-28", icon: <MegaphoneIcon />, title: "Answer your friends", text: "Say yes to \"Want to train together?\" or thank a friend for a cheer, right behind the bell on the Friends page. Tap a high-five to see the workout it was for." },
+  { id: "activity-cards", date: "2026-12-28", icon: <UserIcon />, title: "New look for profiles and activities", text: "Your profile has an Activities tab with everything you have done, and friends' profiles look the same. Tap a friend's workout to see more, and who else gave it a high-five." },
+  { id: "where-you-train", date: "2026-12-28", icon: <HouseIcon />, title: "Where did you train?", text: "Pick your gym or home on a workout and it shows on the card, for your friends too. They now also see the time of day, sets and distances, but never your weights or reps." },
+  { id: "tidier-exercises", date: "2026-12-28", icon: <DumbbellIcon />, title: "A tidier exercise list", text: "24 exercises that were in the list twice or belong under Activity are gone. What you logged with them moved along. Runs, rides, walks and swims are under Start workout, in Activity." },
+  { id: "change-email", date: "2026-12-28", icon: <UserIcon />, title: "Change your email", text: "New address? Change it under Account in Settings. There you also see where you are signed in, and can sign out a lost or old phone." },
+  { id: "garmin", date: "2026-12-28", icon: <WatchIcon />, title: "Connect your Garmin watch", text: "Runs, rides, walks and swims from your watch come in by themselves. Set it up under Data in Settings." },
+  { id: "wod-export", date: "2026-12-28", icon: <ClipboardIcon />, title: "WODs in your export", text: "The file you get from Export data in Settings now has your WODs too, with moves, weights and result." },
   { id: "wod", date: "2026-12-27", icon: <FlameIcon />, title: "Workout of the day", text: "Start workout now has WOD: a new one every day, the same for everyone. Pick Beginner, Intermediate or Rx, build a streak and compare with your friends." },
   { id: "set-records", date: "2026-12-27", icon: <TrophyIcon size={24} />, title: "Records in your history", text: "Open a past workout and a trophy shows which sets were your best yet: weight, volume or 1RM." },
   { id: "crossfit-exercises", date: "2026-12-27", icon: <DumbbellIcon />, title: "CrossFit exercises", text: "The exercise list has a CrossFit filter, with 12 new ones like thruster, wall ball, double-unders and SkiErg." },

@@ -1,5 +1,6 @@
-import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type Workout, type WorkoutExercise } from "@liftlog/shared";
+import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useState } from "react";
 import { db } from "../data/db";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
@@ -7,13 +8,14 @@ import { previousForWorkout } from "../data/routines";
 import { fillFrom, skipStep, useProgression, type NextStep } from "../data/progression";
 import { usePlateCalculator, useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
-import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
+import { addSet, deleteSet, listSets, removeExercise, restoreSet, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { ExerciseControls, RestChip } from "./ExerciseControls";
-import { LastTimeLine, NextStepLine } from "./NextStep";
+import { hasNews, LastTimeLine, NextStepLine, NextStepSheets } from "./NextStep";
 import { navigate } from "../router";
 import { SheetSelect } from "../sheet";
-import { HandshakeIcon, LinkIcon, TrashIcon, UnlinkIcon } from "../icons";
+import { HandshakeIcon, LinkIcon, TargetIcon, TrashIcon, UnlinkIcon } from "../icons";
+import { DeletedSet } from "./DeletedSet";
 import { gridCols, SetRow } from "./SetRow";
 
 export interface ExerciseFriend {
@@ -33,7 +35,6 @@ export function ExerciseBlock({
   superset,
   linkedToNext = false,
   hasNext = false,
-  workout,
   friends = [],
   step,
 }: {
@@ -42,11 +43,10 @@ export function ExerciseBlock({
   superset?: SupersetPosition;
   linkedToNext?: boolean;
   hasNext?: boolean;
-  workout: Workout;
   /** Friends tagged on the workout (training together). */
   friends?: ExerciseFriend[];
-  /** What to aim for today. Null when there is nothing to suggest, undefined while that is worked out. */
-  step: NextStep | null | undefined;
+  /** What to aim for today. Null when there is nothing to suggest. */
+  step: NextStep | null;
 }) {
   const exercise = useLiveQuery(() => db.exercises.get(we.exerciseId), [we.exerciseId]);
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
@@ -59,17 +59,21 @@ export function ExerciseBlock({
   const tracking = effectiveTracking(exercise, overrides);
   const rewardsOn = useRewards();
   const progressionOn = useProgression();
-  const skipped = useLiveQuery(() => skipStep(we.id).get(db), [we.id], false);
+  const skipped = useLiveQuery(() => skipStep(we.id).get(db), [we.id]);
   const platesOn = usePlateCalculator();
+  const [aiming, setAiming] = useState(false);
+  /** Sets deleted just now, which can be undone for a few seconds. */
+  const [deleted, setDeleted] = useState<{ set: WorkoutSet; label: string }[]>([]);
   // All-time bests from finished workouts only (local Dexie, no network); the active workout isn't finished.
   const bests = useLiveQuery(
     () => (rewardsOn && exercise ? exerciseBests(db, we.userId, we.exerciseId, tracking) : undefined),
     [rewardsOn, !!exercise, we.userId, we.exerciseId, tracking],
   );
-  if (!sets) return null;
-  const rewards = rewardsOn && bests && previous ? rewardsFor(sets, previous, tracking, bests) : undefined;
+  // Not before the numbers are known: ✓ on an empty set logs what its fields stand for.
+  if (!sets || !previous || skipped === undefined) return null;
+  const rewards = rewardsOn && bests ? rewardsFor(sets, previous, tracking, bests) : undefined;
   const goal = progressionOn ? step : null;
-  const fill = goal && !skipped ? fillFrom(goal, sets, previous ?? []) : previous;
+  const fill = goal && !skipped ? fillFrom(goal, sets, previous) : previous;
   const heads = [
     (tracking === "weight_reps" || tracking === "weight_distance") && "kg",
     tracking === "distance_duration" && "km",
@@ -82,7 +86,7 @@ export function ExerciseBlock({
   // Time and distance are the same for everyone, so those exercises have no lines for friends.
   const logged = partnerFields(tracking).length ? friends.filter((f) => f.log) : [];
   const theirs = logged.map((f) => {
-    const own = sets.map((s) => setAsPartner(s, workout, f.userId));
+    const own = sets.map((s) => setAsPartner(s, f.userId));
     return { userId: f.userId, name: f.name, own, prefill: partnerPrefill(own, f.last, fill?.map((x) => x!)) };
   });
 
@@ -91,6 +95,18 @@ export function ExerciseBlock({
   // Number normal sets 1, 2, 3… (warm-ups etc. show a letter instead).
   let n = 0;
   const labels = sets.map((s) => (s.setType === "warmup" ? "W" : String(++n)));
+
+  const undoable = deleted.filter((d) => !sets.some((s) => s.id === d.set.id));
+  const removeSet = (set: WorkoutSet, label: string) => {
+    setDeleted((d) => [...d.filter((x) => x.set.id !== set.id), { set, label: set.setType === "warmup" ? "Warm-up" : `Set ${label}` }]);
+    void deleteSet(db, set.id);
+  };
+  /** The deleted sets that were between two positions. */
+  const deletedBetween = (after: number, before: number) =>
+    undoable
+      .filter((d) => d.set.position >= after && d.set.position < before)
+      .sort((a, b) => a.set.position - b.set.position)
+      .map((d) => <DeletedSet key={d.set.id} label={d.label} onUndo={() => void restoreSet(db, d.set.id)} onGone={() => setDeleted((all) => all.filter((x) => x !== d))} />);
 
   return (
     <section aria-label={exercise?.name ?? "Exercise"} className={`rounded-2xl bg-surface p-3 ${superset?.group ? "border-l-4 border-violet-500" : ""}`}>
@@ -112,6 +128,7 @@ export function ExerciseBlock({
             { title: "Log as", items: TRACKING_TYPES.map((t) => ({ value: `track:${t}`, label: TRACKING_LABEL[t], checked: t === tracking })) },
             {
               items: [
+                ...(goal ? [{ value: "aim", label: "Today's goal", icon: <TargetIcon size={20} /> }] : []),
                 ...(hasNext ? [{ value: "superset", label: linkedToNext ? "Unlink superset with next" : "Superset with next", icon: linkedToNext ? <UnlinkIcon /> : <LinkIcon size={20} strokeWidth={2} /> }] : []),
                 { value: "remove", label: "Remove exercise", icon: <TrashIcon />, destructive: true },
               ],
@@ -119,6 +136,7 @@ export function ExerciseBlock({
           ]}
           onSelect={(v) => {
             if (v === "remove") void removeExercise(db, we.id);
+            else if (v === "aim") setAiming(true);
             else if (v === "superset") void toggleWorkoutSuperset(db, we.id);
             else if (v.startsWith("track:")) {
               const t = v.slice(6) as TrackingType;
@@ -141,9 +159,9 @@ export function ExerciseBlock({
       ))}
       {superset?.group && !superset.last && <p className="mb-2 text-xs text-muted">Rest after the last exercise in the superset</p>}
 
-      {goal && exercise && <NextStepLine userId={we.userId} exercise={exercise} step={goal} skipped={skipped} onSkip={(v) => void skipStep(we.id).set(v, db)} />}
-      {progressionOn && step === undefined && workout.routineId && <div className="mb-3 h-16 rounded-xl bg-surface-2" />}
-      {progressionOn && step === null && <LastTimeLine sets={(previous ?? []).filter((s) => s !== undefined)} tracking={tracking} />}
+      {goal && exercise && hasNews(goal) && <NextStepLine name={exercise.name} step={goal} skipped={skipped} onOpen={() => setAiming(true)} />}
+      {aiming && goal && exercise && <NextStepSheets userId={we.userId} exercise={exercise} step={goal} skipped={skipped} onSkip={(v) => void skipStep(we.id).set(v, db)} onClose={() => setAiming(false)} />}
+      {progressionOn && step === null && <LastTimeLine sets={previous} tracking={tracking} />}
 
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">
         <div role="row" className="grid gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
@@ -152,9 +170,14 @@ export function ExerciseBlock({
           {heads.map((h) => <span key={h} className="text-center">{h}</span>)}
           <span className="text-right">✓</span>
         </div>
-        {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} />
-        ))}
+        {/* One list, so a line with Undo keeps its time when the set after it is deleted too. */}
+        {[
+          ...sets.flatMap((s, i) => [
+            ...deletedBetween(sets[i - 1]?.position ?? -Infinity, s.position),
+            <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} onDelete={() => removeSet(s, labels[i]!)} />,
+          ]),
+          ...deletedBetween(sets.at(-1)?.position ?? -Infinity, Infinity),
+        ]}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">
         + Add set

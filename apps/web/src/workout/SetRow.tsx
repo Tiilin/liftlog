@@ -4,13 +4,14 @@ import { db } from "../data/db";
 import { formatPartnerValues } from "../data/partners";
 import { startRest } from "../data/rest";
 import { finishSetTimer, startSetTimer, timerDisplay, useSetTimer } from "../data/set-timer";
-import { deleteSet, toggleSetComplete, updatePartnerSet, updateSet, type SetPatch } from "../data/workouts";
+import { toggleSetComplete, updatePartnerSet, updateSet, type SetPatch } from "../data/workouts";
 import type { Reward } from "../data/rewards";
 import { playChime, playReward, unlockAudio } from "./sound";
 import { formatClock, formatKg, formatPrevious, parseDecimal, parseDuration, parseInteger } from "./format";
 import { PlateSheet } from "./PlateSheet";
 import { TrashIcon, TrophyIcon } from "../icons";
 import { choices as sheetChoices, SheetSelect } from "../sheet";
+import { SwipeToDelete } from "./SwipeToDelete";
 
 export const TYPE_LABEL: Record<SetType, string> = { normal: "Normal set", warmup: "Warm-up", dropset: "Drop set", failure: "Failure" };
 export const TYPE_BADGE: Record<SetType, string> = { normal: "", warmup: "W", dropset: "D", failure: "F" };
@@ -84,6 +85,7 @@ export function SetRow(props: {
   reward?: Reward;
   /** Logging friends' sets too: a line for each with their own weight and reps (issues #111 and #132). */
   partners?: PartnerLine[];
+  onDelete: () => void;
 }) {
   const { set, previous, fill, tracking, showRpe } = props;
   const done = set.completedAt !== null;
@@ -142,7 +144,7 @@ export function SetRow(props: {
   const row = (
     <div
       role="row"
-      className={`grid items-center gap-2 rounded-lg px-1 py-1 ${done && !props.partners?.length ? "bg-emerald-500/15" : ""}`}
+      className={`grid items-center gap-2 rounded-lg px-1 py-1 transition-colors duration-300 ${done && !props.partners?.length ? "bg-emerald-500/15" : ""}`}
       style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}
     >
       <SheetSelect
@@ -152,7 +154,7 @@ export function SetRow(props: {
           { title: "Set type", items: sheetChoices(SET_TYPES, set.setType, (t) => TYPE_LABEL[t]) },
           { items: [{ value: "delete" as const, label: "Delete set", icon: <TrashIcon />, destructive: true }] },
         ]}
-        onSelect={(v) => (v === "delete" ? void deleteSet(db, set.id) : patch({ setType: v }))}
+        onSelect={(v) => (v === "delete" ? props.onDelete() : patch({ setType: v }))}
         className={`rounded-md py-1 text-center font-semibold active:bg-surface-2 ${TYPE_COLOR[set.setType]}`}
       >
         <span aria-hidden="true">{TYPE_BADGE[set.setType] || props.label}</span>
@@ -211,35 +213,49 @@ export function SetRow(props: {
           }
           else await completeAndRest();
         }}
-        className={`flex h-9 w-9 items-center justify-center justify-self-end rounded-lg text-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
+        data-done={done || undefined}
+        className={`set-check grid h-9 w-9 place-items-center justify-self-end rounded-lg ${done ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted"}`}
       >
-        ✓
+        <SetCheck />
       </button>
       {platesOpen && plateWeight != null && <PlateSheet userId={set.userId} weightKg={plateWeight} onClose={() => setPlatesOpen(false)} />}
     </div>
   );
-  if (!props.partners?.length) return row;
+  const swipeLabel = `Delete ${set.setType === "warmup" ? "warm-up" : `set ${props.label}`}`;
+  if (!props.partners?.length) return <SwipeToDelete label={swipeLabel} onDelete={props.onDelete}>{row}</SwipeToDelete>;
   const theirs = partnerFields(tracking);
   return (
-    <div role="rowgroup" aria-label={`Set ${props.label}`} className={`rounded-lg ${done ? "bg-emerald-500/15" : ""}`}>
-      {row}
-      {props.partners.map(({ userId, name, entered, prefill }) => (
-        <div key={userId} role="row" aria-label={`${name}, set ${props.label}`} className="grid items-center gap-2 px-1 pb-1.5" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
-          <span />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-semibold text-accent">{name}</span>
-            {previous !== null && <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>}
-          </span>
-          {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
-          {theirs.includes("partnerWeightKg") && (
-            <NumberCell aria={`${name}'s weight in kg`} value={formatKg(entered.partnerWeightKg)} placeholder={formatKg(prefill.partnerWeightKg)} mode="decimal" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerWeightKg: parseDecimal(s) })} />
-          )}
-          {theirs.includes("partnerReps") && (
-            <NumberCell aria={`${name}'s reps`} value={entered.partnerReps == null ? "" : String(entered.partnerReps)} placeholder={prefill.partnerReps == null ? "" : String(prefill.partnerReps)} mode="numeric" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerReps: parseInteger(s) })} />
-          )}
-        </div>
-      ))}
-    </div>
+    <SwipeToDelete label={swipeLabel} onDelete={props.onDelete}>
+      <div role="rowgroup" aria-label={`Set ${props.label}`} className={`rounded-lg ${done ? "bg-emerald-500/15" : ""}`}>
+        {row}
+        {props.partners.map(({ userId, name, entered, prefill }) => (
+          <div key={userId} role="row" aria-label={`${name}, set ${props.label}`} className="grid items-center gap-2 px-1 pb-1.5" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
+            <span />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-semibold text-accent">{name}</span>
+              {previous !== null && <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>}
+            </span>
+            {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
+            {theirs.includes("partnerWeightKg") && (
+              <NumberCell aria={`${name}'s weight in kg`} value={formatKg(entered.partnerWeightKg)} placeholder={formatKg(prefill.partnerWeightKg)} mode="decimal" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerWeightKg: parseDecimal(s) })} />
+            )}
+            {theirs.includes("partnerReps") && (
+              <NumberCell aria={`${name}'s reps`} value={entered.partnerReps == null ? "" : String(entered.partnerReps)} placeholder={prefill.partnerReps == null ? "" : String(prefill.partnerReps)} mode="numeric" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerReps: parseInteger(s) })} />
+            )}
+          </div>
+        ))}
+      </div>
+    </SwipeToDelete>
+  );
+}
+
+/** A grey check, and a white one that is drawn over it when the set is done (index.css). */
+function SetCheck() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path className="set-check-idle" d="M5 12.5l4.5 4.5L19 7.5" />
+      <path className="set-check-drawn" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
   );
 }
 

@@ -1,5 +1,6 @@
 import { formatElapsed, type Exercise, type WorkoutSet } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
+import type { ReactNode } from "react";
 import { activityExercises, activityPlan, formatDistance, formatRate, inMetres, lastResult, startActivity, type Activity } from "../data/activities";
 import { db } from "../data/db";
 import { getActiveWorkout } from "../data/workouts";
@@ -38,7 +39,7 @@ export function ActivityPicker({ userId, onPick, onClose }: { userId: string; on
 }
 
 /** The clock starts on a tap of its own, so there is time to tie shoes or start a watch first. */
-export function ReadySheet({ activity, exercise, userId, onClose, onStarted, plan }: { activity: Activity; exercise: Exercise; userId: string; onClose: () => void; onStarted?: () => void; plan?: { name: string; about: string; steps: { amount: string; text: string }[] } }) {
+export function ReadySheet({ activity, exercise, userId, onClose, onStarted, plan, extra }: { activity: Activity; exercise: Exercise; userId: string; onClose: () => void; onStarted?: () => void; plan?: { name: string; about: string; steps: { amount: string; text: string }[] }; extra?: ReactNode }) {
   async function start() {
     await startActivity(db, userId, exercise.id);
     const workout = await getActiveWorkout(db, userId);
@@ -51,6 +52,7 @@ export function ReadySheet({ activity, exercise, userId, onClose, onStarted, pla
         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-2 text-accent"><ActivityIcon activity={activity} size={40} /></span>
         <h2 className="mt-3 text-2xl font-bold">{plan?.name ?? activity.label}</h2>
         {plan && <p className="mt-1 text-muted">{plan.about}</p>}
+        {extra}
         {plan && <PlanSteps steps={plan.steps} className="my-4 bg-surface-2" />}
         <p className="mt-1 text-sm text-muted">{inMetres(activity) ? "Leave the phone on land, the clock keeps going. Afterwards you enter the distance and can correct the time." : "The clock keeps going when the phone is locked. You enter the distance afterwards."}</p>
         <Button className="mt-5" onClick={() => void start()}>Start clock</Button>

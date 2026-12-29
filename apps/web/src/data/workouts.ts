@@ -1,5 +1,6 @@
-import { isTaggedFriend, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, partnerSetColumns, setAsPartner, setVolume, toggleSupersetLink, workoutPartners, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { isTaggedFriend, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, partnerSetColumns, setAsPartner, setVolume, toggleSupersetLink, workoutPartners, type PartnerNumbers, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
+import { usualPlace } from "./place-rows";
 
 /**
  * Local workout operations. Everything is written to IndexedDB first; the sync
@@ -23,7 +24,7 @@ export async function startWorkout(db: LiftlogDB, userId: string, clock: Clock =
   const existing = await getActiveWorkout(db, userId);
   if (existing) return existing;
   const now = iso(clock);
-  const workout = newWorkoutRow({ userId, now, newId: uuid }, { startedAt: now });
+  const workout = { ...newWorkoutRow({ userId, now, newId: uuid }, { startedAt: now }), placeId: await usualPlace(db, userId, null) };
   await db.workouts.add(workout);
   return workout;
 }
@@ -80,15 +81,15 @@ export async function updateSet(db: LiftlogDB, setId: string, patch: SetPatch, c
   await db.workoutSets.update(setId, { ...patch, updatedAt: iso(clock) });
 }
 
-type PartnerPatch = Partial<Pick<PartnerValues, "partnerWeightKg" | "partnerReps">>;
+type PartnerPatch = Partial<PartnerNumbers>;
 
 /** The columns for a set after changing some friends' numbers, by user id. The others keep theirs. */
 async function partnerPatch(db: LiftlogDB, set: WorkoutSet, changes: ReadonlyMap<string, PartnerPatch>) {
   const we = await db.workoutExercises.get(set.workoutExerciseId);
   const workout = we && (await db.workouts.get(we.workoutId));
   if (!workout) return {};
-  return partnerSetColumns(workout, new Map(workoutPartners(workout).filter(isTaggedFriend).map(({ userId }) => {
-    const { partnerWeightKg, partnerReps } = setAsPartner(set, workout, userId);
+  return partnerSetColumns(new Map(workoutPartners(workout).filter(isTaggedFriend).map(({ userId }) => {
+    const { partnerWeightKg, partnerReps } = setAsPartner(set, userId);
     return [userId, { partnerWeightKg, partnerReps, ...changes.get(userId) }];
   })));
 }
@@ -141,11 +142,8 @@ export async function toggleSetComplete(
 
 /** Friends' numbers when the set is ticked: what was entered, else what their empty fields stood for. */
 async function completedForPartners(db: LiftlogDB, set: WorkoutSet, partners: ReadonlyMap<string, PartnerValues>, own: { weightKg: number | null; reps: number | null }) {
-  const we = await db.workoutExercises.get(set.workoutExerciseId);
-  const workout = we && (await db.workouts.get(we.workoutId));
-  if (!workout) return {};
   return partnerPatch(db, set, new Map([...partners].map(([userId, p]) => {
-    const entered = setAsPartner(set, workout, userId);
+    const entered = setAsPartner(set, userId);
     const fill = p.same ? { partnerWeightKg: own.weightKg, partnerReps: own.reps } : p;
     return [userId, { partnerWeightKg: entered.partnerWeightKg ?? fill.partnerWeightKg, partnerReps: entered.partnerReps ?? fill.partnerReps }];
   })));
@@ -154,6 +152,11 @@ async function completedForPartners(db: LiftlogDB, set: WorkoutSet, partners: Re
 export async function deleteSet(db: LiftlogDB, setId: string, clock: Clock = () => new Date()) {
   const now = iso(clock);
   await db.workoutSets.update(setId, { deletedAt: now, updatedAt: now });
+}
+
+/** Undo `deleteSet`. */
+export async function restoreSet(db: LiftlogDB, setId: string, clock: Clock = () => new Date()) {
+  await db.workoutSets.update(setId, { deletedAt: null, updatedAt: iso(clock) });
 }
 
 export async function removeExercise(db: LiftlogDB, workoutExerciseId: string, clock: Clock = () => new Date()) {

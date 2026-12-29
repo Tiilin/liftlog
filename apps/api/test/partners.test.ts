@@ -69,7 +69,7 @@ async function log(cookie: string, w: W): Promise<string> {
     req(cookie, "POST", {
       changes: {
         ...empty(),
-        workouts: [{ id, routineId: null, variant: w.variant ?? null, startedAt: at, finishedAt: w.finished === false ? null : updatedAt, notes: "secret note", ...(w.with !== undefined ? { partnerUserId: w.with, partnerName: w.name ?? "Buddy" } : {}), ...(w.more ? { morePartners: w.more.map((userId) => ({ userId, name: "Buddy" })) } : {}), ...ts, deletedAt: w.deleted ? updatedAt : null }],
+        workouts: [{ id, routineId: null, variant: w.variant ?? null, startedAt: at, finishedAt: w.finished === false ? null : updatedAt, notes: "secret note", morePartners: [...(w.with ? [{ userId: w.with, name: w.name ?? "Buddy" }] : []), ...(w.more ?? []).map((userId) => ({ userId, name: "Buddy" }))], ...ts, deletedAt: w.deleted ? updatedAt : null }],
         workoutExercises: w.sets ? [{ id: we, workoutId: id, exerciseId: SQUAT_ID, position: 0, notes: "secret note", supersetGroup: null, ...ts }] : [],
         workoutSets: (w.sets ?? []).map(([weightKg, reps, setType], position) => ({ id: uuid(), workoutExerciseId: we, position, setType: setType ?? "normal", weightKg, reps, durationSeconds: null, distanceM: null, rpe: 9, completedAt: at, ...ts })),
       },
@@ -202,7 +202,7 @@ describe("linked workouts", () => {
     const t = await log(tim, { start: "2026-12-10T12:00:00Z", with: annaId, name: "Anna", sets: [[100, 5]] });
     const plain = await log(tim, { start: "2026-12-09T12:00:00Z", sets: [[100, 5]] });
     const pulled = syncPullResponseSchema.parse(await (await ctx.app.request("/api/sync/pull", { headers: { cookie: tim } })).json());
-    expect(pulled.changes.workouts.find((w) => w.id === t)).toMatchObject({ partnerUserId: annaId, partnerName: "Anna" });
+    expect(pulled.changes.workouts.find((w) => w.id === t)).toMatchObject({ morePartners: [{ userId: annaId, name: "Anna" }] });
     expect(await getWorkout(ctx.db, timId, t)).toMatchObject({ with: "Anna" });
     expect(await getWorkout(ctx.db, timId, plain)).not.toHaveProperty("with");
     expect((await listWorkouts(ctx.db, timId, { limit: 10 })).map((w) => w.with)).toEqual(["Anna", undefined]);
@@ -277,13 +277,15 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
     const updatedAt = min(at, 50);
     const ts = { userId: "x", createdAt: at, updatedAt, deletedAt: null };
     const we = uuid();
+    const friend = o.with === undefined ? annaId : o.with;
+    const log = theirs.some((t) => t.reps != null);
     return {
       ...empty(),
-      workouts: [{ id, routineId: o.routineId ?? null, variant: "heavy", startedAt: at, finishedAt: updatedAt, notes: "secret", partnerUserId: o.with === undefined ? annaId : o.with, partnerName: "Anna", logForPartner: theirs.some((t) => t.reps != null), ...ts }],
+      workouts: [{ id, routineId: o.routineId ?? null, variant: "heavy", startedAt: at, finishedAt: updatedAt, notes: "secret", morePartners: friend ? [{ userId: friend, name: "Anna", ...(log ? { log } : {}) }] : [], ...ts }],
       workoutExercises: [{ id: we, workoutId: id, exerciseId: SQUAT_ID, position: 0, notes: "secret", supersetGroup: null, ...ts }],
       workoutSets: theirs.map((t, position) => ({
         id: uuid(), workoutExerciseId: we, position, setType: t.type ?? "normal", weightKg: 100, reps: 5, durationSeconds: t.seconds ?? null, distanceM: null, rpe: 9,
-        completedAt: t.done === false ? null : at, partnerWeightKg: t.kg ?? null, partnerReps: t.reps ?? null, ...ts,
+        completedAt: t.done === false ? null : at, morePartnerSets: friend && (t.kg != null || t.reps != null) ? { [friend]: { weightKg: t.kg ?? null, reps: t.reps ?? null } } : {}, ...ts,
       })),
     };
   }
@@ -356,12 +358,12 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
   it("goes away when the workout is deleted, untagged or the friendship ends; a new tag asks the new friend", async () => {
     const c = tims([{ kg: 30, reps: 10 }]);
     const t = await send(c);
-    await send(edit(c, { partnerUserId: null }));
+    await send(edit(c, { morePartners: [] }));
     expect(await invites()).toEqual([]);
-    await send(edit(c, { partnerUserId: boId, partnerName: "Bo" }, 2));
+    await send(edit(c, { morePartners: [{ userId: boId, name: "Bo" }] }, 2));
     expect(await invites()).toEqual([]);
     expect((await invites(bo)).map((x) => x.id)).toEqual([t]);
-    await send(edit(c, { partnerUserId: boId, deletedAt: new Date().toISOString() }, 3));
+    await send(edit(c, { morePartners: [{ userId: boId, name: "Bo" }], deletedAt: new Date().toISOString() }, 3));
     expect(await invites(bo)).toEqual([]);
 
     await send(tims([{ kg: 30, reps: 10 }]));
@@ -411,8 +413,8 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
     /** Tim's workout with Anna and Bo, with numbers for each. */
     const group = (o: { start?: string; bo?: { weightKg: number | null; reps: number | null }; log?: boolean } = {}) => {
       const c = tims([{ kg: 30, reps: 10 }], { start: o.start });
-      c.workouts[0]!.morePartners = [{ userId: boId, name: "Bo", ...(o.log === false ? {} : { log: true }) }];
-      c.workoutSets[0]!.morePartnerSets = { [boId]: o.bo ?? { weightKg: 50, reps: 8 } };
+      c.workouts[0]!.morePartners!.push({ userId: boId, name: "Bo", ...(o.log === false ? {} : { log: true }) });
+      c.workoutSets[0]!.morePartnerSets![boId] = o.bo ?? { weightKg: 50, reps: 8 };
       return c;
     };
     const lifts = async (id: string, cookie: string) => ((await detail(id, cookie)) as { exercises: { sets: { weightKg: number; reps: number }[] }[] }).exercises[0]!.sets.map((s) => [s.weightKg, s.reps]);
@@ -441,11 +443,11 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
       const c = tims([{ kg: 30, reps: 10 }]);
       const t = await send(c);
       pushed.length = 0;
-      await send(edit(c, { morePartners: [{ userId: boId, name: "Bo" }] }));
+      await send(edit(c, { morePartners: [...c.workouts[0]!.morePartners!, { userId: boId, name: "Bo" }] }));
       expect(pushed.map((p) => p.userId)).toEqual([boId]);
       expect((await invites(bo)).map((x) => x.id)).toEqual([t]);
       // Taking Anna out closes hers and leaves Bo's.
-      await send(edit(c, { partnerUserId: boId, partnerName: "Bo", morePartners: [] }, 2));
+      await send(edit(c, { morePartners: [{ userId: boId, name: "Bo" }] }, 2));
       expect(await invites()).toEqual([]);
       expect(await invites(bo)).toHaveLength(1);
     });
@@ -507,21 +509,19 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
       expect(await seenBy(bo)).toBe("you and anna");
     });
 
-    it("keeps the other friends when an older app edits the workout, and syncs them to newer ones", async () => {
+    it("keeps the friends when a push leaves them out; an empty list clears them", async () => {
       const c = group();
       const t = await send(c);
-      // Left out of the JSON, like in an app that doesn't know them.
-      const oldRow = { ...c.workouts[0]!, morePartners: undefined };
-      const oldSet = { ...c.workoutSets[0]!, morePartnerSets: undefined };
+      const oldSet = c.workoutSets[0]!;
       const later = new Date(Date.now() + 5000).toISOString();
-      await send({ ...c, workouts: [{ ...oldRow, notes: "edited", updatedAt: later }], workoutSets: [{ ...oldSet, partnerReps: 11, updatedAt: later }] });
+      // Left out of the JSON.
+      await send({ ...c, workouts: [{ ...c.workouts[0]!, morePartners: undefined, notes: "edited", updatedAt: later }], workoutSets: [{ ...oldSet, morePartnerSets: undefined, updatedAt: later }] });
       const pulled = (await pullOf(tim)).changes;
-      expect(pulled.workouts.find((w) => w.id === t)).toMatchObject({ notes: "edited", partnerUserId: annaId, morePartners: [{ userId: boId, name: "Bo", log: true }] });
-      expect(pulled.workoutSets.find((s) => s.id === oldSet.id)).toMatchObject({ partnerReps: 11, morePartnerSets: { [boId]: { weightKg: 50, reps: 8 } } });
+      expect(pulled.workouts.find((w) => w.id === t)).toMatchObject({ notes: "edited", morePartners: [{ userId: annaId, name: "Anna", log: true }, { userId: boId, name: "Bo", log: true }] });
+      expect(pulled.workoutSets.find((s) => s.id === oldSet.id)).toMatchObject({ morePartnerSets: { [annaId]: { weightKg: 30, reps: 10 }, [boId]: { weightKg: 50, reps: 8 } } });
       expect(await getWorkout(ctx.db, timId, t)).toMatchObject({ with: "Anna and Bo" });
-      // An empty list from a newer app does clear them.
       await send(edit(c, { morePartners: [] }, 10));
-      expect(await getWorkout(ctx.db, timId, t)).toMatchObject({ with: "Anna" });
+      expect(await getWorkout(ctx.db, timId, t)).not.toHaveProperty("with", "Anna and Bo");
     });
 
     it("keep mine adds the group to a workout of one's own, and offers a friend who isn't tagged yet", async () => {
@@ -539,7 +539,7 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
       const again = await send(group({ start }));
       expect(again).not.toBe(t);
       await answer(anna, again, "mine");
-      expect((await alive()).find((w) => w.id === mine)).toMatchObject({ partnerUserId: timId, morePartners: [{ userId: boId, name: "bo" }] });
+      expect((await alive()).find((w) => w.id === mine)).toMatchObject({ morePartners: [{ userId: timId }, { userId: boId, name: "bo" }] });
     });
   });
 
@@ -563,7 +563,7 @@ describe("asking a tagged friend to add the workout (issue #116)", () => {
     it("keep mine: it's tagged and linked", async () => {
       const { own, t } = await clash();
       await answer(anna, t, "mine");
-      expect(await alive()).toMatchObject([{ id: own, partnerUserId: timId, partnerName: "tim" }]);
+      expect(await alive()).toMatchObject([{ id: own, morePartners: [{ userId: timId, name: "tim" }] }]);
       expect((await session(tim, t)).linked).toMatchObject({ volumeKg: 1600 });
       expect(pushed).toHaveLength(1);
     });

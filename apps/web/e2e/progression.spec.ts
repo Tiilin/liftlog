@@ -100,3 +100,31 @@ test("set goals on the profile, follow one in a workout, repeat last time instea
   await expect(page.getByRole("region", { name: "Dashboard" })).toBeVisible();
   await expect(goals(page)).toHaveCount(0);
 });
+
+test("the suggestion box is left out when nothing changes, and stays in the menu", async ({ page }) => {
+  await autoConfirm(page);
+  await signedIn(page);
+  await page.goto("/");
+  await createRoutine(page);
+  await start(page);
+  // The squat falls short, so the same weight again. The bench press goes well.
+  for (const [name, reps] of [["Barbell Squat", "4"], ["Barbell Bench Press - Medium Grip", "6"]] as const) {
+    const table = page.getByRole("table", { name: `${name} sets` });
+    for (let i = 0; i < 3; i++) {
+      await table.getByLabel("Reps").nth(i).fill(reps);
+      await table.getByRole("button", { name: `Complete set ${i + 1}` }).click();
+      await expect(table.getByRole("button", { name: `Undo set ${i + 1}` })).toBeVisible();
+    }
+  }
+  await page.getByRole("timer").getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("button", { name: "Finish" }).click();
+  await dismissCelebration(page);
+
+  await start(page);
+  await expect(page.getByRole("button", { name: "Barbell Bench Press - Medium Grip: today's goal" })).toContainText("+2.5 kg");
+  await expect(page.getByRole("button", { name: "Barbell Squat: today's goal" })).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Barbell Squat sets" }).getByLabel("Weight in kg").first()).toHaveAttribute("placeholder", "100");
+  await page.getByRole("button", { name: "Barbell Squat options" }).click();
+  await page.getByRole("menuitem", { name: "Today's goal" }).click();
+  await expect(page.getByRole("dialog", { name: "Barbell Squat: today's goal" })).toContainText("Same weight again");
+});

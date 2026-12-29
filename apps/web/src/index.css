@@ -64,6 +64,51 @@ body {
   min-height: var(--page-min-height, auto);
 }
 
+/*
+ * Every button gives under the finger and springs back. Cards give less, being larger. Rows in a list
+ * and plain text buttons don't move: rows light up, text fades. A button stretched over its card
+ * ([data-open], PostCard.tsx) must never be scaled itself: that shrinks its tap area to its text in
+ * the middle of the tap, and the click is lost. The card around it gives instead.
+ *
+ * What shrinks also pulls its edge away from a finger near it. So while a button is pressed, an
+ * invisible ::after keeps the area it had. Its inset makes up for the scale, and for the spring going
+ * a little further. Anything new that shrinks when pressed needs one too.
+ */
+@layer base {
+  button, article:has([data-open]) { transition: scale 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s; }
+  button:not([class*="rounded"], [class*="active:"], :disabled, .touch-none, .tab-bar *):active { opacity: 0.55; transition-duration: 0.08s; }
+  @media (prefers-reduced-motion: no-preference) {
+    button[class*="rounded"]:not(:disabled, [data-open], .five, .set-check, .touch-none, .tab-bar *):active { scale: 0.95; transition-duration: 0.08s; }
+    button[class*="rounded-2xl"]:not(:disabled, [data-open], .five, .touch-none):active, article:has([data-open]:active) { scale: 0.98; }
+    button[class*="rounded"]:not(:disabled, [data-open], .touch-none, .tab-bar *):active::after { content: ""; position: absolute; inset: -4%; }
+  }
+}
+
+/* Over the card's other buttons while pressed, as they move with the card. */
+[data-open]:active::after { inset: -2%; z-index: 20; }
+
+/* The check of a set: gives more than other buttons, springs back, and the check draws itself. Only transitions, so nothing plays when sets load. */
+.set-check { transition: scale 0.4s cubic-bezier(0.3, 2.2, 0.5, 1), background-color 0.15s ease-out; }
+.set-check:active { scale: 0.82; transition-duration: 0.08s, 0.15s; }
+.set-check:active::after { inset: -16%; }
+.set-check-drawn { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; }
+.set-check[data-done] .set-check-drawn { stroke-dashoffset: 0; transition: stroke-dashoffset 0.28s ease-out 0.06s; }
+.set-check[data-done] .set-check-idle { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .set-check, .set-check[data-done] .set-check-drawn { transition: none; }
+  .set-check:active { scale: none; }
+}
+
+/* Swiping a set away (workout/SwipeToDelete.tsx): the icon grows when letting go would delete. */
+.swipe-delete > svg { flex-shrink: 0; transition: scale 0.2s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.swipe-delete[data-full] > svg { scale: 1.35; }
+/* The line with Undo that takes its place (workout/DeletedSet.tsx). */
+.deleted-set { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s ease-in, opacity 0.2s ease-in, margin 0.25s ease-in; }
+.deleted-set[data-folding] { grid-template-rows: 0fr; margin-bottom: calc(-1 * var(--set-row-gap, 0.25rem)); opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .swipe-delete > svg, .deleted-set { transition: none; }
+}
+
 /* Achievement unlock: badge pops in, rays turn slowly, sparks burst once. */
 @keyframes celebrate-pop {
   0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
@@ -176,9 +221,12 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
   .sheet-backdrop, .sheet-panel { animation: none; }
 }
 
-/* Tab bar (TabBar.tsx): a floating piece of glass in the style of iOS 26. */
+/*
+ * Tab bar (TabBar.tsx): a floating piece of glass in the style of iOS 26. The bar and its fade lie over
+ * anything raised inside the page (z-10), and under what floats above the bar (z-20) and sheets (z-40).
+ */
 .tab-bar {
-  position: fixed; bottom: var(--tab-bar-bottom); left: 50%;
+  position: fixed; z-index: 15; bottom: var(--tab-bar-bottom); left: 50%;
   padding: 0.25rem; border-radius: 9999px;
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px) saturate(1.8);
@@ -207,7 +255,7 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 }
 /* The page fades out behind the bar instead of ending at an edge. */
 .tab-bar-fade {
-  position: fixed; inset-inline: 0; bottom: 0; height: calc(var(--tab-bar-bottom) + 5.5rem);
+  position: fixed; z-index: 15; inset-inline: 0; bottom: 0; height: calc(var(--tab-bar-bottom) + 5.5rem);
   pointer-events: none;
   background: linear-gradient(to top, color-mix(in srgb, var(--color-bg) 65%, transparent), transparent);
 }

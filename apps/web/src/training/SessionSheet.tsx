@@ -19,16 +19,23 @@ import { navigate } from "../router";
 import { StartRoutineSheet } from "../routines/StartRoutineSheet";
 import { Sheet, SheetSelect } from "../sheet";
 import { Button } from "../ui";
-import { MoveText } from "../wod/parts";
+import { MoveText, Segments } from "../wod/parts";
 import { ReadySheet } from "../workout/StartActivity";
 import type { MyWeek, PlannedSession } from "./useWeek";
+
+const WAYS_TO_SKI = [["Cross_Country_Skiing", "Snow"], ["Roller_Skiing", "Roller skis"], ["SkiErg", "SkiErg"]] as const;
+const WAY_NAME: Record<string, string> = { Cross_Country_Skiing: "Skiing on snow", Roller_Skiing: "Roller ski session", SkiErg: "SkiErg session" };
 
 /** One session of the week: what it holds, a way to do one of your own routines instead, and Start. */
 export function SessionSheet({ session, week, userId, onClose }: { session: PlannedSession; week: MyWeek; userId: string; onClose: () => void }) {
   const { plan } = session;
   const [info, setInfo] = useState<string | null>(null);
   const [made, setMade] = useState<RoutineFull | null>(null);
-  const activity = useLiveQuery(async () => (plan.kind === "activity" ? (await activityExercises(db)).find((a) => a.activity.slug === plan.activity.slug) : undefined), [plan]);
+  // The snow doesn't follow the plan, so a ski session can be done on roller skis or a SkiErg instead.
+  const planned = plan.kind === "activity" ? plan.activity.slug : null;
+  const [on, setOn] = useState<string | null>(null);
+  const slug = on ?? planned;
+  const activity = useLiveQuery(async () => (slug ? (await activityExercises(db)).find((a) => a.activity.slug === slug) : undefined), [slug]);
   const wod = wodAt(dailyWod(useToday()), wodLevel.use());
   const choose = (routineId: string | null) => {
     const rest = Object.fromEntries(Object.entries(week.profile.routines).filter(([key]) => key !== session.key));
@@ -43,8 +50,12 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
     navigate("/", { replace: true });
   };
 
+  const skis = WAYS_TO_SKI.some(([s]) => s === planned) && (
+    <div className="mt-4 w-full"><Segments label="Do it on" options={WAYS_TO_SKI} value={slug as (typeof WAYS_TO_SKI)[number][0]} onPick={setOn} /></div>
+  );
+
   if (plan.kind === "activity")
-    return activity ? <ReadySheet {...activity} userId={userId} onClose={onClose} onStarted={started} plan={{ name: session.name, about: plan.about, steps: plan.steps }} /> : null;
+    return activity ? <ReadySheet {...activity} userId={userId} onClose={onClose} onStarted={started} plan={{ name: on && on !== planned ? WAY_NAME[on]! : session.name, about: plan.about, steps: plan.steps }} extra={skis} /> : null;
   if (plan.kind === "wod")
     return (
       <Sheet label="WOD of the day" onClose={onClose}>

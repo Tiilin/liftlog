@@ -29,8 +29,8 @@ test("history list, workout detail and exercise progress chart", async ({ page }
   await expect(badge).toContainText("Bison");
   await expect(badge).toContainText("You lifted about a bison in this workout");
 
-  // Muscle map: names match the exercise's muscles.
-  await expect(page.getByRole("region", { name: "Muscles trained" })).toContainText("Quadriceps");
+  // Share of the sets per body part.
+  await expect(page.getByRole("region", { name: "Muscles trained" })).toContainText("Legs67 %");
 
   // Records: heavier than before (105), and a bigger set (90 × 8). Closed, the exercise shows them together.
   await expect(squat.getByRole("button", { name: /^Barbell Squat/ })).toContainText("New records:WeightVolume1RM");

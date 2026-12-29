@@ -52,7 +52,7 @@ describe("before the library has been fetched", () => {
   beforeEach(() => db.exercises.clear());
 
   it("offers and starts the activities the app carries", async () => {
-    expect((await activityExercises(db)).map((a) => a.activity.label)).toEqual(["Run", "Mountain bike", "Walk", "Pool swim", "Open water swim"]);
+    expect((await activityExercises(db)).map((a) => a.activity.label)).toEqual(["Run", "Mountain bike", "Walk", "Pool swim", "Open water swim", "Cross-country ski", "Roller ski"]);
     const { exercise } = (await activityExercises(db))[0]!;
     await startActivity(db, U, exercise.id, T);
     expect((await workoutActivity(db, (await getActiveWorkout(db, U))!.id))?.activity.label).toBe("Run");

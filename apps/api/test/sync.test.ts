@@ -168,9 +168,9 @@ describe("sync round trip", () => {
     routines: { id: id(1), name: "Full row", notes: "n", variantsEnabled: true, alternation: "weekly", heavyWeekParity: "odd", placeId: id(10), ...ts },
     routineExercises: { id: id(2), routineId: id(1), exerciseId: SQUAT_ID, position: 0, restSeconds: 90, notes: "n", supersetGroup: 1, variant: "heavy", ...ts },
     routineExerciseTargets: { id: id(3), routineExerciseId: id(2), variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: 30, targetDistanceM: 20, sets: [{ setType: "warmup", reps: 8, repsMax: 12, weightKg: 50, durationSeconds: null, distanceM: null }], ...ts },
-    workouts: { id: id(4), routineId: id(1), variant: "heavy", startedAt: "2026-12-18T08:00:00.000Z", finishedAt: "2026-12-18T09:00:00.000Z", notes: "n", partnerUserId: "someone", partnerName: "Anna", logForPartner: true, morePartners: [{ userId: "other", name: "Bo", log: true }], garminActivityId: "123", avgHeartRate: 151, climbM: 84, wod: { ...WOD, day: "2026-12-18", result: { seconds: 250, rounds: 0, reps: 0, parts: null, splits: [120, 80, 50] } }, ...ts },
+    workouts: { id: id(4), routineId: id(1), variant: "heavy", startedAt: "2026-12-18T08:00:00.000Z", finishedAt: "2026-12-18T09:00:00.000Z", notes: "n", morePartners: [{ userId: "someone", name: "Anna", log: true }, { userId: "other", name: "Bo", log: true }], garminActivityId: "123", avgHeartRate: 151, climbM: 84, wod: { ...WOD, day: "2026-12-18", result: { seconds: 250, rounds: 0, reps: 0, parts: null, splits: [120, 80, 50] } }, placeId: id(10), ...ts },
     workoutExercises: { id: id(5), workoutId: id(4), exerciseId: SQUAT_ID, position: 0, notes: "n", supersetGroup: 1, ...ts },
-    workoutSets: { id: id(6), workoutExerciseId: id(5), position: 0, setType: "failure", weightKg: 100, reps: 5, durationSeconds: 30, distanceM: 20, rpe: 9.5, completedAt: "2026-12-18T08:10:00.000Z", partnerWeightKg: 40, partnerReps: 12, morePartnerSets: { other: { weightKg: 42.5, reps: null } }, ...ts },
+    workoutSets: { id: id(6), workoutExerciseId: id(5), position: 0, setType: "failure", weightKg: 100, reps: 5, durationSeconds: 30, distanceM: 20, rpe: 9.5, completedAt: "2026-12-18T08:10:00.000Z", morePartnerSets: { someone: { weightKg: 40, reps: 12 }, other: { weightKg: 42.5, reps: null } }, ...ts },
     exercisePrefs: { id: id(7), exerciseId: SQUAT_ID, trackingType: "reps_only", ...ts },
     bodyWeights: { id: id(8), measuredAt: "2026-12-18T07:00:00.000Z", weightKg: 82.4, notes: "n", ...ts },
     exerciseGoals: { id: id(9), exerciseId: SQUAT_ID, pace: "faster", kg: 140, startKg: 127.5, startedAt: "2026-12-18T07:00:00.000Z", ...ts },
@@ -197,9 +197,12 @@ describe("sync round trip", () => {
     expect((await pull(friend)).changes.workouts.find((w) => w.id === older.id)).toMatchObject({ notes: "Older app", wod });
   });
 
-  it("an older app that doesn't know about places leaves a routine's place", async () => {
+  it("an older app that doesn't know about places leaves the place of a routine and a workout", async () => {
     const { placeId, ...older } = rows.routines;
     await push(friend, { ...empty(), routines: [{ ...older, name: "Renamed", updatedAt: "2026-12-18T10:00:00.000Z" }] });
     expect((await pull(friend)).changes.routines.find((r) => r.id === id(1))).toMatchObject({ name: "Renamed", placeId });
+    const { placeId: where, ...workout } = rows.workouts;
+    await push(friend, { ...empty(), workouts: [{ ...workout, notes: "No places", updatedAt: "2026-12-18T13:00:00.000Z" }] });
+    expect((await pull(friend)).changes.workouts.find((w) => w.id === workout.id)).toMatchObject({ notes: "No places", placeId: where });
   });
 });

@@ -62,6 +62,10 @@ export const ShareIcon = () => (
   <svg {...base} width={22} height={22} aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
 );
 
+export const MoreIcon = () => (
+  <svg {...base} strokeWidth={3} aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
+);
+
 // From Lucide (ISC licence, https://lucide.dev), copied in as inline SVG. Sized per use.
 type Sized = { size?: number; strokeWidth?: number };
 /** A goal (Lucide "target"). */
@@ -162,6 +166,14 @@ export const BuildingIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
 /** Cross-country skiing (Lucide "snowflake"). */
 export const SnowflakeIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m10 20-1.25-2.5L6 18M10 4 8.75 6.5 6 6M14 20l1.25-2.5L18 18M14 4l1.25 2.5L18 6M17 21l-3-6h-4M17 3l-3 6 1.5 3M2 12h6.5L10 9M20 10l-1.5 2 1.5 2M22 12h-6.5L14 15M4 10l1.5 2L4 14M7 21l3-6-1.5-3M7 3l3 6h4" /></svg>
+);
+/** A roller ski from the side. */
+export const RollerSkiIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M2 13h18l2-2M9 13v-3l1-5h3l.5 4 3 1v3" /><circle cx="5.5" cy="17" r="2" /><circle cx="17.5" cy="17" r="2" /></svg>
+);
+/** A double poling machine: a flywheel on a post, with a cord and handle on each side. */
+export const SkiErgIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="12" cy="6" r="3.5" /><path d="M12 9.5V21M8 21h8M6 6v7M18 6v7M4.5 13h3M16.5 13h3" /></svg>
 );
 /** Tabler "yoga". */
 export const YogaIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (

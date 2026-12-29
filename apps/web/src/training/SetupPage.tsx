@@ -1,18 +1,21 @@
 import { useState, type ReactNode } from "react";
-import { AIMS, FOCUSES, isEndurance, LEVELS, saveTrainingProfile, SPORTS, YOGA_AIMS, type Sport, type TrainingProfile } from "../data/training-profile";
+import { AIMS, FOCUSES, isEndurance, LEVELS, saveTrainingProfile, seasonOf, SPORTS, YOGA_AIMS, type Sport, type TrainingProfile } from "../data/training-profile";
+import { LONGEST_SEASON, seasonMonths } from "../data/season";
 import { dayChoices } from "../data/training-week";
-import { CheckIcon, ChevronLeft } from "../icons";
+import { CheckIcon, ChevronDown, ChevronLeft } from "../icons";
 import { navigate } from "../router";
 import { db } from "../data/db";
 import { useWeeklyGoal } from "../data/settings";
 import { updateSettings } from "../data/social";
+import { SheetSelect } from "../sheet";
 import { Button, SWITCH } from "../ui";
 import { Segments } from "../wod/parts";
-import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, SPORT_TEXT, YOGA_TEXT } from "./text";
+import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, MONTH_NAMES, SPORT_TEXT, YOGA_TEXT } from "./text";
+import { YearStrip } from "./YearCard";
 
-export type StepId = "sports" | "main" | "focus" | "aim" | "yoga" | "level" | "days";
+export type StepId = "sports" | "main" | "focus" | "aim" | "yoga" | "season" | "level" | "days";
 type Draft = Omit<TrainingProfile, "days"> & { days: number | null };
-const EMPTY: Draft = { sports: [], focus: null, aim: null, yogaAim: null, levels: {}, days: null, routines: {} };
+const EMPTY: Draft = { sports: [], focus: null, aim: null, yogaAim: null, season: null, levels: {}, days: null, routines: {} };
 
 /** Only the questions that change something for what was picked. */
 export const stepsFor = (sports: readonly Sport[]): StepId[] => [
@@ -21,6 +24,7 @@ export const stepsFor = (sports: readonly Sport[]): StepId[] => [
   ...(sports.includes("strength") ? (["focus"] as const) : []),
   ...(sports.some(isEndurance) ? (["aim"] as const) : []),
   ...(sports.includes("yoga") ? (["yoga"] as const) : []),
+  ...(sports.includes("skiing") ? (["season"] as const) : []),
   "level",
   "days",
 ];
@@ -93,6 +97,31 @@ export function SetupPage({ profile, step, only }: { profile: TrainingProfile | 
     }
     case "yoga":
       return frame("What do you want from yoga?", null, rows(YOGA_AIMS, YOGA_TEXT, draft.yogaAim, (yogaAim) => pick({ yogaAim })));
+    case "season": {
+      const s = seasonOf(draft);
+      const month = (label: string, value: number, pick: (m: number) => void, allowed: (m: number) => boolean) => (
+        <SheetSelect
+          label={label}
+          title={label}
+          sections={[{ items: MONTH_NAMES.flatMap((name, m) => (allowed(m) ? [{ value: m, label: name, checked: m === value }] : [])) }]}
+          onSelect={pick}
+          className="flex w-full items-center justify-between rounded-2xl bg-surface px-4 py-4 text-left active:bg-surface-2"
+        >
+          <span className="font-semibold">{label}</span><span className="flex items-center gap-1 text-muted">{MONTH_NAMES[value]}<ChevronDown /></span>
+        </SheetSelect>
+      );
+      const fits = (from: number, to: number) => seasonMonths({ from, to }) <= LONGEST_SEASON;
+      return frame(
+        "When do you ski on snow?",
+        "The rest of the year you get roller skis, SkiErg, running and strength instead.",
+        <>
+          {month("First month", s.from, (from) => set({ season: { from, to: fits(from, s.to) ? s.to : (from + LONGEST_SEASON - 1) % 12 } }), () => true)}
+          {month("Last month", s.to, (to) => set({ season: { from: s.from, to } }), (to) => fits(s.from, to))}
+          <div className="mt-2 rounded-2xl bg-surface p-4"><YearStrip season={s} month={null} legend /></div>
+        </>,
+        true,
+      );
+    }
     case "level":
       return frame(
         "How used to it are you?",
@@ -147,6 +176,7 @@ function answered(d: Draft, s: StepId): boolean {
     case "focus": return !!d.focus;
     case "aim": return !!d.aim;
     case "yoga": return !!d.yogaAim;
+    case "season": return true;
     case "level": return d.sports.every((x) => d.levels[x]);
     case "days": return !!d.days;
   }

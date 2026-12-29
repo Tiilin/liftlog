@@ -109,4 +109,18 @@ export const ACTIVITY_EXERCISES: readonly Omit<Exercise, "updatedAt" | "deletedA
       "Shorten the steps uphill instead of pushing harder.",
     ],
   },
+  {
+    ...common,
+    id: "2e5ddbfe-0ed5-5661-add1-cc64bf2e0358",
+    slug: "Roller_Skiing",
+    name: "Roller Skiing",
+    equipment: "other",
+    secondaryMuscles: ["calves", "glutes", "hamstrings", "lats", "shoulders", "triceps"],
+    instructions: [
+      "Wear a helmet and gloves, and pick a flat, quiet road with good asphalt.",
+      "Learn to brake before you go anywhere with hills.",
+      "Keep your weight over one ski at a time, as on snow.",
+      "Push the poles past your hips and keep the tips sharp.",
+    ],
+  },
 ];

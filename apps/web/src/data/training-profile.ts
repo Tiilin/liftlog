@@ -6,6 +6,7 @@ import { db as appDb, type LiftlogDB } from "./db";
 import { json, localSetting } from "./local-setting";
 import type { WorkoutFacts } from "./profile-stats";
 import type { ProgramGoal } from "./programs";
+import { partOf, SKI_SEASON, type Season } from "./season";
 import { wodLevel } from "./wod-levels";
 
 /**
@@ -31,6 +32,8 @@ const profileSchema = z.object({
   aim: z.enum(AIMS).nullable(),
   yogaAim: z.enum(YOGA_AIMS).nullable(),
   levels: z.partialRecord(z.enum(SPORTS), z.enum(LEVELS)),
+  /** The first and last month on snow, for skiers. */
+  season: z.object({ from: z.number().int().min(0).max(11), to: z.number().int().min(0).max(11) }).nullable().default(null),
   days: z.number().int().min(2).max(6),
   /** The user's own routine for a session of the week, by the session's key. */
   routines: z.record(z.string(), z.string()),
@@ -65,18 +68,23 @@ const SPORT_ACTIVITIES: Record<EnduranceSport, Activity["slug"][]> = {
   running: ["Running_Outdoor", "Trail_Running_Walking"],
   cycling: ["Bicycling", "Mountain_Biking"],
   swimming: ["Swimming_Pool", "Swimming_Open_Water"],
-  skiing: ["Cross_Country_Skiing"],
+  skiing: ["Cross_Country_Skiing", "Roller_Skiing", "SkiErg"],
 };
 export const activitiesOf = (sport: EnduranceSport): Activity[] => SPORT_ACTIVITIES[sport].map((slug) => ACTIVITIES.find((a) => a.slug === slug)!);
-export const mainActivity = (p: TrainingProfile | null | undefined): Activity | null => {
+export const seasonOf = (p: Pick<TrainingProfile, "season">): Season => p.season ?? SKI_SEASON;
+export const mainActivity = (p: TrainingProfile | null | undefined, month?: number): Activity | null => {
   const main = p?.sports[0];
-  return main && isEndurance(main) ? activitiesOf(main)[0]! : null;
+  if (!main || !isEndurance(main)) return null;
+  // Roller skis for as long as there is no snow.
+  const offSnow = main === "skiing" && month !== undefined && partOf(seasonOf(p), month) !== "season";
+  return activitiesOf(main)[offSnow ? 1 : 0]!;
 };
 
 /** The sport a finished workout counts as; null for a walk, which isn't one of them. */
-export function sportOf(f: Pick<WorkoutFacts, "workout" | "activitySlug" | "exerciseSets">): Sport | null {
+export function sportOf(f: Pick<WorkoutFacts, "workout" | "logged" | "exerciseSets">): Sport | null {
   if (f.workout.wod) return "crossfit";
-  if (f.activitySlug) return ENDURANCE.find((s) => SPORT_ACTIVITIES[s].some((a) => a === f.activitySlug)) ?? null;
+  const slug = f.logged?.activity.slug;
+  if (slug) return ENDURANCE.find((s) => SPORT_ACTIVITIES[s].includes(slug)) ?? null;
   const total = f.exerciseSets.reduce((n, e) => n + e.sets, 0);
   const share = (is: (e: Exercise) => boolean | undefined) => f.exerciseSets.filter((e) => is(e.exercise)).reduce((n, e) => n + e.sets, 0) / (total || 1);
   if (share((e) => e.category === "yoga") > 0.5) return "yoga";

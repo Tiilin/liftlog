@@ -47,12 +47,36 @@ beforeEach(async () => {
 }, 30_000);
 
 describe("garmin", () => {
-  it("is only offered to admins", async () => {
-    expect(await (await send(anna, "GET")).json()).toMatchObject({ status: "unavailable" });
-    expect((await send(anna, "PUT", "", { key: KEY })).status).toBe(403);
-    expect((await send(anna, "POST", "/answer", { skipped: [] })).status).toBe(403);
+  it("is for everyone signed in, each with a key and activities of their own", async () => {
+    await connect();
     expect((await send("", "GET")).status).toBe(401);
-    expect(garmin).not.toHaveBeenCalled();
+    expect((await send("", "PUT", "", { key: KEY })).status).toBe(401);
+    expect(await (await send(anna, "GET")).json()).toMatchObject({ status: "off", activities: [] });
+    expect(await (await send(anna, "PUT", "", { key: KEY })).json()).toMatchObject({ status: "on" });
+    await send(anna, "POST", "/answer", { skipped: ["1"] });
+    expect(await (await send(anna, "GET")).json()).toMatchObject({ started: true, activities: [] });
+    expect(await get()).toMatchObject({ started: false, activities: [{ id: "1" }] });
+    await send(anna, "DELETE");
+    expect((await get()).status).toBe("on");
+  });
+
+  it("shares the day's requests, so one user can't use up everyone's", async () => {
+    await connect();
+    await send(anna, "PUT", "", { key: KEY });
+    const statuses: number[] = [];
+    for (let i = 0; i < 9; i++) statuses.push((await send(tim, "GET")).status);
+    expect(statuses).toEqual([...Array<number>(7).fill(200), 502, 502]);
+    expect((await send(anna, "GET")).status).toBe(200);
+    // A new day, a new share.
+    await ctx.db.update(schema.garminConnections).set({ usageDay: "2020-01-01" });
+    expect((await send(tim, "GET")).status).toBe(200);
+  });
+
+  it("stops someone who keeps trying keys", async () => {
+    for (let i = 0; i < 5; i++) expect((await connect("wrong")).status).toBe(400);
+    expect((await connect()).status).toBe(429);
+    expect(garmin).toHaveBeenCalledTimes(5);
+    expect((await send(anna, "PUT", "", { key: KEY })).status).toBe(200);
   });
 
   it("connects with a key, which is stored encrypted and never sent back", async () => {
@@ -119,6 +143,7 @@ describe("garmin", () => {
     }
     expect(garmin).toHaveBeenCalledTimes(15);
     await ctx.db.update(schema.garminUsage).set({ day: "2020-01-01" });
+    await ctx.db.update(schema.garminConnections).set({ usageDay: "2020-01-01" });
     expect((await send(tim, "GET")).status).toBe(200);
   });
 

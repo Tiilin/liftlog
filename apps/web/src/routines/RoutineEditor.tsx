@@ -5,7 +5,7 @@ import { db } from "../data/db";
 import { deleteRoutine, draftFromWorkout, getRoutineFull, saveRoutine, toDraft, type RoutineDraft } from "../data/routines";
 import { requestSync } from "../data/sync";
 import { defaultTarget, effectiveTracking, setTracking, trackingOverrides, useTrackingOverrides } from "../data/tracking";
-import { ChevronRight, ShareIcon } from "../icons";
+import { ChevronRight } from "../icons";
 import { navigate } from "../router";
 import { Button, NoteField, StatusBarFill } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
@@ -15,7 +15,6 @@ import { EditorExercise } from "./EditorExercise";
 import { ReorderSheet } from "./ReorderSheet";
 import { ScheduleSheet, scheduleText } from "./ScheduleSheet";
 import { SharedRoutine } from "./SharedRoutine";
-import { ShareRoutineSheet } from "./ShareRoutineSheet";
 
 /** `fromWorkoutId`: start a new routine from a logged workout ("Save as routine"). */
 /**
@@ -49,7 +48,6 @@ export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = n
 function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; userId: string; isCopy?: boolean }) {
   const [draft, setDraft] = useState<EditorDraft>(() => ({ ...initial, exercises: initial.exercises.map((e) => ({ ...e, key: e.id ?? crypto.randomUUID() })) }));
   const [picking, setPicking] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [reordering, setReordering] = useState(false);
   /** The day being edited, for routines with heavy and light days. */
@@ -210,14 +208,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
         />
       )}
       <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>
-      {draft.id && (
-        <Button variant="secondary" onClick={() => setSharing(true)} className="flex items-center justify-center gap-2">
-          <ShareIcon />
-          Share with friends
-        </Button>
-      )}
       {draft.id && <Button variant="ghost" onClick={removeRoutine} className="text-danger">Delete routine</Button>}
-      {sharing && draft.id && <ShareRoutineSheet routineId={draft.id} routineName={initial.name} userId={userId} onClose={() => setSharing(false)} />}
 
       {picking && (
         <ExercisePicker

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clearTrainingProfile, isEndurance, useTrainingProfile } from "../data/training-profile";
+import { clearTrainingProfile, isEndurance, seasonOf, useTrainingProfile } from "../data/training-profile";
 import { sessionLine } from "../data/training-week";
 import { confirmDialog } from "../dialog";
 import { ChevronRight } from "../icons";
@@ -7,7 +7,8 @@ import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { SessionSheet } from "./SessionSheet";
 import { SetupPage, type StepId } from "./SetupPage";
-import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, SPORT_TEXT, YOGA_TEXT } from "./text";
+import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, YOGA_TEXT } from "./text";
+import { YearCard } from "./YearCard";
 import { sessionTitle, useMyWeek } from "./useWeek";
 import { SessionIcon, TrainingLink } from "./WeekCards";
 
@@ -34,7 +35,7 @@ function Overview({ userId }: { userId: string }) {
   const week = useMyWeek(userId);
   const [open, setOpen] = useState<string | null>(null);
   if (!week) return null;
-  const { profile: p, sessions, leftOut } = week;
+  const { profile: p, sessions, leftOut, part, month } = week;
   const shown = sessions.find((s) => s.key === open);
   const answers: [StepId, string, string][] = [
     ["sports", "You train", p.sports.map((s) => SPORT_TEXT[s].label).join(", ")],
@@ -42,6 +43,7 @@ function Overview({ userId }: { userId: string }) {
     ...(p.sports.includes("strength") && p.focus ? [["focus", "Strength", FOCUS_TEXT[p.focus].label] as [StepId, string, string]] : []),
     ...(p.sports.some(isEndurance) && p.aim ? [["aim", p.sports.filter(isEndurance).length > 1 ? "Cardio" : SPORT_TEXT[p.sports.find(isEndurance)!].label, AIM_TEXT[p.aim].label] as [StepId, string, string]] : []),
     ...(p.sports.includes("yoga") && p.yogaAim ? [["yoga", "Yoga", YOGA_TEXT[p.yogaAim].label] as [StepId, string, string]] : []),
+    ...(part ? [["season", "Ski season", seasonText(seasonOf(p))] as [StepId, string, string]] : []),
     ["level", "Experience", p.sports.map((s) => `${SPORT_TEXT[s].label}: ${LEVEL_TEXT[p.levels[s] ?? "beginner"].toLowerCase()}`).join(", ")],
     ["days", "Days a week", String(p.days)],
   ];
@@ -49,6 +51,7 @@ function Overview({ userId }: { userId: string }) {
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <PageHeader title="Your training" />
       <p className="-mt-2 text-lg text-muted">{profileTitle(p)}, {p.days} days a week</p>
+      {part && <YearCard season={seasonOf(p)} month={month} part={part} />}
       <section aria-label="Your week">
         <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
           {sessions.map((s) => (

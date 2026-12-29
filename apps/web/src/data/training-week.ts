@@ -2,7 +2,8 @@ import type { Exercise, Gear, TargetSet } from "@liftlog/shared";
 import type { Activity } from "./activities";
 import { NO_EQUIPMENT, type Place } from "./places";
 import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type ProgramDays } from "./programs";
-import { activitiesOf, goalOf, isEndurance, type Aim, type EnduranceSport, type Focus, type Level, type Sport, type TrainingProfile, type YogaAim } from "./training-profile";
+import { partOf, type YearPart } from "./season";
+import { activitiesOf, goalOf, isEndurance, type Aim, type EnduranceSport, type Focus, type Level, seasonOf, type Sport, type TrainingProfile, type YogaAim } from "./training-profile";
 
 /**
  * A week of training from the training profile. Worked out from the answers by fixed rules every
@@ -24,6 +25,8 @@ export interface Session {
   /** The same for as long as the answers that made it are. */
   key: string;
   sport: Sport;
+  /** What doing it is logged as, when that is something else: a run or a strength session for skiers. */
+  as?: Sport;
   name: string;
   weekday: number;
   minutes: number | null;
@@ -33,6 +36,8 @@ export interface TrainingWeek {
   sessions: Session[];
   /** Picked sports that got no day of their own. */
   leftOut: Sport[];
+  /** Where in the training year it is, for a sport with a season. */
+  part: YearPart | null;
 }
 
 const WEEKDAYS: Record<number, number[]> = { 2: [1, 5], 3: [0, 2, 5], 4: [0, 1, 3, 5], 5: [0, 1, 3, 4, 6], 6: [0, 1, 2, 3, 4, 5] };
@@ -129,6 +134,11 @@ function calisthenics(level: Level): Plan[] {
 
 const CROSSFIT_STRENGTH: Plan = { name: "Strength for CrossFit", slots: [slot(5, [2, 3], 150, ["Power_Clean", "barbell"]), slot(4, [4, 6], 180, FRONT), slot(4, [4, 6], 150, ["Standing_Military_Press", "barbell"]), slot(3, [5, 8], 120, ["Pullups", "pullupBar"], ROW)] };
 
+const SKI_PULL: Pick[] = [["Pullups", "pullupBar"], ["Wide-Grip_Lat_Pulldown", "cables"], ROW, ["Pushups"]];
+/** What pushes the poles and the legs: back, triceps, core and one leg at a time. */
+const SKI_STRENGTH: Plan = { name: "Ski strength", slots: [slot(3, [6, 8], 120, ...SKI_PULL), slot(3, [6, 8], 120, ["Barbell_Lunge", "barbell", "rack"], ["Dumbbell_Lunges", "dumbbells"], ["Calisthenics_Bulgarian_Split_Squat_Bodyweight"]), slot(3, [10, 12], 90, ["Straight-Arm_Pulldown", "cables"], ["Bent-Arm_Dumbbell_Pullover", "dumbbells", "bench"], ["Superman"]), slot(3, [8, 12], 90, ["Dips_-_Triceps_Version", "dipBars"], ["Triceps_Pushdown", "cables"], ["Push-Ups_-_Close_Triceps_Position"]), slot(3, [30, 45], 60, PLANK)] };
+const SKI_STRENGTH_SHORT: Plan = { name: "Short ski strength", slots: [SKI_STRENGTH.slots[0]!, SKI_STRENGTH.slots[1]!, SKI_STRENGTH.slots[4]!].map((s) => ({ ...s, dose: { ...s.dose, sets: 2 } })) };
+
 type Flow = { name: string; poses: string[] };
 /** Poses without the prefix, in the order they are done; a longer hold and more poses the more used to it you are. */
 const YOGA: Record<YogaAim, Flow[]> = {
@@ -152,6 +162,7 @@ const YOGA_SIDES = new Set(["Low_Lunge", "Pyramid_Pose", "Triangle_Pose", "Pigeo
 
 type Kind = "easy" | "intervals" | "steady" | "long" | "runWalk";
 function kinds(aim: Aim, sport: EnduranceSport, level: Level, n: number): Kind[] {
+  if (n <= 0) return [];
   if (aim === "start") return Array.from({ length: n }, () => (sport === "running" && level === "beginner" ? "runWalk" : "easy"));
   const hard: Kind = aim === "faster" ? "intervals" : "steady";
   if (n === 1) return [aim === "faster" ? "intervals" : "long"];
@@ -207,10 +218,15 @@ export interface WeekInput {
   bySlug: ReadonlyMap<string, Exercise>;
   /** Best estimated one-rep max by exercise id. */
   bests: ReadonlyMap<string, number>;
+  /** 0–11, for sports with a season. */
+  month: number;
 }
 
-export function buildWeek({ profile, place, bySlug, bests }: WeekInput): TrainingWeek {
-  const shares = shareDays(profile.sports, profile.days);
+export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): TrainingWeek {
+  const part = profile.sports.includes("skiing") ? partOf(seasonOf(profile), month) : null;
+  // A day less to recover when skiing is what matters most.
+  const total = part === "recovery" && profile.sports[0] === "skiing" ? Math.max(2, profile.days - 1) : profile.days;
+  const shares = shareDays(profile.sports, total);
   const order = mix(shares);
   const days = WEEKDAYS[order.length] ?? WEEKDAYS[6]!;
   const ready = new Map([...shares].map(([sport, n]) => [sport, sessionsOf(sport, n)]));
@@ -220,11 +236,12 @@ export function buildWeek({ profile, place, bySlug, bests }: WeekInput): Trainin
     seen.set(sport, at + 1);
     return { ...ready.get(sport)![at]!, weekday: days[i]! };
   });
-  return { sessions, leftOut: profile.sports.filter((s) => !shares.has(s)) };
+  return { sessions, leftOut: profile.sports.filter((s) => !shares.has(s)), part };
 
   function sessionsOf(sport: Sport, n: number): Omit<Session, "weekday">[] {
     const level = profile.levels[sport] ?? "beginner";
     const keyed = (list: Omit<Session, "weekday" | "key" | "sport">[], variant: string) => list.map((s, i) => ({ ...s, sport, key: [sport, variant, n, i].join("/") }));
+    if (sport === "skiing") return skiing(n, level, part!);
     if (isEndurance(sport)) {
       const aim = profile.aim ?? "start";
       return keyed(kinds(aim, sport, level, n).map((k) => {
@@ -243,6 +260,32 @@ export function buildWeek({ profile, place, bySlug, bests }: WeekInput): Trainin
       return keyed(Array.from({ length: n }, (_, i) => fromPlan(plans[i % plans.length]!, level)), level);
     }
     return keyed(strength(profile.focus ?? "general", n, level), profile.focus ?? "general");
+  }
+
+  /** On snow in the season, else roller skis and SkiErg, with running and strength for skiing beside them. */
+  function skiing(n: number, level: Level, part: YearPart): Omit<Session, "weekday">[] {
+    const aim = profile.aim ?? "start";
+    const [snow, roller, erg] = activitiesOf("skiing") as [Activity, Activity, Activity];
+    const go = (k: Kind, activity: Activity, sport: EnduranceSport = "skiing") => {
+      const { name, about, minutes, steps } = endurance(sport, k, level);
+      const title = activity === erg ? (k === "intervals" ? "SkiErg intervals" : "Steady SkiErg") : activity !== roller ? name : k === "intervals" ? "Roller ski intervals" : name.replace(/ ski$/, " roller ski");
+      return { name: title, minutes, plan: { kind: "activity" as const, activity, about, steps }, ...(sport === "running" ? { as: "running" as const } : {}) };
+    };
+    const gym = (short: boolean) => ({ ...fromPlan(short ? SKI_STRENGTH_SHORT : SKI_STRENGTH, level), as: "strength" as const });
+    // Those who lift or run already get that from their other days.
+    const lifts = profile.sports.includes("strength") ? 0 : part === "base" ? (n >= 4 ? 2 : n >= 2 ? 1 : 0) : part === "pre" ? (n >= 5 ? 2 : n >= 3 ? 1 : 0) : n >= 3 ? 1 : 0;
+    const runs = profile.sports.includes("running") ? 0 : part === "base" ? (n >= 3 ? 1 : 0) : part === "recovery" ? 1 : 0;
+    const left = Math.max(0, n - lifts - runs);
+    const list = kinds(part === "recovery" ? "start" : aim, "skiing", level, left).map((k, i) =>
+      part === "season" ? go(k, snow) : part === "pre" && i === 0 && left > 1 ? go(k === "easy" ? "steady" : k, erg) : go(k, roller));
+    const run = Array.from({ length: Math.min(runs, n) }, () => go("easy", activitiesOf("running")[0]!, "running"));
+    const strong = Array.from({ length: lifts }, (_, i) => gym(part === "season" || part === "recovery" || i > 0));
+    // The long one last, the gym between the others.
+    const long = list.length > 1 ? [list.pop()!] : [];
+    const between = [...strong.slice(0, 1), ...run, ...strong.slice(1)];
+    const out: Omit<Session, "weekday" | "key" | "sport">[] = [];
+    for (let i = 0; i < Math.max(list.length, between.length); i++) out.push(...[list[i], between[i]].filter((x) => x !== undefined));
+    return [...out, ...long].map((s, i) => ({ ...s, sport: "skiing" as const, key: ["skiing", part, aim, n, i].join("/") }));
   }
 
   function strength(focus: Focus, n: number, level: Level) {

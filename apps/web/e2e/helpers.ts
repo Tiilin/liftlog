@@ -94,7 +94,7 @@ export async function signedIn(page: Page, syncStore = createSyncStore(), social
   await page.route("**/api/notifications/config", (r) => r.fulfill({ json: { publicKey: null } }));
   await page.route("**/api/notifications/settings", (r) => r.fulfill({ json: { friends: false, nudges: false, summary: false, timeZone: null } }));
   await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", email: "tim@example.com", name: "Tim", isAdmin: false, avatarHash: null } }));
-  await page.route("**/api/garmin", (r) => r.fulfill({ json: { status: "unavailable", auto: true, started: false, activities: [] } }));
+  await page.route("**/api/garmin", (r) => r.fulfill({ json: { status: "off", auto: true, started: false, activities: [] } }));
   const user = { id: "u1", email: "tim@example.com", name: "Tim", emailVerified: true, createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   const session = { id: "s1", userId: "u1", token: "t", expiresAt: "2027-03-01T00:00:00Z", createdAt: "2026-12-17T00:00:00Z", updatedAt: "2026-12-17T00:00:00Z" };
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ json: { session, user } }));
@@ -146,9 +146,11 @@ export async function logSquatWorkout(page: Page, sets: [string, string][], { ke
     await table.getByLabel("Weight in kg").nth(i).fill(kg);
     await table.getByLabel("Reps").nth(i).fill(reps);
     await page.getByRole("button", { name: `Complete set ${i + 1}` }).click();
+    // The rest starts just after the set is saved. Wait for it: a late one would cover the page after finishing.
+    const timer = page.getByRole("timer", { name: "Rest timer" });
+    await timer.getByRole("button", { name: /Skip|Close/ }).click();
+    await timer.waitFor({ state: "detached" });
   }
-  const timer = page.getByRole("timer", { name: "Rest timer" });
-  if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
   await beforeFinish?.();
   await page.getByRole("button", { name: "Finish" }).click();
   await startButton(page).waitFor();

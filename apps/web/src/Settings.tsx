@@ -19,7 +19,9 @@ import { formatDuration, formatKg, parseDecimal } from "./workout/format";
 import { BellIcon, ChevronDown, ChevronLeft, ChevronRight, DatabaseIcon, DumbbellIcon, MoonIcon, SparklesIcon, UserIcon, UsersIcon } from "./icons";
 import { navigate, usePath } from "./router";
 import { InstallApp } from "./InstallApp";
+import { ChangeEmail } from "./ChangeEmail";
 import { DeleteAccount } from "./DeleteAccount";
+import { SignedInDevices } from "./SignedInDevices";
 import { AllInvites } from "./AllInvites";
 import { PasskeySetup } from "./PasskeySetup";
 import { capitalized, unlockName } from "./device";
@@ -27,7 +29,6 @@ import { choices, FIELD, SheetSelect } from "./sheet";
 import { Button, Card, SWITCH } from "./ui";
 import { confirmDialog } from "./dialog";
 import { WhatsNewPage } from "./WhatsNew";
-import { useGarmin } from "./data/garmin";
 import { GarminPage } from "./garmin/GarminPage";
 
 type Props = { email: string; userId: string };
@@ -39,7 +40,7 @@ const SECTIONS = [
   { slug: "notifications", title: "Notifications", hint: "Requests, reminders, summary", icon: <BellIcon /> },
   { slug: "appearance", title: "Appearance", hint: "Light or dark", icon: <MoonIcon /> },
   { slug: "data", title: "Data", hint: "Sync, import from Hevy, export", icon: <DatabaseIcon /> },
-  { slug: "account", title: "Account", hint: "Sign-in, connected apps, delete account", icon: <UserIcon /> },
+  { slug: "account", title: "Account", hint: "Email, sign-in, devices, connected apps", icon: <UserIcon /> },
   { slug: "whats-new", title: "What's new", hint: "The latest changes in Liftlog", icon: <SparklesIcon /> },
 ] as const;
 
@@ -53,6 +54,13 @@ export function Settings(props: Props) {
     return (
       <Page title="Delete account" back="/settings/account" backLabel="Back to account">
         <DeleteAccount email={props.email} userId={props.userId} />
+      </Page>
+    );
+  }
+  if (path === "/settings/account/email") {
+    return (
+      <Page title="Change email" back="/settings/account" backLabel="Back to account">
+        <ChangeEmail email={props.email} />
       </Page>
     );
   }
@@ -109,10 +117,7 @@ function Page({ title, back, backLabel, children }: { title: string; back: strin
   );
 }
 
-/** Only where the server offers it (admins, so far). */
-function GarminLink({ userId }: { userId: string }) {
-  const status = useGarmin(userId)?.status;
-  if (!status || status === "unavailable") return null;
+function GarminLink() {
   return (
     <button onClick={() => navigate("/settings/garmin")} className="flex items-center gap-4 rounded-2xl bg-surface p-5 text-left active:bg-surface-2">
       <span className="min-w-0 flex-1">
@@ -144,7 +149,7 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
       return (
         <>
           <SyncCard userId={userId} />
-          <GarminLink userId={userId} />
+          <GarminLink />
           <Card className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
               <span className="font-semibold">Import from Hevy</span>
@@ -162,11 +167,17 @@ function SectionBody({ slug, email, userId }: Props & { slug: Slug }) {
     case "account":
       return (
         <>
-          <Card>
-            <p className="text-sm text-muted">Signed in as</p>
-            <p className="font-medium">{email}</p>
+          <Card className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm text-muted">Signed in as</p>
+              <p className="truncate font-medium">{email}</p>
+            </div>
+            <button onClick={() => navigate("/settings/account/email")} aria-label="Change email" className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent active:bg-border">
+              Change
+            </button>
           </Card>
           <Passkeys email={email} />
+          <SignedInDevices />
           <ConnectedApps />
           <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
           <button onClick={() => navigate("/settings/account/delete")} className="py-2 text-sm font-semibold text-danger">Delete account</button>
@@ -309,7 +320,7 @@ function SharingSettings({ userId }: { userId: string }) {
   const change = (patch: Parameters<typeof updateSettings>[1]) => changeSettings(userId, patch);
   return (
     <Card className="flex flex-col gap-4">
-      <Row id="share-profile" title="Share with friends" text="Streak, weekly goal, badges, and your workouts: day, name, exercises and how long. On the WOD of the day also your result and the weights you used. Otherwise never weights, reps or notes.">
+      <Row id="share-profile" title="Share with friends" text="Streak, weekly goal, badges, and your workouts: when, where if you say so, name, exercises, sets and how long. For runs, rides, walks and swims also the distance. On the WOD of the day also your result and the weights you used. Otherwise never weights, reps or notes.">
         <input id="share-profile" type="checkbox" role="switch" checked={sharing.shareProfile} onChange={(e) => void change({ shareProfile: e.target.checked })} className={SWITCH} />
       </Row>
       <Row id="share-records" title="Include personal records" text="Your heaviest set on the three lifts you train most.">

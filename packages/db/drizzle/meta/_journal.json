@@ -246,6 +246,55 @@
       "when": 1798399053320,
       "tag": "0034_wods",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798432849892,
+      "tag": "0035_yoga_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798433414166,
+      "tag": "0036_garmin_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798433692800,
+      "tag": "0037_library_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798487107904,
+      "tag": "0038_workout_place",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798491649134,
+      "tag": "0039_cheer_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798552491503,
+      "tag": "0040_first_partner",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798552941546,
+      "tag": "0041_drop_first_partner",
+      "breakpoints": true
     }
   ]
 }

@@ -70,7 +70,7 @@ test("asks first when automatic is off, and shows what the watch knew", async ({
   await expect(card).toHaveCount(0);
 
   await page.goto("/history");
-  await page.getByRole("button", { name: /Run/ }).first().click();
+  await page.getByRole("button", { name: / run/ }).first().click();
   await expect(page.getByText("151 bpm")).toBeVisible();
   await expect(page.getByText("84 m", { exact: true })).toBeVisible();
   await expect(page.getByText("From your Garmin watch")).toBeVisible();
@@ -82,14 +82,4 @@ test("a key that ran out asks for a new one", async ({ page }) => {
   await page.getByRole("button", { name: /^Time for a new Garmin key/ }).click();
   await expect(page.getByText("Time for a new key")).toBeVisible();
   await expect(page.getByLabel("Garmin key")).toBeVisible();
-});
-
-test("is not shown to someone it isn't offered to", async ({ page }) => {
-  const { server } = await setup(page, { status: "unavailable" });
-  const asked = page.waitForResponse("**/api/garmin");
-  await page.goto("/settings/data");
-  await asked;
-  await expect(page.getByText("Import from Hevy")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Garmin/ })).toHaveCount(0);
-  expect(server.status).toBe("unavailable");
 });

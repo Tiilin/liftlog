@@ -67,10 +67,10 @@ export function Statistics({ userId }: { userId: string }) {
 /** How far and how fast, for a sport in the training profile. */
 function Distance({ sport, facts }: { sport: EnduranceSport; facts: WorkoutFacts[] }) {
   const activities = activitiesOf(sport);
-  const own = facts.filter((f) => activities.some((a) => a.slug === f.activitySlug));
+  const own = facts.filter((f) => activities.some((a) => a.slug === f.logged?.activity.slug));
   // Pace only from the ones with a distance.
-  const measured = own.filter((f) => f.distanceM);
-  const metres = measured.reduce((n, f) => n + f.distanceM!, 0);
+  const measured = own.filter((f) => f.logged!.set.distanceM);
+  const metres = measured.reduce((n, f) => n + f.logged!.set.distanceM!, 0);
   const rate = formatRate(activities[0]!, metres, measured.reduce((n, f) => n + f.durationMin * 60, 0));
   return (
     <section aria-label={SPORT_TEXT[sport].label} className="rounded-2xl bg-surface p-4">
