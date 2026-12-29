@@ -19,7 +19,8 @@ import { TrainingLink } from "../training/WeekCards";
 import { activitiesOf, isEndurance, mainActivity, useTrainingProfile } from "../data/training-profile";
 import { SPORT_TEXT } from "../training/text";
 import { promptDialog } from "../dialog";
-import { treeRings } from "../data/tree-rings";
+import { useToday } from "../data/today";
+import { treeYears } from "../data/tree-rings";
 import { TreeCard } from "../tree/TreeCard";
 
 const METRICS: { id: WeeklyMetric; label: string }[] = [
@@ -47,6 +48,7 @@ export function Profile({ userId, email, name, tab }: { userId: string; email: s
   const shown = displayName(name, email);
 
   const now = new Date();
+  const day = useToday();
   const buckets = weeklyBuckets(facts ?? [], now, 12, main && isEndurance(main) ? activitiesOf(main).map((a) => a.slug) : undefined);
   const goal = useWeeklyGoal();
   const thisWeek = buckets[buckets.length - 1]?.workouts ?? 0;
@@ -82,7 +84,7 @@ export function Profile({ userId, email, name, tab }: { userId: string; email: s
       />
       <ProfileTabs tab={tab} base="/profile" />
       {tab === "activities" ? facts && <OwnActivities userId={userId} facts={facts} /> : (<>
-      {facts && <TreeCard userId={userId} rings={treeRings(facts, now)} goal={goal} />}
+      {facts && <TreeCard userId={userId} tree={treeYears(facts, new Date(`${day}T12:00:00`)).at(-1)!} goal={goal} />}
 
       <TrainingLink userId={userId} />
 

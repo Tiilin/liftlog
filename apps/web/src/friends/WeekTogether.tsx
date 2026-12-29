@@ -12,7 +12,8 @@ import { navigate } from "../router";
 import { cheerToday, CheerSheet } from "./CheerSheet";
 import { currentWeekKey } from "./format";
 import { useHold } from "./useHold";
-import { TreeSlice } from "../tree/TreeSlice";
+import { treeYears } from "../data/tree-rings";
+import { TreeSlice, type RingLook } from "../tree/TreeSlice";
 
 /** You and your friends side by side, each on the way to their own weekly goal. In name order: it's not a ranking. Hold a friend to cheer them on. */
 export function WeekTogether({ userId, friends, onAdd }: { userId: string; friends: Friend[]; onAdd: () => void }) {
@@ -28,13 +29,13 @@ export function WeekTogether({ userId, friends, onAdd }: { userId: string; frien
     <div>
       <h2 className="mb-2 text-lg font-bold">This week</h2>
       <ul data-no-swipe className="flex gap-1 overflow-x-auto rounded-2xl bg-surface px-2 py-4">
-        <Person label="You" name="You" userId={userId} hash={hash} rings={weeklyBuckets(facts, now, 12).slice(0, -1).map((b) => b.durationMin)} done={weeklyBuckets(facts, now, 1)[0]?.workouts ?? 0} goal={goal} streak={weekStreak(facts, now, goal)} onClick={() => navigate("/week")} />
+        <Person label="You" name="You" userId={userId} hash={hash} rings={treeYears(facts, now).flatMap((t) => t.rings).slice(-12, -1)} done={weeklyBuckets(facts, now, 1)[0]?.workouts ?? 0} goal={goal} streak={weekStreak(facts, now, goal)} onClick={() => navigate("/week")} />
         {[...friends]
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((f) => {
             const s = f.summary && summaryAsOf(f.summary, week);
             return (
-              <Person key={f.userId} label={f.name} name={f.name} userId={f.userId} hash={f.avatarHash} rings={f.summary?.weekMinutes?.slice(0, -1) ?? Array.from({ length: Math.min(11, s?.streak ?? 0) }, () => 135)} done={s?.thisWeek} goal={f.summary?.weeklyGoal} streak={s?.streak ?? 0} onClick={() => navigate(`/friends/${f.userId}`)} onHold={() => setCheering(f.userId)} cheered={cheerToday(f, now) !== null && cheering !== f.userId} />
+              <Person key={f.userId} label={f.name} name={f.name} userId={f.userId} hash={f.avatarHash} rings={(f.summary?.weekMinutes?.slice(0, -1) ?? Array.from({ length: Math.min(11, s?.streak ?? 0) }, () => 135)).map(plainRing)} done={s?.thisWeek} goal={f.summary?.weeklyGoal} streak={s?.streak ?? 0} onClick={() => navigate(`/friends/${f.userId}`)} onHold={() => setCheering(f.userId)} cheered={cheerToday(f, now) !== null && cheering !== f.userId} />
             );
           })}
         <li className="shrink-0">
@@ -58,14 +59,17 @@ export function WeekTogether({ userId, friends, onAdd }: { userId: string; frien
   );
 }
 
-function Person({ label, name, userId, hash, done, goal, streak, onClick, onHold, cheered = false, rings = [] }: { rings?: number[]; label: string; name: string; userId: string; hash?: string | null; done?: number; goal?: number; streak: number; onClick: () => void; onHold?: () => void; cheered?: boolean }) {
+/** Friends share minutes per week, not what they trained, so their wood is plain. */
+const plainRing = (minutes: number): RingLook => ({ workouts: Math.min(7, minutes / 45), woods: minutes ? { light: 3, heavy: 1 } : {} });
+
+function Person({ label, name, userId, hash, done, goal, streak, onClick, onHold, cheered = false, rings = [] }: { rings?: RingLook[]; label: string; name: string; userId: string; hash?: string | null; done?: number; goal?: number; streak: number; onClick: () => void; onHold?: () => void; cheered?: boolean }) {
   const sharing = done !== undefined && goal !== undefined;
   const hold = useHold(onHold);
   return (
     <li className="shrink-0">
       <button onClick={onClick} {...hold} aria-label={`${label}${sharing ? `: ${done} of ${goal} workouts this week, ${streak} week streak` : ""}${cheered ? ", cheered on today" : ""}`} aria-description={onHold && "Hold to cheer on"} className="hold flex w-24 flex-col items-center gap-1.5">
         <span className="hold-ring relative flex h-22 w-22 items-center justify-center">
-          {sharing && <TreeSlice rings={rings.map((m) => ({ workouts: Math.min(7, m / 45), heavy: Math.min(7, m / 45) / 2 }))} done={done} goal={goal} seed={userId} hollow={47} className="absolute inset-0" />}
+          {sharing && <TreeSlice rings={rings} weeks={rings.length} done={done} goal={goal} seed={userId} hollow={47} className="absolute inset-0" />}
           <span className="relative"><Avatar name={name} userId={userId} hash={hash} size="md" /></span>
           {cheered && (
             <span className="cheer-in absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white ring-3 ring-surface">

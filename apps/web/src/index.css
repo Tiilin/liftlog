@@ -269,18 +269,31 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 /* The tree (tree/TreeSlice.tsx): wood keeps its colours in light and dark. */
 .tree-bark { fill: #4a3222; stroke: #2f1f15; stroke-width: 1.5; }
 .tree-inner-bark { fill: #7a5535; }
-.tree-light { fill: #ecd0a0; }
-.tree-dark { fill: #8f5a2b; }
+.wood-rest { fill: #dcbf90; }
+.wood-heavy { fill: #6b3f22; }
+.wood-light { fill: #e3c28f; }
+.wood-running { fill: #cf7f45; }
+.wood-cycling { fill: #8f9a56; }
+.wood-swimming { fill: #6f93a3; }
+.wood-skiing { fill: #f0e6d3; }
+.wood-yoga { fill: #8d5a78; }
+.wood-crossfit { fill: #a5382f; }
+.wood-calisthenics { fill: #dba53f; }
+.tree-edge { stroke: #3b1f0b; stroke-opacity: 0.5; stroke-width: 0.3; }
+.grain-heavy { stroke: #4a2912; }
+.grain-running { stroke: #8f4a1e; }
+.grain-cycling { stroke: #5f6a30; }
+.grain-swimming { stroke: #b9d3dc; }
+.grain-skiing { stroke: #b9a888; }
+.grain-yoga { stroke: #c9a0b8; }
+.tree-room { fill: none; stroke: var(--color-muted); stroke-opacity: 0.45; stroke-width: 0.7; stroke-dasharray: 2 3; }
+.tree-glass { background: var(--color-surface-2); box-shadow: 0 0 0 3px var(--color-border); }
 .tree-heart { fill: #c98f55; }
 .tree-pith { fill: #5f3a1c; }
 .tree-now-track { stroke: #5d3f28; }
 .tree-now { stroke: #5fd08a; stroke-dasharray: 1 1; }
 .tree-now[data-grow] { animation: tree-grow 1.4s cubic-bezier(0.3, 0, 0.2, 1) 0.6s both; }
 @keyframes tree-grow { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: 0; } }
-.tree-picked { stroke: var(--color-accent-strong); stroke-opacity: 0.85; }
-.tree-key-light { background: #ecd0a0; }
-.tree-key-dark { background: #8f5a2b; }
-.tree-key-wide { background: repeating-radial-gradient(circle, #ecd0a0 0 2px, #8f5a2b 2px 3px); }
-.tree-key-now { background: #5fd08a; }
+.tree-picked { stroke: #fff; stroke-width: 0.7; }
 .tree-range { accent-color: #a8703c; height: 2.5rem; }
 @media (prefers-reduced-motion: reduce) { .tree-now[data-grow] { animation: none; } }
