@@ -92,7 +92,7 @@ test("heavy/light routine alternates per session and prefills per variant", asyn
   await expect(page.getByRole("main")).toContainText("Heavy");
   await expect(page.getByRole("main")).toContainText("Light");
   await openExercises(page);
-  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("region", { name: "Recent Exercises" }).getByRole("button", { name: /Barbell Squat/ }).click();
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByRole("img", { name: /over 2 sessions/ })).toBeVisible();
   await history.getByRole("radio", { name: "Light days" }).click();

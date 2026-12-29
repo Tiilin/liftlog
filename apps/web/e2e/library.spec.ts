@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { choose, ex, openExercises, signedIn, startEmptyWorkout } from "./helpers";
+import { autoConfirm, choose, ex, logSquatWorkout, openExercises, signedIn, startEmptyWorkout } from "./helpers";
 
 test("browse, search and filter the exercise library", async ({ page }) => {
   await signedIn(page);
@@ -286,4 +286,26 @@ test("activities are not listed, but a run can be added to a workout by searchin
   await picker.getByText("Running, Outdoor").click();
   await picker.getByRole("button", { name: /^Add 1/ }).click();
   await expect(page.getByText("Running, Outdoor")).toBeVisible();
+});
+
+// Issue #238.
+test("the Exercises page starts with recent ones, but not while searching or filtering", async ({ page }) => {
+  await autoConfirm(page);
+  await signedIn(page);
+  await page.goto("/");
+  await openExercises(page);
+  await expect(page.getByText("4 exercises")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent Exercises" })).toHaveCount(0);
+
+  await logSquatWorkout(page, [["100", "5"]]);
+  await openExercises(page);
+  const recent = page.getByRole("region", { name: "Recent Exercises" });
+  await expect(recent.getByRole("button")).toHaveText([/Barbell Squat/]);
+  await expect(page.getByRole("heading", { name: "All Exercises" })).toBeVisible();
+  await page.getByPlaceholder("Search exercise").fill("bench");
+  await expect(recent).toHaveCount(0);
+  await expect(page.getByText("2 exercises")).toBeVisible();
+  await page.getByPlaceholder("Search exercise").fill("");
+  await choose(page, "Muscle", "Chest");
+  await expect(recent).toHaveCount(0);
 });

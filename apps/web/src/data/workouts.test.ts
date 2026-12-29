@@ -4,6 +4,7 @@ import { LiftlogDB } from "./db";
 import {
   addExercises,
   addSet,
+  deleteSet,
   countIncompleteSets,
   discardWorkout,
   finishWorkout,
@@ -13,6 +14,7 @@ import {
   listWorkoutExercises,
   recentExerciseIds,
   recentWorkouts,
+  restoreSet,
   startWorkout,
   toggleSetComplete,
   updateSet,
@@ -46,6 +48,20 @@ async function logWorkout(sets: [number, number][]) {
 }
 
 describe("workouts", () => {
+  it("puts a deleted set back where it was, and syncs that too", async () => {
+    const w = await startWorkout(db, U, clock);
+    await addExercises(db, w, [SQUAT], clock);
+    const [we] = await listWorkoutExercises(db, w.id);
+    while ((await listSets(db, we!.id)).length < 3) await addSet(db, we!, clock);
+    const before = (await listSets(db, we!.id)).map((s) => s.id);
+    await deleteSet(db, before[1]!, clock);
+    expect((await listSets(db, we!.id)).map((s) => s.id)).toEqual([before[0], before[2]]);
+    const deletedAt = (await db.workoutSets.get(before[1]!))!.updatedAt;
+    await restoreSet(db, before[1]!, clock);
+    expect((await listSets(db, we!.id)).map((s) => s.id)).toEqual(before);
+    expect((await db.workoutSets.get(before[1]!))!.updatedAt > deletedAt).toBe(true);
+  });
+
   it("only allows one active workout per user", async () => {
     const a = await startWorkout(db, U, clock);
     const b = await startWorkout(db, U, clock);

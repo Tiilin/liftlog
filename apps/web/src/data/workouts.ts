@@ -154,6 +154,11 @@ export async function deleteSet(db: LiftlogDB, setId: string, clock: Clock = () 
   await db.workoutSets.update(setId, { deletedAt: now, updatedAt: now });
 }
 
+/** Undo `deleteSet`. */
+export async function restoreSet(db: LiftlogDB, setId: string, clock: Clock = () => new Date()) {
+  await db.workoutSets.update(setId, { deletedAt: null, updatedAt: iso(clock) });
+}
+
 export async function removeExercise(db: LiftlogDB, workoutExerciseId: string, clock: Clock = () => new Date()) {
   const now = iso(clock);
   await db.transaction("rw", db.workoutExercises, db.workoutSets, async () => {

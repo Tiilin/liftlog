@@ -1,4 +1,4 @@
-import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
+import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
@@ -8,13 +8,14 @@ import { previousForWorkout } from "../data/routines";
 import { fillFrom, skipStep, useProgression, type NextStep } from "../data/progression";
 import { usePlateCalculator, useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
-import { addSet, listSets, removeExercise, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
+import { addSet, deleteSet, listSets, removeExercise, restoreSet, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { ExerciseControls, RestChip } from "./ExerciseControls";
 import { hasNews, LastTimeLine, NextStepLine, NextStepSheets } from "./NextStep";
 import { navigate } from "../router";
 import { SheetSelect } from "../sheet";
 import { HandshakeIcon, LinkIcon, TargetIcon, TrashIcon, UnlinkIcon } from "../icons";
+import { DeletedSet } from "./DeletedSet";
 import { gridCols, SetRow } from "./SetRow";
 
 export interface ExerciseFriend {
@@ -61,6 +62,8 @@ export function ExerciseBlock({
   const skipped = useLiveQuery(() => skipStep(we.id).get(db), [we.id]);
   const platesOn = usePlateCalculator();
   const [aiming, setAiming] = useState(false);
+  /** Sets deleted just now, which can be undone for a few seconds. */
+  const [deleted, setDeleted] = useState<{ set: WorkoutSet; label: string }[]>([]);
   // All-time bests from finished workouts only (local Dexie, no network); the active workout isn't finished.
   const bests = useLiveQuery(
     () => (rewardsOn && exercise ? exerciseBests(db, we.userId, we.exerciseId, tracking) : undefined),
@@ -92,6 +95,18 @@ export function ExerciseBlock({
   // Number normal sets 1, 2, 3… (warm-ups etc. show a letter instead).
   let n = 0;
   const labels = sets.map((s) => (s.setType === "warmup" ? "W" : String(++n)));
+
+  const undoable = deleted.filter((d) => !sets.some((s) => s.id === d.set.id));
+  const removeSet = (set: WorkoutSet, label: string) => {
+    setDeleted((d) => [...d.filter((x) => x.set.id !== set.id), { set, label: set.setType === "warmup" ? "Warm-up" : `Set ${label}` }]);
+    void deleteSet(db, set.id);
+  };
+  /** The deleted sets that were between two positions. */
+  const deletedBetween = (after: number, before: number) =>
+    undoable
+      .filter((d) => d.set.position >= after && d.set.position < before)
+      .sort((a, b) => a.set.position - b.set.position)
+      .map((d) => <DeletedSet key={d.set.id} label={d.label} onUndo={() => void restoreSet(db, d.set.id)} onGone={() => setDeleted((all) => all.filter((x) => x !== d))} />);
 
   return (
     <section aria-label={exercise?.name ?? "Exercise"} className={`rounded-2xl bg-surface p-3 ${superset?.group ? "border-l-4 border-violet-500" : ""}`}>
@@ -155,9 +170,14 @@ export function ExerciseBlock({
           {heads.map((h) => <span key={h} className="text-center">{h}</span>)}
           <span className="text-right">✓</span>
         </div>
-        {sets.map((s, i) => (
-          <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} />
-        ))}
+        {/* One list, so a line with Undo keeps its time when the set after it is deleted too. */}
+        {[
+          ...sets.flatMap((s, i) => [
+            ...deletedBetween(sets[i - 1]?.position ?? -Infinity, s.position),
+            <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} onDelete={() => removeSet(s, labels[i]!)} />,
+          ]),
+          ...deletedBetween(sets.at(-1)?.position ?? -Infinity, Infinity),
+        ]}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">
         + Add set
