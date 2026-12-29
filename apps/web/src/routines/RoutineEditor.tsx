@@ -26,7 +26,11 @@ import { SharedRoutine } from "./SharedRoutine";
 export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = null }: { id: string | null; userId: string; fromWorkoutId?: string | null; copyFromId?: string | null }) {
   const loaded = useLiveQuery(async () => (id ? ((await getRoutineFull(db, id)) ?? null) : null), [id]);
   const share = useLiveQuery(async () => (id ? await incomingShare(db, userId, id) : null), [id, userId]);
-  const fromWorkout = useLiveQuery(async () => (fromWorkoutId ? await draftFromWorkout(db, fromWorkoutId) : null), [fromWorkoutId]);
+  const fromWorkout = useLiveQuery(async () => {
+    const draft = fromWorkoutId ? await draftFromWorkout(db, fromWorkoutId) : null;
+    // One block again, whatever part of the workout it was.
+    return draft && { ...draft, exercises: draft.exercises.map((e) => ({ ...e, partId: null })) };
+  }, [fromWorkoutId]);
   const copyOf = useLiveQuery(async () => (copyFromId ? ((await getRoutineFull(db, copyFromId)) ?? null) : null), [copyFromId]);
   if (id && (loaded === undefined || share === undefined)) return null;
   if (id && loaded === null) {

@@ -3,13 +3,13 @@ import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
 import { activityExercises } from "../data/activities";
-import { crossfitClass } from "../data/class-plan";
+import { crossfitClass, newPart } from "../data/class-plan";
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
 import { NO_EQUIPMENT } from "../data/places";
 import { dayDraft, freeName, moreFor } from "../data/programs";
 import { getRoutineFull, saveRoutine, type RoutineFull } from "../data/routines";
-import { classMinutes } from "../data/sessions";
+import { classMinutes, startSession } from "../data/sessions";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
 import { describeSets, effectiveTracking } from "../data/tracking";
@@ -120,6 +120,12 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
       <SessionStart draft={suggested} kit={kit} userId={userId} onClose={onClose} onStarted={started} timed editLabel="Change" onEdit={() => { onClose(); changeFirst(suggested); }} extra={swap} />
     ) : null;
 
+  /** As one strength part, so it needs no routine. */
+  const start = () => {
+    const part = newPart("strength", session.name);
+    const draft = dayDraft(session.name, plan.place, plan.entries);
+    return startSession(db, userId, { ...draft, placeId: plan.place.id === "any" ? null : draft.placeId, parts: [part], exercises: draft.exercises.map((e) => ({ ...e, partId: part.id })) }).then(started);
+  };
   const { profile, places } = week;
   const taken = new Set(plan.entries.map((e) => e.exercise.id));
   const patch = (change: Partial<MyWeek["profile"]>) => void saveTrainingProfile(db, userId, { ...profile, ...change }).then(() => requestSync());
@@ -165,8 +171,8 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
           ))}
         </ul>
         <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
-          <Button onClick={() => void saveSessions(userId, week, [session]).then(([full]) => setMade(full!))}>Save as routine</Button>
-          <p className="pt-2 text-center text-sm text-muted">Then start it, or change it first.</p>
+          <Button onClick={() => void start()}>Start workout</Button>
+          <Button variant="ghost" className="mt-1" onClick={() => void saveSessions(userId, week, [session]).then(([full]) => setMade(full!))}>Save as routine</Button>
         </div>
       </div>
       {info && createPortal(<div className="fixed inset-0 z-50 overflow-y-auto bg-bg" style={{ paddingTop: "env(safe-area-inset-top)" }} onClick={(e) => e.stopPropagation()}><ExerciseDetail id={info} userId={userId} onBack={() => setInfo(null)} /></div>, document.body)}

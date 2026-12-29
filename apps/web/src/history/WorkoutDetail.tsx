@@ -77,6 +77,8 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
     back();
   }
 
+  /** One strength part is a routine, not a session. */
+  const block = workout.session?.parts.length === 1 && workout.session.parts[0]!.kind === "strength";
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
       <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
@@ -119,10 +121,10 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
         className="mt-4"
       />}
       {workout.session ? <SessionLogged workout={workout} session={workout.session} exercises={exercises} overrides={overrides} records={records} /> : <LoggedExercises exercises={exercises} overrides={overrides} records={records} />}
-      {workout.session && !saved && <Button variant="secondary" onClick={() => void sessionFromWorkout(db, workout).then((d) => d && changeFirst(d))} className="mt-4">
+      {workout.session && !saved && !block && <Button variant="secondary" onClick={() => void sessionFromWorkout(db, workout).then((d) => d && changeFirst(d))} className="mt-4">
         Save as session
       </Button>}
-      {!workout.session && <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
+      {(!workout.session || block) && <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
         Save as routine
       </Button>}
       <Button variant="ghost" onClick={remove} className="text-danger">Delete workout</Button>

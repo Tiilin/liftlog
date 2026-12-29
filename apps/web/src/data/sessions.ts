@@ -1,6 +1,7 @@
 import { circuitPhases, expandTarget, formatClock, formatElapsed, formatKg, formatWodResult, newSetRow, newWorkoutExerciseRow, newWorkoutRow, wodFormatLine, type Circuit, type PartItem, type SessionPart, type Wod, type WodResult, type Workout } from "@liftlog/shared";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
+import { planRest } from "./rest";
 import { json, localSetting } from "./local-setting";
 import { usualPlace } from "./place-rows";
 import { draftFromWorkout, type RoutineDraft } from "./routines";
@@ -42,7 +43,7 @@ export async function startSession(db: LiftlogDB, userId: string, draft: Routine
   const parts = (draft.parts ?? []).filter((p) => !skip.has(p.id));
   const routineId = draft.id ?? null;
   const workout: Workout = { ...newWorkoutRow(ctx, { routineId, startedAt: now }), placeId: draft.placeId ?? (await usualPlace(db, userId, routineId)), session: { name: draft.name.trim() || "Session", parts } };
-  await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets], async () => {
+  await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.meta], async () => {
     await db.workouts.add(workout);
     let position = 0;
     for (const part of parts) position = await writePart(db, ctx, workout, part, draft.exercises, position);
@@ -56,6 +57,7 @@ async function writePart(db: LiftlogDB, ctx: { userId: string; now: string; newI
   for (const e of exercises.filter((x) => x.partId === part.id)) {
     const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId: e.exerciseId, position: position++, notes: e.notes, supersetGroup: e.supersetGroup, partId: part.id });
     await db.workoutExercises.add(we);
+    if (!follows && e.restSeconds != null) await planRest(db, we.id, e.restSeconds);
     await db.workoutSets.bulkAdd(expandTarget(e.heavy).map((s, i) => newSetRow(ctx, we.id, i, follows ? { setType: s.setType } : { setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds, distanceM: s.distanceM })));
   }
   const c = part.circuit;
@@ -74,7 +76,7 @@ async function writePart(db: LiftlogDB, ctx: { userId: string; now: string; newI
  */
 export async function addPart(db: LiftlogDB, workoutId: string, part: SessionPart, exercises: RoutineDraft["exercises"]): Promise<void> {
   const now = stamp();
-  await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.routines], async () => {
+  await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.routines, db.meta], async () => {
     const w = await db.workouts.get(workoutId);
     if (!w) return;
     const rows = await listWorkoutExercises(db, workoutId);

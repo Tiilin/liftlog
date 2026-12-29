@@ -190,15 +190,15 @@ export async function toggleWorkoutSuperset(db: LiftlogDB, workoutExerciseId: st
 
 /** Count sets that are not completed, to warn before finishing. */
 export async function countIncompleteSets(db: LiftlogDB, workoutId: string): Promise<number> {
-  let n = 0;
-  // Of a session only the sets in strength parts that were done: the rest was asked about when the part was left.
+  // Of a session only the sets in strength parts that were done or begun: the others are left as whole parts.
   const parts = (await db.workouts.get(workoutId))?.session?.parts;
-  for (const we of await listWorkoutExercises(db, workoutId)) {
-    const part = we.partId && parts?.find((p) => p.id === we.partId);
-    if (part && (part.state !== "done" || part.circuit)) continue;
-    n += (await listSets(db, we.id)).filter((s) => !s.completedAt).length;
-  }
-  return n;
+  const rows = await Promise.all((await listWorkoutExercises(db, workoutId)).map(async (we) => ({ partId: we.partId, sets: await listSets(db, we.id) })));
+  const begun = new Set(rows.filter((r) => r.sets.some((s) => s.completedAt)).map((r) => r.partId));
+  return rows.reduce((n, { partId, sets }) => {
+    const part = partId && parts?.find((p) => p.id === partId);
+    if (part && (part.circuit || part.state === "skipped" || (!part.state && !begun.has(partId)))) return n;
+    return n + sets.filter((s) => !s.completedAt).length;
+  }, 0);
 }
 
 /**

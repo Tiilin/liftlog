@@ -63,6 +63,9 @@ export async function getWorkoutRest(db: LiftlogDB, t: RestTarget): Promise<numb
   return (await workoutExerciseRest(t.id).get(db)) ?? (await routineRest(db, t)) ?? getRestSeconds(db, t.exerciseId);
 }
 
+/** The rest a plan asks for, in a workout that has no routine to look it up in. */
+export const planRest = (db: LiftlogDB, workoutExerciseId: string, seconds: number) => workoutExerciseRest(workoutExerciseId).set(seconds, db);
+
 /** Chosen during a workout: applies to this workout and is remembered for the exercise. */
 export async function setWorkoutRest(db: LiftlogDB, t: RestTarget, seconds: number) {
   await db.transaction("rw", db.meta, async () => {
