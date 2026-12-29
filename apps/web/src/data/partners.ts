@@ -58,14 +58,12 @@ export async function setWorkoutPartners(db: LiftlogDB, workoutId: string, chang
     if (!before) return;
     const partners = typeof change === "function" ? change(workoutPartners(before)) : change;
     const columns = partnerColumns(partners.slice(0, MAX_PARTNERS));
-    const ids = (w: Parameters<typeof workoutPartners>[0]) => workoutPartners(w).filter(isTaggedFriend).map((p) => p.userId);
-    const now = ids(columns);
-    if (ids(before).join() !== now.join()) {
-      // Numbers entered for one person must never end up with the next, and which column they are in goes by place.
+    const now = new Set(workoutPartners(columns).filter(isTaggedFriend).map((p) => p.userId));
+    if (workoutPartners(before).some((p) => p.userId && !now.has(p.userId))) {
       for (const we of await listWorkoutExercises(db, workoutId)) {
         for (const s of await listSets(db, we.id)) {
-          if (s.partnerWeightKg == null && s.partnerReps == null && !Object.keys(s.morePartnerSets ?? {}).length) continue;
-          await db.workoutSets.update(s.id, { ...partnerSetColumns(columns, new Map(now.map((id) => [id, setAsPartner(s, before, id)]))), updatedAt });
+          if (!Object.keys(s.morePartnerSets ?? {}).some((id) => !now.has(id))) continue;
+          await db.workoutSets.update(s.id, { ...partnerSetColumns(new Map([...now].map((id) => [id, setAsPartner(s, id)]))), updatedAt });
         }
       }
     }

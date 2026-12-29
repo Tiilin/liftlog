@@ -182,4 +182,26 @@ describe("sync", () => {
     const db = new LiftlogDB(name);
     expect((await db.routines.toArray()).map((r) => [r.id, (r as { _dirty?: number })._dirty])).toEqual([["lost", 1], ["synced", 0]]);
   });
+
+  it("moves the first tagged friend in with the others, and sends only those rows (#144)", async () => {
+    const name = `old-${crypto.randomUUID()}`;
+    const old = new Dexie(name);
+    old.version(10).stores({ workouts: "id, userId, routineId, startedAt, updatedAt", workoutExercises: "id, workoutId, exerciseId, updatedAt", workoutSets: "id, workoutExerciseId, updatedAt" });
+    const row = { userId: U, updatedAt: "2026-12-29T10:00:00.000Z", _dirty: 0 };
+    await old.table("workouts").bulkAdd([
+      { ...row, id: "both", partnerUserId: "anna", partnerName: "Anna", logForPartner: true, morePartners: [{ userId: "bo", name: "Bo" }] },
+      { ...row, id: "none", partnerUserId: null, partnerName: null, logForPartner: null, morePartners: null },
+    ]);
+    await old.table("workoutExercises").bulkAdd([{ ...row, id: "e1", workoutId: "both" }, { ...row, id: "e2", workoutId: "none" }]);
+    await old.table("workoutSets").bulkAdd([
+      { ...row, id: "s1", workoutExerciseId: "e1", partnerWeightKg: 30, partnerReps: 10, morePartnerSets: { bo: { weightKg: 50, reps: 8 } } },
+      { ...row, id: "s2", workoutExerciseId: "e1", partnerWeightKg: null, partnerReps: null },
+      { ...row, id: "s3", workoutExerciseId: "e2", partnerWeightKg: null, partnerReps: null },
+    ]);
+    old.close();
+    const db = new LiftlogDB(name);
+    const moved = { updatedAt: "2026-12-29T10:00:00.001Z", _dirty: 1 };
+    expect(await db.workouts.toArray()).toMatchObject([{ id: "both", ...moved, morePartners: [{ userId: "anna", name: "Anna", log: true }, { userId: "bo", name: "Bo" }] }, { ...row, id: "none" }]);
+    expect(await db.workoutSets.toArray()).toMatchObject([{ id: "s1", ...moved, morePartnerSets: { anna: { weightKg: 30, reps: 10 }, bo: { weightKg: 50, reps: 8 } } }, { ...row, id: "s2" }, { ...row, id: "s3" }]);
+  });
 });
