@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
-import { choose, openRoutines, setMeta } from "../e2e/helpers";
+import { choose, openActivity, openRoutines, openWods, setMeta } from "../e2e/helpers";
 import { GEAR, type SharedTree, type TrainingProfile, type WodLevel } from "@liftlog/shared";
 import { dailyWod } from "../src/data/daily-wod";
 import { wodAt } from "../src/data/wod-levels";
@@ -214,7 +214,7 @@ test("workout tab and starting a heavy/light routine", async ({ page }) => {
   await settle(page);
   await shot(page, "workout");
   await page.getByRole("button", { name: "Start workout", exact: true }).click();
-  await page.getByRole("dialog", { name: "Start workout", exact: true }).getByRole("region", { name: "Your routines" }).waitFor();
+  await page.getByRole("dialog", { name: "Start workout", exact: true }).getByRole("button", { name: /^Sessions/ }).waitFor();
   await settle(page);
   await shot(page, "start-workout");
   await page.keyboard.press("Escape");
@@ -261,8 +261,7 @@ test("logging a workout: rewards, rest timer and plate calculator", async ({ pag
 
 test("a workout of the day", async ({ page }) => {
   await open(page, "/", { wod: true });
-  await page.getByRole("button", { name: "Start workout", exact: true }).click();
-  await page.getByRole("button", { name: /^WOD/ }).click();
+  await openWods(page);
   await page.getByText("Robin").waitFor();
   await settle(page);
   await shot(page, "wod");
@@ -287,9 +286,7 @@ test("a workout of the day", async ({ page }) => {
 test("a run against the clock", async ({ page }) => {
   await demo(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start workout", exact: true }).click();
-  await page.getByRole("button", { name: /^Activity/ }).click();
-  await page.getByRole("dialog", { name: "Start activity" }).getByRole("button", { name: /^Run/ }).click();
+  await openActivity(page, "Run");
   await page.getByRole("button", { name: "Start clock" }).click();
   await page.getByRole("timer", { name: "Elapsed time" }).waitFor();
   await page.clock.fastForward("48:30");
@@ -306,9 +303,7 @@ test("a run against the clock", async ({ page }) => {
 test("a pool swim counted in lengths", async ({ page }) => {
   await demo(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Start workout", exact: true }).click();
-  await page.getByRole("button", { name: /^Activity/ }).click();
-  await page.getByRole("dialog", { name: "Start activity" }).getByRole("button", { name: /^Pool swim/ }).click();
+  await openActivity(page, "Pool swim");
   await page.getByRole("button", { name: "Start clock" }).click();
   await page.getByRole("timer", { name: "Elapsed time" }).waitFor();
   await page.clock.fastForward("38:05");
@@ -379,7 +374,7 @@ test("routine editor with heavy and light days", async ({ page }) => {
 
 test("a week from a few answers", async ({ page }) => {
   await open(page, "/", { training: null });
-  await page.getByRole("button", { name: "Let's go" }).click();
+  await page.getByRole("button", { name: /^Get a training plan/ }).click();
   for (const sport of [/^Strength/, /^Running/]) await page.getByRole("checkbox", { name: sport }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await settle(page);
@@ -391,6 +386,7 @@ test("a week from a few answers", async ({ page }) => {
   await page.getByRole("radiogroup", { name: "Strength" }).getByRole("radio", { name: "A lot" }).click();
   await page.getByRole("radiogroup", { name: "Running" }).getByRole("radio", { name: "Some" }).click();
   await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: /gym/i }).first().click();
   await page.getByRole("radio", { name: "4 days" }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("heading", { level: 1, name: "Your plan is ready" }).waitFor();
@@ -402,18 +398,20 @@ test("a skier's year", async ({ page }) => {
   await demo(page, { now: new Date("2026-10-14T18:00:00+02:00"), training: { sports: ["skiing"], focus: null, aim: "faster", levels: { skiing: "advanced" }, days: 5 } });
   await page.goto("/");
   await page.getByRole("button", { name: "Nice!" }).click();
-  await page.getByRole("region", { name: "Up next" }).getByRole("button", { name: "Your training" }).click();
+  await page.getByRole("region", { name: "Up next" }).getByRole("button", { name: "Your plan" }).click();
   await page.getByRole("region", { name: "Your year" }).waitFor();
   await settle(page);
   await shot(page, "training-year");
 });
 
-test("a program for home and the gym", async ({ page }) => {
-  await open(page, "/", { noPlaces: true });
-  await openRoutines(page);
-  await page.getByRole("button", { name: /^Find a program/ }).click();
+test("a strength plan at home", async ({ page }) => {
+  await open(page, "/", { noPlaces: true, training: null });
+  await page.getByRole("button", { name: /^Get a training plan/ }).click();
+  await page.getByRole("checkbox", { name: /^Strength/ }).click();
+  await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /^Build muscle/ }).click();
-  await page.getByRole("button", { name: /3 days/ }).click();
+  await page.getByRole("radio", { name: "Some" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /^Home/ }).click();
   await page.getByRole("switch", { name: /^Bench/ }).click();
   await page.getByRole("switch", { name: /^Dumbbells/ }).click();
@@ -423,26 +421,48 @@ test("a program for home and the gym", async ({ page }) => {
   await settle(page);
   await shot(page, "place");
   await page.getByRole("button", { name: "Save" }).click();
-  await choose(page, "Where you train", "Add or change places");
-  await page.getByRole("button", { name: "Add gym" }).click();
-  await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Back" }).click();
-  await page.getByRole("button", { name: /^Full body A/ }).click();
-  await settle(page);
+  await page.getByRole("radio", { name: "3 days" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("region", { name: "Your week" }).getByRole("listitem").first().getByRole("button").click();
   await page.waitForTimeout(800);
   await shot(page, "program-day");
-  await page.getByRole("button", { name: "Swap Side Lateral Raise" }).click();
+  await page.getByRole("button", { name: /^Swap / }).nth(1).click();
   await settle(page);
+  await page.waitForTimeout(500);
   await shot(page, "program-swap");
-  await page.getByRole("dialog", { name: "Swap Side Lateral Raise" }).getByRole("menuitemradio", { name: "Side Lateral Raise", exact: true }).click();
-  await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: /^Full body B/ }).click();
-  await choose(page, "Train this day at", "Gym");
-  await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("dialog").waitFor({ state: "detached" });
-  await page.evaluate(() => window.scrollTo(0, 0));
+});
+
+test("a session around the WOD, and a circuit", async ({ page }) => {
+  await open(page);
+  const openSessions = () => page.getByRole("main").getByRole("button", { name: "Sessions", exact: true }).click();
+  await openSessions();
+  await page.getByRole("button", { name: /^Functional fitness/ }).click();
+  const start = page.getByRole("dialog", { name: "Start Functional fitness" });
+  await start.getByRole("radio", { name: "60 min" }).click();
   await settle(page);
-  await shot(page, "program");
+  await page.waitForTimeout(500);
+  await shot(page, "session-start");
+  await start.getByRole("button", { name: "Start workout" }).click();
+  await page.clock.fastForward("08:00");
+  for (let i = 0; i < 4 && !(await page.getByRole("table").count()); i++) {
+    await page.getByRole("button", { name: /^Done, next/ }).click();
+    await page.waitForTimeout(400);
+  }
+  await settle(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  await shot(page, "session");
+  await page.getByRole("button", { name: "Discard workout" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard workout" }).click();
+
+  await openRoutines(page);
+  await page.getByRole("button", { name: /^Core in ten minutes/ }).click();
+  await page.getByRole("dialog", { name: /^Start Core/ }).getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Start circuit" }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await page.clock.fastForward(9000);
+  await page.waitForTimeout(500);
+  await shot(page, "circuit");
 });
 
 test("sharing a routine with friends", async ({ page }) => {
