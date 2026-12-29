@@ -18,6 +18,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "ring-journey", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Step into your tree", text: "Open your tree or the calendar on your Profile and scroll in through the rings, week by week, back to where the year began. Every workout is a knot in the wood. Pull the week up to see all of it." },
   { id: "crosscut", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Liftlog is now Crosscut", text: "Same app, new name and a new look. A crosscut is the cut through a tree that shows its rings. Everything you have logged is here as before." },
   { id: "tree-rings", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Every week leaves a ring", text: "Your training now grows a tree, a new one every year. Lifting, running, yoga and the rest each have a wood of their own. Find it on your Profile, and your friends' trees on theirs." },
   { id: "training-profile", date: "2026-12-30", icon: <SparklesIcon />, title: "A week that fits you", text: "Tell Crosscut what you train, from powerlifting to yoga and cross-country skiing, and get a week of sessions made for you. Roller skis, skis and SkiErg are now under Activity too." },

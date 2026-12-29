@@ -271,32 +271,51 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
   .tab-bar, .tab-bar-pill, .tab-bar-pill > span { transition: none; }
 }
 
-/* The tree (tree/TreeSlice.tsx): wood keeps its colours in light and dark. */
-.tree-bark { fill: #4a3222; stroke: #2f1f15; stroke-width: 1.5; }
-.tree-inner-bark { fill: #7a5535; }
-.wood-rest { fill: #dcbf90; }
-.wood-heavy { fill: #6b3f22; }
-.wood-light { fill: #e3c28f; }
-.wood-running { fill: #cf7f45; }
-.wood-cycling { fill: #8f9a56; }
-.wood-swimming { fill: #6f93a3; }
-.wood-skiing { fill: #f0e6d3; }
-.wood-yoga { fill: #8d5a78; }
-.wood-crossfit { fill: #a5382f; }
-.wood-calisthenics { fill: #dba53f; }
+/* The tree: wood keeps its colours in light and dark. Used by the drawing (tree/TreeSlice.tsx) and the canvas (tree/paint.ts). */
+:root {
+  --wood-rest: #dcbf90;
+  --wood-heavy: #6b3f22;
+  --wood-light: #e3c28f;
+  --wood-running: #cf7f45;
+  --wood-cycling: #8f9a56;
+  --wood-swimming: #6f93a3;
+  --wood-skiing: #f0e6d3;
+  --wood-yoga: #8d5a78;
+  --wood-crossfit: #a5382f;
+  --wood-calisthenics: #dba53f;
+  --grain-heavy: #4a2912;
+  --grain-running: #8f4a1e;
+  --grain-cycling: #5f6a30;
+  --grain-swimming: #b9d3dc;
+  --grain-skiing: #b9a888;
+  --grain-yoga: #c9a0b8;
+  --tree-bark: #4a3222; --tree-bark-edge: #2f1f15; --tree-inner-bark: #7a5535; --tree-heart: #c98f55; --tree-pith: #5f3a1c; --tree-now: #5fd08a; --tree-now-track: #5d3f28;
+}
+.tree-bark { fill: var(--tree-bark); stroke: var(--tree-bark-edge); stroke-width: 1.5; }
+.tree-inner-bark { fill: var(--tree-inner-bark); }
+.wood-rest { fill: var(--wood-rest); }
+.wood-heavy { fill: var(--wood-heavy); }
+.wood-light { fill: var(--wood-light); }
+.wood-running { fill: var(--wood-running); }
+.wood-cycling { fill: var(--wood-cycling); }
+.wood-swimming { fill: var(--wood-swimming); }
+.wood-skiing { fill: var(--wood-skiing); }
+.wood-yoga { fill: var(--wood-yoga); }
+.wood-crossfit { fill: var(--wood-crossfit); }
+.wood-calisthenics { fill: var(--wood-calisthenics); }
 .tree-edge { stroke: #3b1f0b; stroke-opacity: 0.5; stroke-width: 0.3; }
-.grain-heavy { stroke: #4a2912; }
-.grain-running { stroke: #8f4a1e; }
-.grain-cycling { stroke: #5f6a30; }
-.grain-swimming { stroke: #b9d3dc; }
-.grain-skiing { stroke: #b9a888; }
-.grain-yoga { stroke: #c9a0b8; }
+.grain-heavy { stroke: var(--grain-heavy); }
+.grain-running { stroke: var(--grain-running); }
+.grain-cycling { stroke: var(--grain-cycling); }
+.grain-swimming { stroke: var(--grain-swimming); }
+.grain-skiing { stroke: var(--grain-skiing); }
+.grain-yoga { stroke: var(--grain-yoga); }
 .tree-room { fill: none; stroke: var(--color-muted); stroke-opacity: 0.45; stroke-width: 0.7; stroke-dasharray: 2 3; }
 .tree-glass { background: var(--color-surface-2); box-shadow: 0 0 0 3px var(--color-border); }
-.tree-heart { fill: #c98f55; }
-.tree-pith { fill: #5f3a1c; }
-.tree-now-track { stroke: #5d3f28; }
-.tree-now { stroke: #5fd08a; stroke-dasharray: 1 1; }
+.tree-heart { fill: var(--tree-heart); }
+.tree-pith { fill: var(--tree-pith); }
+.tree-now-track { stroke: var(--tree-now-track); }
+.tree-now { stroke: var(--tree-now); stroke-dasharray: 1 1; }
 .tree-now[data-grow] { animation: tree-grow 1.4s cubic-bezier(0.3, 0, 0.2, 1) 0.6s both; }
 @keyframes tree-grow { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: 0; } }
 .tree-picked { stroke: #fff; stroke-width: 0.7; }
@@ -305,8 +324,8 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 
 /* The app's rings outside the tree (tree/Rings.tsx). Green is what grows right now. */
 .ring-new { stroke: var(--color-good); }
-.ring-new-fill { fill: #5fd08a; }
-.ring-bark { fill: #4a3222; }
+.ring-new-fill { fill: var(--tree-now); }
+.ring-bark { fill: var(--tree-bark); }
 .ring-track { stroke: var(--color-border); }
 .ring-old { stroke: var(--color-muted); stroke-opacity: 0.45; }
 .ring-heart { fill: var(--color-muted); fill-opacity: 0.6; }
@@ -319,6 +338,7 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 
 /* The way in through the trees (tree/RingJourney.tsx). */
 .tree-journey { touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tree-journey:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -4px; }
 .tree-journey::-webkit-scrollbar { display: none; }
 .tree-top { padding-top: max(0.75rem, env(safe-area-inset-top)); background: linear-gradient(var(--color-bg) 78%, transparent); }
 .tree-bottom { padding-bottom: calc(var(--tab-bar-bottom) + 4rem); background: linear-gradient(transparent, var(--color-bg) 2.25rem); }

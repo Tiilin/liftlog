@@ -1,6 +1,5 @@
-import { WOODS, type Wood } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { ACTIVITIES } from "../data/activities";
 import { db } from "../data/db";
 import { workoutFacts, type WorkoutFacts } from "../data/profile-stats";
@@ -12,18 +11,18 @@ import { navigate } from "../router";
 import { Sheet } from "../sheet";
 import { ActivityIcon } from "../workout/ActivityIcon";
 import { cameraFor, journeyOf, lookAt, posOfWeek, smooth, viewOf, weekAt, weekUnder, type JourneyYear, type Look } from "./journey";
+import { countOf, MadeOf, Swatch, woodsIn } from "./MadeOf";
 import { dayX, paint, type Knot, type Scene } from "./paint";
 import { WeekDrawer, type WeekSize } from "./WeekDrawer";
-import { WOOD_TEXT } from "./woods";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const kindOf = (f: WorkoutFacts) => (f.workout.wod ? "wod" : (f.logged?.activity.icon ?? "strength"));
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-const woodsIn = (t: Pick<TreeYear, "rings">) => WOODS.map((wood) => ({ wood, n: t.rings.reduce((n, r) => n + (r.woods[wood] ?? 0), 0) })).filter((w) => w.n > 0).sort((a, b) => b.n - a.n);
 
-/** Where one was when a workout was opened, to come back to the same week. */
-let left: { year: number; pos: number; at: number; weekSize: WeekSize } | null = null;
+/** Where one was when a workout was opened. Kept in the history entry, so only going back comes to the same week. */
+interface Place { year: number; pos: number; weekSize: WeekSize }
+const placeLeft = () => (history.state as { rings?: Place } | null)?.rings ?? null;
 
 /** A year of training as a way in through its tree, see journey.ts. `close` starts at this week. */
 export function RingJourney({ userId, close = false }: { userId: string; close?: boolean }) {
@@ -44,7 +43,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [icons, setIcons] = useState<Map<string, HTMLImageElement> | null>(null);
   // Back from a workout: the same year and week.
-  const [back] = useState(() => (left && Date.now() - left.at < 15 * 60_000 ? left : null));
+  const [back] = useState(placeLeft);
   /** The year chosen, not its place in the list: history that is still being fetched adds years before it. */
   const [chosen, setChosen] = useState(back?.year);
   const shown = Math.max(0, trees.some((t) => t.year === chosen) ? trees.findIndex((t) => t.year === chosen) : trees.length - 1);
@@ -133,7 +132,6 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
     const el = scroller.current!;
     if (!begun.current) {
       begun.current = true;
-      left = null;
       const last = year.weeks.length - 1;
       if (back) el.scrollTop = back.pos;
       else if (close) fly({ r: year.top, close: 0 }, { r: year.top, close: 1 }, posOfWeek(year, last), 1100);
@@ -164,13 +162,17 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
     scroller.current!.scrollTop = look.close < 0.5 ? 0 : posOfWeek(year, weekAt(year, look.r));
   };
   const lookNow = () => over.current ?? lookAt(year!, scroller.current!.scrollTop);
+  /** The button that was pressed goes away, so the rings get the focus. */
+  const focus = () => scroller.current!.focus({ preventScroll: true });
   const intoWeek = (week: number) => {
+    focus();
     const y = year!;
     const r = (y.weeks[week]!.inner + y.weeks[week]!.outer) / 2;
     fly({ r, close: 0 }, { r, close: 1 }, posOfWeek(y, week), 1000);
   };
   const wholeTree = () => {
     setWeekSize(0);
+    focus();
     const look = lookNow();
     fly(look, { ...look, close: 0 }, 0, 900);
   };
@@ -203,7 +205,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
     const onMove = (e: TouchEvent) => {
       if (!from || e.touches.length !== 2) return;
       e.preventDefault();
-      over.current = { ...from.look, close: Math.min(1, Math.max(0, from.look.close + (1.7 * Math.log(gap(e) / from.gap)) / -Math.log(y.far))) };
+      over.current = { r: from.look.r, close: Math.min(1, Math.max(0, from.look.close + (1.7 * Math.log(gap(e) / from.gap)) / -Math.log(y.far))) };
       draw();
     };
     const onEnd = (e: TouchEvent) => {
@@ -230,7 +232,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
   });
 
   const open = (f: WorkoutFacts) => {
-    left = { year: year!.tree.year, pos: scroller.current!.scrollTop, at: Date.now(), weekSize };
+    history.replaceState({ ...history.state, rings: { year: year!.tree.year, pos: scroller.current!.scrollTop, weekSize } satisfies Place }, "");
     navigate(`/workouts/${f.workout.id}`);
   };
   const tap = (e: MouseEvent<HTMLDivElement>) => {
@@ -243,11 +245,26 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
     if (knot && knot.d < 25) return open(knot.k.facts);
     const week = weekUnder(year, cam, x, z);
     if (week === null) return;
-    if (look.close > 0.8) travel(posOfWeek(year, week), 380);
+    if (look.close > 0.8) toWeek(week);
     else intoWeek(week);
   };
 
   const week = year && at !== null ? year.weeks[at] : undefined;
+  /** To a week, while it is weeks that are seen. */
+  const toWeek = (i: number) => travel(posOfWeek(year!, Math.min(year!.weeks.length - 1, Math.max(0, i))), 380);
+  // Down is towards the middle, like the scroll.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!year || e.metaKey || e.ctrlKey || e.altKey) return;
+    const last = year.weeks.length - 1;
+    const steps: Record<string, () => void> = at === null
+      ? { ArrowDown: () => intoWeek(last), Enter: () => intoWeek(last), End: () => intoWeek(0) }
+      : { ArrowDown: () => toWeek(at - 1), ArrowUp: () => (at === last ? wholeTree() : toWeek(at + 1)), Home: () => toWeek(last), End: () => toWeek(0), Escape: wholeTree };
+    const step = steps[e.key];
+    // With the week pulled up, Escape is for its panel.
+    if (!step || (e.key === "Escape" && weekSize === 1)) return;
+    e.preventDefault();
+    step();
+  };
   return (
     <main ref={box} className="fixed inset-0 z-10 overflow-hidden bg-bg">
       <div ref={sprites} hidden>
@@ -255,7 +272,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
         <span data-kind="strength"><DumbbellIcon /></span><span data-kind="wod"><FlameIcon /></span><span data-kind="trophy"><TrophyIcon strokeWidth={3} /></span>
       </div>
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />
-      <div ref={scroller} data-testid="journey" onScroll={() => { if (!over.current) draw(); }} onPointerDown={stop} onClick={tap} className="tree-journey absolute inset-0 overflow-y-scroll">
+      <div ref={scroller} data-testid="journey" tabIndex={0} role="group" aria-label={year ? `The rings of ${year.tree.year}. Arrow keys go from week to week.` : undefined} onKeyDown={onKey} onScroll={() => { if (!over.current) draw(); }} onPointerDown={stop} onClick={tap} className="tree-journey absolute inset-0 overflow-y-scroll">
         {year && size && <div style={{ height: year.length + size.h }} />}
       </div>
 
@@ -273,7 +290,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
       {year && <Months year={year} shown={!!week} marker={marker} onGo={(r) => { stop(); scroller.current!.scrollTop = posOfWeek(year, 0) + (year.weeks[0]!.inner + year.weeks[0]!.outer) / 2 - r; }} />}
 
       {week && year ? (
-        <WeekDrawer week={week} current={year.tree.current && at === year.weeks.length - 1} today={today} facts={facts} size={weekSize} onSize={setWeekSize} onWorkout={open} onBefore={at! > 0 ? () => travel(posOfWeek(year, at! - 1), 380) : undefined} onAfter={at! < year.weeks.length - 1 ? () => travel(posOfWeek(year, at! + 1), 380) : undefined} />
+        <WeekDrawer week={week} current={year.tree.current && at === year.weeks.length - 1} today={today} facts={facts} size={weekSize} onSize={setWeekSize} onWorkout={open} onBefore={at! > 0 ? () => toWeek(at! - 1) : undefined} onAfter={at! < year.weeks.length - 1 ? () => toWeek(at! + 1) : undefined} />
       ) : year && (
         <section aria-label="Year" className="tree-bottom pointer-events-none absolute inset-x-0 bottom-0 px-4 pt-10">
           <div className="pointer-events-auto mx-auto flex h-44 max-w-md flex-col">
@@ -283,15 +300,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
       )}
       {made && year && (
         <Sheet label={`What ${year.tree.year} is made of`} title={`What ${year.tree.year} is made of`} onClose={() => setMade(false)}>
-          <ul className="flex flex-col divide-y divide-border px-4 pb-4">
-            {woodsIn(year.tree).map(({ wood, n }) => (
-              <li key={wood} className="flex items-center gap-3 py-2.5">
-                <Swatch wood={wood} big />
-                <span className="min-w-0 flex-1"><span className="font-semibold">{WOOD_TEXT[wood].name}</span><span className="block text-sm text-muted">{WOOD_TEXT[wood].look}</span></span>
-                <span className="text-right text-sm tabular-nums">{plural(n, WOOD_TEXT[wood].one, WOOD_TEXT[wood].many)}</span>
-              </li>
-            ))}
-          </ul>
+          <MadeOf rings={year.tree.rings} className="pb-4" />
         </Sheet>
       )}
     </main>
@@ -300,7 +309,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
 
 function YearPanel({ tree, trees, onYear, onIn, onMade }: { tree: TreeYear; trees: TreeYear[]; onYear: (i: number) => void; onIn: () => void; onMade: () => void }) {
   // The most common kinds, as many as there is room for.
-  const top = woodsIn(tree).slice(0, 3).map(({ wood, n }) => ({ wood, text: `${n} ${n === 1 ? WOOD_TEXT[wood].one : WOOD_TEXT[wood].many}` })).filter((_, i, all) => all.slice(0, i + 1).reduce((n, t) => n + t.text.length, 0) < 38);
+  const top = woodsIn(tree.rings).slice(0, 3).map(({ wood, n }) => ({ wood, text: countOf(wood, n) })).filter((_, i, all) => all.slice(0, i + 1).reduce((n, t) => n + t.text.length, 0) < 38);
   const sum = (key: "workouts" | "minutes" | "records") => tree.rings.reduce((n, r) => n + r[key], 0);
   return (
     <>
@@ -342,9 +351,6 @@ function Months({ year, shown, marker, onGo }: { year: JourneyYear; shown: boole
   );
 }
 
-const Swatch = ({ wood, big = false }: { wood: Wood; big?: boolean }) => (
-  <svg viewBox="0 0 10 10" aria-hidden="true" className={`shrink-0 rounded-full ${big ? "h-7 w-7" : "h-3.5 w-3.5"}`}><rect width="10" height="10" className={`wood-${wood}`} /></svg>
-);
 const RingsIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><circle cx="11.5" cy="12.5" r="5.5" /><circle cx="11" cy="13" r="1.5" /></svg>
 );

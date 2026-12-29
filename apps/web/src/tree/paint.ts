@@ -3,8 +3,13 @@ import { woodOf } from "../data/tree-rings";
 import type { WorkoutFacts } from "../data/profile-stats";
 import { cameraFor, DATES, datesOf, LAYER, middleAt, pointAt, smooth, weekAt, type Camera, type JourneyWeek, type JourneyYear, type Look, type View } from "./journey";
 
-/** Same colours as the `wood-` classes in index.css. */
-const WOOD_COLOR: Record<Wood | "rest", string> = { rest: "#dcbf90", heavy: "#6b3f22", light: "#e3c28f", running: "#cf7f45", cycling: "#8f9a56", swimming: "#6f93a3", skiing: "#f0e6d3", yoga: "#8d5a78", crossfit: "#a5382f", calisthenics: "#dba53f" };
+const colors = new Map<string, string>();
+/** A colour of the tree, from index.css. They are the same in light and dark, so each is read once. */
+const color = (name: string) => {
+  let c = colors.get(name);
+  if (!c) colors.set(name, (c = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()));
+  return c;
+};
 const DARK = new Set<Wood | "rest">(["heavy", "yoga", "crossfit"]);
 
 /** The edge a kind of training gives its week, close up: how long each wave is, and its form. */
@@ -15,13 +20,13 @@ const EDGE: Partial<Record<Wood, { every: number; high: number; at: (turn: numbe
   yoga: { every: 150, high: 4, at: (t) => Math.sin(t * Math.PI * 2) },
 };
 /** Marks in the wood close up. */
-const MARKS: Partial<Record<Wood, { dash: number[]; width: number; color: string; at: number[]; round?: boolean }>> = {
-  heavy: { dash: [16, 11], width: 1.6, color: "#3d210ecc", at: [0.2, 0.5, 0.8] },
-  running: { dash: [7, 15], width: 4, color: "#8f4a1eaa", at: [0.36, 0.64], round: true },
-  cycling: { dash: [2, 13], width: 9, color: "#5f6a30aa", at: [0.5] },
-  yoga: { dash: [0, 13], width: 4.5, color: "#c9a0b8aa", at: [0.5], round: true },
-  skiing: { dash: [], width: 2, color: "#b9a888", at: [0.42, 0.58] },
-  swimming: { dash: [], width: 1.6, color: "#b9d3dcaa", at: [0.3, 0.6] },
+const MARKS: Partial<Record<Wood, { dash: number[]; width: number; at: number[]; round?: boolean }>> = {
+  heavy: { dash: [16, 11], width: 1.6, at: [0.2, 0.5, 0.8] },
+  running: { dash: [7, 15], width: 4, at: [0.36, 0.64], round: true },
+  cycling: { dash: [2, 13], width: 9, at: [0.5] },
+  yoga: { dash: [0, 13], width: 4.5, at: [0.5], round: true },
+  skiing: { dash: [], width: 2, at: [0.42, 0.58] },
+  swimming: { dash: [], width: 1.6, at: [0.3, 0.6] },
 };
 
 export interface Knot { x: number; y: number; facts: WorkoutFacts }
@@ -101,23 +106,23 @@ function drawYear(g: CanvasRenderingContext2D, scene: Scene, cam: Camera, focus:
     const at = (px: number) => y.wood + px / s;
     g.save();
     g.shadowColor = "#0009"; g.shadowBlur = 22; g.shadowOffsetY = 8;
-    trace(at(nowPx + barkPx), rough, true); g.fillStyle = "#4a3222"; g.fill();
+    trace(at(nowPx + barkPx), rough, true); g.fillStyle = color("tree-bark"); g.fill();
     g.restore();
-    g.strokeStyle = "#2f1f15"; g.lineWidth = 1.5; g.stroke();
+    g.strokeStyle = color("tree-bark-edge"); g.lineWidth = 1.5; g.stroke();
     if (detail) {
-      g.lineWidth = 3; g.strokeStyle = "#2f1f15"; g.globalAlpha = detail;
+      g.lineWidth = 3; g.strokeStyle = color("tree-bark-edge"); g.globalAlpha = detail;
       for (const [k, px] of [14, 23, 32].entries()) { g.setLineDash([26 + k * 9, 9 + k * 4]); g.lineDashOffset = trace(at(nowPx + px), (a) => rough(a) * 0.7, false); g.stroke(); }
       g.setLineDash([]); g.globalAlpha = 1;
     }
-    trace(at(nowPx + 2.5 + 5 * detail), none, true); g.fillStyle = "#7a5535"; g.fill();
+    trace(at(nowPx + 2.5 + 5 * detail), none, true); g.fillStyle = color("tree-inner-bark"); g.fill();
     if (nowPx) {
       const done = y.weeks.at(-1)!.ring.workouts;
       const part = clamp(done / scene.goal);
       const r = at(nowPx / 2);
-      g.lineWidth = nowPx * 0.8; g.strokeStyle = "#5d3f28"; trace(r, none, true); g.stroke();
+      g.lineWidth = nowPx * 0.8; g.strokeStyle = color("tree-now-track"); trace(r, none, true); g.stroke();
       if (part > 0) {
         // Close up only the top of the ring is seen, so there the week itself is green from Monday on.
-        g.strokeStyle = "#5fd08a"; g.lineCap = "round";
+        g.strokeStyle = color("tree-now"); g.lineCap = "round";
         if (detail) trace(r, none, false);
         else {
           const [mx, my] = middleAt(y, r);
@@ -142,7 +147,7 @@ function drawYear(g: CanvasRenderingContext2D, scene: Scene, cam: Camera, focus:
     for (const b of bandsOf(w).reverse()) {
       const outer = b.to === w.outer;
       trace(b.to, lerped(b.to), true);
-      g.fillStyle = WOOD_COLOR[b.wood]; g.fill();
+      g.fillStyle = color(`wood-${b.wood}`); g.fill();
       g.strokeStyle = "#3b1f0b"; g.globalAlpha = outer ? 0.5 : 0.25; g.lineWidth = outer ? 0.6 + 1.2 * detail : 0.5; g.stroke(); g.globalAlpha = 1;
       if (!detail) continue;
       const thick = b.to - b.from;
@@ -158,7 +163,7 @@ function drawYear(g: CanvasRenderingContext2D, scene: Scene, cam: Camera, focus:
       }
       const marks = b.wood !== "rest" && MARKS[b.wood];
       if (marks && thick > 12) {
-        g.strokeStyle = marks.color; g.lineWidth = marks.width; g.setLineDash(marks.dash); g.lineCap = marks.round ? "round" : "butt"; g.globalAlpha = detail * 0.5;
+        g.strokeStyle = color(`grain-${b.wood}`); g.lineWidth = marks.width; g.setLineDash(marks.dash); g.lineCap = marks.round ? "round" : "butt"; g.globalAlpha = detail * 0.35;
         marks.at.forEach((f, k) => { const r = b.from + thick * f; g.lineDashOffset = trace(r, lerped(r), false) + k * 9; g.stroke(); });
         g.setLineDash([]); g.lineCap = "butt";
       }
@@ -176,16 +181,16 @@ function drawYear(g: CanvasRenderingContext2D, scene: Scene, cam: Camera, focus:
   if (nearest < y.heart) {
     const [hx, hy] = middleAt(y, 0);
     const [x, z] = [cam.x + hx * s, cam.y + hy * s];
-    trace(y.heart, none, true); g.fillStyle = "#c98f55"; g.fill();
+    trace(y.heart, none, true); g.fillStyle = color("tree-heart"); g.fill();
     g.fillStyle = "#3b2415"; g.globalAlpha = 0.9 * detail; g.fill(); g.globalAlpha = 1;
-    if (!detail) { g.beginPath(); g.arc(x, z, Math.max(1.5, y.heart * s * 0.35), 0, Math.PI * 2); g.fillStyle = "#5f3a1c"; g.fill(); }
+    if (!detail) { g.beginPath(); g.arc(x, z, Math.max(1.5, y.heart * s * 0.35), 0, Math.PI * 2); g.fillStyle = color("tree-pith"); g.fill(); }
     else {
-      g.strokeStyle = "#c98f55"; g.lineWidth = 2; g.globalAlpha = 0.2 * detail;
+      g.strokeStyle = color("tree-heart"); g.lineWidth = 2; g.globalAlpha = 0.2 * detail;
       for (const f of [0.3, 0.55, 0.8]) { trace(y.heart * f, none, false); g.stroke(); }
       const start = y.weeks.flatMap((w) => w.days.flat())[0];
       g.globalAlpha = detail; g.textAlign = "center"; g.fillStyle = "#fdf8f0";
       g.font = `700 ${scene.first ? 16 : 24}px ${FONT}`; g.fillText(scene.first ? "It all started here" : String(y.tree.year), x, z);
-      if (start) { g.font = `500 13px ${FONT}`; g.fillStyle = "#dcbf90"; g.fillText(new Date(start.workout.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "long", ...(scene.first ? { year: "numeric" } : {}) }), x, z + 21); }
+      if (start) { g.font = `500 13px ${FONT}`; g.fillStyle = color("wood-rest"); g.fillText(new Date(start.workout.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "long", ...(scene.first ? { year: "numeric" } : {}) }), x, z + 21); }
       g.globalAlpha = 1; g.textAlign = "left";
     }
   }
@@ -288,7 +293,7 @@ function labels(g: CanvasRenderingContext2D, scene: Scene, y: JourneyYear, cam: 
       for (const [grow, a] of [[7, 0.25], [4, 0.5]] as const) { g.beginPath(); g.ellipse(0, 0, size + grow * 1.5, size + grow * 0.7, 0, 0, Math.PI * 2); g.strokeStyle = `rgba(43,22,8,${a})`; g.lineWidth = 1.2; g.stroke(); }
       g.beginPath(); g.ellipse(0, 0, size + 2.5, size, 0, 0, Math.PI * 2);
       g.fillStyle = "#2b180b"; g.fill();
-      g.strokeStyle = WOOD_COLOR[wood]; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = color(`wood-${wood}`); g.lineWidth = 2; g.stroke();
       g.rotate(-p.turn);
       const icon = scene.icons(f);
       if (icon) g.drawImage(icon, -size * 0.62, -size * 0.62, size * 1.24, size * 1.24);

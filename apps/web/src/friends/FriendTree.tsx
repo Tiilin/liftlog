@@ -4,7 +4,7 @@ import { friendTrees, trunkOf } from "../data/tree-rings";
 import { useToday } from "../data/today";
 import { ChevronRight } from "../icons";
 import { navigate } from "../router";
-import { TreeView } from "../tree/TreePage";
+import { TreeView } from "../tree/TreeView";
 import { TreeSlice } from "../tree/TreeSlice";
 import { loadFriends, useFriendsState } from "./store";
 

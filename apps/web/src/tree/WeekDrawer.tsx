@@ -133,7 +133,7 @@ export function WeekDrawer({ week, current, today, facts, size, onSize, onWorkou
         <div aria-hidden="true" className="flex h-5 shrink-0 items-center justify-center"><span className="h-1.5 w-10 rounded-full bg-muted/60" /></div>
         <button onClick={() => onSize(open ? 0 : 1)} aria-expanded={open} className="sr-only">Show the whole week</button>
         <div className="flex shrink-0 items-center gap-2">
-          <h2 className="min-w-0 flex-1 truncate text-lg font-bold tabular-nums">Week {isoWeek(ring.start)}<span className="ml-2 text-sm font-normal text-muted">{datesOf(week)}</span></h2>
+          <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-lg font-bold tabular-nums">Week {isoWeek(ring.start)}<span className="ml-2 text-sm font-normal text-muted">{datesOf(week)}</span></h2>
           <button onClick={onBefore} disabled={!onBefore} aria-label="Week before" className={step}><ChevronLeft /></button>
           <button onClick={onAfter} disabled={!onAfter} aria-label="Week after" className={step}><span className="scale-150"><ChevronRight /></span></button>
         </div>

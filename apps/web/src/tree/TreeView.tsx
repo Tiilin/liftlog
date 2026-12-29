@@ -1,16 +1,10 @@
-import { isoWeek, WOODS } from "@liftlog/shared";
-import { useLiveQuery } from "dexie-react-hooks";
+import { isoWeek } from "@liftlog/shared";
 import { useMemo, useState, type PointerEvent } from "react";
-import { db } from "../data/db";
-import { workoutFacts } from "../data/profile-stats";
-import { useWeeklyGoal } from "../data/settings";
-import { useToday } from "../data/today";
-import { treeYears, trunkOf, type TreeRing, type TreeYear } from "../data/tree-rings";
+import { trunkOf, type TreeYear } from "../data/tree-rings";
 import { ChevronLeft, ChevronRight } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
-import { formatWeekly } from "../profile/WeeklyChart";
+import { countOf, MadeOf, Swatch, woodsIn } from "./MadeOf";
 import { closeUp, ringAt, TreeSlice } from "./TreeSlice";
-import { WOOD_TEXT } from "./woods";
 
 const days = (start: Date) => {
   const end = new Date(start);
@@ -20,19 +14,8 @@ const days = (start: Date) => {
   return `${day.format(start)} – ${day.format(end)}`;
 };
 const pastOf = (t: TreeYear) => (t.current ? t.rings.slice(0, -1) : t.rings);
-const woodsIn = (rings: readonly TreeRing[]) => [...WOODS].reverse().map((wood) => ({ wood, n: rings.reduce((n, r) => n + (r.woods[wood] ?? 0), 0) })).filter((w) => w.n > 0).sort((a, b) => b.n - a.n);
-
-/** Your own trees, a year each. */
-export function TreePage({ userId }: { userId: string }) {
-  const today = useToday();
-  const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
-  const goal = useWeeklyGoal();
-  const trees = useMemo(() => facts && treeYears(facts, new Date(`${today}T12:00:00`)), [facts, today]);
-  return trees ? <TreeView userId={userId} trees={trees} goal={goal} /> : null;
-}
-
-/** A year as a tree. Touch a ring, or drag across the wood, to see that week. Earlier years stand beside it. */
-export function TreeView({ userId, trees, goal, friend, first = null }: { userId: string; trees: TreeYear[]; goal: number; /** Name, when it is a friend's tree. */ friend?: string; /** Year to open; the newest otherwise. */ first?: number | null }) {
+/** A friend's year as a tree; one's own is `RingJourney`, which needs the days friends don't share. Touch a ring, or drag across the wood, to see that week. Earlier years stand beside it. */
+export function TreeView({ userId, trees, goal, friend, first = null }: { userId: string; trees: TreeYear[]; goal: number; /** Their name. */ friend: string; /** Year to open; the newest otherwise. */ first?: number | null }) {
   const [year, setYear] = useState(first);
   const [picked, setPicked] = useState<number | null>(null);
   const tree = trees.find((t) => t.year === year) ?? trees.at(-1)!;
@@ -57,7 +40,7 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
   };
   return (
     <main className="mx-auto flex max-w-md flex-col gap-2 px-4 pb-28 pt-4">
-      <PageHeader title={friend ? `${friend}'s tree` : "Your tree"} parent={friend ? "/friends" : undefined} />
+      <PageHeader title={`${friend}'s tree`} parent="/friends" />
       <div className="flex items-center justify-between">
         {trees.length > 1 ? <button aria-label="Year before" disabled={at === 0} onClick={() => go(trees[at - 1])} className="flex h-11 w-11 items-center justify-center rounded-full bg-surface disabled:opacity-30"><ChevronLeft /></button> : <span className="w-11" />}
         <div className="text-center">
@@ -71,13 +54,13 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
         <svg viewBox={closeUp(past, trunk.weeks, seed, i)} aria-hidden="true" className="tree-glass h-20 w-20 shrink-0 rounded-full"><use href="#tree-drawing" /></svg>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-bold tabular-nums">Week {isoWeek(week.start)}<span className="ml-2 text-sm font-normal text-muted">{days(week.start)}</span></h3>
-          {week.workouts === 0 ? <p className="mt-0.5 text-sm">{current ? (friend ? "This ring is about to start." : "Your next workout starts this ring.") : "A week of rest. Trees need those too."}</p> : (<>
+          {week.workouts === 0 ? <p className="mt-0.5 text-sm">{current ? "This ring is about to start." : "A week of rest. Trees need those too."}</p> : (<>
             <ul className="mt-0.5 flex max-h-10 flex-wrap gap-x-3 overflow-hidden text-sm">
               {woodsIn([week]).map(({ wood, n }) => (
-                <li key={wood} className="flex items-center gap-1.5"><Swatch wood={wood} />{n} {n === 1 ? WOOD_TEXT[wood].one : WOOD_TEXT[wood].many}</li>
+                <li key={wood} className="flex items-center gap-1.5"><Swatch wood={wood} />{countOf(wood, n)}</li>
               ))}
             </ul>
-            <p className="mt-0.5 truncate text-xs text-muted">{friend ? `${week.workouts} ${week.workouts === 1 ? "workout" : "workouts"}` : [formatWeekly("duration", week.minutes), week.volumeKg ? formatWeekly("volume", week.volumeKg) : null, week.records ? `${week.records} ${week.records === 1 ? "record" : "records"}` : null].filter(Boolean).join(" · ")}</p>
+            <p className="mt-0.5 truncate text-xs text-muted">{`${week.workouts} ${week.workouts === 1 ? "workout" : "workouts"}`}</p>
           </>)}
         </div>
       </section>
@@ -87,7 +70,7 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
       <input type="range" data-no-swipe aria-label="Week" aria-valuetext={days(week.start)} min={0} max={last} value={i} onChange={(e) => setPicked(Number(e.target.value))} className="tree-range w-full" />
       {trees.length > 1 && (
         <section aria-label="All trees" className="mt-4">
-          <h2 className="mb-2 text-lg font-bold">{friend ? `${friend}'s trees` : "Your trees"}</h2>
+          <h2 className="mb-2 text-lg font-bold">{friend}'s trees</h2>
           <ul data-no-swipe className="flex gap-2 overflow-x-auto">
             {[...trees].reverse().map((t) => (
               <li key={t.year} className="shrink-0">
@@ -103,21 +86,9 @@ export function TreeView({ userId, trees, goal, friend, first = null }: { userId
 
       <section aria-label="What it is made of" className="mt-4">
         <h2 className="mb-2 text-lg font-bold">What {tree.year} is made of</h2>
-        <ul className="flex flex-col divide-y divide-border rounded-2xl bg-surface px-4">
-          {woodsIn(tree.rings).map(({ wood, n }) => (
-            <li key={wood} className="flex items-center gap-3 py-2.5">
-              <Swatch wood={wood} big />
-              <span className="min-w-0 flex-1"><span className="font-semibold">{WOOD_TEXT[wood].name}</span><span className="block text-sm text-muted">{WOOD_TEXT[wood].look}</span></span>
-              <span className="text-right text-sm tabular-nums">{n} {n === 1 ? WOOD_TEXT[wood].one : WOOD_TEXT[wood].many}</span>
-            </li>
-          ))}
-        </ul>
+        <MadeOf rings={tree.rings} className="rounded-2xl bg-surface" />
         <p className="mt-3 text-sm text-muted">Every week is a ring, and the more training the wider it gets. {tree.current ? "The green one is this week. " : ""}Each year starts a new tree from the middle.</p>
       </section>
     </main>
   );
 }
-
-const Swatch = ({ wood, big = false }: { wood: keyof typeof WOOD_TEXT; big?: boolean }) => (
-  <svg viewBox="0 0 10 10" aria-hidden="true" className={`shrink-0 rounded-full ${big ? "h-7 w-7" : "h-3.5 w-3.5"}`}><rect width="10" height="10" className={`wood-${wood}`} /></svg>
-);

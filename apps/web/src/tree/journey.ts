@@ -1,5 +1,5 @@
 import type { Wood } from "@liftlog/shared";
-import { localDayKey, type WorkoutFacts } from "../data/profile-stats";
+import { localDayKey, workoutsByDay, type WorkoutFacts } from "../data/profile-stats";
 import { type TreeRing, type TreeYear } from "../data/tree-rings";
 import { mainWood, OFF, shapeOf, WOOD } from "./TreeSlice";
 
@@ -24,7 +24,7 @@ export interface JourneyWeek {
   main: Wood | undefined;
   inner: number;
   outer: number;
-  /** Workouts by weekday, Monday first. */
+  /** Workouts by weekday, Monday first, in the order they were done. */
   days: WorkoutFacts[][];
   dates: Date[];
 }
@@ -48,22 +48,24 @@ export interface Look { r: number; close: number }
 /** `x`, `y`: where the middle of the bark is on the screen. */
 export interface Camera { s: number; x: number; y: number }
 
-export const viewOf = (w: number, h: number): View => ({ w, h, focus: h * 0.36, middle: h * 0.41, radius: Math.min(w * 0.43, h * 0.24) });
+/** Height of the page's top and of what is below the whole tree, and room for its bark. */
+const [TOP, FOOT, BARK] = [100, 278, 16];
+export function viewOf(w: number, h: number): View {
+  // Smaller on a short screen, such as in Safari with its bars, so the tree isn't cut off.
+  const radius = Math.max(60, Math.min(w * 0.43, (h - TOP - FOOT) / 2 - BARK));
+  return { w, h, focus: h * 0.36, middle: Math.min(h * 0.41, h - FOOT - BARK - radius), radius };
+}
 
-/** Oldest year first. */
+/** Oldest year first. `facts` come newest first. */
 export function journeyOf(trees: readonly TreeYear[], facts: readonly WorkoutFacts[], userId: string, view: View): JourneyYear[] {
-  const byDay = new Map<string, WorkoutFacts[]>();
-  for (const f of facts) {
-    const key = localDayKey(new Date(f.workout.startedAt));
-    byDay.set(key, [f, ...(byDay.get(key) ?? [])]);
-  }
+  const byDay = workoutsByDay(facts);
   return trees.map((tree): JourneyYear => {
     let r = HEART;
     const weeks = tree.rings.map((ring): JourneyWeek => {
       const dates = Array.from({ length: 7 }, (_, d) => new Date(ring.start.getFullYear(), ring.start.getMonth(), ring.start.getDate() + d));
       const inner = r;
       r += ring.workouts ? DATES + LAYER * ring.workouts : REST;
-      return { ring, main: mainWood(ring), inner, outer: r, dates, days: dates.map((d) => byDay.get(localDayKey(d)) ?? []) };
+      return { ring, main: mainWood(ring), inner, outer: r, dates, days: dates.map((d) => [...(byDay.get(localDayKey(d)) ?? [])].reverse()) };
     });
     const last = weeks.at(-1)!;
     const top = (last.inner + last.outer) / 2;
@@ -114,7 +116,6 @@ export function weekUnder(y: JourneyYear, cam: Camera, sx: number, sy: number): 
   const i = y.weeks.findIndex((w) => inside(w.outer));
   return i < 0 ? (inside(y.wood + 24 / cam.s) ? y.weeks.length - 1 : null) : i;
 }
-
 
 /** "16 – 22 Nov", without the years when a week has two of them. */
 export function datesOf(w: JourneyWeek): string {

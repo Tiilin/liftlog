@@ -573,11 +573,6 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await page.goto("/statistics");
   await settle(page);
   await shot(page, "statistics");
-  await page.goto("/calendar");
-  await settle(page);
-  await page.getByRole("button", { name: /16/ }).first().click();
-  await settle(page);
-  await shot(page, "calendar");
   await page.goto("/achievements");
   await settle(page);
   await shot(page, "achievements");
@@ -596,10 +591,18 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
 
 test("trees: one's own, and a friend's with earlier years", async ({ page }) => {
   await open(page, "/tree", { years: true });
-  await page.getByRole("slider", { name: "Week" }).fill("38");
-  await page.getByRole("slider", { name: "Week" }).blur();
-  await settle(page);
+  await page.waitForTimeout(1600);
   await shot(page, "tree");
+  await page.goto("/calendar");
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("button", { name: "Week before" }).click();
+    await page.waitForTimeout(500);
+  }
+  await shot(page, "tree-weeks");
+  await page.getByRole("button", { name: "Show the whole week" }).press("Enter");
+  await page.waitForTimeout(500);
+  await shot(page, "tree-week");
   await page.goto("/friends/f1");
   await page.getByRole("region", { name: "Sam's trees" }).waitFor();
   await settle(page);

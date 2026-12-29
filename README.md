@@ -120,9 +120,9 @@ Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-e
   <img src="docs/screenshots/progress.png" width="250" alt="Progress chart for Barbell Squat">
 </p>
 
-### Profile, statistics and calendar
+### Profile and statistics
 
-Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with a muscle distribution chart (six muscle groups against the period before, tap one for its muscles and exercises), and a calendar of training days. **Activities**, the profile's second tab, has everything you have done as cards: when and where, the numbers, the muscles you trained or how a run compares with your last ones, and which friends gave it a high-five. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. *Body weight* keeps a log of weigh-ins (today and your last weight are filled in, so logging is one tap) with a week, month or year chart, and syncs between your devices. Everything except the picture is computed on the phone from your own data.
+Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, and statistics per period with a muscle distribution chart (six muscle groups against the period before, tap one for its muscles and exercises). **Activities**, the profile's second tab, has everything you have done as cards: when and where, the numbers, the muscles you trained or how a run compares with your last ones, and which friends gave it a high-five. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. *Body weight* keeps a log of weigh-ins (today and your last weight are filled in, so logging is one tap) with a week, month or year chart, and syncs between your devices. Everything except the picture is computed on the phone from your own data.
 
 <p align="center">
   <img src="docs/screenshots/profile.png" width="250" alt="Profile with workouts, streak, this year's tree and weekly chart">
@@ -130,17 +130,20 @@ Your own profile picture (picked from the photo library or camera, resized on th
   <img src="docs/screenshots/my-exercises.png" width="250" alt="My exercises with sessions, last date and estimated 1RM per exercise">
   <img src="docs/screenshots/body-weight.png" width="250" alt="Body weight with the latest weigh-in, change over the last year and a weekly chart">
   <img src="docs/screenshots/statistics.png" width="250" alt="Statistics for the last 30 days with a radar chart of sets per muscle group">
-  <img src="docs/screenshots/calendar.png" width="250" alt="Calendar with training days highlighted">
 </p>
 
 ### Every week leaves a ring
 
 A crosscut is the cut through a tree that shows its rings. Your training grows a tree like that: a ring for every week, wider the more you trained, and a new tree every year. Each kind of training is a wood of its own, so a year of heavy lifting looks nothing like a year of running, yoga or swimming. This week is the green ring just inside the bark, whole when you reach your weekly goal. A week off is a thin ring, because trees rest too.
 
-Touch a ring to see what you did that week, and look back at earlier years. Your friends' trees are on their profiles, drawn the same way. They share only how many workouts of each kind a week had.
+The tree is also your calendar. Scroll in from the bark, week by week, to the heart where the year began. Every workout is a knot in the wood on its day, in a layer of its own, with a trophy when you set a record. Pull the week at the bottom up to see all of it from Monday to Sunday, or down to see more of the rings. Pinch out for the whole tree, and pick an earlier year.
+
+Your friends' trees are on their profiles, drawn the same way. They share only how many workouts of each kind a week had.
 
 <p align="center">
-  <img src="docs/screenshots/tree.png" width="250" alt="A tree with a ring for every week of 2026, and a close-up of the picked week">
+  <img src="docs/screenshots/tree.png" width="250" alt="A tree with a ring for every week of 2026, and what the year was made of">
+  <img src="docs/screenshots/tree-weeks.png" width="250" alt="Close up in the rings: a few weeks with every workout as a knot in the wood on its day">
+  <img src="docs/screenshots/tree-week.png" width="250" alt="A whole week from Monday to Sunday pulled up over the rings">
   <img src="docs/screenshots/friend-tree.png" width="250" alt="Sam's profile with this year's tree and the ones from the years before">
 </p>
 
