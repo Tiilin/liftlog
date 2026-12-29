@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "more-achievements", date: "2026-12-30", icon: <TrophyIcon size={24} />, title: "Lots more achievements", text: "Your first 5 km, 100 km on the bike, trophies, workouts with friends, WODs, yoga and more. What you have already done counts. Find them on your Profile, and tap a group to see them all." },
   { id: "faster-logging", date: "2026-12-29", icon: <SparklesIcon />, title: "Swipe away a set", text: "Swipe a set to the left to delete it, in a workout or a routine. Changed your mind? Tap Undo. And the exercise list now starts with the ones you did last." },
   { id: "share-routine-button", date: "2026-12-29", icon: <ClipboardIcon />, title: "Share a routine faster", text: "The share button now sits next to Edit when you open one of your routines, so you no longer have to go into editing to find it." },
   { id: "set-checks", date: "2026-12-29", icon: <CircleCheckIcon size={24} strokeWidth={2} />, title: "A nicer tick", text: "Finishing a set now feels as good as it should. And today's suggestion only shows up when there is something new to try. Find it any time in the menu of the exercise." },

@@ -1,5 +1,5 @@
 import { formatElapsed, isWorkingSet, type Workout } from "@liftlog/shared";
-import { computeAchievements } from "./achievements";
+import { biggestFirst, computeAchievements } from "./achievements";
 import { formatDistance, formatRate, inMetres, workoutActivity } from "./activities";
 import type { LiftlogDB } from "./db";
 import { workoutDetail } from "./history";
@@ -17,8 +17,6 @@ import { formatKg, loggedVolume } from "./workout-badges";
  * only: a comparison appears only when this workout did better, never when it didn't.
  */
 
-const TIERS = ["bronze", "silver", "gold"];
-
 /** The facts that need the workout to be finished already. `rewards` must be computed before finishing. */
 export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards: RewardSummary, weeklyGoal: number): Promise<FinishSummary | null> {
   const workout = await db.workouts.get(workoutId);
@@ -26,10 +24,7 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
   const finished = await db.workouts.where("userId").equals(workout.userId).filter((w) => w.deletedAt === null && w.finishedAt !== null).toArray();
   const week = weekStart(new Date(workout.startedAt)).getTime();
   const facts = await workoutFacts(db, workout.userId);
-  const achievements = computeAchievements(facts, weeklyGoal)
-    .filter((a) => a.unlockedAt === workout.finishedAt)
-    // The biggest first: one run can unlock several.
-    .sort((a, b) => TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier))
+  const achievements = biggestFirst(computeAchievements(facts, weeklyGoal).filter((a) => a.unlockedAt === workout.finishedAt))
     .map(({ id, title, description }) => ({ id, title, description }));
 
   const { exercises } = (await workoutDetail(db, workoutId))!;

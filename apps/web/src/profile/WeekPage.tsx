@@ -1,8 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
-import { achievementLook } from "../data/achievements";
 import { BadgeMedal } from "../badge-art";
-import { computeAchievements } from "../data/achievements";
+import { computeAchievements, medalMark } from "../data/achievements";
 import { db } from "../data/db";
 import { withPartners } from "../data/partners";
 import { workoutFacts, type WorkoutFacts } from "../data/profile-stats";
@@ -59,7 +58,7 @@ export function WeekPage({ userId }: { userId: string }) {
               <ul className="mt-3 flex flex-col gap-3">
                 {week.badges.map((b) => (
                   <li key={b.id} className="flex items-center gap-3">
-                    <BadgeMedal art={b.icon} tier={b.tier} mark={achievementLook(b.id).mark} className="h-10 w-10 shrink-0 drop-shadow" />
+                    <BadgeMedal art={b.icon} tier={b.tier} mark={medalMark(b)} className="h-10 w-10 shrink-0 drop-shadow" />
                     <span>
                       <span className="block font-medium">{b.title}</span>
                       <span className="block text-sm text-muted">{b.description}</span>

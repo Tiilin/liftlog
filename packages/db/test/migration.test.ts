@@ -323,9 +323,13 @@ describe("migrations", () => {
     ]);
     await db.insert(schema.routines).values({ id: routineId, userId: "u1", name: "Push", ...stamps });
     await db.insert(schema.routineExercises).values({ id: crypto.randomUUID(), userId: "u1", routineId, exerciseId: id("Rope_Crunch"), position: 0, ...stamps });
-    const goal = (userId: string, slug: string, kg: number) => ({ id: crypto.randomUUID(), userId, exerciseId: id(slug), pace: "steady" as const, kg, startKg: 10, startedAt: past, ...stamps });
+    // By hand, for the same reason.
+    const goal = (userId: string, slug: string, kg: number) =>
+      db.execute(sql`insert into exercise_goals (id, user_id, exercise_id, pace, kg, start_kg, started_at, created_at, updated_at, synced_at) values (${crypto.randomUUID()}, ${userId}, ${id(slug)}, 'steady', ${kg}, 10, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()})`);
     // u1 has a goal on both, u2 only on the one that goes.
-    await db.insert(schema.exerciseGoals).values([goal("u1", "Neck_Press", 50), goal("u1", "Barbell_Guillotine_Bench_Press", 60), goal("u2", "Neck_Press", 70)]);
+    await goal("u1", "Neck_Press", 50);
+    await goal("u1", "Barbell_Guillotine_Bench_Press", 60);
+    await goal("u2", "Neck_Press", 70);
     await db.insert(schema.exercisePrefs).values({ id: crypto.randomUUID(), userId: "u1", exerciseId: id("Step_Mill"), trackingType: "distance_duration", ...stamps });
 
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });

@@ -1,0 +1,1 @@
+ALTER TABLE "exercise_goals" ADD COLUMN "reached_at" timestamp with time zone;

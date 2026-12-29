@@ -52,10 +52,10 @@ export const SERIES = {
   streak: { title: "Week streaks", about: "Weeks in a row with your goal met" },
   volume: { title: "Total lifted", about: "Every set added up" },
   records: { title: "Personal records", about: "Set in total" },
-  beaten: { title: "Better than last time", about: "Sets with more weight or reps than the time before" },
+  beaten: { title: "Better than last time", about: "Sets that went better than the time before" },
   cupWeight: { title: "Weight trophies", about: "Heavier than ever on an exercise" },
   cupVolume: { title: "Volume trophies", about: "Your best set yet, weight times reps" },
-  cupReps: { title: "Reps trophies", about: "More reps than ever with your own body weight" },
+  cupReps: { title: "Reps trophies", about: "More reps than ever, on exercises without weight" },
   hours: { title: "Time", about: "Hours of training" },
   foot: { title: "On foot", about: "Running and walking in total" },
   wheels: { title: "On wheels", about: "Riding in total" },
@@ -89,7 +89,7 @@ type Step = [target: number, tier: BadgeTier, title: string, description: string
 const steps = (series: SeriesId, group: AchievementGroup, metric: Metric, unit: NonNullable<AchievementDef["unit"]>, icon: BadgeArtKey, list: Step[]): AchievementDef[] =>
   list.map(([target, tier, title, description, own]) => ({
     id: `${series}-${target}`, group, series, metric, unit, target, tier, title, description, icon: own ?? icon,
-    mark: unit === "km" ? `${target.toLocaleString("en")} km` : unit === "m" ? `${target / 1000} km` : `${target}`,
+    mark: unit === "km" ? `${target.toLocaleString("en")} km` : unit === "m" ? `${target / 1000} km` : target.toLocaleString("en"),
   }));
 
 const workoutDefs: AchievementDef[] = [
@@ -284,10 +284,11 @@ export function achievementDefs(goal: number): AchievementDef[] {
   return [...workoutDefs, ...streakDefs(goal), ...volumeDefs, ...timeDefs, ...recordDefs, ...trophyDefs, ...distanceDefs, ...varietyDefs, ...waysDefs, ...wodDefs, ...togetherDefs, ...goalDefs, ...funDefs];
 }
 
-/** Older badges have a drawing of their own per step; the new series share one, so the step is on the medal. */
-export const isNew = (d: Pick<AchievementDef, "series" | "group">) => d.group !== "training" && d.series !== "records" && d.series !== "exercises" && d.series !== undefined;
+/** Series that share one drawing, so the step is written on the medal. The others have a drawing per step. */
+const OWN_DRAWINGS: readonly (SeriesId | undefined)[] = [undefined, "workouts", "streak", "volume", "records", "hours", "exercises"];
+export const medalMark = (d: Pick<AchievementDef, "series" | "mark">) => (OWN_DRAWINGS.includes(d.series) ? undefined : d.mark);
 
-const looks = new Map(achievementDefs(1).map((d) => [d.id, { icon: d.icon, tier: d.tier, mark: isNew(d) ? d.mark : undefined }]));
+const looks = new Map(achievementDefs(1).map((d) => [d.id, { icon: d.icon, tier: d.tier, mark: medalMark(d) }]));
 
 /**
  * Art and tier for an achievement id, e.g. one in a friend's published summary. Looked up by id
@@ -391,7 +392,8 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
       partsByWeek.set(wk, parts);
       if (parts.size === 6) fullWeeks.add(wk);
     }
-    if (w.wod?.result) {
+    // A WOD for time stopped before the end has `parts`.
+    if (w.wod?.result && w.wod.result.parts === null) {
       sums.wods += 1;
       done["wod-rx"] = levelOf(w.wod) === "rx";
     }
@@ -435,6 +437,22 @@ export function computeAchievements(facts: readonly WorkoutFacts[], goal: number
     value: d.target ? Math.min(d.target, progress.get(d.id) ?? 0) : unlocked.has(d.id) ? 1 : 0,
   }));
 }
+
+/** Several unlocked by the same workout: the biggest first. */
+export const biggestFirst = <T extends { tier: BadgeTier }>(list: readonly T[]): T[] => [...list].sort((a, b) => TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier));
+const TIERS: readonly BadgeTier[] = ["bronze", "silver", "gold"];
+
+/**
+ * When the achievements of issue #211 came. Earlier workouts unlock them too, but that isn't news:
+ * friends' feeds leave out the ones earned before this (`buildSummary()`).
+ */
+const ADDED_AT = "2026-12-30T00:00:00.000Z";
+const FIRST_ONES = new Set([
+  ...[1, 10, 25, 50, 100, 250, 500].map((n) => `workouts-${n}`), ...[2, 4, 12, 26, 52].map((n) => `streak-${n}`),
+  ...[1_000, 6_000, 40_000, 150_000, 1_000_000].map((n) => `volume-${n}`), ...[1, 10, 50].map((n) => `records-${n}`),
+  ...[10, 50, 100].map((n) => `hours-${n}`), ...[10, 25, 50].map((n) => `variety-${n}`), "early-bird", "night-owl", "weekend", "heavy-light",
+]);
+export const isNews = (a: Pick<AchievementState, "id" | "unlockedAt">) => a.unlockedAt !== null && (FIRST_ONES.has(a.id) || a.unlockedAt >= ADDED_AT);
 
 /** Unlocked ones, most recent first. */
 export function recentlyUnlocked(states: readonly AchievementState[]): AchievementState[] {

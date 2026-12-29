@@ -2,7 +2,7 @@ import { FEED_DAYS, profileSettingsSchema, type ProfileSettings, type ProfileSum
 import { placeFinder } from "./place-rows";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createApi, type Fetch } from "./api";
-import { computeAchievements, recentlyUnlocked } from "./achievements";
+import { computeAchievements, isNews, recentlyUnlocked } from "./achievements";
 import type { LiftlogDB } from "./db";
 import { localDayKey, weekStart, weekStreak, weeklyBuckets, workoutFacts, type WorkoutFacts } from "./profile-stats";
 import { DEFAULT_WEEKLY_GOAL, shareProfile, shareRecords, weeklyGoal } from "./settings";
@@ -145,7 +145,7 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
     achievements: {
       unlocked: unlocked.length,
       total: achievements.length,
-      recent: unlocked.slice(0, 8).map((a) => ({ id: a.id, title: a.title, day: localDayKey(new Date(a.unlockedAt!)) })),
+      recent: unlocked.filter(isNews).slice(0, 8).map((a) => ({ id: a.id, title: a.title, day: localDayKey(new Date(a.unlockedAt!)) })),
     },
   };
 
