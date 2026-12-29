@@ -25,7 +25,7 @@ import { ExercisePicker } from "../workout/ExercisePicker";
 import { playChime, playWarning, unlockAudio } from "../workout/sound";
 import { useWakeLock } from "../workout/useWakeLock";
 import { CircuitClock } from "./CircuitClock";
-import { PartIcon, useDailyWod, WodPicker } from "./parts";
+import { LIST_TEXT, PartIcon, useDailyWod, WodPicker } from "./parts";
 
 /** A workout made of parts: one is open at a time, and the others are a tap away in any order. */
 export function SessionWorkout({ workout, session }: { workout: Workout; session: WorkoutSession }) {
@@ -171,7 +171,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
               ) : p.kind === "wod" ? (
                 workout.wod?.result ? <WodDone workout={workout} next={after ? () => void go(p.id) : null} nextName={after?.name} /> : <WodReady workout={workout} part={p}>{!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}</WodReady>
               ) : (
-                <><Checklist workoutId={workout.id} part={p} />{onward()}</>
+                <><p className="mb-3 px-1 text-sm text-muted">{LIST_TEXT[p.kind]}</p><Checklist workoutId={workout.id} part={p} />{onward()}</>
               )}
             </section>
           );

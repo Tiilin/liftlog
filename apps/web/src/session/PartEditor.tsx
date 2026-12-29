@@ -1,19 +1,21 @@
 import { isLinkedToNext, normalizeSupersets, suggestLight, supersetPositions, toggleSupersetLink, wodFormatLine, type Circuit, type CircuitMove, type Exercise, type PartItem, type SessionPart } from "@liftlog/shared";
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { areasOf, cooldownItems, warmupItems } from "../data/class-plan";
+import { areasOf, cooldownItems, SKILLS, warmupItems } from "../data/class-plan";
 import { db } from "../data/db";
 import type { RoutineDraft } from "../data/routines";
 import { circuitLine } from "../data/sessions";
 import { defaultTarget, effectiveTracking, useTrackingOverrides } from "../data/tracking";
-import { TrashIcon } from "../icons";
+import { wodLevel } from "../data/wod-levels";
+import { ChevronDown, TrashIcon } from "../icons";
 import { EditorExercise } from "../routines/EditorExercise";
 import { ReorderSheet } from "../routines/ReorderSheet";
+import { MenuSheet } from "../sheet";
 import { Button, StatusBarFill } from "../ui";
 import { FIELD, MoveText, Segments, Stepper } from "../wod/parts";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { parseDecimal, parseInteger } from "../workout/format";
-import { KIND_TEXT, useDailyWod, WodPicker, type Kit } from "./parts";
+import { KIND_TEXT, LIST_TEXT, useDailyWod, WodPicker, type Kit } from "./parts";
 
 export type Entry = RoutineDraft["exercises"][number] & { key: string };
 export type SessionDraft = Omit<RoutineDraft, "exercises" | "parts"> & { parts: SessionPart[]; exercises: Entry[] };
@@ -191,7 +193,10 @@ function WodEditor({ part, userId, onPart }: Props) {
   );
 }
 
-function ListEditor({ part, draft, kit, onPart }: Props) {
+const UNIT_LABEL: Record<PartItem["unit"], string> = { reps: "reps", s: "seconds", min: "minutes" };
+const START_AMOUNT: Record<PartItem["unit"], number> = { reps: 10, s: 30, min: 2 };
+
+function ListEditor({ part, draft, kit, userId, onPart }: Props) {
   const daily = useDailyWod();
   const [text, setText] = useState("");
   const items = part.items ?? [];
@@ -203,28 +208,79 @@ function ListEditor({ part, draft, kit, onPart }: Props) {
     const areas = areasOf([...wods, ...circuits, ...draft.exercises.map((e) => kit.byId.get(e.exerciseId))]);
     set(part.kind === "cooldown" ? cooldownItems(areas) : warmupItems(areas));
   };
+  const [picking, setPicking] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [counting, setCounting] = useState<number | null>(null);
+  const counted = counting === null ? undefined : items[counting];
+  const level = wodLevel.use();
   const add = () => {
     if (!text.trim()) return;
-    set([...items, { slug: null, name: text.trim(), amount: null, unit: "reps" }]);
+    set([...items, ownLine(text)]);
     setText("");
   };
   return (
     <>
-      <div className="rounded-2xl bg-surface px-4"><Line label="Time"><Stepper label="Minutes" value={part.minutes ?? 5} min={1} max={60} onChange={(minutes) => onPart({ minutes })}>{part.minutes ?? 5} min</Stepper></Line></div>
-      {part.kind !== "skill" && <Button variant="secondary" onClick={suggest}>Suggest from the rest of the session</Button>}
-      <ul aria-label="Lines" className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface empty:hidden">
-        {items.map((it, i) => (
-          <li key={`${i}-${it.name}`} className="flex items-center gap-2 py-1.5 pl-4 pr-1">
-            <span className="min-w-0 flex-1">{it.name}</span>
-            {it.amount !== null && <Stepper label={it.name} value={it.amount} min={it.unit === "s" ? 5 : 1} step={it.unit === "s" ? 5 : 1} onChange={(amount) => change(i, { amount })}><span className="text-base">{it.amount}{it.unit === "reps" ? "" : ` ${it.unit}`}</span></Stepper>}
-            <button type="button" aria-label={`Remove ${it.name}`} onClick={() => set(items.filter((_, k) => k !== i))} className="flex h-11 w-10 shrink-0 items-center justify-center text-muted"><TrashIcon /></button>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={(e) => { e.preventDefault(); add(); }} className="flex gap-2">
-        <input aria-label="Add a line" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="Add a line, e.g. 5 inchworms" className={`${FIELD} !bg-surface`} />
-        <button type="submit" disabled={!text.trim()} className="shrink-0 rounded-xl bg-surface-2 px-4 font-semibold text-accent disabled:opacity-40">Add</button>
-      </form>
+      <p className="-mt-1 px-1 text-muted">{LIST_TEXT[part.kind]}</p>
+      {part.kind === "skill" ? <Button variant="secondary" onClick={() => setChoosing(true)}>Choose {items.length ? "another" : "a"} skill</Button> : <Button variant="secondary" onClick={suggest}>Suggest from the rest of the session</Button>}
+      <div className="rounded-2xl bg-surface px-4"><Line label="Time to set aside"><Stepper label="Minutes" value={part.minutes ?? 5} min={1} max={60} onChange={(minutes) => onPart({ minutes })}>{part.minutes ?? 5} min</Stepper></Line></div>
+      <section aria-label="Exercises" className="flex flex-col gap-2">
+        <h2 className="px-1 text-lg font-semibold">Exercises</h2>
+        <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface empty:hidden">
+          {items.map((it, i) => (
+            <li key={`${i}-${it.name}`} className="py-2 pl-4 pr-1">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 font-medium">{it.name}</span>
+                <button type="button" aria-label={`Remove ${it.name}`} onClick={() => set(items.filter((_, k) => k !== i))} className="flex h-10 w-10 shrink-0 items-center justify-center text-muted"><TrashIcon /></button>
+              </div>
+              <div className="flex items-center gap-3 pb-1">
+                {it.amount !== null && <Stepper label={it.name} value={it.amount} min={it.unit === "s" ? 5 : 1} step={it.unit === "s" ? 5 : 1} onChange={(amount) => change(i, { amount })} />}
+                <button type="button" aria-label={`Count ${it.name} in`} onClick={() => setCounting(i)} className="flex min-h-10 items-center gap-1 rounded-full bg-surface-2 px-3.5 text-sm font-semibold text-accent">{it.amount === null ? "Set an amount" : UNIT_LABEL[it.unit]}<ChevronDown /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>
+        <form onSubmit={(e) => { e.preventDefault(); add(); }} className="flex gap-2">
+          <input aria-label="Write your own" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="Or write your own, e.g. 5 inchworms" className={`${FIELD} !bg-surface`} />
+          {text.trim() && <button type="submit" className="shrink-0 rounded-xl bg-surface-2 px-4 font-semibold text-accent">Add</button>}
+        </form>
+      </section>
+      {picking && (
+        <ExercisePicker
+          userId={userId}
+          onCancel={() => setPicking(false)}
+          onAdd={(ids) => {
+            setPicking(false);
+            set([...items, ...ids.flatMap((id): PartItem[] => { const e = kit.byId.get(id); return e ? [{ slug: e.slug, name: e.name, amount: inSeconds(e) ? 30 : 10, unit: inSeconds(e) ? "s" : "reps" }] : []; })]);
+          }}
+        />
+      )}
+      {counted && counting !== null && (
+        <MenuSheet<PartItem["unit"] | null>
+          label="Count in"
+          title={counted.name}
+          sections={[{ items: [...(["reps", "s", "min"] as const).map((u) => ({ value: u, label: UNIT_LABEL[u], checked: counted.amount !== null && counted.unit === u })), { value: null, label: "No amount", checked: counted.amount === null }] }]}
+          onSelect={(u) => change(counting, u === null ? { amount: null } : u === counted.unit && counted.amount !== null ? {} : { unit: u, amount: START_AMOUNT[u] })}
+          onClose={() => setCounting(null)}
+        />
+      )}
+      {choosing && (
+        <MenuSheet
+          label="Choose a skill"
+          title="Choose a skill"
+          sections={[{ items: SKILLS.map((k) => ({ value: k, label: k.name, checked: k.name === part.name })) }]}
+          onSelect={(k) => onPart({ name: k.name, items: [...k.items[level === "beginner" ? "beginner" : "more"]] })}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </>
   );
+}
+
+/** "5 inchworms", "30 s plank" and "2 min row" get an amount to change; anything else starts at ten reps. */
+function ownLine(text: string): PartItem {
+  const [, amount, unit, name] = /^(\d{1,3})\s*(?:(s|sec|min|reps?|x)\s+)?(\D.*)$/i.exec(text.trim()) ?? [];
+  if (!Number(amount) || !name) return { slug: null, name: text.trim(), amount: START_AMOUNT.reps, unit: "reps" };
+  const u = unit?.toLowerCase() ?? "";
+  return { slug: null, name: name.charAt(0).toUpperCase() + name.slice(1), amount: Number(amount), unit: u === "min" ? "min" : u.startsWith("s") ? "s" : "reps" };
 }

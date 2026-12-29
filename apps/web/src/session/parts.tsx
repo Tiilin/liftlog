@@ -19,11 +19,17 @@ import { GEAR, wodFormatLine } from "@liftlog/shared";
 
 export const KIND_TEXT: Record<PartKind, { label: string; about: string }> = {
   warmup: { label: "Warm-up", about: "A list to tick off" },
-  skill: { label: "Skill", about: "Time to practise one thing" },
+  skill: { label: "Skill practice", about: "Practise one hard move while you are fresh" },
   strength: { label: "Strength", about: "Exercises with sets and weights" },
   circuit: { label: "Circuit", about: "Rounds of several exercises, by the clock or by reps" },
   wod: { label: "WOD", about: "The one of the day, a well-known one or your own" },
   cooldown: { label: "Cool-down", about: "Stretches to tick off" },
+};
+/** What the parts that are lists are for, said where they are edited and done. */
+export const LIST_TEXT: Partial<Record<PartKind, string>> = {
+  warmup: "Easy moves to get warm before the hard part. Tick them off as you go.",
+  skill: "Time to practise one hard move while you are fresh. Tick off each exercise as you go. Nothing here counts as sets.",
+  cooldown: "Calm down and stretch what you have trained. Tick off as you go.",
 };
 const ICON: Record<PartKind, ReactNode> = {
   warmup: <HeartPulseIcon size={22} />, skill: <TargetIcon size={22} />, strength: <DumbbellIcon />, circuit: <RepeatIcon size={22} />, wod: <FlameIcon size={22} />, cooldown: <YogaIcon size={22} />,

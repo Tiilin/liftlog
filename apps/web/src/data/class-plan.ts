@@ -70,10 +70,10 @@ export function cooldownItems(areas: readonly Area[]): PartItem[] {
 }
 
 interface Skill { name: string; items: Record<"beginner" | "more", PartItem[]> }
-const SKILLS: readonly Skill[] = [
+export const SKILLS: readonly Skill[] = [
   { name: "Double-unders", items: {
     beginner: [item("Rope_Jumping", "Single-unders, relaxed shoulders", 50), item("Rope_Jumping", "High, slow single-unders", 20), item("Double-Unders", "One double-under, then three singles", 10)],
-    more: [item("Rope_Jumping", "Single-unders", 30), item("Double-Unders", "Double-unders in small sets", 30), item("Double-Unders", "Longest set you can, twice", null)],
+    more: [item("Rope_Jumping", "Single-unders", 30), item("Double-Unders", "Double-unders, in as many sets as you need", 30), item("Double-Unders", "Longest set you can, twice", null)],
   } },
   { name: "Handstand", items: {
     beginner: [item("Wall_Walk", "Wall walks, only as high as you like", 3), item("Calisthenics_Handstand_Hold_Wall", "Hold against the wall", 20, "s"), item("Calisthenics_Pike_Push_Up", "Pike push-ups", 6)],
@@ -81,7 +81,7 @@ const SKILLS: readonly Skill[] = [
   } },
   { name: "Kipping", items: {
     beginner: [item("Calisthenics_Hollow_Body_Hold", "Hollow hold", 20, "s"), item("Superman", "Arch hold", 20, "s"), item(null, "Kip swings on the bar", 8)],
-    more: [item(null, "Kip swings on the bar", 10), item("Kipping_Pull-Up", "Kipping pull-ups in small sets", 10), item("Calisthenics_Toes_to_Bar", "Toes-to-bar in small sets", 8)],
+    more: [item(null, "Kip swings on the bar", 10), item("Kipping_Pull-Up", "Kipping pull-ups, in as many sets as you need", 10), item("Calisthenics_Toes_to_Bar", "Toes-to-bar, in as many sets as you need", 8)],
   } },
 ];
 
