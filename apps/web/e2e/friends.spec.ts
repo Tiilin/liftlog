@@ -162,7 +162,7 @@ test("friends: everyone's week, the feed, a high-five, a friend's page and addin
   const add = page.getByRole("dialog", { name: "Add a friend" });
   await add.getByLabel("Friend's email").fill("cleo@example.com");
   await add.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(add.getByRole("status")).toContainText("If cleo@example.com uses Liftlog");
+  await expect(add.getByRole("status")).toContainText("If cleo@example.com uses Crosscut");
 });
 
 test("the bell holds what waits for an answer, and confirms what you accept", async ({ page }) => {

@@ -3,6 +3,7 @@ import { apiErrorText } from "../data/api";
 import { BellIcon, HandshakeIcon } from "../icons";
 import { navigate } from "../router";
 import { Sheet } from "../sheet";
+import { GoalRing } from "../tree/Rings";
 import { Button } from "../ui";
 import { FriendsFeed } from "./FriendsFeed";
 import { loadFriends, sendFriendRequest, useFriendsState } from "./store";
@@ -68,7 +69,7 @@ function AddFriend({ userId }: { userId: string }) {
     setMsg(null);
     try {
       await sendFriendRequest(email);
-      setMsg({ ok: true, text: `Request sent. If ${email.trim()} uses Liftlog, they'll see it next time they open the app.` });
+      setMsg({ ok: true, text: `Request sent. If ${email.trim()} uses Crosscut, they'll see it next time they open the app.` });
       setEmail("");
       await loadFriends(userId);
     } catch (e) {
@@ -103,7 +104,7 @@ function AddFriend({ userId }: { userId: string }) {
       )}
       <p className="text-xs text-muted">They need to accept before either of you sees anything.</p>
       <button type="button" onClick={() => navigate("/settings/friends")} className="self-start text-sm font-semibold text-accent">
-        Not on Liftlog yet? Invite them
+        Not on Crosscut yet? Invite them
       </button>
     </section>
   );
@@ -111,10 +112,6 @@ function AddFriend({ userId }: { userId: string }) {
 
 export function GoalDots({ done, goal }: { done: number; goal: number }) {
   return (
-    <span className="flex gap-1" aria-label={`${done} of ${goal} workouts this week`}>
-      {Array.from({ length: goal }, (_, i) => (
-        <span key={i} className={`h-2 w-2 rounded-full ${i < done ? "bg-accent" : "bg-surface-2 ring-1 ring-border"}`} />
-      ))}
-    </span>
+    <span role="img" aria-label={`${done} of ${goal} workouts this week`}><GoalRing done={done} goal={goal} className="h-6 w-6" /></span>
   );
 }

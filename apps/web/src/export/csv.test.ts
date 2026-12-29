@@ -123,7 +123,7 @@ async function seed() {
 }
 
 describe("buildWorkoutsCsv", () => {
-  it("writes Hevy's columns plus Liftlog's at the end, one row per completed set", async () => {
+  it("writes Hevy's columns plus Crosscut's at the end, one row per completed set", async () => {
     const db = await seed();
     const { file, workouts } = await buildExportFile(db, U, new Date(2026, 11, 18));
     expect(file.name).toBe("liftlog-workouts-2026-12-18.csv");

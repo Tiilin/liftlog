@@ -41,7 +41,7 @@ const SECTIONS = [
   { slug: "appearance", title: "Appearance", hint: "Light or dark", icon: <MoonIcon /> },
   { slug: "data", title: "Data", hint: "Sync, import from Hevy, export", icon: <DatabaseIcon /> },
   { slug: "account", title: "Account", hint: "Email, sign-in, devices, connected apps", icon: <UserIcon /> },
-  { slug: "whats-new", title: "What's new", hint: "The latest changes in Liftlog", icon: <SparklesIcon /> },
+  { slug: "whats-new", title: "What's new", hint: "The latest changes in Crosscut", icon: <SparklesIcon /> },
 ] as const;
 
 type Slug = (typeof SECTIONS)[number]["slug"];

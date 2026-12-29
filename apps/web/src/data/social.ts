@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { createApi, type Fetch } from "./api";
 import { computeAchievements, isNews, recentlyUnlocked } from "./achievements";
 import type { LiftlogDB } from "./db";
+import { sharedTrees } from "./tree-rings";
 import { localDayKey, weekStart, weekStreak, weeklyBuckets, workoutFacts, type WorkoutFacts } from "./profile-stats";
 import { DEFAULT_WEEKLY_GOAL, shareProfile, shareRecords, weeklyGoal } from "./settings";
 
@@ -142,6 +143,7 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
       ...(f.logged ? { activity: { slug: f.logged.activity.slug, distanceM: f.logged.set.distanceM, seconds: f.logged.set.durationSeconds } } : {}),
     })),
     weekMinutes: weeklyBuckets(facts, now, 12).map((b) => Math.round(b.durationMin)),
+    trees: sharedTrees(facts, now),
     achievements: {
       unlocked: unlocked.length,
       total: achievements.length,

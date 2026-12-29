@@ -9,7 +9,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Liftlog";
+  const title = data.title || "Crosscut";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",

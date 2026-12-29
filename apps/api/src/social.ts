@@ -252,7 +252,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
 
   /**
    * Ask someone by email. The answer is the same whether or not they have an account, so the
-   * endpoint can't be used to find out who uses Liftlog. If they already asked you, you're now friends.
+   * endpoint can't be used to find out who uses Crosscut. If they already asked you, you're now friends.
    */
   app.post("/requests", async (c) => {
     const body = addFriendRequestSchema.safeParse(await c.req.json().catch(() => null));
@@ -265,7 +265,7 @@ export function createFriendRoutes(db: AnyDb, push: Push = noPush) {
       const [existing] = await db.select().from(friendships).where(pairWith(me, other.id));
       if (!existing) {
         await db.insert(friendships).values({ requesterId: me, addresseeId: other.id });
-        notifyLater(push.notify(other.id, "friends", { title: `${name} wants to be friends on Liftlog`, body: "Tap to see the request", url: "/friends/notifications", tag: "friend-request" }));
+        notifyLater(push.notify(other.id, "friends", { title: `${name} wants to be friends on Crosscut`, body: "Tap to see the request", url: "/friends/notifications", tag: "friend-request" }));
       } else if (!existing.acceptedAt && existing.addresseeId === me) {
         await db.update(friendships).set({ acceptedAt: new Date() }).where(eq(friendships.id, existing.id));
         notifyLater(push.notify(other.id, "friends", accepted(name, me)));

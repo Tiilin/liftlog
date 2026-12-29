@@ -27,7 +27,7 @@ export function NextSession({ userId }: { userId: string }) {
         <div className="flex gap-3">
           <span className="text-accent"><SparklesIcon /></span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">Make Liftlog fit your training</h2>
+            <h2 className="font-semibold">Make Crosscut fit your training</h2>
             <p className="mt-0.5 text-sm text-muted">Tell it what you train and get a week that suits you. It takes less than a minute.</p>
           </div>
         </div>

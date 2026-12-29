@@ -55,7 +55,7 @@ test("export on a phone opens the share sheet with a CSV that re-imports cleanly
   await page.getByLabel("Hevy export file").setInputFiles({ name: shared[0]!.name, mimeType: "text/csv", buffer: Buffer.from(shared[0]!.text) });
   await expect(page.getByRole("region", { name: "Check these" })).toHaveCount(0);
   await page.getByRole("button", { name: /^Import 1 workouts?$/ }).click();
-  await expect(page.getByText("1 already in Liftlog, skipped")).toBeVisible();
+  await expect(page.getByText("1 already in Crosscut, skipped")).toBeVisible();
 });
 
 test("export downloads the CSV where files can't be shared", async ({ page }) => {

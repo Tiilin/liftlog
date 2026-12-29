@@ -155,7 +155,7 @@ export const exercises = pgTable(
     pregnancyFriendly: boolean("pregnancy_friendly").notNull().default(false),
     /** Library exercises under the Calisthenics chip, across categories (issue #147). */
     calisthenics: boolean("calisthenics").notNull().default(false),
-    /** Library exercises under the CrossFit chip, across categories (issue #202). */
+    /** Library exercises under the Functional chip, across categories (issue #202). */
     crossfit: boolean("crossfit").notNull().default(false),
     isCustom: boolean("is_custom").notNull().default(false),
     /** Null for the library, and for an own exercise whose owner deleted their account (then `is_custom` and deleted). */

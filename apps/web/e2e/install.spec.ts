@@ -24,14 +24,14 @@ test("Android: Settings offers Install app when Chrome can install it", { tag: "
   await signedIn(page);
   await page.goto("/settings");
   await page.getByRole("heading", { name: "Settings" }).waitFor();
-  await expect(page.getByRole("button", { name: "Install Liftlog" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Install Crosscut" })).toHaveCount(0);
 
   await offerInstall(page, "accepted");
-  await page.getByRole("button", { name: "Install Liftlog" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Liftlog is on your home screen." })).toBeVisible();
+  await page.getByRole("button", { name: "Install Crosscut" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Crosscut is on your home screen." })).toBeVisible();
   expect(await prompted(page)).toBe(1);
   // The prompt can only be used once.
-  await expect(page.getByRole("button", { name: "Install Liftlog" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Install Crosscut" })).toHaveCount(0);
 });
 
 test("Android: a dismissed install dialog hides the card until Chrome offers it again", { tag: "@android-only" }, async ({ page }) => {
@@ -39,17 +39,17 @@ test("Android: a dismissed install dialog hides the card until Chrome offers it 
   await page.goto("/settings");
   await page.getByRole("heading", { name: "Settings" }).waitFor();
   await offerInstall(page, "dismissed");
-  await page.getByRole("button", { name: "Install Liftlog" }).click();
+  await page.getByRole("button", { name: "Install Crosscut" }).click();
   await expect(page.getByRole("heading", { name: "Install app" })).toHaveCount(0);
   await offerInstall(page, "dismissed");
-  await expect(page.getByRole("button", { name: "Install Liftlog" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Install Crosscut" })).toBeVisible();
 });
 
 test("the web app manifest is installable", { tag: "@android" }, async ({ page, request }) => {
   await page.goto("/");
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
   const manifest = await (await request.get(href!)).json();
-  expect(manifest).toMatchObject({ name: "Liftlog", id: "/", start_url: "/", scope: "/", display: "standalone" });
+  expect(manifest).toMatchObject({ name: "Crosscut", id: "/", start_url: "/", scope: "/", display: "standalone" });
   const sizes = (manifest.icons as { sizes: string; purpose?: string }[]).map((i) => `${i.sizes}${i.purpose ? ` ${i.purpose}` : ""}`);
   expect(sizes).toEqual(expect.arrayContaining(["192x192", "512x512", "512x512 maskable"]));
 });

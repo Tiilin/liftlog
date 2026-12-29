@@ -13,7 +13,7 @@ test("your week: workouts, totals and new PRs, reached from Profile; earlier wee
   await logSquatWorkout(page, [["110", "3"]]);
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
-  await page.getByRole("region", { name: "Weekly goal" }).getByRole("button", { name: "Your week" }).click();
+  await page.getByRole("region", { name: "Your tree" }).getByRole("button", { name: "Your week" }).click();
   await expect(page).toHaveURL(/\/week$/);
 
   const highlight = page.getByRole("region", { name: "Highlight" });

@@ -96,7 +96,7 @@ export function useOwnAvatarHash(userId: string): string | null {
 /** Turn a refusal into a message for the user; a failed connection keeps its own error. */
 function failure(e: unknown, fallback: string): unknown {
   if (!(e instanceof ApiError)) return e;
-  return new Error(e.status >= 500 ? "Can't reach Liftlog right now. Try again in a moment." : (e.userMessage ?? fallback));
+  return new Error(e.status >= 500 ? "Can't reach Crosscut right now. Try again in a moment." : (e.userMessage ?? fallback));
 }
 
 export async function uploadAvatar(userId: string, image: Blob): Promise<string> {

@@ -20,7 +20,7 @@ describe("mailer", () => {
     expect(ok.calls).toMatchObject([{ to: "tim@example.com", template: { id: TEMPLATES.code, variables: { CODE: "012345", EXPIRES_MINUTES: 15 } } }]);
     const failing = fakeClient(true);
     await createMailer(undefined, "x@y.se", failing.client).sendCode("tim@example.com", "012345");
-    expect(failing.calls[1]).toMatchObject({ subject: "012345 is your Liftlog code", text: expect.stringContaining("012345") });
+    expect(failing.calls[1]).toMatchObject({ subject: "012345 is your Crosscut code", text: expect.stringContaining("012345") });
   });
 
   it("keeps markup, links and long messages out of the inviter's name", async () => {

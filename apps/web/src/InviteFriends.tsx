@@ -110,7 +110,7 @@ export function InviteFriends({ userId }: { userId: string }) {
   }
 
   const shareText = result
-    ? `You're invited to Liftlog! Open ${result.appUrl} on your phone, enter ${result.invite.email} and tap "Email me a code".`
+    ? `You're invited to Crosscut! Open ${result.appUrl} on your phone, enter ${result.invite.email} and tap "Email me a code".`
     : "";
 
   return (
@@ -123,7 +123,7 @@ export function InviteFriends({ userId }: { userId: string }) {
         <p className="text-sm text-muted">
           {full
             ? `You have ${maxPending} invites waiting. You can send another when someone joins, or when you remove one.`
-            : "Liftlog is by invitation only. We email your friend how to get started."}
+            : "Crosscut is by invitation only. We email your friend how to get started."}
         </p>
         {!full && <form onSubmit={invite} className="flex gap-2">
           <label htmlFor="invite-email" className="sr-only">Friend's email</label>

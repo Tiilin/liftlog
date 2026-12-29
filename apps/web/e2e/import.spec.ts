@@ -52,10 +52,10 @@ test("import a Hevy export: review matches, fix one, import, and re-import safel
   await expect(page.getByRole("region", { name: "Check these" })).toHaveCount(0);
   await page.getByRole("button", { name: "Import 2 workouts" }).click();
   await expect(page.getByRole("heading", { name: "Imported 0 workouts" })).toBeVisible();
-  await expect(page.getByText("2 already in Liftlog, skipped")).toBeVisible();
+  await expect(page.getByText("2 already in Crosscut, skipped")).toBeVisible();
 });
 
-test("re-importing a Liftlog export restores routine and heavy/light variant", async ({ page }) => {
+test("re-importing a Crosscut export restores routine and heavy/light variant", async ({ page }) => {
   // The account already has a routine called "Push" (synced down from the server).
   const store = createSyncStore();
   const routine = {

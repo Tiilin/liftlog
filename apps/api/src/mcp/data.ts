@@ -80,7 +80,7 @@ export const searchExercisesInput = z.object({
     .boolean()
     .optional()
     .describe("true = only calisthenics: strength moves with your own body as the load (bars, rings, floor), across categories"),
-  crossfit: z.boolean().optional().describe("true = only exercises common in CrossFit workouts (thruster, wall ball, clean, snatch, burpees, rowing), across categories"),
+  crossfit: z.boolean().optional().describe("true = only exercises common in functional fitness workouts (thruster, wall ball, clean, snatch, burpees, rowing), across categories"),
   limit: z.number().int().min(1).max(30).default(15),
 });
 

@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { choose, openRoutines, setMeta } from "../e2e/helpers";
-import { GEAR, type TrainingProfile, type WodLevel } from "@liftlog/shared";
+import { GEAR, type SharedTree, type TrainingProfile, type WodLevel } from "@liftlog/shared";
 import { dailyWod } from "../src/data/daily-wod";
 import { wodAt } from "../src/data/wod-levels";
 import { buildDemoRows, FREE_EXERCISE_DB, loadLibrary, NOW } from "./demo-data";
@@ -13,9 +13,10 @@ mkdirSync(OUT, { recursive: true });
 const user = { id: "demo", email: "alex@example.com", name: "Alex", emailVerified: true, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z" };
 
 /** `shares`: routine shares for the demo user, built from the demo rows (routine ids are generated). */
-async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean; wod?: boolean; noPlaces?: boolean; training?: Partial<TrainingProfile> | null; now?: Date } = {}) {
+async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildDemoRows>) => unknown[]; partner?: boolean; notifications?: boolean; wod?: boolean; noPlaces?: boolean; training?: Partial<TrainingProfile> | null; now?: Date; years?: boolean } = {}) {
   const library = await loadLibrary();
   const rows = buildDemoRows(library);
+  if (opts.years) earlierYears(rows, library);
   if (!opts.noPlaces) trainAtTheGym(rows);
   if (opts.training !== null) {
     const profile: TrainingProfile = { sports: ["strength", "running"], focus: "general", aim: "further", yogaAim: null, levels: { strength: "advanced", running: "intermediate" }, season: null, days: 4, routines: {}, ...opts.training };
@@ -53,6 +54,31 @@ async function demo(page: Page, opts: { shares?: (rows: ReturnType<typeof buildD
   await page.route("**/api/auth/passkey/list-user-passkeys", (r) => r.fulfill({ json: [{ id: "p1" }] }));
   await page.route("**/api/exercises*", (r) => r.fulfill({ json: { exercises: library, version: "2026-12-01T00:00:00.000Z" } }));
 }
+
+/** Two years behind the usual weeks, for the trees: a year of running and yoga, then more and more lifting. */
+function earlierYears(rows: ReturnType<typeof buildDemoRows>, library: Awaited<ReturnType<typeof loadLibrary>>) {
+  let n = 0;
+  const id = () => `00000000-0000-4000-8000-${`e${++n}`.padStart(12, "0")}`;
+  const add = (start: Date, slug: string, variant: "heavy" | "light" | null, set: Record<string, unknown>) => {
+    const at = new Date(start.getTime() + 45 * 60_000).toISOString();
+    const own = { createdAt: at, updatedAt: at, deletedAt: null, userId: user.id };
+    const [workoutId, workoutExerciseId] = [id(), id()];
+    rows.workouts!.push({ id: workoutId, routineId: null, variant, startedAt: start.toISOString(), finishedAt: at, notes: null, ...own });
+    rows.workoutExercises!.push({ id: workoutExerciseId, workoutId, exerciseId: library.find((e) => e.slug === slug)!.id, position: 0, notes: null, supersetGroup: null, ...own });
+    rows.workoutSets!.push({ id: id(), workoutExerciseId, position: 0, setType: "normal", weightKg: null, reps: null, durationSeconds: null, distanceM: null, rpe: null, completedAt: at, ...own, ...set });
+  };
+  for (let week = 1; week <= 95; week++) {
+    if (week % 11 === 0) continue; // a week off
+    const day = (d: number) => new Date(2026, 8, 14 + d - week * 7, 18);
+    const lifts = day(0).getFullYear() === 2026 ? 2 + (week % 2) : week % 3 === 0 ? 1 : 0;
+    for (let i = 0; i < lifts; i++) add(day(i * 2), "Barbell_Squat", week % 2 ? "heavy" : "light", { weightKg: 60, reps: 5 });
+    for (let i = 0; i < (lifts > 1 ? week % 2 : 2); i++) add(day(1 + i * 4), "Running_Outdoor", null, { distanceM: 6000, durationSeconds: 2100 });
+    if (week % 4 === 0) add(day(6), "Yoga_Childs_Pose", null, { durationSeconds: 60 });
+  }
+}
+
+/** A made-up tree for a friend: a year from some week on, and what every week of it had. */
+const friendTree = (year: number, weeks: number, week: (i: number) => SharedTree["rings"][number]): SharedTree => ({ year, rings: Array.from({ length: weeks }, (_, i) => (i % 14 === 9 ? {} : week(i))) });
 
 /** A made-up gym, where all the workouts were. */
 function trainAtTheGym(rows: ReturnType<typeof buildDemoRows>) {
@@ -127,11 +153,17 @@ const friends = (library: Awaited<ReturnType<typeof loadLibrary>>, notifications
     { userId: "f1", name: "Sam", avatarHash: AVATAR_HASH, updatedAt: "2026-12-17T07:00:00.000Z", givenHighFives: [], summary: {
       weekStart: "2026-12-14", weeklyGoal: 4, thisWeek: 3, streak: 9, workoutsThisMonth: 11, totalWorkouts: 164,
       lastWorkout: { id: "00000000-0000-4000-8000-0000000f0001", day: "2026-12-17", label: "Push" },
-      achievements: { unlocked: 18, total: 40, recent: [] }, records: [] }, workoutsTogether: 6, lastWorkoutWith: "Robin" },
+      achievements: { unlocked: 18, total: 40, recent: [] }, records: [],
+      trees: [
+        friendTree(2024, 34, (i) => ({ swimming: 2, ...(i % 3 ? {} : { light: 1 }) })),
+        friendTree(2025, 52, (i) => (i % 2 ? { cycling: 2, light: 1 } : { cycling: 1, running: 1 })),
+        friendTree(2026, 51, (i) => (i === 50 ? { heavy: 3 } : i % 2 ? { heavy: 3 } : { light: 3, ...(i % 4 ? {} : { crossfit: 1 }) })),
+      ] }, workoutsTogether: 6, lastWorkoutWith: "Robin" },
     { userId: "f2", name: "Robin", avatarHash: AVATAR_HASH, updatedAt: "2026-12-16T19:00:00.000Z", givenHighFives: [], summary: {
       weekStart: "2026-12-14", weeklyGoal: 3, thisWeek: 1, streak: 4, workoutsThisMonth: 6, totalWorkouts: 58,
       lastWorkout: { id: "00000000-0000-4000-8000-0000000f0002", day: "2026-12-16", label: "Legs" },
-      achievements: { unlocked: 9, total: 40, recent: [] }, records: [] } },
+      achievements: { unlocked: 9, total: 40, recent: [] }, records: [],
+      trees: [friendTree(2026, 51, (i) => (i === 50 ? { running: 1 } : { running: 2, ...(i % 3 ? {} : { yoga: 1 }) }))] } },
   ],
   incoming: notifications ? [{ id: "00000000-0000-4000-8000-0000000c0001", name: "Kim", email: "kim@example.com", createdAt: "2026-12-17T06:00:00.000Z" }] : [],
   outgoing: [],
@@ -560,6 +592,18 @@ test("profile, statistics, calendar and achievements", async ({ page }) => {
   await page.getByRole("radio", { name: "I'm rooting for you" }).click();
   await settle(page);
   await shot(page, "cheer");
+});
+
+test("trees: one's own, and a friend's with earlier years", async ({ page }) => {
+  await open(page, "/tree", { years: true });
+  await page.getByRole("slider", { name: "Week" }).fill("38");
+  await page.getByRole("slider", { name: "Week" }).blur();
+  await settle(page);
+  await shot(page, "tree");
+  await page.goto("/friends/f1");
+  await page.getByRole("region", { name: "Sam's trees" }).waitFor();
+  await settle(page);
+  await shot(page, "friend-tree");
 });
 
 test("friends' notifications", async ({ page }) => {

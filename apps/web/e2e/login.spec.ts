@@ -5,7 +5,7 @@ test("shows the sign-in screen when signed out", async ({ page }) => {
   // No API in this test: the session request fails, so the app shows the login screen.
   await page.route("**/api/auth/get-session", (route) => route.fulfill({ status: 200, body: "null", contentType: "application/json" }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Liftlog" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Crosscut" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in with Face ID" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Email me a code" })).toBeVisible();
 });

@@ -26,7 +26,7 @@ export function UpdateScreen() {
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-8 text-center">
       <span className="mb-2 text-accent"><SparklesIcon size={56} strokeWidth={1.5} /></span>
       <h1 className="text-2xl font-bold">Time for a new version</h1>
-      <p className="max-w-xs text-muted">Update to keep using Liftlog. Takes a second, and your workouts are safe.</p>
+      <p className="max-w-xs text-muted">Update to keep using Crosscut. Takes a second, and your workouts are safe.</p>
       <Button className="mt-4 max-w-xs" onClick={applyUpdate}>Update</Button>
     </main>
   );

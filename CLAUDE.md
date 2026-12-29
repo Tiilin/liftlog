@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Liftlog – offline-first workout tracker PWA. Before starting any task, read the GitHub issue you are working on and `SPEC.md`.
+Crosscut – offline-first workout tracker PWA. Before starting any task, read the GitHub issue you are working on and `SPEC.md`.
 
 ## Sources of truth
 
