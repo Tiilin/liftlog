@@ -2,7 +2,6 @@ import type { Exercise, Focus, Sport, TrainingProfile } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ACTIVITIES, type Activity } from "./activities";
 import { db as appDb, type LiftlogDB } from "./db";
-import { localSetting } from "./local-setting";
 import type { WorkoutFacts } from "./profile-stats";
 import type { ProgramGoal } from "./programs";
 import { partOf, SKI_SEASON, type Season } from "./season";
@@ -12,8 +11,6 @@ import { wodLevel } from "./wod-levels";
  * What the user trains and how: a few answers that decide what the app suggests and what it shows
  * first. It never hides anything, and every question can be answered again.
  */
-
-const hidden = localSetting<string, null>("training.offerHidden", null, { encode: String, decode: (raw) => raw });
 
 /** The newest row, also when it is a removed one: another phone may still have an older profile. */
 async function newestRow(db: LiftlogDB, userId: string) {
@@ -26,8 +23,6 @@ export async function getTrainingProfile(db: LiftlogDB, userId: string): Promise
 }
 /** Undefined while loading, null when the questions haven't been answered. */
 export const useTrainingProfile = (userId: string): TrainingProfile | null | undefined => useLiveQuery(() => getTrainingProfile(appDb, userId), [userId]);
-export const useOfferHidden = (): boolean | undefined => useLiveQuery(async () => (await hidden.get(appDb)) !== null, []);
-export const hideOffer = () => hidden.set("1");
 
 export async function saveTrainingProfile(db: LiftlogDB, userId: string, profile: TrainingProfile, now = new Date()): Promise<void> {
   const stamp = now.toISOString();
@@ -43,7 +38,6 @@ export async function saveTrainingProfile(db: LiftlogDB, userId: string, profile
 export async function clearTrainingProfile(db: LiftlogDB, userId: string, now = new Date()): Promise<void> {
   const stamp = now.toISOString();
   await db.trainingProfiles.where("userId").equals(userId).filter((r) => !r.deletedAt).modify({ deletedAt: stamp, updatedAt: stamp });
-  await hidden.clear(db);
 }
 
 const ENDURANCE = ["running", "cycling", "swimming", "skiing"] as const;
@@ -79,7 +73,7 @@ export function sportOf(f: Pick<WorkoutFacts, "workout" | "logged" | "exerciseSe
   return "strength";
 }
 
-const GOAL_OF: Record<Focus, ProgramGoal> = { general: "fitness", muscle: "muscle", powerlifting: "strength", olympic: "strength" };
+const GOAL_OF: Record<Focus, ProgramGoal> = { general: "fitness", stronger: "strength", muscle: "muscle", powerlifting: "strength", olympic: "strength" };
 export const goalOf = (focus: Focus | null): ProgramGoal => GOAL_OF[focus ?? "general"];
 
 /** The library chips that fit the profile, in its order. */

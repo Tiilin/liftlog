@@ -3,17 +3,19 @@ import { clearTrainingProfile, isEndurance, seasonOf, useTrainingProfile } from 
 import { db } from "../data/db";
 import { requestSync } from "../data/sync";
 import { sessionLine } from "../data/training-week";
+import { trainedMuscles } from "../data/muscles";
 import { confirmDialog } from "../dialog";
 import { ChevronRight } from "../icons";
+import { BodyFigures } from "../MuscleMap";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { Button } from "../ui";
-import { SessionSheet } from "./SessionSheet";
-import { SetupPage, type StepId } from "./SetupPage";
+import { contentOf, saveSessions, SessionSheet } from "./SessionSheet";
+import { SetupPage, stepsFor, type StepId } from "./SetupPage";
 import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, YOGA_TEXT } from "./text";
 import { YearCard } from "./YearCard";
 import { sessionTitle, useMyWeek } from "./useWeek";
-import { SessionIcon, TrainingLink } from "./WeekCards";
+import { PlanOffer, SessionIcon } from "./WeekCards";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -27,8 +29,8 @@ export function TrainingPage({ userId, path }: { userId: string; path: string })
   if (!profile)
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
-        <PageHeader title="Your training" />
-        <TrainingLink userId={userId} />
+        <PageHeader title="Your plan" />
+        <PlanOffer userId={userId} />
       </main>
     );
   return <Overview userId={userId} fresh={mode === "new"} />;
@@ -37,8 +39,13 @@ export function TrainingPage({ userId, path }: { userId: string; path: string })
 function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
   const week = useMyWeek(userId);
   const [open, setOpen] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   if (!week) return null;
-  const { profile: p, sessions, leftOut, part, month } = week;
+  const { profile: p, sessions, leftOut, part, month, place, noBack } = week;
+  const suggested = sessions.filter((s) => !s.own && s.plan.kind === "routine");
+  const toKeep = [...new Map(suggested.map((s) => [contentOf(s), s.name])).values()];
+  const lifts = suggested.flatMap((s) => (s.plan.kind === "routine" && s.sport !== "yoga" ? s.plan.entries : []));
+  const muscles = trainedMuscles(lifts.map((e) => ({ exercise: e.exercise, sets: e.list.map((x) => ({ ...x, completedAt: "planned" })) })));
   const shown = sessions.find((s) => s.key === open);
   const answers: [StepId, string, string][] = [
     ["sports", "You train", p.sports.map((s) => SPORT_TEXT[s].label).join(", ")],
@@ -48,11 +55,12 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
     ...(p.sports.includes("yoga") && p.yogaAim ? [["yoga", "Yoga", YOGA_TEXT[p.yogaAim].label] as [StepId, string, string]] : []),
     ...(part ? [["season", "Ski season", seasonText(seasonOf(p))] as [StepId, string, string]] : []),
     ["level", "Experience", p.sports.map((s) => `${SPORT_TEXT[s].label}: ${LEVEL_TEXT[p.levels[s] ?? "beginner"].toLowerCase()}`).join(", ")],
+    ...(stepsFor(p.sports).includes("where") ? [["where", "Where you train", place.name] as [StepId, string, string]] : []),
     ["days", "Days a week", String(p.days)],
   ];
   return (
     <main className={`mx-auto flex max-w-md flex-col gap-4 px-4 pt-4 ${fresh ? "pb-44" : "pb-28"}`}>
-      <PageHeader title={fresh ? "Your plan is ready" : "Your training"} />
+      <PageHeader title={fresh ? "Your plan is ready" : "Your plan"} />
       <p className="-mt-2 text-lg text-muted">{profileTitle(p)}, {p.days} days a week</p>
       {part && <YearCard season={seasonOf(p)} month={month} part={part} />}
       <section aria-label="Your week">
@@ -72,9 +80,24 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 px-1 text-sm text-muted">The days are only a suggestion, do them when it suits you. Tap a strength day to use one of your own routines instead.</p>
+        <p className="mt-2 px-1 text-sm text-muted">The days are only a suggestion, do them when it suits you. Tap one to see it{suggested.some((s) => s.plan.kind === "routine" && s.plan.entries.some((e) => e.swap)) ? ", swap exercises, train it somewhere else" : ""} or do one of your own routines instead.</p>
+        {suggested.length > 0 && (
+          <div className="mt-3 rounded-2xl bg-surface p-4">
+            <h2 className="font-semibold">{toKeep.length === 1 ? "Keep it as a routine" : "Keep them as routines"}</h2>
+            <p className="mt-0.5 text-sm text-muted">{toKeep.join(", ")}: {toKeep.length === 1 ? "yours" : "all yours"} to change, and still in the plan.</p>
+            <Button className="mt-3" variant="secondary" disabled={saving} onClick={() => { setSaving(true); void saveSessions(userId, week, suggested).finally(() => setSaving(false)); }}>Save {toKeep.length === 1 ? "as a routine" : `${toKeep.length} routines`}</Button>
+          </div>
+        )}
+        {noBack && <p role="note" className="mt-3 rounded-2xl bg-warn/15 px-4 py-3 text-sm text-warn">Nothing here trains your back. A pull-up bar, a pair of dumbbells or a kettlebell would fill that gap.</p>}
         {leftOut.length > 0 && <p role="note" className="mt-3 rounded-2xl bg-warn/15 px-4 py-3 text-sm text-warn">{leftOut.map((s) => SPORT_TEXT[s].label).join(", ")} didn't fit in {p.days} days. Add a day to make room.</p>}
       </section>
+      {lifts.length > 0 && (
+        <section aria-label="Muscles trained" className="rounded-2xl bg-surface p-4">
+          <h2 className="font-semibold">Muscles over the week</h2>
+          <BodyFigures muscles={muscles} className="mt-3" />
+          <p className="sr-only">{[...muscles.primary, ...muscles.secondary].join(", ")}</p>
+        </section>
+      )}
       <section aria-label="Your answers">
         <h2 className="mb-1.5 px-1 text-sm font-semibold text-muted">Your answers</h2>
         <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-surface">
@@ -89,15 +112,15 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
           ))}
         </ul>
         <button
-          onClick={() => void confirmDialog({ title: "Remove your training profile?", message: "The app goes back to how it looks for everyone. Your workouts and routines stay.", confirmLabel: "Remove", destructive: true }).then(async (yes) => {
+          onClick={() => void confirmDialog({ title: "Remove your plan?", message: "The app goes back to how it looks for everyone. Your workouts and routines stay.", confirmLabel: "Remove", destructive: true }).then(async (yes) => {
               if (!yes) return;
               await clearTrainingProfile(db, userId);
               requestSync();
-              navigate("/profile", { replace: true });
+              navigate("/", { replace: true });
             })}
           className="mt-2 w-full py-3 text-sm font-semibold text-danger"
         >
-          Remove training profile
+          Remove plan
         </button>
       </section>
       {fresh && (

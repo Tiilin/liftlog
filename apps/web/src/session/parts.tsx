@@ -5,19 +5,19 @@ import { partMinutes } from "../data/class-plan";
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
 import { inLibrary } from "../data/own-exercises";
-import { DEFAULT_PLATES_KG } from "../data/plates";
-import { NO_EQUIPMENT, usePlaces, type Place } from "../data/places";
+import { placeOr, usePlaces, type Place } from "../data/places";
 import { recentBests } from "../data/programs";
 import { listRoutines, suggestedVariant, toDraft, type RoutineDraft } from "../data/routines";
 import { blockKind, isSession, type KnownRoutine } from "../data/routine-kind";
 import { partLine } from "../data/sessions";
 import { useToday } from "../data/today";
+import { useTrainingProfile } from "../data/training-profile";
 import { wodAt, wodLevel } from "../data/wod-levels";
 import { KNOWN_WODS, useOwnWods } from "../data/wods";
 import { CheckIcon, DumbbellIcon, FlameIcon, HeartPulseIcon, RepeatIcon, TargetIcon, YogaIcon } from "../icons";
 import { VariantBadge } from "../routines/VariantBadge";
 import { MenuSheet } from "../sheet";
-import { GEAR, wodFormatLine } from "@liftlog/shared";
+import { wodFormatLine } from "@liftlog/shared";
 
 export const KIND_TEXT: Record<PartKind, { label: string; about: string }> = {
   warmup: { label: "Warm-up", about: "A list to tick off" },
@@ -40,18 +40,17 @@ export function PartIcon({ kind, done = false }: { kind: PartKind; done?: boolea
   return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{done ? <CheckIcon /> : ICON[kind]}</span>;
 }
 
-/** Until the user has said where they train: a gym with everything. */
-const ANY_GYM: Place = { ...NO_EQUIPMENT, id: "any", name: "Gym", kind: "gym", gear: [...GEAR], platesKg: DEFAULT_PLATES_KG };
 export interface Kit { bySlug: ReadonlyMap<string, Exercise>; byId: ReadonlyMap<string, Exercise>; bests: ReadonlyMap<string, number>; place: Place; /** Your own routines and sessions. */ routines: ReadonlyMap<string, KnownRoutine> }
 /** What a suggested session is made from. */
 export function useKit(userId: string): Kit | undefined {
   const places = usePlaces(userId);
+  const profile = useTrainingProfile(userId);
   const data = useLiveQuery(async () => {
     const rows = await db.exercises.filter((e) => inLibrary(e, userId)).toArray();
     const own = await Promise.all((await listRoutines(db, userId)).map(async (full): Promise<[string, KnownRoutine]> => [full.routine.id, { draft: toDraft(full), kind: blockKind(full.routine), day: await suggestedVariant(db, full.routine) }]));
     return { routines: new Map(own), bySlug: new Map(rows.map((e) => [e.slug, e])), byId: new Map(rows.map((e) => [e.id, e])), bests: await recentBests(db, userId, rows.map((e) => e.id)) };
   }, [userId]);
-  return places && data && { ...data, place: places[0] ?? ANY_GYM };
+  return places && data && profile !== undefined ? { ...data, place: placeOr(places, profile?.placeId) } : undefined;
 }
 
 /** Today's WOD at the level picked last. */

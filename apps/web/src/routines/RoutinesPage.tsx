@@ -1,11 +1,10 @@
 import { wodFormatLine, type PartKind } from "@liftlog/shared";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { READY_CIRCUITS, READY_SESSIONS } from "../data/class-plan";
-import { ChevronLeft, ChevronRight, LayersIcon, SparklesIcon } from "../icons";
+import { ChevronLeft, ChevronRight, LayersIcon } from "../icons";
 import { navigate } from "../router";
 import { ReadySession } from "../session/ReadySession";
 import { PartIcon, useDailyWod } from "../session/parts";
-import { TrainingLink } from "../training/WeekCards";
 import { RoutineGroup } from "./RoutineGroup";
 import { StartRoutineSheet } from "./StartRoutineSheet";
 import { useRoutineList, type ListedRoutine } from "./useRoutineList";
@@ -49,12 +48,10 @@ export function RoutinesPage({ userId, of }: { userId: string; of: "routine" | "
                   <>
                     <ReadyRow kind="wod" title="Today's WOD" about={`${daily.name}, ${wodFormatLine(daily)}`} onClick={() => navigate("/wods")} />
                     {READY_CIRCUITS.map((c) => <ReadyRow key={c.id} kind="circuit" title={c.name} about={c.about} onClick={() => setReady(c.id)} />)}
-                    <ReadyRow icon={<SparklesIcon />} title="Find a program" about="Three questions, and a week of routines" onClick={() => navigate("/programs")} />
                   </>
                 )}
             </div>
           </section>
-          <TrainingLink userId={userId} about="Your week, with a session for every day" />
         </>
       )}
       {ready && <ReadySession what={ready} userId={userId} onClose={() => setReady(null)} onStarted={started} />}
@@ -73,9 +70,9 @@ export function RoutinesPage({ userId, of }: { userId: string; of: "routine" | "
   );
 }
 
-const ReadyRow = ({ kind, icon = <LayersIcon size={22} />, title, about, onClick }: { kind?: PartKind; icon?: ReactNode; title: string; about: string; onClick: () => void }) => (
+const ReadyRow = ({ kind, title, about, onClick }: { kind?: PartKind; title: string; about: string; onClick: () => void }) => (
   <button onClick={onClick} className="flex items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
-    {kind ? <PartIcon kind={kind} /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">{icon}</span>}
+    {kind ? <PartIcon kind={kind} /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent"><LayersIcon size={22} /></span>}
     <span className="min-w-0 flex-1">
       <span className="block font-semibold">{title}</span>
       <span className="block truncate text-sm text-muted">{about}</span>

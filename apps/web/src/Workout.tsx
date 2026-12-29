@@ -15,7 +15,7 @@ import { WorkoutCard } from "./history/WorkoutCard";
 import { StartWorkout } from "./workout/StartWorkout";
 import { ClipboardIcon, LayersIcon, SearchIcon } from "./icons";
 import { GarminCard } from "./garmin/GarminCard";
-import { NextSession } from "./training/WeekCards";
+import { NextSession, PlanOffer } from "./training/WeekCards";
 import { navigate } from "./router";
 import { WhatsNewSheet } from "./WhatsNew";
 
@@ -51,6 +51,8 @@ export function Workout({ userId, email }: { userId: string; email: string }) {
       <NextSession userId={userId} />
 
       <StartWorkout userId={userId} />
+
+      <PlanOffer userId={userId} />
 
       <div className="grid grid-cols-3 gap-2.5">
         {[

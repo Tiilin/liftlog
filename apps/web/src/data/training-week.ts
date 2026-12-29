@@ -1,8 +1,8 @@
 import type { Aim, Exercise, Focus, Gear, Level, Sport, TargetSet, TrainingProfile, YogaAim } from "@liftlog/shared";
 import type { Activity } from "./activities";
 import { CLASS_NAME } from "./class-plan";
-import { NO_EQUIPMENT, type Place } from "./places";
-import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type ProgramDays } from "./programs";
+import { NO_EQUIPMENT, placeOr, type Place } from "./places";
+import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type Move, type ProgramDays } from "./programs";
 import { partOf, type YearPart } from "./season";
 import { activitiesOf, goalOf, isEndurance, seasonOf, type EnduranceSport } from "./training-profile";
 
@@ -21,6 +21,8 @@ export interface PlannedExercise {
   list: TargetSet[];
   rest: number;
   note: string | null;
+  /** What it can be swapped for: the ones for the same job, and the muscles' other exercises when there is a `move`. */
+  swap?: { key: string; options: string[]; move?: Move };
 }
 export interface Session {
   /** The same for as long as the answers that made it are. */
@@ -39,6 +41,8 @@ export interface TrainingWeek {
   leftOut: Sport[];
   /** Where in the training year it is, for a sport with a season. */
   part: YearPart | null;
+  /** Nothing at any of the places trains the back. */
+  noBack: boolean;
 }
 
 const WEEKDAYS: Record<number, number[]> = { 2: [1, 5], 3: [0, 2, 5], 4: [0, 1, 3, 5], 5: [0, 1, 3, 4, 6], 6: [0, 1, 2, 3, 4, 5] };
@@ -214,6 +218,8 @@ function swim(kind: Kind, l: number) {
 export interface WeekInput {
   profile: TrainingProfile;
   place: Place;
+  /** All of them, for the sessions done somewhere else. */
+  places?: readonly Place[];
   bySlug: ReadonlyMap<string, Exercise>;
   /** Best estimated one-rep max by exercise id. */
   bests: ReadonlyMap<string, number>;
@@ -221,13 +227,17 @@ export interface WeekInput {
   month: number;
 }
 
-export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): TrainingWeek {
+export function buildWeek({ profile, place, places = [], bySlug, bests, month }: WeekInput): TrainingWeek {
   const part = profile.sports.includes("skiing") ? partOf(seasonOf(profile), month) : null;
   // A day less to recover when skiing is what matters most.
   const total = part === "recovery" && profile.sports[0] === "skiing" ? Math.max(2, profile.days - 1) : profile.days;
   const shares = shareDays(profile.sports, total);
   const order = mix(shares);
   const days = WEEKDAYS[order.length] ?? WEEKDAYS[6]!;
+  let noBack = false;
+  const placeAt = (key: string) => (profile.elsewhere?.[key] ? placeOr([...places, place], profile.elsewhere[key]) : place);
+  /** The exercise picked by hand for a row, else the suggested one. */
+  const picked = (key: string, slug: string) => bySlug.get(profile.swaps?.[key] ?? slug) ?? bySlug.get(slug);
   const ready = new Map([...shares].map(([sport, n]) => [sport, sessionsOf(sport, n)]));
   const seen = new Map<Sport, number>();
   const sessions = order.map((sport, i): Session => {
@@ -235,7 +245,7 @@ export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): 
     seen.set(sport, at + 1);
     return { ...ready.get(sport)![at]!, weekday: days[i]! };
   });
-  return { sessions, leftOut: profile.sports.filter((s) => !shares.has(s)), part };
+  return { sessions, leftOut: profile.sports.filter((s) => !shares.has(s)), part, noBack };
 
   function sessionsOf(sport: Sport, n: number): Omit<Session, "weekday">[] {
     const level = profile.levels[sport] ?? "beginner";
@@ -255,7 +265,7 @@ export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): 
     }
     if (sport === "calisthenics") {
       const plans = calisthenics(level);
-      return keyed(Array.from({ length: n }, (_, i) => fromPlan(plans[i % plans.length]!, level)), level);
+      return keyed(Array.from({ length: n }, (_, i) => fromPlan(plans[i % plans.length]!, level, [sport, level, n, i].join("/"))), level);
     }
     return keyed(strength(profile.focus ?? "general", n, level), profile.focus ?? "general");
   }
@@ -287,30 +297,38 @@ export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): 
   }
 
   function strength(focus: Focus, n: number, level: Level) {
-    const rack = place.gear.includes("barbell") && place.gear.includes("rack") && place.gear.includes("bench");
-    if (focus === "powerlifting" && rack) return PL_WEEKS[n - 1]!.map((p) => fromPlan(level === "beginner" ? { ...p, slots: p.slots.map((x) => (x.dose.reps[0] === 3 && x.dose.rest === 240 ? { ...x, dose: { ...x.dose, reps: [5, 6], rest: 180 } } : x)) } : p, level));
-    if (focus === "olympic" && rack) return olympic(n, level).map((p) => fromPlan(p, level));
     const goal = goalOf(focus);
-    const program = buildProgram({ goal, days: Math.max(2, n) as ProgramDays }, () => place);
-    return program.days.slice(0, n).map((day) => {
-      const entries = day.exercises.flatMap((x): PlannedExercise[] => {
-        const exercise = bySlug.get(x.slug);
-        return exercise ? [{ exercise, ...doseFor(goal, x.role, exercise, bests.get(exercise.id), place) }] : [];
+    const keyOf = (i: number) => ["strength", focus, n, i].join("/");
+    const program = buildProgram({ goal, days: Math.max(2, n) as ProgramDays }, (i) => placeAt(keyOf(i)));
+    const lifts: Plan[] | null = focus === "powerlifting" ? PL_WEEKS[n - 1]!.map((p) => (level === "beginner" ? { ...p, slots: p.slots.map((x) => (x.dose.reps[0] === 3 && x.dose.rest === 240 ? { ...x, dose: { ...x.dose, reps: [5, 6], rest: 180 } } : x)) } : p)) : focus === "olympic" ? olympic(n, level) : null;
+    const rack = (at: Place) => at.gear.includes("barbell") && at.gear.includes("rack") && at.gear.includes("bench");
+    noBack = program.noBack;
+    return program.days.slice(0, n).map((day, i) => {
+      const key = keyOf(i);
+      if (lifts && rack(day.place)) return fromPlan(lifts[i]!, level, key);
+      const entries = day.exercises.flatMap((x, row): PlannedExercise[] => {
+        const swap = { key: [key, day.place.id, row].join("/"), options: x.options, move: x.move };
+        const exercise = picked(swap.key, x.slug);
+        return exercise ? [{ exercise, swap, ...doseFor(goal, x.role, exercise, bests.get(exercise.id), day.place) }] : [];
       });
-      return routine(day.name, lighter(entries, level));
+      return routine(day.name, lighter(entries, level), day.place);
     });
   }
 
-  function fromPlan(plan: Plan, level: Level) {
+  /** With a `key`, the session can be done somewhere else and have exercises swapped. */
+  function fromPlan(plan: Plan, level: Level, key?: string) {
+    const at = key ? placeAt(key) : place;
     const used = new Set<string>();
-    const entries = plan.slots.flatMap(({ of, dose }): PlannedExercise[] => {
-      const slug = of.find(([s, ...needs]) => !used.has(s) && bySlug.has(s) && needs.every((g) => place.gear.includes(g as Gear)))?.[0];
+    const entries = plan.slots.flatMap(({ of, dose }, row): PlannedExercise[] => {
+      const options = of.filter(([s, ...needs]) => bySlug.has(s) && needs.every((g) => at.gear.includes(g as Gear))).map(([s]) => s);
+      const slug = options.find((s) => !used.has(s));
       if (!slug) return [];
       used.add(slug);
-      const exercise = bySlug.get(slug)!;
-      return [{ exercise, ...setsFor(dose, exercise, bests.get(exercise.id), place, "exact") }];
+      const swap = key ? { key: [key, at.id, row].join("/"), options } : undefined;
+      const exercise = swap ? picked(swap.key, slug)! : bySlug.get(slug)!;
+      return [{ exercise, swap, ...setsFor(dose, exercise, bests.get(exercise.id), at, "exact") }];
     });
-    return routine(plan.name, lighter(entries, level));
+    return routine(plan.name, lighter(entries, level), at);
   }
 
   function yoga(aim: YogaAim, i: number, level: Level) {
@@ -327,8 +345,8 @@ export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): 
     return { name: flow.name, minutes: Math.max(5, Math.round(seconds / 300) * 5), plan: { kind: "routine" as const, entries, place: NO_EQUIPMENT } };
   }
 
-  function routine(name: string, entries: PlannedExercise[]) {
-    return { name, minutes: minutesFor(entries), plan: { kind: "routine" as const, entries, place } };
+  function routine(name: string, entries: PlannedExercise[], at: Place) {
+    return { name, minutes: minutesFor(entries), plan: { kind: "routine" as const, entries, place: at } };
   }
 }
 

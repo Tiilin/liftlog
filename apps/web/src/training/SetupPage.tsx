@@ -3,21 +3,28 @@ import { AIMS, FOCUSES, LEVELS, SPORTS, YOGA_AIMS, type Sport, type TrainingProf
 import { isEndurance, saveTrainingProfile, seasonOf } from "../data/training-profile";
 import { LONGEST_SEASON, seasonMonths } from "../data/season";
 import { dayChoices } from "../data/training-week";
-import { CheckIcon, ChevronDown, ChevronLeft } from "../icons";
+import { BuildingIcon, CheckIcon, ChevronDown, ChevronLeft, HouseIcon, UserIcon } from "../icons";
 import { navigate } from "../router";
 import { db } from "../data/db";
 import { requestSync } from "../data/sync";
+import { newPlace, NO_EQUIPMENT, savePlace, usePlaces, type Place } from "../data/places";
 import { useWeeklyGoal } from "../data/settings";
 import { updateSettings } from "../data/social";
+import { gearText } from "../places/gear";
+import { PlaceEditor } from "../places/PlaceEditor";
+import { PlaceIcon } from "../places/PlacesPage";
 import { SheetSelect } from "../sheet";
 import { Button, SWITCH } from "../ui";
 import { Segments } from "../wod/parts";
 import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, MONTH_NAMES, SPORT_TEXT, YOGA_TEXT } from "./text";
 import { YearStrip } from "./YearCard";
 
-export type StepId = "sports" | "main" | "focus" | "aim" | "yoga" | "season" | "level" | "days";
+export type StepId = "sports" | "main" | "focus" | "aim" | "yoga" | "season" | "level" | "where" | "days";
 type Draft = Omit<TrainingProfile, "days"> & { days: number | null };
 const EMPTY: Draft = { sports: [], focus: null, aim: null, yogaAim: null, season: null, levels: {}, days: null, routines: {} };
+
+/** The sports whose sessions depend on what there is to train with. */
+const NEEDS_PLACE: ReadonlySet<Sport> = new Set(["strength", "crossfit", "calisthenics", "skiing"]);
 
 /** Only the questions that change something for what was picked. */
 export const stepsFor = (sports: readonly Sport[]): StepId[] => [
@@ -28,6 +35,7 @@ export const stepsFor = (sports: readonly Sport[]): StepId[] => [
   ...(sports.includes("yoga") ? (["yoga"] as const) : []),
   ...(sports.includes("skiing") ? (["season"] as const) : []),
   "level",
+  ...(sports.some((s) => NEEDS_PLACE.has(s)) ? (["where"] as const) : []),
   "days",
 ];
 
@@ -47,6 +55,8 @@ export function SetupPage({ userId, profile, step, only }: { userId: string; pro
     return d;
   };
   const goal = useWeeklyGoal();
+  const places = usePlaces(userId);
+  const [adding, setAdding] = useState<Place | null>(null);
   const [goalToo, setGoalToo] = useState(true);
   const steps = stepsFor(draft.sports);
   const at = Math.max(0, steps.indexOf(step));
@@ -88,6 +98,9 @@ export function SetupPage({ userId, profile, step, only }: { userId: string; pro
   );
   const rows = <T extends string>(options: readonly T[], text: Record<T, { label: string; about: string; icon?: ReactNode }>, value: T | null | undefined, onPick: (v: T) => void) =>
     options.map((o) => <Row key={o} {...text[o]} on={o === value} onClick={() => onPick(o)} />);
+
+  const save = (place: Place) => void savePlace(db, userId, place).then(() => pick({ placeId: place.id }));
+  if (adding) return <PlaceEditor place={adding} isNew onCancel={() => setAdding(null)} onSave={save} />;
 
   switch (steps[at]) {
     case "main":
@@ -137,6 +150,23 @@ export function SetupPage({ userId, profile, step, only }: { userId: string; pro
         )),
         true,
       );
+    case "where": {
+      if (!places) return null;
+      const missing = (["gym", "home"] as const).filter((kind) => !places.some((p) => p.kind === kind));
+      const add = (kind: Place["kind"], name: string) => void newPlace(kind, name).then(setAdding);
+      return frame(
+        "Where do you train?",
+        "The exercises and weights follow what there is. A single day can be somewhere else, you choose that in the plan.",
+        <>
+          {places.map((p) => <Row key={p.id} label={p.name} about={gearText(p)} icon={<PlaceIcon kind={p.kind} />} on={p.id === draft.placeId} onClick={() => pick({ placeId: p.id })} />)}
+          {/* A gym has everything until told otherwise. */}
+          {missing.includes("gym") && <Row label="Gym" about="Barbells, dumbbells, cables and machines" icon={<BuildingIcon />} on={false} onClick={() => void newPlace("gym", "Gym").then(save)} />}
+          {missing.includes("home") && <Row label="Home" about="Say what you have, down to the weights" icon={<HouseIcon />} on={false} onClick={() => add("home", "Home")} />}
+          <Row label={NO_EQUIPMENT.name} about="Just the floor" icon={<UserIcon />} on={draft.placeId === NO_EQUIPMENT.id} onClick={() => pick({ placeId: NO_EQUIPMENT.id })} />
+          <button onClick={() => add("gym", "")} className="py-3 text-center font-semibold text-accent">Add another place</button>
+        </>,
+      );
+    }
     case "days":
       return frame(
         "How many days a week?",
@@ -181,6 +211,7 @@ function answered(d: Draft, s: StepId): boolean {
     case "yoga": return !!d.yogaAim;
     case "season": return true;
     case "level": return d.sports.every((x) => d.levels[x]);
+    case "where": return !!d.placeId;
     case "days": return !!d.days;
   }
 }

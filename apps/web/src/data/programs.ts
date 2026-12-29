@@ -72,7 +72,7 @@ const MOVES = {
   calves: [["Standing_Calf_Raises", "machines"], ["Seated_Calf_Raise", "machines"], ["Standing_Dumbbell_Calf_Raise", "dumbbells"], ["Standing_Barbell_Calf_Raise", "barbell", "rack"], ["Calisthenics_Single_Leg_Calf_Raise_Bodyweight"]],
   core: [["Plank"], ["Cable_Crunch", "cables"], ["Hanging_Leg_Raise", "pullupBar"], ["Dead_Bug"], ["Calisthenics_Hollow_Body_Hold"], ["Side_Bridge"]],
 } satisfies Record<string, [slug: string, ...needs: Gear[]][]>;
-type Move = keyof typeof MOVES;
+export type Move = keyof typeof MOVES;
 
 /** The exercises for a movement that can be done at a place. */
 function optionsAt(place: Place, move: Move): string[] {
