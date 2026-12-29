@@ -12,6 +12,7 @@ import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listWorkoutExercises } from "../data/workouts";
 import { useFriendsToTag } from "../friends/store";
 import { VariantBadge } from "../routines/VariantBadge";
+import { AddToWorkout } from "../session/AddToWorkout";
 import { Button, StatusBarFill } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
@@ -116,6 +117,7 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
           />
         ))}
         <Button onClick={() => setPicking(true)}>+ Add exercises</Button>
+        <AddToWorkout workout={workout} exerciseIds={(exercises ?? []).map((e) => e.exerciseId)} />
         <Button variant="ghost" onClick={discard} className="text-danger">Discard workout</Button>
       </div>
 

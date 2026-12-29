@@ -35,6 +35,7 @@ export interface RoutineInput {
   placeId?: string | null;
   /** For a session made of several parts. */
   parts?: SessionPart[] | null;
+  type?: Routine["type"];
   exercises: {
     /** Keep an existing routine exercise (and its targets' ids); omit for a new one. */
     id?: string;
@@ -84,6 +85,7 @@ export function buildRoutineRows(routineId: string, input: RoutineInput, ctx: Ro
     heavyWeekParity: input.heavyWeekParity,
     placeId: input.placeId !== undefined ? input.placeId : (existing.routine?.placeId ?? null),
     ...(input.parts ? { parts: input.parts } : {}),
+    ...(input.type ? { type: input.type } : {}),
     createdAt: existing.routine?.createdAt ?? now,
     ...alive,
   };

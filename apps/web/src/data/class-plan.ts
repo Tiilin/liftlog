@@ -10,7 +10,7 @@ import type { RoutineDraft } from "./routines";
  */
 
 export const newPart = (kind: PartKind, name: string, more: Partial<SessionPart> = {}): SessionPart => ({ id: crypto.randomUUID(), kind, name, minutes: null, ...more });
-export const EMPTY_SESSION: Omit<RoutineDraft, "name"> = { notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises: [] };
+export const EMPTY_SESSION: Omit<RoutineDraft, "name"> = { notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", type: "session", exercises: [] };
 
 /* ---- How long it takes ---- */
 
@@ -162,7 +162,7 @@ export function readyCircuit(id: string, bySlug: ReadonlyMap<string, Exercise>):
     const e = bySlug.get(slug);
     return e ? [{ exerciseId: e.id, name: e.name, amount, unit: unit ?? "reps", kg }] : [];
   });
-  return { ...EMPTY_SESSION, name: c?.name ?? "", parts: [newPart("circuit", "Circuit", { circuit: { rounds: c?.rounds ?? 3, clock: c ? c.clock : { work: 40, rest: 20 }, between: c?.between ?? 60, moves } })] };
+  return { ...EMPTY_SESSION, type: "circuit", name: c?.name ?? "", parts: [newPart("circuit", c?.name ?? "Circuit", { circuit: { rounds: c?.rounds ?? 3, clock: c ? c.clock : { work: 40, rest: 20 }, between: c?.between ?? 60, moves } })] };
 }
 
 /* ---- Minutes ---- */

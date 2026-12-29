@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, SparklesIcon } from "../icons";
 import { navigate } from "../router";
 import { TrainingLink } from "../training/WeekCards";
-import { RoutineGroup } from "./RoutineGroup";
+import { OwnRoutines, RoutineGroup } from "./RoutineGroup";
 import { StartRoutineSheet } from "./StartRoutineSheet";
 import { useRoutineList, type ListedRoutine } from "./useRoutineList";
 
@@ -17,7 +17,7 @@ export function RoutinesPage({ userId }: { userId: string }) {
           <ChevronLeft />
         </button>
         <h1 className="flex-1 text-2xl font-bold">Routines</h1>
-        <button onClick={() => navigate("/sessions/new")} className="text-sm font-semibold text-accent">+ New routine</button>
+        <button onClick={() => navigate("/sessions/new")} className="text-sm font-semibold text-accent">+ New</button>
       </header>
       <TrainingLink userId={userId} about="Your week, with a session for every day" />
       <button onClick={() => navigate("/programs")} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-4 text-left active:bg-surface-2">
@@ -31,7 +31,7 @@ export function RoutinesPage({ userId }: { userId: string }) {
       {routines?.own.length === 0 && (
         <p className="text-sm text-muted">Save your regular workouts as routines, with optional heavy and light days.</p>
       )}
-      {routines && <RoutineGroup title="Your routines" routines={routines.own} onPick={setPicked} />}
+      {routines && <OwnRoutines own={routines.own} onPick={setPicked} />}
       {routines && <RoutineGroup title="From friends" routines={routines.shared} onPick={setPicked} />}
       {picked && (
         <StartRoutineSheet

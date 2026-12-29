@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ALTERNATIONS, SET_TYPES, VARIANTS, WEEK_PARITIES, type Alternation, type Variant, type WeekParity } from "./enums";
-import { partsSchema } from "./session";
+import { PART_KINDS, partsSchema } from "./session";
 
 const syncFields = {
   userId: z.string(),
@@ -20,6 +20,8 @@ export const routineSchema = z.object({
   placeId: z.uuid().nullish(),
   /** For a session made of several parts (issue #217); null = a list of exercises. */
   parts: partsSchema.nullish(),
+  /** What kind of block it is, or a session of several. Null = strength, exercises with sets. */
+  type: z.enum([...PART_KINDS, "session"]).nullish(),
   ...syncFields,
 });
 export type Routine = z.infer<typeof routineSchema>;

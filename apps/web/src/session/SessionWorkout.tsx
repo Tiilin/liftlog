@@ -24,6 +24,7 @@ import { ExerciseBlock } from "../workout/ExerciseBlock";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { playChime, playWarning, unlockAudio } from "../workout/sound";
 import { useWakeLock } from "../workout/useWakeLock";
+import { AddToWorkout } from "./AddToWorkout";
 import { CircuitClock } from "./CircuitClock";
 import { LIST_TEXT, PartIcon, useDailyWod, WodPicker } from "./parts";
 
@@ -176,6 +177,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
             </section>
           );
         })}
+        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} />
         <Button variant="ghost" onClick={() => void discard()} className="mt-4 text-danger">Discard workout</Button>
       </div>
     </main>
@@ -191,7 +193,7 @@ function Sets({ workout, exercises, partId }: { workout: Workout; exercises: Wor
   return (
     <div className="flex flex-col gap-3">
       {steps && exercises.map((we, i) => (
-        <ExerciseBlock key={we.id} we={we} showRpe={showRpe} superset={positions[i]} linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)} hasNext={i < exercises.length - 1} step={workout.routineId && partId ? (steps.get(we.exerciseId) ?? null) : null} />
+        <ExerciseBlock key={we.id} we={we} showRpe={showRpe} superset={positions[i]} linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)} hasNext={i < exercises.length - 1} step={partId ? (steps.get(we.exerciseId) ?? null) : null} />
       ))}
       {partId && <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>}
       {picking && (

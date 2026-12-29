@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { CLASS_MINUTES, partMinutes } from "../data/class-plan";
 import { db } from "../data/db";
 import type { RoutineDraft } from "../data/routines";
+import { expand } from "../data/routine-kind";
 import { classMinutes, moveLine, startSession } from "../data/sessions";
 import { CheckIcon } from "../icons";
 import { Sheet } from "../sheet";
@@ -10,7 +11,7 @@ import { Segments } from "../wod/parts";
 import { PartIcon, PartSummary, useDailyWod, type Kit } from "./parts";
 
 /** A session before it starts: its parts, each of which can be left out today. */
-export function SessionStart({ draft, kit, userId, onClose, onStarted, onEdit, editLabel = "Edit", extra, timed = false }: {
+export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onEdit, editLabel = "Edit", extra, timed = false }: {
   draft: RoutineDraft;
   kit: Kit;
   userId: string;
@@ -22,6 +23,7 @@ export function SessionStart({ draft, kit, userId, onClose, onStarted, onEdit, e
   /** The suggested class comes in three lengths. */
   timed?: boolean;
 }) {
+  const draft = expand(plan, kit.routines);
   const daily = useDailyWod();
   const minutes = classMinutes.use();
   const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());

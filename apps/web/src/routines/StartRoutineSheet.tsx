@@ -71,7 +71,7 @@ function StartRoutine({
   const day: Variant = routine.variantsEnabled ? variant : "heavy";
   const setCount = exercises.reduce((n, e) => n + (e.targets[day] ? plannedSets(e.targets[day]).length : 0), 0);
   /** The last time this day was done, for how long it takes. */
-  const lastDone = done?.find((w) => !routine.variantsEnabled || w.variant === variant);
+  const lastDone = done?.find((w) => !w.session && (!routine.variantsEnabled || w.variant === variant));
   const place = useLiveQuery(() => placeOfRoutine(db, userId, routine.id), [userId, routine.id]);
   const facts = [
     ...(place ? [place.name] : []),

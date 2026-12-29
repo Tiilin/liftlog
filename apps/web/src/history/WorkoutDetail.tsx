@@ -28,6 +28,9 @@ import { confirmDialog } from "../dialog";
 import { AddedWorkout } from "../friends/Confirmed";
 import { useFriendsToTag } from "../friends/store";
 import { WodLogged } from "../wod/WodLogged";
+import { isSession } from "../data/routine-kind";
+import { sessionFromWorkout } from "../data/sessions";
+import { changeFirst } from "../session/SessionBuilder";
 import { SessionLogged } from "../session/SessionLogged";
 import { ActivityDetail } from "./ActivityDetail";
 import { OwnHighFives } from "../friends/OwnHighFives";
@@ -48,6 +51,8 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   const mine = facts?.find((f) => f.workout.id === id);
   const records = useMemo(() => recordsBySet(mine?.records ?? []), [mine]);
   const routineName = useLiveQuery(async () => routineNameFor(db, (await db.workouts.get(id))?.routineId ?? null), [id]);
+  /** Done from a saved session, so there is nothing to save. */
+  const saved = useLiveQuery(async () => { const r = (await db.workouts.get(id))?.routineId; return !!r && isSession((await db.routines.get(r)) ?? {}); }, [id]);
   const back = () => (history.length > 1 ? history.back() : navigate("/history", { replace: true }));
   if (detail === undefined || logged === undefined || routineName === undefined) return null;
   if (detail === null) {
@@ -114,6 +119,9 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
         className="mt-4"
       />}
       {workout.session ? <SessionLogged workout={workout} session={workout.session} exercises={exercises} overrides={overrides} records={records} /> : <LoggedExercises exercises={exercises} overrides={overrides} records={records} />}
+      {workout.session && !saved && <Button variant="secondary" onClick={() => void sessionFromWorkout(db, workout).then((d) => d && changeFirst(d))} className="mt-4">
+        Save as session
+      </Button>}
       {!workout.session && <Button variant="secondary" onClick={() => navigate(`/routines/new?from=${workout.id}`)} className="mt-4">
         Save as routine
       </Button>}

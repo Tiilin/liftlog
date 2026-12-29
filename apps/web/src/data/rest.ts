@@ -41,13 +41,15 @@ export async function getRestSeconds(db: LiftlogDB, exerciseId: string): Promise
 
 export const setRestSeconds = (db: LiftlogDB, exerciseId: string, seconds: number) => exerciseRest(exerciseId).set(seconds, db);
 
-/** The rest the routine sets for this exercise, when the workout was started from one. */
+/** The rest the routine sets for this exercise, when the workout or the part it is in was started from one. */
 async function routineRest(db: LiftlogDB, t: RestTarget): Promise<number | null> {
   const workout = await db.workouts.get(t.workoutId);
-  if (!workout?.routineId) return null;
+  const partId = workout?.session ? (await db.workoutExercises.get(t.id))?.partId : null;
+  const routineId = workout?.session?.parts.find((p) => p.id === partId)?.routineId ?? workout?.routineId;
+  if (!routineId) return null;
   const re = await db.routineExercises
     .where("routineId")
-    .equals(workout.routineId)
+    .equals(routineId)
     .filter((r) => r.deletedAt === null && r.exerciseId === t.exerciseId && r.restSeconds != null)
     .first();
   return re?.restSeconds ?? null;

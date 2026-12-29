@@ -49,6 +49,7 @@ export interface RoutineDraft {
   placeId?: string | null;
   /** For a session made of several parts (issue #217). */
   parts?: SessionPart[] | null;
+  type?: Routine["type"];
   /** lightAuto: editor-only flag – light targets follow heavy until edited by hand. */
   exercises: {
     id?: string;
@@ -131,6 +132,7 @@ export function toDraft(full: RoutineFull): RoutineDraft {
     alternation: full.routine.alternation,
     heavyWeekParity: full.routine.heavyWeekParity,
     parts: full.routine.parts ?? null,
+    type: full.routine.type ?? null,
     exercises: full.exercises.map((e) => ({
       id: e.re.id,
       exerciseId: e.re.exerciseId,
@@ -175,7 +177,11 @@ export async function deleteRoutine(db: LiftlogDB, routineId: string, clock: Clo
 }
 
 export async function finishedRoutineWorkouts(db: LiftlogDB, routineId: string): Promise<Workout[]> {
-  return (await db.workouts.where("routineId").equals(routineId).filter((w) => alive(w) && w.finishedAt !== null).toArray()).sort(
+  // Also the sessions it was a part of, which had a day of their own for it.
+  const inSession = (w: Workout) => w.session?.parts.find((p) => p.routineId === routineId && p.state === "done");
+  const alone = await db.workouts.where("routineId").equals(routineId).filter((w) => alive(w) && w.finishedAt !== null).toArray();
+  const within = (await db.workouts.filter((w) => w.routineId !== routineId && alive(w) && w.finishedAt !== null && !!inSession(w)).toArray()).map((w) => ({ ...w, variant: inSession(w)!.variant ?? null }));
+  return [...alone, ...within].sort(
     (a, b) => b.startedAt.localeCompare(a.startedAt),
   );
 }
@@ -185,7 +191,9 @@ export async function lastVariant(db: LiftlogDB, routineId: string): Promise<Var
 }
 
 export async function suggestedVariant(db: LiftlogDB, routine: Routine, now: Date = new Date()): Promise<Variant> {
-  return suggestVariant(routine, await lastVariant(db, routine.id), now);
+  // Only the days that take turns look at the history.
+  const last = routine.variantsEnabled && routine.alternation === "per_session" ? await lastVariant(db, routine.id) : null;
+  return suggestVariant(routine, last, now);
 }
 
 /** The sets a stored target asks for. */
@@ -222,6 +230,11 @@ function targetSets(t: RoutineExerciseTarget | undefined, userId: string): Worko
  * Free workouts: the last time the exercise was done anywhere.
  */
 export async function previousForWorkout(db: LiftlogDB, workout: Workout, exerciseId: string): Promise<WorkoutSet[]> {
+  if (workout.session) {
+    const partId = (await db.workoutExercises.where("workoutId").equals(workout.id).filter((x) => alive(x) && x.exerciseId === exerciseId).first())?.partId;
+    const part = workout.session.parts.find((p) => p.id === partId);
+    if (part?.routineId && part.routineId !== workout.routineId) return previousForWorkout(db, { ...workout, session: null, routineId: part.routineId, variant: part.variant ?? null }, exerciseId);
+  }
   if (!workout.routineId) return getPreviousSets(db, workout.userId, exerciseId, workout.id);
   const variant = workout.variant ?? "heavy";
   const target = await routineTarget(db, workout.routineId, exerciseId, variant);
@@ -333,7 +346,7 @@ export async function draftFromWorkout(db: LiftlogDB, workoutId: string): Promis
     // Most common reps; ties go to the higher number.
     const reps = [...repsCount.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null;
     const heavy: TargetDraft = { sets, reps, weightKg: max("weightKg"), durationSeconds: max("durationSeconds"), distanceM: max("distanceM") };
-    exercises.push({ exerciseId: we.exerciseId, notes: we.notes ?? "", supersetGroup: we.supersetGroup ?? null, heavy, light: suggestLight(heavy), lightAuto: true });
+    exercises.push({ exerciseId: we.exerciseId, partId: we.partId ?? null, notes: we.notes ?? "", supersetGroup: we.supersetGroup ?? null, heavy, light: suggestLight(heavy), lightAuto: true });
   }
   return { name, notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", exercises };
 }

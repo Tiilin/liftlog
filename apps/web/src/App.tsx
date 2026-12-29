@@ -122,7 +122,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
   /** The session builder, once the kind is chosen. */
-  const building = /^\/sessions\/new\/(crossfit|draft|mix|circuit\/.)/.test(path);
+  const building = /^\/sessions\/new\/(crossfit|draft|mix|wod|warmup|skill|cooldown|circuit\/.)/.test(path);
   const editingPlace = /^\/(places\/.|programs\/new-place)/.test(path);
 
   // Pages that hold changes not saved yet are left alone; the update waits until you go on.

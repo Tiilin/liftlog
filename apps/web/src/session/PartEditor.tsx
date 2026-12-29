@@ -28,14 +28,12 @@ interface Props {
   userId: string;
   onPart: (patch: Partial<SessionPart>) => void;
   onExercises: (next: Entry[]) => void;
-  onClose: () => void;
 }
 type EditorProps = Props & { onOpen: (id: string) => void };
 
 /** One part on a page of its own, on top of the session. Changes are kept in the draft until that is saved. */
-export function PartEditor(props: Props) {
-  const { part, onPart, onClose, userId } = props;
-  const { open, peek } = useExercisePeek(userId);
+export function PartEditor(props: Props & { onClose: () => void; /** Make it a routine of its own, to use in other sessions too. */ onKeep?: () => void }) {
+  const { part, onPart, onClose, onKeep } = props;
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={part.name} className="fixed inset-0 z-30 overflow-y-auto bg-bg">
       <StatusBarFill />
@@ -45,11 +43,23 @@ export function PartEditor(props: Props) {
           <button onClick={onClose} className="rounded-full bg-accent px-5 py-2 font-semibold text-white">Done</button>
         </header>
         {part.kind !== "wod" && <input aria-label="Name of the part" value={part.name} maxLength={60} onChange={(e) => onPart({ name: e.target.value })} className="w-full border-b border-border bg-transparent px-1 pb-2 text-2xl font-bold outline-none focus:border-accent" />}
-        {part.kind === "strength" ? <Strength {...props} onOpen={open} /> : part.kind === "circuit" ? <CircuitEditor {...props} onOpen={open} /> : part.kind === "wod" ? <WodEditor {...props} onOpen={open} /> : <ListEditor {...props} onOpen={open} />}
+        <PartFields {...props} />
+        {onKeep && <Button variant="secondary" onClick={onKeep}>Save as a routine</Button>}
       </div>
-      {peek}
     </div>,
     document.body,
+  );
+}
+
+/** What there is to change in a part of its kind. */
+export function PartFields(props: Props) {
+  const { part, userId } = props;
+  const { open, peek } = useExercisePeek(userId);
+  return (
+    <>
+      {part.kind === "strength" ? <Strength {...props} onOpen={open} /> : part.kind === "circuit" ? <CircuitEditor {...props} onOpen={open} /> : part.kind === "wod" ? <WodEditor {...props} onOpen={open} /> : <ListEditor {...props} onOpen={open} />}
+      {peek}
+    </>
   );
 }
 

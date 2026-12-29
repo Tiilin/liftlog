@@ -237,8 +237,13 @@ export async function routineSteps(db: LiftlogDB, userId: string, full: RoutineF
 
 export async function workoutSteps(db: LiftlogDB, workout: Workout): Promise<Map<string, NextStep>> {
   const goals = await exerciseGoals(db, workout.userId);
-  const full = workout.routineId ? await getRoutineFull(db, workout.routineId) : null;
-  return full ? stepsFor(db, workout.userId, full, workout.variant ?? "heavy", goals) : new Map();
+  const steps = new Map<string, NextStep>();
+  const from = [{ routineId: workout.routineId, variant: workout.variant }, ...(workout.session?.parts ?? [])];
+  for (const { routineId, variant } of from) {
+    const full = routineId ? await getRoutineFull(db, routineId) : null;
+    if (full) for (const [id, step] of await stepsFor(db, workout.userId, full, variant ?? "heavy", goals)) steps.set(id, step);
+  }
+  return steps;
 }
 
 /** The heaviest weight of the last session. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VARIANTS } from "./enums";
 import { wodSchema } from "./wod";
 
 /**
@@ -46,6 +47,10 @@ export const sessionPartSchema = z.object({
   minutes: z.number().int().positive().nullable(),
   items: z.array(partItemSchema).max(50).nullish(),
   circuit: circuitSchema.nullish(),
+  /** One of the user's routines, whose content it has. The plan points at it and a workout remembers it. */
+  routineId: z.uuid().nullish(),
+  /** Which day of that routine it was, in a workout. */
+  variant: z.enum(VARIANTS).nullish(),
   /** Null = the WOD of the day it is done. */
   wod: wodSchema.nullish(),
   /** How it went, in a workout. */

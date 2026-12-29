@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { LiftlogDB } from "./db";
 import { json, localSetting } from "./local-setting";
 import { usualPlace } from "./place-rows";
-import type { RoutineDraft } from "./routines";
+import { draftFromWorkout, type RoutineDraft } from "./routines";
 import { movesLine, wodRun } from "./wods";
 import { getActiveWorkout, listSets, listWorkoutExercises, updateSet } from "./workouts";
 
@@ -35,21 +35,63 @@ export async function startSession(db: LiftlogDB, userId: string, draft: Routine
   await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets], async () => {
     await db.workouts.add(workout);
     let position = 0;
-    for (const part of parts) {
-      for (const e of draft.exercises.filter((x) => x.partId === part.id)) {
-        const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId: e.exerciseId, position: position++, notes: e.notes, supersetGroup: e.supersetGroup, partId: part.id });
-        await db.workoutExercises.add(we);
-        await db.workoutSets.bulkAdd(expandTarget(e.heavy).map((s, i) => newSetRow(ctx, we.id, i, routineId ? { setType: s.setType } : { setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds, distanceM: s.distanceM })));
-      }
-      const c = part.circuit;
-      for (const m of c?.moves ?? []) {
-        const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId: m.exerciseId, position: position++, partId: part.id });
-        await db.workoutExercises.add(we);
-        const work = c!.clock?.work;
-        await db.workoutSets.bulkAdd(Array.from({ length: c!.rounds }, (_, i) => newSetRow(ctx, we.id, i, { weightKg: m.kg, reps: work || m.unit === "s" ? null : m.amount, durationSeconds: work ?? (m.unit === "s" ? m.amount : null) })));
-      }
-    }
+    for (const part of parts) position = await writePart(db, ctx, workout, part, draft.exercises, position);
   });
+}
+
+/** The rows of one part. What follows a routine is left empty, as last time shows beside it. Returns the next position. */
+async function writePart(db: LiftlogDB, ctx: { userId: string; now: string; newId: () => string }, workout: Workout, part: SessionPart, exercises: RoutineDraft["exercises"], from: number): Promise<number> {
+  let position = from;
+  const follows = !!(workout.routineId || part.routineId);
+  for (const e of exercises.filter((x) => x.partId === part.id)) {
+    const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId: e.exerciseId, position: position++, notes: e.notes, supersetGroup: e.supersetGroup, partId: part.id });
+    await db.workoutExercises.add(we);
+    await db.workoutSets.bulkAdd(expandTarget(e.heavy).map((s, i) => newSetRow(ctx, we.id, i, follows ? { setType: s.setType } : { setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds, distanceM: s.distanceM })));
+  }
+  const c = part.circuit;
+  for (const m of c?.moves ?? []) {
+    const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId: m.exerciseId, position: position++, partId: part.id });
+    await db.workoutExercises.add(we);
+    const work = c!.clock?.work;
+    await db.workoutSets.bulkAdd(Array.from({ length: c!.rounds }, (_, i) => newSetRow(ctx, we.id, i, { weightKg: m.kg, reps: work || m.unit === "s" ? null : m.amount, durationSeconds: work ?? (m.unit === "s" ? m.amount : null) })));
+  }
+  return position;
+}
+
+/**
+ * One more part for the workout that is going on. An ordinary workout becomes a session, with what it had as its
+ * first part. The new part opens when nothing else is left to do.
+ */
+export async function addPart(db: LiftlogDB, workoutId: string, part: SessionPart, exercises: RoutineDraft["exercises"]): Promise<void> {
+  const now = stamp();
+  await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.routines], async () => {
+    const w = await db.workouts.get(workoutId);
+    if (!w) return;
+    const rows = await listWorkoutExercises(db, workoutId);
+    let session = w.session;
+    if (!session) {
+      const routine = w.routineId ? await db.routines.get(w.routineId) : undefined;
+      const first: SessionPart = { id: uuid(), kind: "strength", name: routine?.name ?? "Strength", minutes: null, routineId: w.routineId, variant: w.variant };
+      const sets = (await Promise.all(rows.map((we) => listSets(db, we.id)))).flat();
+      if (sets.length && sets.every((x) => x.completedAt)) first.state = "done";
+      session = { name: rows.length ? `${first.name} + ${part.name}` : part.name, parts: rows.length ? [first] : [] };
+      for (const we of rows) await db.workoutExercises.update(we.id, { partId: first.id, updatedAt: now });
+    }
+    await db.workouts.update(workoutId, { session: { ...session, parts: [...session.parts, part] }, updatedAt: now });
+    await writePart(db, { userId: w.userId, now, newId: uuid }, w, part, exercises, rows.length);
+  });
+  const parts = (await db.workouts.get(workoutId))?.session?.parts ?? [];
+  if (parts.every((p) => p.state || p.id === part.id)) await showPart(db, workoutId, part.id);
+}
+
+/** What was done, as a session to save and do again. Parts that came from a routine keep following it. */
+export async function sessionFromWorkout(db: LiftlogDB, workout: Workout): Promise<RoutineDraft | null> {
+  const done = await draftFromWorkout(db, workout.id);
+  if (!done || !workout.session) return null;
+  const still = new Set((await db.routines.bulkGet(workout.session.parts.flatMap((p) => p.routineId ?? []))).flatMap((r) => (r && !r.deletedAt ? r.id : [])));
+  const parts = workout.session.parts.filter((p) => p.state === "done").map(({ state: _s, seconds: _t, ticked: _i, variant: _v, ...p }) => ({ ...p, routineId: p.routineId && still.has(p.routineId) ? p.routineId : null }));
+  const own = new Set(parts.filter((p) => p.kind === "strength" && !p.routineId).map((p) => p.id));
+  return { ...done, type: "session", name: workout.session.name, parts, exercises: done.exercises.filter((e) => own.has(e.partId ?? "")) };
 }
 
 export async function patchPart(db: LiftlogDB, workoutId: string, partId: string, patch: Partial<SessionPart>): Promise<void> {
