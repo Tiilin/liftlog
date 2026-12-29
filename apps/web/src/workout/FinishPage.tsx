@@ -7,8 +7,9 @@ import { comparisonLine, finishHeadline, finishSubtitle, formatDuration } from "
 import { dismissFinishSummary, getFinishSummary, type FinishSummary } from "../data/rewards";
 import { formatKg, workoutVolumeTier } from "../data/workout-badges";
 import { BadgeArt, BadgeMedal } from "../badge-art";
-import { CircleCheckIcon, TrophyIcon } from "../icons";
+import { TrophyIcon } from "../icons";
 import { MuscleMap } from "../MuscleMap";
+import { RingCheck } from "../tree/Rings";
 import { FinishTree } from "../tree/FinishTree";
 import { VariantBadge } from "../routines/VariantBadge";
 import { Button } from "../ui";
@@ -60,7 +61,7 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
             ))}
           </div>
           <div className="celebrate-badge flex h-36 w-36 items-center justify-center">
-            {tier ? <BadgeArt art={tier.icon} className="h-36 w-36 drop-shadow-lg" /> : <span className="text-accent"><CircleCheckIcon size={112} strokeWidth={1.25} /></span>}
+            {tier ? <BadgeArt art={tier.icon} className="h-36 w-36 drop-shadow-lg" /> : <RingCheck className="h-32 w-32 drop-shadow-lg" />}
           </div>
           <h2 className="mt-5 text-3xl font-bold">{finishHeadline(summary)}</h2>
           {(subtitle || summary.variant) && (

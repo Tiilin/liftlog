@@ -20,6 +20,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import type { WeekBucket } from "../data/profile-stats";
 import { dayLabel, type SharedWorkout } from "../activity/post";
+import { FriendTreeCard } from "./FriendTree";
 import { FriendPost } from "./FriendPost";
 import { confirmDialog } from "../dialog";
 
@@ -91,6 +92,8 @@ export function FriendProfile({ userId, friendId, tab }: { userId: string; frien
               <HighFiveButton stacked sent={sent("streak", week)} onSend={() => five("streak", week)} label={`High-five ${f.name}'s streak`} />
             )}
           </section>
+
+          <FriendTreeCard friendId={f.userId} name={f.name} summary={s} />
 
           {s.weekMinutes?.some((m) => m > 0) && (
             <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">

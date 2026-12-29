@@ -17,8 +17,8 @@ export default defineConfig({
         name: "Liftlog",
         short_name: "Liftlog",
         description: "Offline-first workout tracker",
-        theme_color: "#0f1115",
-        background_color: "#0f1115",
+        theme_color: "#15100c",
+        background_color: "#15100c",
         display: "standalone",
         // Stable app identity for Android installs (WebAPK); equal to what Chrome derives from start_url.
         id: "/",

@@ -1,5 +1,6 @@
+import { WOODS, type Wood } from "@liftlog/shared";
 import { memo, useId } from "react";
-import { ringWidth, WOODS, type TreeRing, type Wood } from "../data/tree-rings";
+import { ringWidth, type TreeRing } from "../data/tree-rings";
 
 /** What a ring needs to be drawn. */
 export type RingLook = Pick<TreeRing, "workouts" | "woods">;

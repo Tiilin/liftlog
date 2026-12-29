@@ -3,6 +3,7 @@ import { avatarHashSchema } from "./avatar";
 import { PLACE_KINDS } from "./place";
 import { partnerInviteSchema, partnerSchema } from "./partner";
 import { routineShareSchema } from "./routine-share";
+import { sharedTreeSchema } from "./tree";
 
 /** Local calendar date, e.g. "2026-12-14". */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -50,6 +51,8 @@ export const profileSummarySchema = z.object({
   recentWorkouts: z.array(sharedWorkoutSchema).max(30).optional(),
   /** Minutes trained per week, oldest first, ending with `weekStart`. Optional: older apps don't publish it. */
   weekMinutes: z.array(z.number().int().nonnegative()).max(12).optional(),
+  /** Every year, oldest first, without gaps and ending with `weekStart`. Optional: older apps don't publish it. */
+  trees: z.array(sharedTreeSchema).max(60).optional(),
   achievements: z.object({
     unlocked: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),

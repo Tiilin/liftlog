@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 export type ThemeChoice = "system" | "light" | "dark";
 const KEY = "liftlog.theme";
-const COLORS = { light: "#f2f3f5", dark: "#0f1115" } as const;
+const COLORS = { light: "#f6efe4", dark: "#15100c" } as const;
 
 /** A per-device preference, so it lives in localStorage (read before first paint), not in synced data. */
 export function getThemeChoice(): ThemeChoice {

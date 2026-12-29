@@ -1,4 +1,4 @@
-import type { Wood } from "../data/tree-rings";
+import type { Wood } from "@liftlog/shared";
 
 /** What each wood is called, and the training it grew from: one, several. */
 export const WOOD_TEXT: Record<Wood, { name: string; one: string; many: string; look: string }> = {

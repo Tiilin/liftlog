@@ -12,7 +12,7 @@ import { navigate } from "../router";
 import { cheerToday, CheerSheet } from "./CheerSheet";
 import { currentWeekKey } from "./format";
 import { useHold } from "./useHold";
-import { treeYears } from "../data/tree-rings";
+import { friendTrees, treeYears } from "../data/tree-rings";
 import { TreeSlice, type RingLook } from "../tree/TreeSlice";
 
 /** You and your friends side by side, each on the way to their own weekly goal. In name order: it's not a ranking. Hold a friend to cheer them on. */
@@ -35,7 +35,7 @@ export function WeekTogether({ userId, friends, onAdd }: { userId: string; frien
           .map((f) => {
             const s = f.summary && summaryAsOf(f.summary, week);
             return (
-              <Person key={f.userId} label={f.name} name={f.name} userId={f.userId} hash={f.avatarHash} rings={(f.summary?.weekMinutes?.slice(0, -1) ?? Array.from({ length: Math.min(11, s?.streak ?? 0) }, () => 135)).map(plainRing)} done={s?.thisWeek} goal={f.summary?.weeklyGoal} streak={s?.streak ?? 0} onClick={() => navigate(`/friends/${f.userId}`)} onHold={() => setCheering(f.userId)} cheered={cheerToday(f, now) !== null && cheering !== f.userId} />
+              <Person key={f.userId} label={f.name} name={f.name} userId={f.userId} hash={f.avatarHash} rings={f.summary?.trees ? friendTrees(f.summary, now).flatMap((t) => t.rings).slice(-12, -1) : (f.summary?.weekMinutes?.slice(0, -1) ?? Array.from({ length: Math.min(11, s?.streak ?? 0) }, () => 135)).map(plainRing)} done={s?.thisWeek} goal={f.summary?.weeklyGoal} streak={s?.streak ?? 0} onClick={() => navigate(`/friends/${f.userId}`)} onHold={() => setCheering(f.userId)} cheered={cheerToday(f, now) !== null && cheering !== f.userId} />
             );
           })}
         <li className="shrink-0">
@@ -59,7 +59,7 @@ export function WeekTogether({ userId, friends, onAdd }: { userId: string; frien
   );
 }
 
-/** Friends share minutes per week, not what they trained, so their wood is plain. */
+/** An older app shares minutes per week, not what was trained, so that wood is plain. */
 const plainRing = (minutes: number): RingLook => ({ workouts: Math.min(7, minutes / 45), woods: minutes ? { light: 3, heavy: 1 } : {} });
 
 function Person({ label, name, userId, hash, done, goal, streak, onClick, onHold, cheered = false, rings = [] }: { rings?: RingLook[]; label: string; name: string; userId: string; hash?: string | null; done?: number; goal?: number; streak: number; onClick: () => void; onHold?: () => void; cheered?: boolean }) {

@@ -108,7 +108,7 @@ export function StartRoutineSheet({
                   role="radio"
                   aria-checked={variant === v}
                   onClick={() => setVariant(v)}
-                  className={`rounded-lg py-2 font-semibold ${variant === v ? (v === "heavy" ? "bg-orange-500 text-white" : "bg-sky-500 text-white") : "text-muted"}`}
+                  className={`rounded-lg py-2 font-semibold ${variant === v ? (v === "heavy" ? "variant-heavy" : "variant-light") : "text-muted"}`}
                 >
                   {v === "heavy" ? "Heavy" : "Light"}
                   {v === suggested && <span className="ml-1 text-xs font-normal opacity-80">· suggested</span>}
