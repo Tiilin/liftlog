@@ -122,6 +122,7 @@ export function ExercisePicker({
           />
         </label>
         <CategoryChips
+            userId={userId}
           value={category}
           options={options.categories}
           onChange={(c) => {

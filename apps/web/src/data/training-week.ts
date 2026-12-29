@@ -1,9 +1,9 @@
-import type { Exercise, Gear, TargetSet } from "@liftlog/shared";
+import type { Aim, Exercise, Focus, Gear, Level, Sport, TargetSet, TrainingProfile, YogaAim } from "@liftlog/shared";
 import type { Activity } from "./activities";
 import { NO_EQUIPMENT, type Place } from "./places";
 import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type ProgramDays } from "./programs";
 import { partOf, type YearPart } from "./season";
-import { activitiesOf, goalOf, isEndurance, type Aim, type EnduranceSport, type Focus, type Level, seasonOf, type Sport, type TrainingProfile, type YogaAim } from "./training-profile";
+import { activitiesOf, goalOf, isEndurance, seasonOf, type EnduranceSport } from "./training-profile";
 
 /**
  * A week of training from the training profile. Worked out from the answers by fixed rules every

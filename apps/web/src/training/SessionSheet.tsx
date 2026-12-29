@@ -39,7 +39,7 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
   const wod = wodAt(dailyWod(useToday()), wodLevel.use());
   const choose = (routineId: string | null) => {
     const rest = Object.fromEntries(Object.entries(week.profile.routines).filter(([key]) => key !== session.key));
-    void saveTrainingProfile({ ...week.profile, routines: routineId ? { ...rest, [session.key]: routineId } : rest });
+    void saveTrainingProfile(db, userId, { ...week.profile, routines: routineId ? { ...rest, [session.key]: routineId } : rest });
   };
   const edit = (id: string) => {
     onClose();

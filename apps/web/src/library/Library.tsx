@@ -88,6 +88,7 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
         </label>
         <div className="mt-2">
           <CategoryChips
+            userId={userId}
             value={category}
             options={options.categories}
             onChange={(c) => {

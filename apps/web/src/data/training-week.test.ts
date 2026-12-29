@@ -1,0 +1,84 @@
+import { AIMS, FOCUSES, GEAR, LEVELS, SPORTS, YOGA_AIMS, type Exercise, type Gear, type Sport, type TrainingProfile } from "@liftlog/shared";
+import { describe, expect, it } from "vitest";
+import { NO_EQUIPMENT, type Place } from "./places";
+import { buildWeek, dayChoices, sessionLine, shareDays } from "./training-week";
+
+/** A library that has everything: what is tested is the week, not the list of exercises. */
+const made = new Map<string, Exercise>();
+const everything = {
+  has: () => true,
+  get: (slug: string) => {
+    if (!made.has(slug)) made.set(slug, { id: slug, slug, name: slug, equipment: null, primaryMuscles: [], trackingType: "weight_reps" } as unknown as Exercise);
+    return made.get(slug);
+  },
+} as unknown as ReadonlyMap<string, Exercise>;
+const at = (gear: readonly Gear[]): Place => ({ ...NO_EQUIPMENT, id: "p", gear: [...gear], platesKg: [25, 20, 15, 10, 5, 2.5, 1.25] });
+const gym = at(GEAR);
+const profile = (sports: Sport[], over: Partial<TrainingProfile> = {}): TrainingProfile => ({
+  sports, focus: "general", aim: "further", yogaAim: "mobility", levels: Object.fromEntries(sports.map((s) => [s, "intermediate"])), season: null, days: 4, routines: {}, ...over,
+});
+const week = (p: TrainingProfile, month = 0, place = gym) => buildWeek({ profile: p, place, bySlug: everything, bests: new Map(), month });
+const names = (p: TrainingProfile, month?: number, place?: Place) => week(p, month, place).sessions.map((s) => s.name);
+
+describe("buildWeek", () => {
+  it("fills every week it is asked for, at the gym and with nothing at home", () => {
+    const picks = SPORTS.flatMap((a, i) => [[a], ...SPORTS.slice(i + 1).flatMap((b) => [[a, b], [b, a]])]) as Sport[][];
+    picks.push([...SPORTS], ["skiing", "strength", "running"], ["strength", "yoga", "running", "crossfit"]);
+    const months = (sports: Sport[]) => (sports.includes("skiing") ? [0, 3, 6, 9] : [0]);
+    let n = 0;
+    for (const sports of picks) for (const days of dayChoices(sports)) for (const [i, level] of LEVELS.entries()) for (const focus of sports.includes("strength") ? FOCUSES : [null]) for (const place of [gym, NO_EQUIPMENT]) for (const month of months(sports)) {
+      const p = profile(sports, { days, focus, aim: AIMS[i]!, yogaAim: YOGA_AIMS[i]!, levels: Object.fromEntries(sports.map((s) => [s, level])) });
+      const { sessions, part } = week(p, month, place);
+      const where = `${sports} ${days} ${level} ${focus} ${place.id} ${month}`;
+      const total = part === "recovery" && sports[0] === "skiing" ? Math.max(2, days - 1) : days;
+      if (sessions.length !== total) throw new Error(`${where}: ${sessions.length} sessions`);
+      if (new Set(sessions.map((s) => s.key)).size !== total || new Set(sessions.map((s) => s.weekday)).size !== total) throw new Error(`${where}: a key or a day twice`);
+      for (const s of sessions) {
+        const { plan } = s;
+        if (!s.name || !sessionLine(s)) throw new Error(`${where}: nothing to say about ${s.key}`);
+        if (plan.kind === "activity" && (!plan.activity || !plan.steps.length || !s.minutes)) throw new Error(`${where}: ${s.name} is empty`);
+        if (plan.kind !== "routine") continue;
+        const ids = plan.entries.map((e) => e.exercise.id);
+        if (ids.length < 3 || new Set(ids).size !== ids.length || plan.entries.some((e) => !e.list.length)) throw new Error(`${where} ${s.name}: ${ids}`);
+      }
+      n++;
+    }
+    expect(n).toBeGreaterThan(2000);
+  });
+
+  it("gives the main sport the most days and says what didn't fit", () => {
+    expect([...shareDays(["running", "strength"], 5)]).toEqual([["running", 3], ["strength", 2]]);
+    expect([...shareDays(["strength"], 5)]).toEqual([["strength", 5]]);
+    const w = week(profile(["yoga", "running", "strength"], { days: 2 }));
+    expect(w.sessions.map((s) => s.sport)).toEqual(["yoga", "running"]);
+    expect(w.leftOut).toEqual(["strength"]);
+  });
+
+  it("follows the ski season through the year", () => {
+    const skier = profile(["skiing"], { days: 5, aim: "faster" });
+    const slugs = (month: number) => week(skier, month).sessions.map((s) => (s.plan.kind === "activity" ? s.plan.activity.slug : s.plan.kind));
+    expect(new Set(slugs(0))).toEqual(new Set(["Cross_Country_Skiing", "routine"]));
+    expect(week(skier, 3)).toMatchObject({ part: "recovery" });
+    expect(slugs(3)).toHaveLength(4);
+    expect(week(skier, 6)).toMatchObject({ part: "base" });
+    expect(slugs(6)).toContain("Roller_Skiing");
+    expect(slugs(6)).toContain("Running_Outdoor");
+    expect(slugs(6)).not.toContain("Cross_Country_Skiing");
+    expect(slugs(9)).toContain("SkiErg");
+    // The other hemisphere, or a glacier.
+    expect(week({ ...skier, season: { from: 5, to: 8 } }, 6).part).toBe("season");
+    expect(week(profile(["running"]), 6).part).toBeNull();
+  });
+
+  it("only lifts for skiing when there are no strength days already", () => {
+    const strong = week(profile(["skiing", "strength"], { days: 5 }), 6).sessions.filter((s) => s.sport === "skiing");
+    expect(strong.map((s) => s.plan.kind)).not.toContain("routine");
+    expect(names(profile(["skiing"], { days: 5 }), 6)).toContain("Ski strength");
+  });
+
+  it("plans the competition lifts where there is a rack, else what can be done", () => {
+    const lifter = profile(["strength"], { focus: "powerlifting", days: 3 });
+    expect(names(lifter)).toEqual(["Squat day", "Bench day", "Deadlift day"]);
+    expect(names(lifter, 0, NO_EQUIPMENT)).not.toContain("Squat day");
+  });
+});

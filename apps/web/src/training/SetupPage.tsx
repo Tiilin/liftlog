@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { AIMS, FOCUSES, isEndurance, LEVELS, saveTrainingProfile, seasonOf, SPORTS, YOGA_AIMS, type Sport, type TrainingProfile } from "../data/training-profile";
+import { AIMS, FOCUSES, LEVELS, SPORTS, YOGA_AIMS, type Sport, type TrainingProfile } from "@liftlog/shared";
+import { isEndurance, saveTrainingProfile, seasonOf } from "../data/training-profile";
 import { LONGEST_SEASON, seasonMonths } from "../data/season";
 import { dayChoices } from "../data/training-week";
 import { CheckIcon, ChevronDown, ChevronLeft } from "../icons";
 import { navigate } from "../router";
 import { db } from "../data/db";
+import { requestSync } from "../data/sync";
 import { useWeeklyGoal } from "../data/settings";
 import { updateSettings } from "../data/social";
 import { SheetSelect } from "../sheet";
@@ -36,7 +38,7 @@ const keep = (d: Draft | null) => {
 };
 
 /** The questions, one per screen. With `only`, a single one of them is answered again. */
-export function SetupPage({ profile, step, only }: { profile: TrainingProfile | null; step: StepId; only: boolean }) {
+export function SetupPage({ userId, profile, step, only }: { userId: string; profile: TrainingProfile | null; step: StepId; only: boolean }) {
   const [draft, setDraft] = useState<Draft>(() => (only ? null : unsaved) ?? profile ?? EMPTY);
   const set = (patch: Partial<Draft>): Draft => {
     const d = { ...draft, ...patch };
@@ -55,11 +57,12 @@ export function SetupPage({ profile, step, only }: { profile: TrainingProfile | 
     const go = only ? all.find((s) => !answered(d, s)) : all[all.indexOf(step) + 1];
     if (go) return navigate(`/training/setup/${go}`);
     const days = Math.min(d.days!, Math.max(...dayChoices(d.sports)));
-    void saveTrainingProfile({ ...d, days }).then(() => {
+    void saveTrainingProfile(db, userId, { ...d, days }).then(() => {
+      requestSync();
       if (step === "days" && goalToo && days !== goal) void updateSettings(db, { weeklyGoal: days });
       keep(null);
       if (only) history.back();
-      else navigate("/training", { replace: true });
+      else navigate("/training/new", { replace: true });
     });
   };
   const pick = (patch: Partial<Draft>) => next(set(patch));

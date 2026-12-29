@@ -222,7 +222,9 @@ describe("garminTypeSlug", () => {
     expect(new Set(of("cycling", "road_cycling", "gravel_cycling", "virtual_ride"))).toEqual(new Set(["Bicycling"]));
     expect(new Set(of("walking", "casual_walking", "hiking"))).toEqual(new Set(["Walking_Outdoor"]));
     expect(of("lap_swimming", "swimming", "open_water_swimming")).toEqual(["Swimming_Pool", "Swimming_Pool", "Swimming_Open_Water"]);
-    expect(new Set(of("motorcycling", "strength_training", "yoga", "horseback_riding", "resort_skiing", "multi_sport"))).toEqual(new Set([null]));
+    expect(new Set(of("cross_country_skiing_ws", "skate_skiing_ws", "classic_skiing"))).toEqual(new Set(["Cross_Country_Skiing"]));
+    expect(of("roller_skiing")).toEqual(["Roller_Skiing"]);
+    expect(new Set(of("motorcycling", "strength_training", "yoga", "horseback_riding", "resort_skiing", "backcountry_skiing_snowboarding_ws", "roller_skating", "multi_sport"))).toEqual(new Set([null]));
   });
 });
 

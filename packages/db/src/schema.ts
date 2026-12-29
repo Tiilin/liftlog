@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, PLACE_KINDS, type Gear, type LoggedWod, type TargetSet, type Wod, type Workout, type WorkoutSet } from "@liftlog/shared";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, PLACE_KINDS, type Gear, type LoggedWod, type TargetSet, type TrainingProfile, type Wod, type Workout, type WorkoutSet } from "@liftlog/shared";
 
 // ---------------------------------------------------------------------------
 // Auth tables (Better Auth core + passkey plugin). Keys are the field names
@@ -626,6 +626,21 @@ export const wods = pgTable(
     ...synced,
   },
   (t) => [index("wods_user_synced_idx").on(t.userId, t.syncedAt)],
+);
+
+/** What the user trains and how (issue #216), which the week is made from on the phone. Synced like workouts. */
+export const trainingProfiles = pgTable(
+  "training_profiles",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    profile: jsonb("profile").$type<TrainingProfile>().notNull(),
+    ...timestamps,
+    ...synced,
+  },
+  (t) => [index("training_profiles_user_synced_idx").on(t.userId, t.syncedAt)],
 );
 
 /** Postgres `bytea`; postgres.js returns a Buffer, PGlite a Uint8Array (both are Uint8Arrays). */

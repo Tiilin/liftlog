@@ -5,6 +5,7 @@ import { exercisePrefSchema, exerciseSchema, ownExerciseSchema } from "./exercis
 import { exerciseGoalSchema } from "./exercise-goal";
 import { placeSchema } from "./place";
 import { routineShareSchema } from "./routine-share";
+import { trainingProfileRowSchema } from "./training-profile";
 import { ownWodSchema } from "./wod";
 import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workout";
 
@@ -24,6 +25,7 @@ export const SYNC_TABLES = [
   "exerciseGoals",
   "places",
   "wods",
+  "trainingProfiles",
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
@@ -39,6 +41,7 @@ export const syncRowSchemas = {
   exerciseGoals: exerciseGoalSchema,
   places: placeSchema,
   wods: ownWodSchema,
+  trainingProfiles: trainingProfileRowSchema,
 } as const;
 
 const changesShape = Object.fromEntries(

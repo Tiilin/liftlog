@@ -84,8 +84,8 @@ function Dots({ done, of }: { done: number; of: number }) {
 }
 
 /** On the Profile and Routines pages: who the training is for, and the way to it. */
-export function TrainingLink({ about }: { about?: ReactNode }) {
-  const profile = useTrainingProfile();
+export function TrainingLink({ userId, about }: { userId: string; about?: ReactNode }) {
+  const profile = useTrainingProfile(userId);
   if (profile === undefined) return null;
   return (
     <button onClick={() => navigate(profile ? "/training" : "/training/setup/sports")} aria-label="Your training" className={`flex items-center gap-3 rounded-2xl px-4 py-4 text-left ${profile ? "bg-surface active:bg-surface-2" : "bg-accent/15 active:bg-accent/25"}`}>

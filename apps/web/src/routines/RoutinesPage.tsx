@@ -19,7 +19,7 @@ export function RoutinesPage({ userId }: { userId: string }) {
         <h1 className="flex-1 text-2xl font-bold">Routines</h1>
         <button onClick={() => navigate("/routines/new")} className="text-sm font-semibold text-accent">+ New routine</button>
       </header>
-      <TrainingLink about="Your week, with a session for every day" />
+      <TrainingLink userId={userId} about="Your week, with a session for every day" />
       <button onClick={() => navigate("/programs")} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-4 text-left active:bg-surface-2">
         <span className="text-accent"><SparklesIcon /></span>
         <span className="min-w-0 flex-1">

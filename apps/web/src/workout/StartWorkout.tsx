@@ -27,7 +27,7 @@ export function StartWorkout({ userId }: { userId: string }) {
   const close = () => setStep(null);
 
   /** What your main kind of training starts with comes first. */
-  const profile = useTrainingProfile();
+  const profile = useTrainingProfile(userId);
   const main = profile?.sports[0];
   const sport = mainActivity(profile, Number(today.slice(5, 7)) - 1);
   const found = useLiveQuery(() => (sport ? activityExercises(db) : []), [sport]);
@@ -48,7 +48,7 @@ export function StartWorkout({ userId }: { userId: string }) {
               <span className="text-accent"><RunIcon /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Activity</span>
-                <span className="block text-sm text-muted">Run, ride, walk or swim against the clock</span>
+                <span className="block text-sm text-muted">Run, ride, walk, swim or ski on the clock</span>
               </span>
             </button>
     ),

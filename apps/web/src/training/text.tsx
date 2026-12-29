@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Aim, Focus, Level, Sport, TrainingProfile, YogaAim } from "../data/training-profile";
+import type { Aim, Focus, Level, Sport, TrainingProfile, YogaAim } from "@liftlog/shared";
 import type { Season, YearPart } from "../data/season";
 import { BikeIcon, DumbbellIcon, FlameIcon, PullUpIcon, RunIcon, SnowflakeIcon, SwimIcon, YogaIcon } from "../icons";
 

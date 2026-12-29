@@ -1,9 +1,8 @@
-import { z } from "zod";
-import type { Exercise } from "@liftlog/shared";
+import type { Exercise, Focus, Sport, TrainingProfile } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ACTIVITIES, type Activity } from "./activities";
 import { db as appDb, type LiftlogDB } from "./db";
-import { json, localSetting } from "./local-setting";
+import { localSetting } from "./local-setting";
 import type { WorkoutFacts } from "./profile-stats";
 import type { ProgramGoal } from "./programs";
 import { partOf, SKI_SEASON, type Season } from "./season";
@@ -14,50 +13,38 @@ import { wodLevel } from "./wod-levels";
  * first. It never hides anything, and every question can be answered again.
  */
 
-export const SPORTS = ["strength", "crossfit", "calisthenics", "yoga", "running", "cycling", "swimming", "skiing"] as const;
-export type Sport = (typeof SPORTS)[number];
-export const FOCUSES = ["general", "muscle", "powerlifting", "olympic"] as const;
-export type Focus = (typeof FOCUSES)[number];
-export const AIMS = ["start", "further", "faster"] as const;
-export type Aim = (typeof AIMS)[number];
-export const YOGA_AIMS = ["mobility", "strength", "calm"] as const;
-export type YogaAim = (typeof YOGA_AIMS)[number];
-export const LEVELS = ["beginner", "intermediate", "advanced"] as const;
-export type Level = (typeof LEVELS)[number];
-
-const profileSchema = z.object({
-  /** The main one first. */
-  sports: z.array(z.enum(SPORTS)).min(1),
-  focus: z.enum(FOCUSES).nullable(),
-  aim: z.enum(AIMS).nullable(),
-  yogaAim: z.enum(YOGA_AIMS).nullable(),
-  levels: z.partialRecord(z.enum(SPORTS), z.enum(LEVELS)),
-  /** The first and last month on snow, for skiers. */
-  season: z.object({ from: z.number().int().min(0).max(11), to: z.number().int().min(0).max(11) }).nullable().default(null),
-  days: z.number().int().min(2).max(6),
-  /** The user's own routine for a session of the week, by the session's key. */
-  routines: z.record(z.string(), z.string()),
-});
-export type TrainingProfile = z.infer<typeof profileSchema>;
-
-const stored = localSetting<TrainingProfile, null>("training.profile", null, json(profileSchema));
 const hidden = localSetting<string, null>("training.offerHidden", null, { encode: String, decode: (raw) => raw });
 
+/** The newest row, also when it is a removed one: another phone may still have an older profile. */
+async function newestRow(db: LiftlogDB, userId: string) {
+  const rows = await db.trainingProfiles.where("userId").equals(userId).toArray();
+  return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+}
+export async function getTrainingProfile(db: LiftlogDB, userId: string): Promise<TrainingProfile | null> {
+  const row = await newestRow(db, userId);
+  return row && !row.deletedAt ? row.profile : null;
+}
 /** Undefined while loading, null when the questions haven't been answered. */
-export const useTrainingProfile = (): TrainingProfile | null | undefined => useLiveQuery(() => stored.get(appDb), []);
+export const useTrainingProfile = (userId: string): TrainingProfile | null | undefined => useLiveQuery(() => getTrainingProfile(appDb, userId), [userId]);
 export const useOfferHidden = (): boolean | undefined => useLiveQuery(async () => (await hidden.get(appDb)) !== null, []);
 export const hideOffer = () => hidden.set("1");
 
-export async function saveTrainingProfile(profile: TrainingProfile, db: LiftlogDB = appDb): Promise<void> {
-  await stored.set(profile, db);
+export async function saveTrainingProfile(db: LiftlogDB, userId: string, profile: TrainingProfile, now = new Date()): Promise<void> {
+  const stamp = now.toISOString();
+  await db.transaction("rw", db.trainingProfiles, async () => {
+    const row = await newestRow(db, userId);
+    if (row) await db.trainingProfiles.update(row.id, { profile, updatedAt: stamp, deletedAt: null });
+    else await db.trainingProfiles.add({ id: crypto.randomUUID(), userId, profile, createdAt: stamp, updatedAt: stamp, deletedAt: null });
+  });
   // The WODs already have levels of their own, so they start at the right one.
   const level = profile.levels.crossfit;
   if (profile.sports.includes("crossfit") && level) await wodLevel.set(level === "advanced" ? "rx" : level, db);
 }
-export const clearTrainingProfile = async (db: LiftlogDB = appDb) => {
-  await stored.clear(db);
+export async function clearTrainingProfile(db: LiftlogDB, userId: string, now = new Date()): Promise<void> {
+  const stamp = now.toISOString();
+  await db.trainingProfiles.where("userId").equals(userId).filter((r) => !r.deletedAt).modify({ deletedAt: stamp, updatedAt: stamp });
   await hidden.clear(db);
-};
+}
 
 const ENDURANCE = ["running", "cycling", "swimming", "skiing"] as const;
 export type EnduranceSport = (typeof ENDURANCE)[number];

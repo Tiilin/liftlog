@@ -25,9 +25,9 @@ export function useSessionCategory(key: string) {
 }
 
 /** Horizontally scrolling single-select chips: All · Strength · Stretching · … */
-export function CategoryChips({ value, options, onChange }: { value: string | null; options: string[]; onChange: (v: string | null) => void }) {
+export function CategoryChips({ userId, value, options, onChange }: { userId: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
   // What you train comes first, the rest keep their order.
-  const mine = chipsFor(useTrainingProfile());
+  const mine = chipsFor(useTrainingProfile(userId));
   if (options.length < 2) return null;
   const place = (o: string) => (o === OWN_CHIP ? -1 : mine.includes(o) ? mine.indexOf(o) : mine.length);
   const sorted = [...options].sort((a, b) => place(a) - place(b));

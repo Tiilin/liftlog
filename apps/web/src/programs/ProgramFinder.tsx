@@ -29,7 +29,7 @@ export const DAYS_TEXT: Record<ProgramDays, string> = {
 export function ProgramFinder({ userId, path }: { userId: string; path: string }) {
   const { goal, days, placeId } = useDraft();
   /** Marked as the likely answers, still a tap to confirm. */
-  const training = useTrainingProfile();
+  const training = useTrainingProfile(userId);
   const places = usePlaces(userId);
   const [adding, setAdding] = useState<Place | null>(null);
   const step = path.split("/")[2];

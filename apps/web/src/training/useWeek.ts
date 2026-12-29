@@ -1,12 +1,12 @@
 import { DEFAULT_PLATES_KG } from "../data/plates";
-import { GEAR } from "@liftlog/shared";
+import { GEAR, type Sport, type TrainingProfile } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { inLibrary } from "../data/own-exercises";
 import { NO_EQUIPMENT, usePlaces, type Place } from "../data/places";
 import { weekStart, workoutFacts } from "../data/profile-stats";
 import { recentBests } from "../data/programs";
-import { sportOf, useTrainingProfile, type Sport, type TrainingProfile } from "../data/training-profile";
+import { sportOf, useTrainingProfile } from "../data/training-profile";
 import type { YearPart } from "../data/season";
 import { useToday } from "../data/today";
 import { buildWeek, type Session, type TrainingWeek } from "../data/training-week";
@@ -34,7 +34,7 @@ export interface MyWeek {
 
 /** This week's sessions, ticked off by what has been done since Monday. Null without a training profile. */
 export function useMyWeek(userId: string): MyWeek | null | undefined {
-  const profile = useTrainingProfile();
+  const profile = useTrainingProfile(userId);
   const month = Number(useToday().slice(5, 7)) - 1;
   const places = usePlaces(userId);
   const routines = useRoutineList(userId);

@@ -1,4 +1,4 @@
-import type { BodyWeight, Exercise, ExerciseGoal, ExercisePref, OwnWod, PlaceRow, Routine, RoutineExercise, RoutineExerciseTarget, RoutineShare, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import type { BodyWeight, Exercise, ExerciseGoal, ExercisePref, OwnWod, PlaceRow, Routine, RoutineExercise, RoutineExerciseTarget, RoutineShare, TrainingProfileRow, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import Dexie, { type EntityTable, type Transaction } from "dexie";
 import { installSyncHooks } from "./sync";
 
@@ -50,6 +50,7 @@ export class LiftlogDB extends Dexie {
   exerciseGoals!: EntityTable<ExerciseGoal, "id">;
   places!: EntityTable<PlaceRow, "id">;
   wods!: EntityTable<OwnWod, "id">;
+  trainingProfiles!: EntityTable<TrainingProfileRow, "id">;
   /** Routine shares the user owns or receives (issue #81). Server-owned, written from sync pulls and API answers, never pushed. */
   routineShares!: EntityTable<RoutineShare, "id">;
 
@@ -88,6 +89,7 @@ export class LiftlogDB extends Dexie {
     });
     this.version(10).stores({ wods: "id, userId, updatedAt" });
     this.version(11).upgrade(moveFirstPartner);
+    this.version(12).stores({ trainingProfiles: "id, userId, updatedAt" });
     // Mark local writes for sync (see sync.ts).
     installSyncHooks(this);
   }

@@ -295,6 +295,13 @@
       "when": 1798552941546,
       "tag": "0041_drop_first_partner",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798559054887,
+      "tag": "0042_training_profiles",
+      "breakpoints": true
     }
   ]
 }

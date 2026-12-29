@@ -6,6 +6,7 @@ export * from "./auth";
 export * from "./workout";
 export * from "./routine";
 export * from "./sync";
+export * from "./training-profile";
 export * from "./metrics";
 export * from "./account-security";
 export * from "./connected-apps";

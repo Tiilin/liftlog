@@ -34,7 +34,7 @@ export function displayName(name: string | null | undefined, email: string) {
 export function Profile({ userId, email, name, tab }: { userId: string; email: string; name: string | null; tab: ProfileTab }) {
   const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
   const latestWeight = useLiveQuery(async () => (await listBodyWeights(db, userId))[0] ?? null, [userId]);
-  const training = useTrainingProfile();
+  const training = useTrainingProfile(userId);
   const [picked, setMetric] = useState<WeeklyMetric | null>(null);
   // What the main kind of training is measured in comes first.
   const main = training?.sports[0];
@@ -82,7 +82,7 @@ export function Profile({ userId, email, name, tab }: { userId: string; email: s
       {tab === "activities" ? facts && <OwnActivities userId={userId} facts={facts} /> : (<>
       {facts && <WeeklyGoal done={thisWeek} goal={goal} streak={streak} />}
 
-      <TrainingLink />
+      <TrainingLink userId={userId} />
 
       <section aria-label="Weekly progress" className="rounded-2xl bg-surface p-4">
         {metric === "distance" && <h2 className="mb-1 text-sm font-semibold text-muted">{SPORT_TEXT[main!].label}</h2>}

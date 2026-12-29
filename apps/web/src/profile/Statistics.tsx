@@ -25,7 +25,7 @@ export function Statistics({ userId }: { userId: string }) {
   const period = PERIODS.find((p) => p.days === days)!.label;
   const sum = (k: "durationMin" | "volumeKg" | "reps") => inPeriod.reduce((a, f) => a + f[k], 0);
 
-  const sports = useTrainingProfile()?.sports ?? [];
+  const sports = useTrainingProfile(userId)?.sports ?? [];
   const cardio = sports.filter(isEndurance).map((s) => <Distance key={s} sport={s} facts={inPeriod} />);
   const muscles = facts && <MuscleDistribution stats={bodyPartStats(facts, now, days)} period={period} />;
   return (

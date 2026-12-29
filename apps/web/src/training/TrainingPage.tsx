@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { clearTrainingProfile, isEndurance, seasonOf, useTrainingProfile } from "../data/training-profile";
+import { db } from "../data/db";
+import { requestSync } from "../data/sync";
 import { sessionLine } from "../data/training-week";
 import { confirmDialog } from "../dialog";
 import { ChevronRight } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
+import { Button } from "../ui";
 import { SessionSheet } from "./SessionSheet";
 import { SetupPage, type StepId } from "./SetupPage";
 import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, YOGA_TEXT } from "./text";
@@ -14,24 +17,24 @@ import { SessionIcon, TrainingLink } from "./WeekCards";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** /training: the week and the answers behind it. /training/setup/… asks all the questions, /training/edit/… one of them. */
+/** /training: the week and the answers behind it, /training/new just after the questions. /training/setup/… asks all the questions, /training/edit/… one of them. */
 export function TrainingPage({ userId, path }: { userId: string; path: string }) {
-  const profile = useTrainingProfile();
+  const profile = useTrainingProfile(userId);
   const [, , mode, step] = path.split("/");
   const asking = mode === "setup" || mode === "edit";
   if (profile === undefined) return null;
-  if (asking) return <SetupPage key={path} profile={profile} step={(step ?? "sports") as StepId} only={mode === "edit"} />;
+  if (asking) return <SetupPage key={path} userId={userId} profile={profile} step={(step ?? "sports") as StepId} only={mode === "edit"} />;
   if (!profile)
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
         <PageHeader title="Your training" />
-        <TrainingLink />
+        <TrainingLink userId={userId} />
       </main>
     );
-  return <Overview userId={userId} />;
+  return <Overview userId={userId} fresh={mode === "new"} />;
 }
 
-function Overview({ userId }: { userId: string }) {
+function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
   const week = useMyWeek(userId);
   const [open, setOpen] = useState<string | null>(null);
   if (!week) return null;
@@ -48,8 +51,8 @@ function Overview({ userId }: { userId: string }) {
     ["days", "Days a week", String(p.days)],
   ];
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
-      <PageHeader title="Your training" />
+    <main className={`mx-auto flex max-w-md flex-col gap-4 px-4 pt-4 ${fresh ? "pb-44" : "pb-28"}`}>
+      <PageHeader title={fresh ? "Your week is ready" : "Your training"} />
       <p className="-mt-2 text-lg text-muted">{profileTitle(p)}, {p.days} days a week</p>
       {part && <YearCard season={seasonOf(p)} month={month} part={part} />}
       <section aria-label="Your week">
@@ -88,7 +91,8 @@ function Overview({ userId }: { userId: string }) {
         <button
           onClick={() => void confirmDialog({ title: "Remove your training profile?", message: "The app goes back to how it looks for everyone. Your workouts and routines stay.", confirmLabel: "Remove", destructive: true }).then(async (yes) => {
               if (!yes) return;
-              await clearTrainingProfile();
+              await clearTrainingProfile(db, userId);
+              requestSync();
               navigate("/profile", { replace: true });
             })}
           className="mt-2 w-full py-3 text-sm font-semibold text-danger"
@@ -96,6 +100,11 @@ function Overview({ userId }: { userId: string }) {
           Remove training profile
         </button>
       </section>
+      {fresh && (
+        <div className="fixed inset-x-0 z-20 mx-auto max-w-md px-4" style={{ bottom: "calc(var(--tab-bar-bottom) + 5rem)" }}>
+          <Button className="shadow-lg shadow-black/30" onClick={() => navigate("/")}>Use this week</Button>
+        </div>
+      )}
       {shown && <SessionSheet session={shown} week={week} userId={userId} onClose={() => setOpen(null)} />}
     </main>
   );
