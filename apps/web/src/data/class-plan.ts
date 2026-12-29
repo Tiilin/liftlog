@@ -112,6 +112,9 @@ export interface ClassInput {
   bests: ReadonlyMap<string, number>;
 }
 
+/** Another lift and skill every day, the same all day. */
+export const dayIndex = (today: string): number => Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
+
 /** Warm-up, skill, strength, WOD and cool-down. With less time, or a long WOD, the skill goes first, then the lift. */
 export function crossfitClass({ minutes, wod, own = false, index, level, place, bySlug, bests }: ClassInput): RoutineDraft {
   const inWod = new Set(wod.moves.map((m) => m.slug));

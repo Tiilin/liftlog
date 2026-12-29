@@ -233,7 +233,7 @@ function ListEditor({ part, draft, kit, userId, onPart, onOpen }: EditorProps) {
   return (
     <>
       <p className="-mt-1 px-1 text-muted">{LIST_TEXT[part.kind]}</p>
-      {part.kind === "skill" ? <Button variant="secondary" onClick={() => setChoosing(true)}>Choose {items.length ? "another" : "a"} skill</Button> : <Button variant="secondary" onClick={suggest}>Suggest from the rest of the session</Button>}
+      {part.kind === "skill" ? <Button variant="secondary" onClick={() => setChoosing(true)}>Choose {items.length ? "another" : "a"} skill</Button> : <Button variant="secondary" onClick={suggest}>Suggest from the other parts</Button>}
       <div className="rounded-2xl bg-surface px-4"><Line label="Time to set aside"><Stepper label="Minutes" value={part.minutes ?? 5} min={1} max={60} onChange={(minutes) => onPart({ minutes })}>{part.minutes ?? 5} min</Stepper></Line></div>
       <section aria-label="Exercises" className="flex flex-col gap-2">
         <h2 className="px-1 text-lg font-semibold">Exercises</h2>

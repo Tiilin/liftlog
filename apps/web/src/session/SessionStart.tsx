@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { CLASS_MINUTES, partMinutes } from "../data/class-plan";
 import { db } from "../data/db";
 import type { RoutineDraft } from "../data/routines";
-import { classMinutes, startSession } from "../data/sessions";
+import { classMinutes, moveLine, startSession } from "../data/sessions";
 import { CheckIcon } from "../icons";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
@@ -36,7 +36,7 @@ export function SessionStart({ draft, kit, userId, onClose, onStarted, onEdit, e
           <h2 className="min-w-0 text-2xl font-bold">{draft.name}</h2>
           <button onClick={onEdit} className="shrink-0 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{editLabel}</button>
         </div>
-        <p aria-live="polite" className="mt-0.5 text-sm text-muted">{left} {left === 1 ? "part" : "parts"} · about {total} min</p>
+        <p aria-live="polite" className="mt-0.5 text-sm text-muted">{parts.length > 1 && `${left} ${left === 1 ? "part" : "parts"} · `}{parts.length > 1 ? "about" : "About"} {total} min</p>
         {extra}
         {timed && (
           <div className="mt-4">
@@ -44,7 +44,12 @@ export function SessionStart({ draft, kit, userId, onClose, onStarted, onEdit, e
             <Segments label="Time you have" options={CLASS_MINUTES.map((m) => [String(m), `${m} min`] as const)} value={String(minutes)} onPick={(m) => void classMinutes.set(Number(m) as (typeof CLASS_MINUTES)[number])} />
           </div>
         )}
-        <ul aria-label="Parts" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
+        {parts.length === 1 ? (
+          <div className="mt-4 rounded-2xl bg-surface-2 px-3 py-3">
+            <div className="flex items-center gap-3"><PartIcon kind={parts[0]!.kind} /><PartSummary part={parts[0]!} draft={draft} kit={kit} daily={daily} /></div>
+            {!!parts[0]!.circuit?.moves.length && <ol className="mt-2 border-t border-border pt-2">{parts[0]!.circuit.moves.map((m, i) => <li key={i} className="flex justify-between gap-3 py-1"><span>{m.name}</span><span className="shrink-0 tabular-nums text-muted">{moveLine(parts[0]!.circuit!, i)}</span></li>)}</ol>}
+          </div>
+        ) : <ul aria-label="Parts" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
           {parts.map((p) => {
             const on = !skip.has(p.id);
             return (
@@ -59,10 +64,10 @@ export function SessionStart({ draft, kit, userId, onClose, onStarted, onEdit, e
               </li>
             );
           })}
-        </ul>
+        </ul>}
         <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
-          <Button disabled={!left} onClick={() => void startSession(db, userId, draft, skip).then(onStarted)}>Start session</Button>
-          <p className="pt-2 text-center text-sm text-muted">Untick what you don't have time for today.</p>
+          <Button disabled={!left} onClick={() => void startSession(db, userId, draft, skip).then(onStarted)}>Start workout</Button>
+          {parts.length > 1 && <p className="pt-2 text-center text-sm text-muted">Untick what you don't have time for today.</p>}
         </div>
       </div>
     </Sheet>

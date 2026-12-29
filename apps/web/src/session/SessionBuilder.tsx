@@ -1,6 +1,6 @@
 import { PART_KINDS, type PartKind, type SessionPart } from "@liftlog/shared";
 import { useState, type ReactNode } from "react";
-import { areasOf, cooldownItems, crossfitClass, newPart, READY_CIRCUITS, readyCircuit, sessionMinutes, warmupItems } from "../data/class-plan";
+import { areasOf, cooldownItems, crossfitClass, dayIndex, EMPTY_SESSION, newPart, READY_CIRCUITS, readyCircuit, sessionMinutes, warmupItems } from "../data/class-plan";
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
 import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft } from "../data/routines";
@@ -9,7 +9,7 @@ import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
 import { wodAt, wodLevel } from "../data/wod-levels";
 import { confirmDialog } from "../dialog";
-import { ChevronRight, DumbbellIcon, FlameIcon, RepeatIcon, TrashIcon } from "../icons";
+import { ChevronRight, DumbbellIcon, FlameIcon, LayersIcon, RepeatIcon, TrashIcon } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { ReorderSheet } from "../routines/ReorderSheet";
@@ -37,8 +37,9 @@ export function SessionsPage({ userId, path }: { userId: string; path: string })
   if (type === "circuit" && !ready) return <Circuits />;
   if (!kit) return null;
   const initial = type === "draft" && handed ? handed
+    : type === "mix" ? { ...EMPTY_SESSION, name: "" }
     : type === "circuit" ? readyCircuit(ready!, kit.bySlug)
-    : crossfitClass({ minutes: 60, wod: wodAt(dailyWod(today), level), index: 0, level, place: kit.place, bySlug: kit.bySlug, bests: kit.bests });
+    : crossfitClass({ minutes: 60, wod: wodAt(dailyWod(today), level), index: dayIndex(today), level, place: kit.place, bySlug: kit.bySlug, bests: kit.bests });
   return <SessionBuilder key={path} initial={initial} kit={kit} userId={userId} />;
 }
 
@@ -53,11 +54,12 @@ const Choice = ({ icon, title, about, onClick }: { icon?: ReactNode; title: stri
 function Kinds() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-2.5 px-4 pb-28 pt-4">
-      <PageHeader title="What kind of session?" parent="/routines" />
-      <p className="mb-1 px-1 text-muted">It decides what you start with. You can add other parts to any of them.</p>
+      <PageHeader title="New routine" parent="/routines" />
+      <p className="mb-1 px-1 text-muted">A routine is a workout you save and do again. What kind is it?</p>
+      <Choice icon={<DumbbellIcon />} title="Strength" about="Exercises with sets, one at a time" onClick={() => navigate("/routines/new")} />
       <Choice icon={<FlameIcon size={22} />} title="CrossFit" about="Warm-up, skill, strength, WOD and cool-down" onClick={() => navigate("/sessions/new/crossfit")} />
       <Choice icon={<RepeatIcon size={22} />} title="Circuit" about="Rotate between exercises, by the clock or by reps" onClick={() => navigate("/sessions/new/circuit")} />
-      <Choice icon={<DumbbellIcon />} title="Strength" about="Exercises with sets, one at a time" onClick={() => navigate("/routines/new")} />
+      <Choice icon={<LayersIcon size={22} />} title="Your own mix" about="Put parts together, such as strength and then a circuit" onClick={() => navigate("/sessions/new/mix")} />
     </main>
   );
 }
@@ -65,7 +67,7 @@ function Kinds() {
 function Circuits() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-2.5 px-4 pb-28 pt-4">
-      <PageHeader title="Start from" parent="/sessions/new" />
+      <PageHeader title="New circuit" parent="/sessions/new" />
       {READY_CIRCUITS.map((c) => <Choice key={c.id} title={c.name} about={`${c.about} · ${c.rounds} rounds of ${c.moves.length}`} onClick={() => navigate(`/sessions/new/circuit/${c.id}`)} />)}
       <Choice title="Empty circuit" about="Pick your own exercises" onClick={() => navigate("/sessions/new/circuit/empty")} />
     </main>
@@ -131,7 +133,7 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
     // In the order of the parts, as they are done.
     const exercises = draft.parts.flatMap((p) => draft.exercises.filter((e) => e.partId === p.id)).map(({ key: _, ...e }) => e);
     const parts = draft.parts.map((p) => ({ ...p, name: p.name.trim() || KIND_TEXT[p.kind].label }));
-    const id = await saveRoutine(db, userId, { ...draft, parts, exercises, name: draft.name.trim() || "My session" });
+    const id = await saveRoutine(db, userId, { ...draft, parts, exercises, name: draft.name.trim() || "My routine" });
     requestSync();
     return id;
   }
@@ -141,7 +143,7 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
     navigate("/", { replace: true });
   }
   async function removeAll() {
-    if (!draft.id || !(await confirmDialog({ title: "Delete this session?", message: "Past workouts are kept.", confirmLabel: "Delete session", destructive: true }))) return;
+    if (!draft.id || !(await confirmDialog({ title: "Delete this routine?", message: "Past workouts are kept.", confirmLabel: "Delete routine", destructive: true }))) return;
     await deleteRoutine(db, draft.id);
     requestSync();
     navigate("/routines", { replace: true });
@@ -154,11 +156,11 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
       <StatusBarFill />
       <header className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-bg/95 px-4 py-2.5 backdrop-blur">
         <button onClick={back} className="justify-self-start py-2 pr-3 text-accent">Cancel</button>
-        <h1 className="font-semibold">{draft.id ? "Edit session" : "New session"}</h1>
+        <h1 className="font-semibold">{draft.id ? "Edit routine" : "New routine"}</h1>
         <button onClick={() => void save().then(() => (draft.id ? back() : navigate("/routines", { replace: true })))} disabled={!ok} className="justify-self-end rounded-full bg-accent px-5 py-2 font-semibold text-white disabled:opacity-40">Save</button>
       </header>
       <div>
-        <input aria-label="Session name" value={draft.name} maxLength={80} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="Session name" className="w-full border-b border-border bg-transparent px-1 pb-2 text-2xl font-bold outline-none placeholder:text-muted/70 focus:border-accent" />
+        <input aria-label="Routine name" value={draft.name} maxLength={80} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="Routine name" className="w-full border-b border-border bg-transparent px-1 pb-2 text-2xl font-bold outline-none placeholder:text-muted/70 focus:border-accent" />
         <div className="mt-2 flex min-h-10 items-center justify-between px-1 text-sm">
           <span aria-live="polite" className="text-muted">{sessionMinutes(draft, daily) > 0 && `About ${sessionMinutes(draft, daily)} min in all`}</span>
           {draft.parts.length > 1 && <button onClick={() => setReordering(true)} className="min-h-10 font-semibold text-accent">Reorder</button>}
@@ -187,7 +189,7 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
       <button onClick={() => setAdding(true)} className="rounded-2xl border border-dashed border-border px-4 py-4 font-semibold text-accent active:bg-surface">+ Add {draft.parts.length ? "another" : "a"} part</button>
       <Button disabled={!ok} onClick={() => void saveAndStart()}>Save and start</Button>
       {empty && <p className="-mt-2 text-center text-sm text-muted">Add exercises to every strength and circuit part first.</p>}
-      {draft.id && <Button variant="ghost" onClick={() => void removeAll()} className="text-danger">Delete session</Button>}
+      {draft.id && <Button variant="ghost" onClick={() => void removeAll()} className="text-danger">Delete routine</Button>}
 
       {adding && (
         <Sheet label="Add a part" title="Add a part" onClose={() => setAdding(false)}>

@@ -19,7 +19,7 @@ export function ActivityPicker({ userId, onPick, onClose }: { userId: string; on
     return Promise.all(found.map(async (a) => ({ ...a, last: await lastResult(db, userId, a.exercise.id) })));
   }, [userId]);
   return (
-    <Sheet label="Start activity" title="Start activity" onClose={onClose}>
+    <Sheet label="Cardio" title="Cardio" onClose={onClose}>
       <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
         {rows?.map(({ activity, exercise, last }) => (
           <li key={activity.slug}>
