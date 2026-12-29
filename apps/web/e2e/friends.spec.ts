@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { autoConfirm, createSocialApi, createSyncStore, logSquatWorkout, signedIn } from "./helpers";
 
 const ANNA = "user-anna";
@@ -67,6 +67,34 @@ test("what a card holds scrolls behind the tab bar, not over it", async ({ page 
     }, await bar.elementHandle());
     expect(onTop).toEqual({ overlap: true, bar: true });
   }
+});
+
+/** Presses the middle of a card, below its title, long enough for the press effect to show. */
+async function pressCard(page: Page, card: Locator) {
+  await card.scrollIntoViewIfNeeded();
+  const [box, title] = [(await card.boundingBox())!, (await card.locator("[data-open]").boundingBox())!];
+  const y = Math.max(box.y + box.height / 2, title.y + title.height + 12);
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await expect(card).toHaveCSS("scale", "0.98");
+  await page.mouse.up();
+}
+
+test("a tap anywhere on a workout card opens it, on Friends and on the profile @android", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [] }], incoming: [], outgoing: [], highFives: [], feed } }),
+  );
+  await page.goto("/friends");
+  await pressCard(page, page.getByRole("article", { name: "Anna: Legs" }));
+  await expect(page.getByRole("heading", { level: 1, name: "Legs" })).toBeVisible();
+
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"]]);
+  await page.goto("/profile");
+  await page.getByRole("tab", { name: "Activities" }).click();
+  await pressCard(page, page.getByRole("article").first());
+  await expect(page).toHaveURL(/\/workouts\//);
 });
 
 test("friends: everyone's week, the feed, a high-five, a friend's page and adding someone", async ({ page }) => {

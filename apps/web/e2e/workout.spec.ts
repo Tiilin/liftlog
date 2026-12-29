@@ -68,3 +68,22 @@ test("RPE column appears only when enabled", async ({ page }) => {
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
   await expect(page.getByLabel("RPE")).toBeVisible();
 });
+
+test("a tap at the very edge of a set's check counts, though the check shrinks under the finger", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await startEmptyWorkout(page);
+  await page.getByRole("button", { name: "+ Add exercises" }).click();
+  await page.getByLabel("Search exercises").fill("squat");
+  await page.getByRole("button", { name: /Barbell Squat/ }).click();
+  await page.getByRole("button", { name: "Add 1 exercise" }).click();
+  await page.getByLabel("Weight in kg").first().fill("100");
+  await page.getByLabel("Reps").first().fill("5");
+  const check = page.getByRole("button", { name: "Complete set 1" });
+  const box = (await check.boundingBox())!;
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(check).toHaveCSS("scale", "0.82");
+  await page.mouse.up();
+  await expect(page.getByRole("timer", { name: "Rest timer" })).toBeVisible();
+});
