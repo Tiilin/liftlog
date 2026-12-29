@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
 import { adjustTimer, clearTimer, getTimer, remainingMs, shouldWarn } from "../data/rest";
 import { useRestWarning } from "../data/settings";
-import { nextSet } from "../data/next-set";
-import { formatPrevious } from "./format";
 import { playChime, playWarning } from "./sound";
 
 /** The timer (by `startedAt`) that already played its warning; module-level so a remount doesn't repeat it. */
@@ -14,7 +12,7 @@ let warnedFor: number | null = null;
 /** Floating rest countdown above the tab bar. Rendered only during a workout. */
 export function RestTimerBar() {
   const timer = useLiveQuery(() => getTimer(db), [], null);
-  const next = useLiveQuery(() => (timer ? nextSet(db, timer.workoutId, timer.exerciseId) : undefined), [timer?.workoutId, timer?.exerciseId]);
+  const exercise = useLiveQuery(() => (timer ? db.exercises.get(timer.exerciseId) : undefined), [timer?.exerciseId]);
   const [now, setNow] = useState(() => Date.now());
   const chimedFor = useRef<number | null>(null);
   const warning = useRestWarning();
@@ -63,19 +61,9 @@ export function RestTimerBar() {
     >
       <div className={`mx-auto max-w-md overflow-hidden rounded-2xl shadow-lg shadow-black/40 ${done ? "bg-emerald-600 text-white" : "bg-surface-2"}`}>
         <div className="h-1 bg-accent transition-[width] duration-200" style={{ width: `${progress * 100}%` }} />
-        {/* What the rest is for, so there is something to get ready for. */}
-        <p aria-label="Next set" className="flex h-8 items-end gap-1.5 px-3 text-sm">
-          {next && (
-            <>
-              <span className={`shrink-0 ${done ? "opacity-80" : "text-muted"}`}>Next</span>
-              <span className="min-w-0 truncate font-semibold">{next.other ?? next.label}</span>
-              <span className="ml-auto shrink-0 font-semibold tabular-nums">{formatPrevious(next.set, next.tracking).replace("–", "")}</span>
-            </>
-          )}
-          {next === null && <span className="font-semibold">That was the last set</span>}
-        </p>
-        <div className="flex items-center gap-2 px-3 pb-2">
+        <div className="flex items-center gap-2 px-3 py-2">
           <div className="min-w-0 flex-1">
+            <p className="truncate text-xs opacity-70">{done ? "Rest over" : `Rest · ${exercise?.name ?? ""}`}</p>
             <p className="text-2xl font-bold tabular-nums" aria-live={done ? "assertive" : "off"}>
               {done ? "Go!" : formatElapsed(left + 999)}
             </p>

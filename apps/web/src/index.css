@@ -70,12 +70,10 @@ body {
  */
 @layer base {
   button { transition: scale 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s; }
-  button[class*="rounded"]:not(:disabled, .five, .set-check, .touch-none, .tab-bar *):active { scale: 0.95; transition-duration: 0.08s; }
-  button[class*="rounded-2xl"]:not(:disabled, .five, .touch-none):active { scale: 0.98; }
   button:not([class*="rounded"], [class*="active:"], :disabled, .touch-none, .tab-bar *):active { opacity: 0.55; transition-duration: 0.08s; }
-  @media (prefers-reduced-motion: reduce) {
-    button { transition: none; }
-    button[class*="rounded"]:not(:disabled, .five, .set-check, .touch-none, .tab-bar *):active { scale: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    button[class*="rounded"]:not(:disabled, .five, .set-check, .touch-none, .tab-bar *):active { scale: 0.95; transition-duration: 0.08s; }
+    button[class*="rounded-2xl"]:not(:disabled, .five, .touch-none):active { scale: 0.98; }
   }
 }
 

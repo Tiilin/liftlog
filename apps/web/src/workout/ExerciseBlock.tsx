@@ -60,7 +60,7 @@ export function ExerciseBlock({
   const tracking = effectiveTracking(exercise, overrides);
   const rewardsOn = useRewards();
   const progressionOn = useProgression();
-  const skipped = useLiveQuery(() => skipStep(we.id).get(db), [we.id], false);
+  const skipped = useLiveQuery(() => skipStep(we.id).get(db), [we.id]);
   const platesOn = usePlateCalculator();
   const [aiming, setAiming] = useState(false);
   // All-time bests from finished workouts only (local Dexie, no network); the active workout isn't finished.
@@ -68,10 +68,11 @@ export function ExerciseBlock({
     () => (rewardsOn && exercise ? exerciseBests(db, we.userId, we.exerciseId, tracking) : undefined),
     [rewardsOn, !!exercise, we.userId, we.exerciseId, tracking],
   );
-  if (!sets) return null;
-  const rewards = rewardsOn && bests && previous ? rewardsFor(sets, previous, tracking, bests) : undefined;
+  // Not before the numbers are known: ✓ on an empty set logs what its fields stand for.
+  if (!sets || !previous || skipped === undefined) return null;
+  const rewards = rewardsOn && bests ? rewardsFor(sets, previous, tracking, bests) : undefined;
   const goal = progressionOn ? step : null;
-  const fill = goal && !skipped ? fillFrom(goal, sets, previous ?? []) : previous;
+  const fill = goal && !skipped ? fillFrom(goal, sets, previous) : previous;
   const heads = [
     (tracking === "weight_reps" || tracking === "weight_distance") && "kg",
     tracking === "distance_duration" && "km",
@@ -147,7 +148,7 @@ export function ExerciseBlock({
 
       {goal && exercise && hasNews(goal) && <NextStepLine name={exercise.name} step={goal} skipped={skipped} onOpen={() => setAiming(true)} />}
       {aiming && goal && exercise && <NextStepSheets userId={we.userId} exercise={exercise} step={goal} skipped={skipped} onSkip={(v) => void skipStep(we.id).set(v, db)} onClose={() => setAiming(false)} />}
-      {progressionOn && step === null && <LastTimeLine sets={(previous ?? []).filter((s) => s !== undefined)} tracking={tracking} />}
+      {progressionOn && step === null && <LastTimeLine sets={previous} tracking={tracking} />}
 
       <div role="table" aria-label={`${exercise?.name ?? "Exercise"} sets`} className="flex flex-col gap-1">
         <div role="row" className="grid gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
