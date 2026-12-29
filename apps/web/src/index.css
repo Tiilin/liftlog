@@ -200,9 +200,12 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
   .sheet-backdrop, .sheet-panel { animation: none; }
 }
 
-/* Tab bar (TabBar.tsx): a floating piece of glass in the style of iOS 26. */
+/*
+ * Tab bar (TabBar.tsx): a floating piece of glass in the style of iOS 26. The bar and its fade lie over
+ * anything raised inside the page (z-10), and under what floats above the bar (z-20) and sheets (z-40).
+ */
 .tab-bar {
-  position: fixed; bottom: var(--tab-bar-bottom); left: 50%;
+  position: fixed; z-index: 15; bottom: var(--tab-bar-bottom); left: 50%;
   padding: 0.25rem; border-radius: 9999px;
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px) saturate(1.8);
@@ -231,7 +234,7 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 }
 /* The page fades out behind the bar instead of ending at an edge. */
 .tab-bar-fade {
-  position: fixed; inset-inline: 0; bottom: 0; height: calc(var(--tab-bar-bottom) + 5.5rem);
+  position: fixed; z-index: 15; inset-inline: 0; bottom: 0; height: calc(var(--tab-bar-bottom) + 5.5rem);
   pointer-events: none;
   background: linear-gradient(to top, color-mix(in srgb, var(--color-bg) 65%, transparent), transparent);
 }

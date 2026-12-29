@@ -45,6 +45,30 @@ test("the high-five button says Sent at the tap and goes back if it didn't get t
   await expect(button.getByText("High-five")).toHaveCSS("opacity", "1");
 });
 
+test("what a card holds scrolls behind the tab bar, not over it", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T12:00:00") });
+  await signedIn(page);
+  const more = Array.from({ length: 4 }, (_, i) => ({ ...feed[0]!, id: `00000000-0000-4000-8000-0000000000d${i}` }));
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({ json: { friends: [{ userId: ANNA, name: "Anna", summary: annaSummary, updatedAt: "2026-12-15T20:00:00.000Z", givenHighFives: [] }], incoming: [], outgoing: [], highFives: [], feed: [...feed, ...more] } }),
+  );
+  await page.goto("/friends");
+  const bar = page.getByRole("navigation", { name: "Main" });
+  const card = page.getByRole("article", { name: "Anna: Legs" }).nth(1);
+  for (const part of [card.getByRole("button", { name: "High-five Anna's Legs" }), card.getByRole("button", { name: /^Anna/ })]) {
+    await expect(part).toBeVisible();
+    const onTop = await part.evaluate((el, nav) => {
+      const middle = (e: Element) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; };
+      window.scrollBy(0, middle(el) - middle(nav!));
+      const a = el.getBoundingClientRect();
+      const b = nav!.getBoundingClientRect();
+      const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
+      return { overlap: Math.abs(middle(el) - middle(nav!)) < 2 && x > b.left && x < a.right, bar: nav!.contains(document.elementFromPoint(x, middle(nav!))) };
+    }, await bar.elementHandle());
+    expect(onTop).toEqual({ overlap: true, bar: true });
+  }
+});
+
 test("friends: everyone's week, the feed, a high-five, a friend's page and adding someone", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-16T12:00:00") });
   await signedIn(page);
