@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { activityFor } from "../data/activities";
 import { db } from "../data/db";
 import { inLibrary } from "../data/own-exercises";
+import { recentExerciseIds } from "../data/workouts";
 import { ChevronDown, ChevronLeft, SearchIcon } from "../icons";
 import { SheetSelect } from "../sheet";
 import { navigate } from "../router";
@@ -20,6 +21,7 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
   // Friends' custom exercises (used in routines they share) are not part of your library, and what
   // is logged under Activity isn't listed here (issue #210).
   const all = useLiveQuery(() => db.exercises.filter((e) => inLibrary(e, userId) && !activityFor(e)).toArray(), [userId]);
+  const recentIds = useLiveQuery(() => recentExerciseIds(db, userId, 8), [userId]);
   const [filter, setFilter] = useState<LibraryFilter>(EMPTY_FILTER);
   const [storedCategory, setCategory] = useSessionCategory("library");
   const [limit, setLimit] = useState(PAGE);
@@ -32,6 +34,14 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
   const deferred = useDeferredValue(useMemo(() => ({ ...filter, category }), [filter, category]));
   const results = useMemo(() => filterExercises(all ?? [], deferred), [all, deferred]);
 
+  // From the live filter (not the deferred one) so they hide as soon as you type.
+  const unfiltered = !filter.query && !filter.muscle && !filter.equipment && !category;
+  const recent = useMemo(() => {
+    if (!unfiltered) return [];
+    const byId = new Map((all ?? []).map((e) => [e.id, e]));
+    return (recentIds ?? []).map((id) => byId.get(id)).filter((e): e is Exercise => !!e);
+  }, [all, recentIds, unfiltered]);
+
   // Grow the rendered list as the user scrolls (cheap stand-in for virtualization).
   const sentinel = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -42,7 +52,7 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
     }, { rootMargin: "600px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [results]);
+  }, [results, recentIds]);
 
   const update = (patch: Partial<LibraryFilter>) => {
     setFilter((f) => ({ ...f, ...patch }));
@@ -114,12 +124,25 @@ export function Library({ syncing, syncError, userId }: { syncing: boolean; sync
         </p>
       )}
 
-      {!empty && all && (
+      {!empty && all && recentIds && (
         <>
           {category === PREGNANCY_CHIP && <PregnancyNote className="mb-3" />}
-          <p className="mb-2 text-sm text-muted" aria-live="polite">
-            {results.length} {results.length === 1 ? "exercise" : "exercises"}
-          </p>
+          {recent.length > 0 && (
+            <section aria-label="Recent Exercises" className="mb-6">
+              <h2 className="mb-1 text-sm font-semibold text-muted">Recent Exercises</h2>
+              <ul className="flex flex-col">
+                {recent.map((e) => (
+                  <ExerciseRow key={e.id} exercise={e} />
+                ))}
+              </ul>
+            </section>
+          )}
+          <div className="mb-2 flex items-baseline justify-between text-sm text-muted">
+            {recent.length > 0 && <h2 className="font-semibold">All Exercises</h2>}
+            <p aria-live="polite">
+              {results.length} {results.length === 1 ? "exercise" : "exercises"}
+            </p>
+          </div>
           <ul className="flex flex-col">
             {results.slice(0, limit).map((e) => (
               <ExerciseRow key={e.id} exercise={e} />

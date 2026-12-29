@@ -88,6 +88,16 @@ body {
   .set-check:active { scale: none; }
 }
 
+/* Swiping a set away (workout/SwipeToDelete.tsx): the icon grows when letting go would delete. */
+.swipe-delete > svg { flex-shrink: 0; transition: scale 0.2s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.swipe-delete[data-full] > svg { scale: 1.35; }
+/* The line with Undo that takes its place (workout/DeletedSet.tsx). */
+.deleted-set { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s ease-in, opacity 0.2s ease-in, margin 0.25s ease-in; }
+.deleted-set[data-folding] { grid-template-rows: 0fr; margin-bottom: -0.25rem; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .swipe-delete > svg, .deleted-set { transition: none; }
+}
+
 /* Achievement unlock: badge pops in, rays turn slowly, sparks burst once. */
 @keyframes celebrate-pop {
   0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
