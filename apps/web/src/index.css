@@ -324,13 +324,14 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 .tree-bottom { padding-bottom: calc(var(--tab-bar-bottom) + 4rem); background: linear-gradient(transparent, var(--color-bg) 2.25rem); }
 .tree-glassy { background: var(--glass-solid); border: 0.5px solid var(--glass-edge); }
 .tree-months { top: calc(max(0.75rem, env(safe-area-inset-top)) + 6rem); bottom: calc(var(--tab-bar-bottom) + 17rem); }
-/* The week below the rings (tree/WeekDrawer.tsx): --up is 0 when low and 1 when pulled up, --low how much shows when low. */
+/* The week below the rings (tree/WeekDrawer.tsx): --up is 0 when low, 1 when pulled up and -1 when only its heading shows; --low and --least are how much shows then. */
 @property --low-px { syntax: "<length>"; inherits: true; initial-value: 0px; }
-.week-drawer { --low: calc(var(--tab-bar-bottom) + 16rem); --low-px: var(--low); }
-.week-panel { height: calc(100% - max(0.75rem, env(safe-area-inset-top)) - 6.5rem); padding-bottom: calc(var(--tab-bar-bottom) + 4.25rem); touch-action: none; transform: translateY(calc((1 - var(--up)) * (100% - var(--low)))); box-shadow: 0 -8px 30px var(--glass-shadow); }
+@property --least-px { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.week-drawer { --low: calc(var(--tab-bar-bottom) + 16rem); --low-px: var(--low); --least: calc(var(--tab-bar-bottom) + 10rem); --least-px: var(--least); }
+.week-panel { height: calc(100% - max(0.75rem, env(safe-area-inset-top)) - 6.5rem); padding-bottom: calc(var(--tab-bar-bottom) + 4.25rem); touch-action: none; transform: translateY(calc((1 - max(var(--up), 0)) * (100% - var(--low)) + max(-1 * var(--up), 0) * (var(--low) - var(--least)))); box-shadow: 0 -8px 30px var(--glass-shadow); }
 .week-shade { opacity: calc(var(--up) * 0.45); }
 /* The workouts give way to the days in the middle of the way up. */
-.week-low { opacity: calc(1 - var(--up) * 3); touch-action: pan-x; }
+.week-low { opacity: min(1 - var(--up) * 3, 1 + var(--up) * 1.4); touch-action: pan-x; }
 .week-high { opacity: calc(var(--up) * 3 - 0.4); touch-action: pan-y; }
 .week-drawer:not([data-pulled]) :is(.week-panel, .week-shade, .week-low, .week-high) { transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.34s ease-out; }
 @media (prefers-reduced-motion: reduce) { .week-drawer:not([data-pulled]) :is(.week-panel, .week-shade, .week-low, .week-high) { transition: none; } }
