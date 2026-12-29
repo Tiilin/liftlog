@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { getMeta, logSquatWorkout, openRoutines, setMeta, signedIn, startButton } from "./helpers";
+import { getMeta, logSquatWorkout, newStrengthRoutine, openRoutines, setMeta, signedIn, startButton } from "./helpers";
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: "What's new" });
 const updateButton = (page: Page) => page.getByRole("button", { name: "Update", exact: true });
@@ -128,7 +128,7 @@ test.describe("an update waits", () => {
   test("while a routine is being edited", async ({ page }) => {
     await open(page);
     await openRoutines(page);
-    await page.getByRole("button", { name: "+ New routine" }).click();
+    await newStrengthRoutine(page);
     const name = page.getByRole("textbox").first();
     await name.fill("Push");
     await takeOver(page);

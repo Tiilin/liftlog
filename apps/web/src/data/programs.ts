@@ -4,6 +4,7 @@ import { NO_EQUIPMENT, weightsAt, type Place } from "./places";
 import { repsToJump, weightStep } from "./progression";
 import type { RoutineDraft, RoutineFull } from "./routines";
 import { effectiveTracking } from "./tracking";
+import { inCircuit } from "./workouts";
 
 /**
  * Ready-made programs: goal, days per week and where you train give a week of routines. Everything is
@@ -72,7 +73,7 @@ const MOVES = {
   calves: [["Standing_Calf_Raises", "machines"], ["Seated_Calf_Raise", "machines"], ["Standing_Dumbbell_Calf_Raise", "dumbbells"], ["Standing_Barbell_Calf_Raise", "barbell", "rack"], ["Calisthenics_Single_Leg_Calf_Raise_Bodyweight"]],
   core: [["Plank"], ["Cable_Crunch", "cables"], ["Hanging_Leg_Raise", "pullupBar"], ["Dead_Bug"], ["Calisthenics_Hollow_Body_Hold"], ["Side_Bridge"]],
 } satisfies Record<string, [slug: string, ...needs: Gear[]][]>;
-type Move = keyof typeof MOVES;
+export type Move = keyof typeof MOVES;
 
 /** The exercises for a movement that can be done at a place. */
 function optionsAt(place: Place, move: Move): string[] {
@@ -275,7 +276,9 @@ export async function recentBests(db: LiftlogDB, userId: string, exerciseIds: st
   const since = new Date(now - 90 * 86_400_000).toISOString();
   const out = new Map<string, number>();
   const logged = await db.workoutExercises.where("exerciseId").anyOf(exerciseIds).filter((w) => !w.deletedAt && w.userId === userId).toArray();
-  const byId = new Map(logged.map((w) => [w.id, w.exerciseId]));
+  const sessions = new Map((await db.workouts.bulkGet([...new Set(logged.flatMap((w) => (w.partId ? w.workoutId : [])))])).flatMap((w) => (w ? [[w.id, w] as const] : [])));
+  // The weights of a circuit say little about how strong someone is.
+  const byId = new Map(logged.filter((x) => !inCircuit(sessions.get(x.workoutId) ?? {}, x)).map((w) => [w.id, w.exerciseId]));
   const sets = await db.workoutSets.where("workoutExerciseId").anyOf([...byId.keys()]).filter((s) => !s.deletedAt && !!s.completedAt && s.completedAt >= since && isWorkingSet(s)).toArray();
   for (const s of sets) {
     const kg = estimatedOneRepMax(s.weightKg, s.reps);
@@ -285,10 +288,11 @@ export async function recentBests(db: LiftlogDB, userId: string, exerciseIds: st
   return out;
 }
 
-/** Minutes a day takes: about 40 s a set and its rest, a minute to change exercise and five to warm up. */
+/** Seconds of lifting: about 40 s a set and its rest, and a minute to change exercise. */
+export const secondsFor = (entries: { list: TargetSet[]; rest: number }[]): number => entries.reduce((n, e) => n + e.list.length * (40 + e.rest) + 60, 0);
+/** Minutes a day takes, with five to warm up. */
 export function minutesFor(entries: { list: TargetSet[]; rest: number }[]): number {
-  const seconds = entries.reduce((n, e) => n + e.list.length * (40 + e.rest) + 60, 300);
-  return Math.round(seconds / 300) * 5;
+  return Math.round((secondsFor(entries) + 300) / 300) * 5;
 }
 
 /** A day as an ordinary routine, done at `place`. */

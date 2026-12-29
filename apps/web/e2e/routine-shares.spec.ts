@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, createSyncStore, openRoutines, signedIn } from "./helpers";
+import { autoConfirm, createSyncStore, newStrengthRoutine, openRoutines, signedIn } from "./helpers";
 
 const ANNA = { userId: "u2", name: "Anna", summary: null, updatedAt: null, givenHighFives: [], avatarHash: null };
 const SQUAT = "00000000-0000-5000-8000-000000000003";
@@ -41,7 +41,7 @@ test("share a routine with a friend and stop sharing", async ({ page }) => {
   await page.goto("/");
 
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");

@@ -1,5 +1,5 @@
 import { schema } from "@liftlog/db";
-import { syncPullResponseSchema, type SyncChanges, type Wod } from "@liftlog/shared";
+import { syncPullResponseSchema, type SessionPart, type SyncChanges, type Wod } from "@liftlog/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { setup, SQUAT_ID } from "./helpers";
 
@@ -164,12 +164,18 @@ describe("sync round trip", () => {
   // fails typecheck until it gets a row here, and every column (timestamps included) is checked.
   const ts = { userId: "ignored-by-server", createdAt: "2026-12-18T08:00:00.000Z", updatedAt: "2026-12-18T09:00:00.000Z", deletedAt: null };
   const id = (n: number) => `cccccccc-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const PART = "dddddddd-0000-4000-8000-000000000001";
+  const parts: SessionPart[] = [
+    { id: PART, kind: "strength", name: "Squats", minutes: null, routineId: null },
+    { id: "dddddddd-0000-4000-8000-000000000002", kind: "circuit", name: "Core", minutes: null, circuit: { rounds: 3, clock: { work: 40, rest: 20 }, between: 60, moves: [{ exerciseId: SQUAT_ID, name: "Squat", amount: null, unit: "reps", kg: 20 }] } },
+    { id: "dddddddd-0000-4000-8000-000000000003", kind: "warmup", name: "Warm-up", minutes: 5, items: [{ slug: null, name: "Easy rowing", amount: 3, unit: "min" }] },
+  ];
   const rows: { [K in keyof SyncChanges]: SyncChanges[K][number] } = {
-    routines: { id: id(1), name: "Full row", notes: "n", variantsEnabled: true, alternation: "weekly", heavyWeekParity: "odd", placeId: id(10), ...ts },
-    routineExercises: { id: id(2), routineId: id(1), exerciseId: SQUAT_ID, position: 0, restSeconds: 90, notes: "n", supersetGroup: 1, variant: "heavy", ...ts },
+    routines: { id: id(1), name: "Full row", notes: "n", variantsEnabled: true, alternation: "weekly", heavyWeekParity: "odd", placeId: id(10), parts, type: "session", ...ts },
+    routineExercises: { id: id(2), routineId: id(1), exerciseId: SQUAT_ID, position: 0, restSeconds: 90, notes: "n", supersetGroup: 1, variant: "heavy", partId: PART, ...ts },
     routineExerciseTargets: { id: id(3), routineExerciseId: id(2), variant: "heavy", targetSets: 3, targetReps: 5, targetWeightKg: 100, targetDurationSeconds: 30, targetDistanceM: 20, sets: [{ setType: "warmup", reps: 8, repsMax: 12, weightKg: 50, durationSeconds: null, distanceM: null }], ...ts },
-    workouts: { id: id(4), routineId: id(1), variant: "heavy", startedAt: "2026-12-18T08:00:00.000Z", finishedAt: "2026-12-18T09:00:00.000Z", notes: "n", morePartners: [{ userId: "someone", name: "Anna", log: true }, { userId: "other", name: "Bo", log: true }], garminActivityId: "123", avgHeartRate: 151, climbM: 84, wod: { ...WOD, day: "2026-12-18", result: { seconds: 250, rounds: 0, reps: 0, parts: null, splits: [120, 80, 50] } }, placeId: id(10), ...ts },
-    workoutExercises: { id: id(5), workoutId: id(4), exerciseId: SQUAT_ID, position: 0, notes: "n", supersetGroup: 1, ...ts },
+    workouts: { id: id(4), routineId: id(1), variant: "heavy", startedAt: "2026-12-18T08:00:00.000Z", finishedAt: "2026-12-18T09:00:00.000Z", notes: "n", morePartners: [{ userId: "someone", name: "Anna", log: true }, { userId: "other", name: "Bo", log: true }], garminActivityId: "123", avgHeartRate: 151, climbM: 84, wod: { ...WOD, day: "2026-12-18", result: { seconds: 250, rounds: 0, reps: 0, parts: null, splits: [120, 80, 50] } }, session: { name: "Full row", parts: [{ ...parts[0]!, state: "done", seconds: 1200 }, { ...parts[1]!, state: "skipped" }, { ...parts[2]!, state: "done", ticked: [0] }] }, placeId: id(10), ...ts },
+    workoutExercises: { id: id(5), workoutId: id(4), exerciseId: SQUAT_ID, position: 0, notes: "n", supersetGroup: 1, partId: PART, ...ts },
     workoutSets: { id: id(6), workoutExerciseId: id(5), position: 0, setType: "failure", weightKg: 100, reps: 5, durationSeconds: 30, distanceM: 20, rpe: 9.5, completedAt: "2026-12-18T08:10:00.000Z", morePartnerSets: { someone: { weightKg: 40, reps: 12 }, other: { weightKg: 42.5, reps: null } }, ...ts },
     exercisePrefs: { id: id(7), exerciseId: SQUAT_ID, trackingType: "reps_only", ...ts },
     bodyWeights: { id: id(8), measuredAt: "2026-12-18T07:00:00.000Z", weightKg: 82.4, notes: "n", ...ts },
@@ -193,9 +199,29 @@ describe("sync round trip", () => {
   });
 
   it("an older app that doesn't know about WODs leaves the one on a workout", async () => {
-    const { wod, ...older } = rows.workouts;
+    const { wod, ...older } = { ...rows.workouts, session: undefined };
     await push(friend, { ...empty(), workouts: [{ ...older, notes: "Older app", updatedAt: "2026-12-18T12:00:00.000Z" }] });
     expect((await pull(friend)).changes.workouts.find((w) => w.id === older.id)).toMatchObject({ notes: "Older app", wod });
+  });
+
+  it("an older app that doesn't know about sessions leaves the parts of a routine and a workout", async () => {
+    const at = "2026-12-18T12:30:00.000Z";
+    const { parts, type, ...routine } = rows.routines;
+    const { partId, ...re } = rows.routineExercises;
+    const { session, ...workout } = rows.workouts;
+    const we = { ...rows.workoutExercises, partId: undefined };
+    await push(friend, { ...empty(), routines: [{ ...routine, name: "Older app", updatedAt: at }], routineExercises: [{ ...re, updatedAt: at }], workouts: [{ ...workout, updatedAt: at }], workoutExercises: [{ ...we, updatedAt: at }] });
+    const { changes } = await pull(friend);
+    expect(changes.routines.find((r) => r.id === routine.id)).toMatchObject({ name: "Older app", parts, type });
+    expect(changes.routineExercises.find((r) => r.id === re.id)).toMatchObject({ updatedAt: at, partId });
+    expect(changes.workouts.find((r) => r.id === workout.id)).toMatchObject({ updatedAt: at, session });
+    expect(changes.workoutExercises.find((r) => r.id === we.id)).toMatchObject({ updatedAt: at, partId });
+  });
+
+  it("a WOD called off during a session is gone", async () => {
+    await push(friend, { ...empty(), workouts: [{ ...rows.workouts, id: id(20), wod: { ...WOD, day: null, result: null } }] });
+    await push(friend, { ...empty(), workouts: [{ ...rows.workouts, id: id(20), wod: null, updatedAt: "2026-12-18T14:00:00.000Z" }] });
+    expect((await pull(friend)).changes.workouts.find((w) => w.id === id(20))).toMatchObject({ wod: null, session: rows.workouts.session });
   });
 
   it("an older app that doesn't know when a goal was reached leaves it", async () => {
@@ -206,7 +232,7 @@ describe("sync round trip", () => {
 
   it("an older app that doesn't know about places leaves the place of a routine and a workout", async () => {
     const { placeId, ...older } = rows.routines;
-    await push(friend, { ...empty(), routines: [{ ...older, name: "Renamed", updatedAt: "2026-12-18T10:00:00.000Z" }] });
+    await push(friend, { ...empty(), routines: [{ ...older, name: "Renamed", updatedAt: "2026-12-18T13:00:00.000Z" }] });
     expect((await pull(friend)).changes.routines.find((r) => r.id === id(1))).toMatchObject({ name: "Renamed", placeId });
     const { placeId: where, ...workout } = rows.workouts;
     await push(friend, { ...empty(), workouts: [{ ...workout, notes: "No places", updatedAt: "2026-12-18T13:00:00.000Z" }] });

@@ -13,6 +13,11 @@ export const NO_EQUIPMENT: Place = { id: "none", name: "No equipment", kind: "ho
 export const DUMBBELL_CHOICES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40];
 export const KETTLEBELL_CHOICES = [4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
 
+/** Until the user has said where they train: a gym with everything. */
+const ANY_GYM: Place = { ...NO_EQUIPMENT, id: "any", name: "Gym", kind: "gym", gear: [...GEAR], platesKg: DEFAULT_PLATES_KG };
+/** The place with that id, else the first one. */
+export const placeOr = (places: readonly Place[], id: string | undefined): Place => (id === NO_EQUIPMENT.id ? NO_EQUIPMENT : (places.find((p) => p.id === id) ?? places[0] ?? ANY_GYM));
+
 export const usePlaces = (userId: string): Place[] | undefined => useLiveQuery(() => listPlaces(appDb, userId), [userId]);
 
 /** A new place to edit: a gym starts with everything, a home with nothing. */

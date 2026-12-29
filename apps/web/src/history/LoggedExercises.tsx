@@ -14,7 +14,7 @@ type Records = ReadonlyMap<string, RecordValue[]>;
 const NO_RECORDS: Records = new Map();
 
 /** What was done in a finished workout: a line per exercise, which opens to its sets. */
-export function LoggedExercises({ exercises, overrides, records = NO_RECORDS }: { exercises: Entry[]; overrides: Parameters<typeof effectiveTracking>[1]; records?: Records }) {
+export function LoggedExercises({ exercises, overrides, records = NO_RECORDS, bare = false }: { /** Under a heading of its own already. */ bare?: boolean; exercises: Entry[]; overrides: Parameters<typeof effectiveTracking>[1]; records?: Records }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const positions = supersetPositions(exercises.map((e) => e.we.supersetGroup));
   const allOpen = exercises.every((e) => open.has(e.we.id));
@@ -26,9 +26,9 @@ export function LoggedExercises({ exercises, overrides, records = NO_RECORDS }: 
     });
   if (!exercises.length) return null;
   return (
-    <section aria-label="Exercises" className="mt-5">
+    <section aria-label="Exercises" className={bare ? "mt-1" : "mt-5"}>
       <header className="mb-1 flex items-center justify-between pl-1">
-        <h2 className="font-semibold">Exercises</h2>
+        {bare ? <span /> : <h2 className="font-semibold">Exercises</h2>}
         <button onClick={() => setOpen(allOpen ? new Set() : new Set(exercises.map((e) => e.we.id)))} className="px-1 py-2 text-sm font-semibold text-accent">
           {allOpen ? "Hide sets" : "Show all sets"}
         </button>

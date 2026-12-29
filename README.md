@@ -14,7 +14,7 @@ Crosscut is a hobby project for personal use and a few friends. It is not publis
 
 ### Log a workout, even offline
 
-*Start workout* asks what to train: an empty workout, an [activity](#run-ride-walk-swim-and-ski) such as a run, one of your routines, or one a friend shares with you. Routines and the exercise library have their own pages on the same tab. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
+*Start workout* asks what to train: an empty workout, [cardio](#run-ride-walk-swim-and-ski) such as a run, a routine, or a [session](#sessions-and-circuits) made of several. Your own, the ones friends share with you and ready-made ones are on the same tab, next to the exercise library. Log sets per exercise: weight × reps, reps only, time, distance & time, or weight & distance for carries and sled work (kg × metres). Last session's values are prefilled, warm-ups and other set types are one tap away, and every write lands on the phone first, so the gym's basement has no say in it.
 
 - **Smart progression:** when you train a routine, each exercise says when there is something new to aim for today, such as 97.5 kg × 5 with +2.5 kg, based on how last time went and on the [2026 ACSM guidelines](https://acsm.org/science-spotlight-acsm-releases-new-position-stand-on-resistance-training/) for strength training. Tap it to see why, or to repeat last time instead. Turn it off in Settings and the *Previous* column is back
 - **Goals:** pick one or several exercises on the Profile, a weight and a pace, and the suggestions follow that plan so the weight doesn't run away. Or choose to keep your level
@@ -29,7 +29,7 @@ Crosscut is a hobby project for personal use and a few friends. It is not publis
 - **Menus that fit the app:** the ⋯ menu, set types, rest times, *Log as* and filters open the app's own bottom sheet, with the current choice checked, instead of the phone's system picker. Confirmations such as *Discard this workout?* use the same sheet instead of a system alert. Swipe a sheet down to close it
 
 <p align="center">
-  <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout, an activity, a WOD or one of your routines">
+  <img src="docs/screenshots/start-workout.png" width="250" alt="Start workout: an empty workout, cardio, routines or sessions">
   <img src="docs/screenshots/logging.png" width="250" alt="Active workout with completed sets and a running rest timer">
   <img src="docs/screenshots/next-step.png" width="250" alt="Today's goal for the bench press: the suggestion and why, same as last time, the goal and the last sessions">
   <img src="docs/screenshots/goals.png" width="250" alt="Goals on the Profile: bench press 97.5 of 105 kg and squat 130 of 140 kg, with when to expect them">
@@ -41,7 +41,7 @@ Crosscut is a hobby project for personal use and a few friends. It is not publis
 
 ### Run, ride, walk, swim and ski
 
-*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride, walk, pool swim, open water swim, or cross-country skiing on snow, roller skis or a SkiErg. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Crosscut works out your pace (min/km) or average speed (km/h); swims are in metres with pace per 100 m, and a pool swim can be entered as lengths of a 25 or 50 m pool; time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
+*Start workout → Cardio* starts a clock for a run, trail run, mountain bike ride, road ride, walk, pool swim, open water swim, or cross-country skiing on snow, roller skis or a SkiErg. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Crosscut works out your pace (min/km) or average speed (km/h); swims are in metres with pace per 100 m, and a pool swim can be entered as lengths of a 25 or 50 m pool; time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
 
 **From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides, walks, swims and cross-country skiing are there when you open Crosscut, with average heart rate and climb. An activity you also timed in Crosscut gets the watch's numbers instead of showing up twice. Everyone connects with a key of their own; Garmin's keys are personal and for non-commercial use.
 
@@ -54,7 +54,7 @@ Crosscut is a hobby project for personal use and a few friends. It is not publis
 
 ### Workout of the day
 
-*Start workout → WOD* has a new functional fitness workout every day, the same for everyone who uses Crosscut. Don't feel like it? Ask for another idea, pick one of 13 well-known ones like Cindy, Fran and Murph, or make your own from the gym's whiteboard. There are three kinds: for time, as many rounds as possible (AMRAP) and every minute on the minute (EMOM). Choose *Beginner*, *Intermediate* or *Rx*, and weights, moves and reps change to fit.
+*Routines → Today's WOD* has a new functional fitness workout every day, the same for everyone who uses Crosscut. Don't feel like it? Ask for another idea, pick one of 13 well-known ones like Cindy, Fran and Murph, or make your own from the gym's whiteboard. There are three kinds: for time, as many rounds as possible (AMRAP) and every minute on the minute (EMOM). Choose *Beginner*, *Intermediate* or *Rx*, and weights, moves and reps change to fit.
 
 A big clock and one large button keep count while you work, with beeps when it's time to go. Your result is saved with your best to beat next time. Do the day's WOD several days in a row for a streak (one rest day a week is fine), and see how your friends did on the same one, with the level and weight they used. A WOD counts toward your weekly goal like any workout, but not in sets per muscle group.
 
@@ -64,27 +64,35 @@ A big clock and one large button keep count while you work, with beeps when it's
   <img src="docs/screenshots/wod-clock.png" width="250" alt="Cindy in progress: time left and a large button counting rounds">
 </p>
 
-### A week that fits you
+### Sessions and circuits
 
-Tell Crosscut what you train: strength (all-round, muscle, powerlifting or Olympic lifts), functional fitness, calisthenics, yoga, running, cycling, swimming or cross-country skiing, one or several, and which matters most. A few taps later you have a week with a session for each day, from squat days with weights to intervals and yoga flows. *Up next* on the Workout tab shows what is left this week, and anything you log ticks off a session of its kind. Use one of your own routines for a day if you like that better. What you train also comes first in the exercise list, the charts and *Start workout*, and nothing is hidden.
+A routine is one kind of training: strength, a circuit, a WOD, a warm-up, skill practice or a cool-down. A **session** puts several of them in a row, such as a warm-up, your upper day and a kettlebell circuit. Change a routine and every session with it follows. Under way, each part opens and closes on its own, and you can add another part whenever you like, also to an empty workout.
+
+**Circuits** run on a clock with work and rest, or by reps in your own time. Beeps tell you when to go, and every round is saved as sets.
+
+Short on ideas? *Functional fitness* is a new session every day, around the WOD, with the warm-up, skill, strength and core that fit in the 30, 45 or 60 minutes you have. There are also circuits and sessions for home and for a pair of dumbbells. Sessions can be shared with friends, just like routines.
+
+<p align="center">
+  <img src="docs/screenshots/session-start.png" width="250" alt="Starting Functional fitness: choose 30, 45 or 60 minutes and untick parts you don't have time for">
+  <img src="docs/screenshots/session.png" width="250" alt="A session under way: the warm-up is done, strength is open and the rest are folded">
+  <img src="docs/screenshots/circuit.png" width="250" alt="A circuit on the clock: seconds left of the exercise and what comes next">
+</p>
+
+### A training plan that fits you
+
+*Get a training plan* on the Workout tab asks what you train: strength (all-round, stronger, muscle, powerlifting or Olympic lifts), functional fitness, calisthenics, yoga, running, cycling, swimming or cross-country skiing, one or several, and which matters most. Say where you train and how many days, and you have a week with a session for each day, from squat days with weights to intervals and yoga flows. *Up next* shows what is left this week, and anything you log ticks off a session of its kind.
+
+Start a day right away. Swap any exercise for others that train the same muscles with what you have, including your own, do a day somewhere else, use one of your own routines instead, or save the days as routines to change as you like. What you train also comes first in the exercise list and the charts, and nothing is hidden.
+
+**Where you train** holds home and your gyms, each with its equipment, the dumbbells and kettlebells you really have, your bar and plates. Suggested weights, smart progression and the plate calculator stick to weights that exist there. When the next dumbbell is a big jump away, you build up reps first.
 
 Skiers get a whole year: snow in the season, then an easy month, roller skis, running and strength over the summer, and SkiErg intervals as winter gets closer. Any ski session can be moved between snow, roller skis and SkiErg.
 
 <p align="center">
   <img src="docs/screenshots/training-questions.png" width="250" alt="What do you train? Eight kinds of training to choose from, two of them picked">
-  <img src="docs/screenshots/training.png" width="250" alt="Your plan is ready: running and strength sessions spread over four days">
+  <img src="docs/screenshots/training.png" width="250" alt="Your plan is ready: running and strength sessions spread over four days, two of them done">
   <img src="docs/screenshots/training-year.png" width="250" alt="A skier's year in October: pre-season, with SkiErg intervals and roller skis in the week">
-</p>
-
-### Find a program
-
-New to the gym, or tired of your routines? *Routines → Find a program* asks what you want most (get stronger, build muscle, stay in shape), how many days a week and where you train. You get a week of workouts with exercises, sets, rep ranges and, once you have logged something, weights. Every big muscle group is trained at least twice a week when your equipment allows. Swap any exercise for others that train the same muscles with what you have, including your own, train a single day somewhere else, then add it all as ordinary routines.
-
-**Where you train** is set up once in Settings → Workouts: home and your gyms, each with its equipment, the dumbbells and kettlebells you really have, your bar and plates. Suggested weights, smart progression and the plate calculator stick to weights that exist there. When the next dumbbell is a big jump away, you build up reps first.
-
-<p align="center">
-  <img src="docs/screenshots/program.png" width="250" alt="A suggested program: full body three days a week, one of the days at the gym">
-  <img src="docs/screenshots/program-day.png" width="250" alt="One day of the program at home: each exercise with sets, reps and a dumbbell weight, and a button to swap it">
+  <img src="docs/screenshots/program-day.png" width="250" alt="One day of the plan at home: each exercise with sets, reps and a button to swap it">
   <img src="docs/screenshots/program-swap.png" width="250" alt="Swapping an exercise: suggestions first, then the rest of the library for the same muscles that can be done at home">
   <img src="docs/screenshots/place.png" width="250" alt="Editing Home: the dumbbells there are, 6, 10 and 16 kg">
 </p>

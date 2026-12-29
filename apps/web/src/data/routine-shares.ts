@@ -1,4 +1,4 @@
-import { routineSharePreviewSchema, routineShareState, routineSharesResponseSchema, type RoutineShare } from "@liftlog/shared";
+import { routineSharePreviewSchema, routineShareState, routineSharesResponseSchema, type Routine, type RoutineShare } from "@liftlog/shared";
 import { ApiError, createApi, type Fetch, type Method } from "./api";
 import type { LiftlogDB } from "./db";
 import { getRoutineFull, toDraft, type RoutineDraft, type RoutineFull } from "./routines";
@@ -12,12 +12,21 @@ import { getRoutineFull, toDraft, type RoutineDraft, type RoutineFull } from "./
 const isActive = (s: RoutineShare) => routineShareState(s) === "accepted";
 
 /** Remove a friend's routine from this device (rows written by its owner only; own workouts stay). */
-export async function dropSharedRoutine(db: LiftlogDB, routineId: string, ownerId: string) {
+async function dropRoutine(db: LiftlogDB, routineId: string, ownerId: string) {
   const res = await db.routineExercises.where("routineId").equals(routineId).filter((r) => r.userId === ownerId).toArray();
   await db.routineExerciseTargets.where("routineExerciseId").anyOf(res.map((r) => r.id)).filter((t) => t.userId === ownerId).delete();
   await db.routineExercises.bulkDelete(res.map((r) => r.id));
   const routine = await db.routines.get(routineId);
   if (routine && routine.userId === ownerId) await db.routines.delete(routineId);
+}
+
+const partRoutines = (r: Routine | undefined) => (r?.parts ?? []).flatMap((p) => p.routineId ?? []);
+
+/** The same for what a share brought: the routine, or a session with its routines. What another share of theirs still needs stays. */
+async function dropShared(db: LiftlogDB, { routineId, ownerId, friendId }: RoutineShare) {
+  const left = (await db.routineShares.where("friendId").equals(friendId).toArray()).filter((s) => isActive(s) && s.ownerId === ownerId).map((s) => s.routineId);
+  const needed = new Set([...left, ...(await db.routines.bulkGet(left)).flatMap(partRoutines)]);
+  for (const id of [routineId, ...partRoutines(await db.routines.get(routineId))]) if (!needed.has(id)) await dropRoutine(db, id, ownerId);
 }
 
 /**
@@ -29,7 +38,7 @@ export async function applyShares(db: LiftlogDB, shares: RoutineShare[], userId:
   await db.routineShares.bulkPut(shares);
   if (!userId) return;
   for (const s of shares) {
-    if (s.friendId === userId && s.ownerId !== userId && routineShareState(s) === "ended") await dropSharedRoutine(db, s.routineId, s.ownerId);
+    if (s.friendId === userId && s.ownerId !== userId && routineShareState(s) === "ended") await dropShared(db, s);
   }
 }
 

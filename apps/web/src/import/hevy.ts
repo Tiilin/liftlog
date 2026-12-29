@@ -6,7 +6,7 @@ import { HEVY_ALIASES } from "./hevy-aliases";
  * One CSV row per set: title, start_time, end_time, description, exercise_title, superset_id,
  * exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles,
  * duration_seconds, rpe. Times are local wall-clock times.
- * Crosscut's own export (export/csv.ts) adds routine_name, variant, tracking_type and the WOD columns at the end.
+ * Crosscut's own export (export/csv.ts) adds routine_name, variant, tracking_type, the WOD columns and the part of a session at the end.
  */
 
 export interface ParsedSet {
@@ -154,6 +154,8 @@ export function parseHevyCsv(text: string): ParseResult {
     }
     const start = parseHevyDate(get(r, "start_time") ?? "");
     const exName = (get(r, "exercise_title") ?? "").trim();
+    // A part of a session without sets, like a warm-up: also only there to be read.
+    if (start && !exName && liftlogExport && get(r, "part")?.trim()) return;
     if (!start || !exName) {
       skippedRows.push(line);
       return;

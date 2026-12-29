@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, logSquatWorkout, seenAchievementIds, setMeta, signedIn, startButton, startEmptyWorkout } from "./helpers";
+import { autoConfirm, choose, logSquatWorkout, openActivity, seenAchievementIds, setMeta, signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 test("finishing a first workout celebrates once; profile and achievements page show progress", async ({ page }) => {
   await autoConfirm(page);
@@ -105,9 +105,7 @@ test("no celebration for achievements earned before the feature was first opened
 test("a 10 km run unlocks achievements, biggest first, and moves the next step along", async ({ page }) => {
   await signedIn(page);
   await page.goto("/");
-  await startButton(page).click();
-  await page.getByRole("button", { name: /^Activity/ }).click();
-  await page.getByRole("dialog", { name: "Start activity" }).getByRole("button", { name: /^Run/ }).click();
+  await openActivity(page, "Run");
   await page.getByRole("button", { name: "Start clock" }).click();
   await page.getByRole("button", { name: "Stop" }).click();
   const sheet = page.getByRole("dialog", { name: "Run done" });

@@ -2,10 +2,13 @@ import type { RoutineShare } from "@liftlog/shared";
 import { useState } from "react";
 import { db } from "../data/db";
 import { endShare } from "../data/routine-shares";
-import { type RoutineFull } from "../data/routines";
+import { isSession } from "../data/routine-kind";
+import { toDraft, type RoutineFull } from "../data/routines";
 import { confirmDialog } from "../dialog";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
+import { PartsToRead } from "../session/PartContents";
+import { useKit } from "../session/parts";
 import { Button } from "../ui";
 import { RoutineExercises } from "./RoutineExercises";
 
@@ -15,20 +18,22 @@ import { RoutineExercises } from "./RoutineExercises";
  */
 export function SharedRoutine({ full, share, userId }: { full: RoutineFull; share: RoutineShare; userId: string }) {
   const { routine } = full;
+  const kit = useKit(userId);
+  const list = isSession(routine) ? "sessions" : "routines";
   const [error, setError] = useState<string | null>(null);
-  const back = () => (history.length > 1 ? history.back() : navigate("/routines", { replace: true }));
+  const back = () => (history.length > 1 ? history.back() : navigate(`/${list}`, { replace: true }));
 
   async function unsubscribe() {
     const ok = await confirmDialog({
       title: `Unsubscribe from ${routine.name}?`,
-      message: `It leaves your routines. Workouts you've done from it are kept. ${share.ownerName} can share it again later.`,
+      message: `It leaves your ${list}. Workouts you've done from it are kept. ${share.ownerName} can share it again later.`,
       confirmLabel: "Unsubscribe",
       destructive: true,
     });
     if (!ok) return;
     try {
       await endShare(db, userId, share.id);
-      navigate("/routines", { replace: true });
+      navigate(`/${list}`, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -45,7 +50,7 @@ export function SharedRoutine({ full, share, userId }: { full: RoutineFull; shar
         {routine.notes && <p className="mt-3 whitespace-pre-wrap text-sm">{routine.notes}</p>}
       </div>
 
-      <RoutineExercises full={full} userId={userId} />
+      {!routine.parts ? <RoutineExercises full={full} userId={userId} /> : kit && <PartsToRead draft={toDraft(full)} routines={kit.routines} byId={kit.byId} />}
 
       <Button onClick={() => navigate(`/routines/new?copy=${routine.id}`)}>Save as my own copy</Button>
       <Button variant="ghost" onClick={() => void unsubscribe()} className="text-danger">Unsubscribe</Button>

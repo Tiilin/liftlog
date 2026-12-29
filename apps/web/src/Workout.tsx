@@ -9,12 +9,13 @@ import { Card } from "./ui";
 import { ActiveWorkout } from "./workout/ActiveWorkout";
 import { ActiveActivity } from "./workout/ActiveActivity";
 import { ActiveWod } from "./wod/ActiveWod";
+import { SessionWorkout } from "./session/SessionWorkout";
 import { FinishPage } from "./workout/FinishPage";
 import { WorkoutCard } from "./history/WorkoutCard";
 import { StartWorkout } from "./workout/StartWorkout";
-import { ClipboardIcon, SearchIcon } from "./icons";
+import { ClipboardIcon, LayersIcon, SearchIcon } from "./icons";
 import { GarminCard } from "./garmin/GarminCard";
-import { NextSession } from "./training/WeekCards";
+import { NextSession, PlanOffer } from "./training/WeekCards";
 import { navigate } from "./router";
 import { WhatsNewSheet } from "./WhatsNew";
 
@@ -28,6 +29,7 @@ export function Workout({ userId, email }: { userId: string; email: string }) {
 
   if (active === undefined || clock === undefined) return null;
   if (active && clock?.workoutId === active.id) return <ActiveActivity workout={active} clock={clock} />;
+  if (active?.session) return <SessionWorkout workout={active} session={active.session} />;
   if (active?.wod) return <ActiveWod workout={active} wod={active.wod} />;
   if (active) return <ActiveWorkout workout={active} />;
 
@@ -50,12 +52,15 @@ export function Workout({ userId, email }: { userId: string; email: string }) {
 
       <StartWorkout userId={userId} />
 
-      <div className="grid grid-cols-2 gap-3">
+      <PlanOffer userId={userId} />
+
+      <div className="grid grid-cols-3 gap-2.5">
         {[
           { label: "Routines", icon: <ClipboardIcon />, to: "/routines" },
-          { label: "Exercises", icon: <SearchIcon />, to: "/exercises" },
+          { label: "Sessions", icon: <LayersIcon />, to: "/sessions" },
+          { label: "Exercises", icon: <SearchIcon size={24} />, to: "/exercises" },
         ].map((t) => (
-          <button key={t.to} onClick={() => navigate(t.to)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left font-semibold active:bg-surface-2">
+          <button key={t.to} onClick={() => navigate(t.to)} className="flex flex-col items-center gap-2 rounded-2xl bg-surface px-2 py-3.5 font-semibold active:bg-surface-2">
             {t.icon}
             {t.label}
           </button>

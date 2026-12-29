@@ -1,4 +1,4 @@
-import { MUSCLE_GROUPS, formatClock, formatKg, VARIANTS, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { PART_KINDS, MUSCLE_GROUPS, formatClock, formatKg, VARIANTS, type MetricId, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { z } from "zod";
 import { activityFor, inMetres } from "./activities";
 import type { LiftlogDB } from "./db";
@@ -124,7 +124,7 @@ export async function workoutRewards(db: LiftlogDB, workout: Workout): Promise<R
     const exercise = await db.exercises.get(we.exerciseId);
     const tracking = effectiveTracking(exercise, overrides);
     const sets = await listSets(db, we.id);
-    const previous = await previousForWorkout(db, workout, we.exerciseId);
+    const previous = await previousForWorkout(db, workout, we.exerciseId, we.partId);
     const bests = await exerciseBests(db, workout.userId, we.exerciseId, tracking);
     const name = exercise?.name ?? "Exercise";
     const activity = activityFor(exercise);
@@ -168,6 +168,8 @@ const finishSummarySchema = z.object({
   activity: z.object({ label: z.string(), distance: z.string().nullable(), time: z.string(), rate: z.string().nullable(), rateLabel: z.string() }).optional(),
   /** A workout of the day: its result, and how much better it went than the best before. */
   wod: z.object({ name: z.string(), day: z.string().nullable(), stats: z.array(z.tuple([z.string(), z.string()])), best: z.boolean(), compare: z.string().nullable() }).optional(),
+  /** A session made of parts: what was done, in order. */
+  session: z.object({ name: z.string(), parts: z.array(z.object({ kind: z.enum(PART_KINDS), name: z.string(), result: z.string() })) }).optional(),
   /** Muscles trained in this workout, for the muscle map. */
   muscles: z.object({ primary: z.array(z.enum(MUSCLE_GROUPS)), secondary: z.array(z.enum(MUSCLE_GROUPS)) }).optional(),
   /** What to aim for the next time this day comes up (smart progression). */

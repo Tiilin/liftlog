@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ALTERNATIONS, SET_TYPES, VARIANTS, WEEK_PARITIES, type Alternation, type Variant, type WeekParity } from "./enums";
+import { PART_KINDS, partsSchema } from "./session";
 
 const syncFields = {
   userId: z.string(),
@@ -17,6 +18,10 @@ export const routineSchema = z.object({
   heavyWeekParity: z.enum(WEEK_PARITIES),
   /** Where it is trained (issue #171). Missing from older clients. */
   placeId: z.uuid().nullish(),
+  /** For a session made of several parts (issue #217); null = a list of exercises. */
+  parts: partsSchema.nullish(),
+  /** What kind of block it is, or a session of several. Null = strength, exercises with sets. */
+  type: z.enum([...PART_KINDS, "session"]).nullish(),
   ...syncFields,
 });
 export type Routine = z.infer<typeof routineSchema>;
@@ -32,6 +37,8 @@ export const routineExerciseSchema = z.object({
   supersetGroup: z.number().int().positive().nullable().default(null),
   /** Variant scope: null = both heavy and light days, otherwise only that variant. */
   variant: z.enum(VARIANTS).nullable().default(null),
+  /** The part it belongs to, in a session. */
+  partId: z.uuid().nullish(),
   ...syncFields,
 });
 export type RoutineExercise = z.infer<typeof routineExerciseSchema>;

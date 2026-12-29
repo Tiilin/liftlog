@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { programSlugs } from "../src/data/programs";
-import { choose, createSocialApi, createSyncStore, ex, openRoutines, signedIn, startButton } from "./helpers";
+import { autoConfirm, choose, createSocialApi, createSyncStore, ex, openRoutines, signedIn, startButton } from "./helpers";
 
 const library = [
   ...programSlugs().map((slug, i) => ({ ...ex(100 + i, slug.replace(/_/g, " "), "chest", "body only"), slug, trackingType: "reps_only" })),
@@ -22,7 +22,7 @@ test("answer the questions, use the week, and find it on another phone", async (
   const store = createSyncStore();
   const social = createSocialApi();
   await open(page, store, social);
-  await button(page, "Let's go").click();
+  await button(page, /^Get a training plan/).click();
   await title(page, "What do you train?");
   await expect(button(page, "Next")).toBeDisabled();
   for (const sport of [/^Strength/, /^Running/]) await page.getByRole("checkbox", { name: sport }).click();
@@ -38,6 +38,8 @@ test("answer the questions, use the week, and find it on another phone", async (
   await level(page, "Strength", "Some");
   await level(page, "Running", "Beginner");
   await button(page, "Next").click();
+  await title(page, "Where do you train?");
+  await button(page, /^Gym/).click();
   await page.getByRole("radio", { name: "4 days" }).click();
   await expect(page.getByRole("switch", { name: /weekly goal/ })).toBeChecked();
   await button(page, "Next").click();
@@ -59,7 +61,7 @@ test("answer the questions, use the week, and find it on another phone", async (
 
 test("do a session, change an answer and remove the profile", async ({ page }) => {
   await open(page);
-  await button(page, "Let's go").click();
+  await button(page, /^Get a training plan/).click();
   await page.getByRole("checkbox", { name: /^Running/ }).click();
   await button(page, "Next").click();
   await button(page, /^Go further/).click();
@@ -77,22 +79,22 @@ test("do a session, change an answer and remove the profile", async ({ page }) =
   await page.getByRole("dialog", { name: "Workout complete" }).getByRole("button", { name: "Done" }).click();
   await expect(upNext(page)).toContainText("1 of 3");
 
-  await button(page, "Your training").click();
-  await title(page, "Your training");
+  await button(page, "Your plan").click();
+  await title(page, "Your plan");
   await expect(button(page, "Use this plan")).toHaveCount(0);
   await button(page, /^Days a week/).click();
   await page.getByRole("radio", { name: "5 days" }).click();
   await button(page, "Save").click();
   await expect(page.getByRole("region", { name: "Your week" }).getByRole("listitem")).toHaveCount(5);
-  await button(page, "Remove training profile").click();
+  await button(page, "Remove plan").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await expect(button(page, "Your training")).toContainText("What do you train?");
+  await expect(button(page, /^Get a training plan/)).toBeVisible();
 });
 
 test("a skier gets SkiErg before the season and can take the roller skis instead", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-10-14T08:00:00+02:00") });
   await open(page);
-  await button(page, "Let's go").click();
+  await button(page, /^Get a training plan/).click();
   await page.getByRole("checkbox", { name: /^Cross-country skiing/ }).click();
   await button(page, "Next").click();
   await button(page, /^Get faster/).click();
@@ -101,6 +103,7 @@ test("a skier gets SkiErg before the season and can take the roller skis instead
   await button(page, "Next").click();
   await level(page, "Cross-country skiing", "A lot");
   await button(page, "Next").click();
+  await button(page, /^Gym/).click();
   await page.getByRole("radio", { name: "4 days" }).click();
   await button(page, "Next").click();
   await expect(page.getByRole("region", { name: "Your year" })).toContainText("Pre-season");
@@ -111,14 +114,47 @@ test("a skier gets SkiErg before the season and can take the roller skis instead
   await expect(page.getByRole("main")).toContainText("Roller ski session");
 });
 
-test("the offer can be turned down, and the way in is still on the Routines page", async ({ page }) => {
-  await open(page);
-  await button(page, "Not now").click();
-  await expect(button(page, "Let's go")).toHaveCount(0);
-  await page.reload();
-  await expect(startButton(page)).toBeVisible();
-  await expect(button(page, "Let's go")).toHaveCount(0);
+test("a strength plan at home: swap an exercise, start a day without saving it, and keep the days as routines", async ({ page }) => {
+  await autoConfirm(page);
+  const store = await open(page);
+  await button(page, /^Get a training plan/).click();
+  await page.getByRole("checkbox", { name: /^Strength/ }).click();
+  await button(page, "Next").click();
+  await button(page, /^Build muscle/).click();
+  await level(page, "Strength", "Some");
+  await button(page, "Next").click();
+
+  // Dumbbells need weights before the place can be saved.
+  await button(page, /^Home/).click();
+  await page.getByRole("switch", { name: /^Dumbbells/ }).click();
+  const weights = page.getByRole("group", { name: "Dumbbells in kg" });
+  await weights.getByRole("button", { name: "8 kg", exact: true }).click();
+  await button(page, "Save").click();
+  await page.getByRole("radio", { name: "3 days" }).click();
+  await button(page, "Next").click();
+  await title(page, "Your plan is ready");
+
+  const week = page.getByRole("region", { name: "Your week" });
+  await week.getByRole("listitem").first().getByRole("button").click();
+  const day = page.getByRole("dialog");
+  await expect(day.getByRole("button", { name: "Train this day at" })).toContainText("Home");
+  const swap = day.getByRole("button", { name: /^Swap / }).first();
+  const before = await swap.getAttribute("aria-label");
+  await swap.click();
+  await page.getByRole("menuitemradio", { checked: false }).first().click();
+  await expect(swap).not.toHaveAttribute("aria-label", before!);
+  await choose(page, "Train this day at", "No equipment");
+  await expect(day.getByRole("button", { name: "Train this day at" })).toContainText("No equipment");
+
+  await day.getByRole("button", { name: "Start workout" }).click();
+  await expect(button(page, "Finish")).toBeVisible();
+  await expect.poll(() => [...store.rows.values()].filter((r) => r.table === "workouts").length).toBe(1);
+  expect([...store.rows.values()].filter((r) => r.table === "routines")).toEqual([]);
+  await button(page, "Discard workout").click();
+
+  await button(page, "Your plan").click();
+  await week.getByRole("button", { name: /^Save (as a routine|\d routines)$/ }).click();
+  await expect(week.getByRole("button", { name: /^Save (as a routine|\d routines)$/ })).toHaveCount(0);
   await openRoutines(page);
-  await button(page, "Your training").click();
-  await title(page, "What do you train?");
+  await expect(page.getByRole("region", { name: "Your routines" }).getByRole("button")).not.toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, openRoutines, signedIn } from "./helpers";
+import { autoConfirm, choose, newStrengthRoutine, openRoutines, signedIn } from "./helpers";
 
 test("the finish page compares with the last workout of the same routine", async ({ page }) => {
   await autoConfirm(page);
@@ -7,7 +7,7 @@ test("the finish page compares with the last workout of the same routine", async
   await signedIn(page);
   await page.goto("/");
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");

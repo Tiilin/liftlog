@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { signedIn, startEmptyWorkout } from "./helpers";
+import { newStrengthRoutine, signedIn, startEmptyWorkout } from "./helpers";
 
 const STATUS_BAR = 59;
 
@@ -44,7 +44,7 @@ test("Save and Cancel stay below the status bar when the routine editor is scrol
   await withStatusBar(page);
   await signedIn(page);
   await page.goto("/routines");
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await expect(page.getByRole("heading", { name: "New routine" })).toBeVisible();
   await expectStuckBelowStatusBar(page, page.locator("main > header"));
 

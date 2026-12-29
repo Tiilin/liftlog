@@ -11,6 +11,8 @@ import { Button, NoteField, StatusBarFill } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { confirmDialog } from "../dialog";
 import { copyDraft, incomingShare } from "../data/routine-shares";
+import { useExercisePeek } from "../library/ExercisePeek";
+import { EditSession } from "../session/SessionBuilder";
 import { EditorExercise } from "./EditorExercise";
 import { ReorderSheet } from "./ReorderSheet";
 import { ScheduleSheet, scheduleText } from "./ScheduleSheet";
@@ -24,7 +26,11 @@ import { SharedRoutine } from "./SharedRoutine";
 export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = null }: { id: string | null; userId: string; fromWorkoutId?: string | null; copyFromId?: string | null }) {
   const loaded = useLiveQuery(async () => (id ? ((await getRoutineFull(db, id)) ?? null) : null), [id]);
   const share = useLiveQuery(async () => (id ? await incomingShare(db, userId, id) : null), [id, userId]);
-  const fromWorkout = useLiveQuery(async () => (fromWorkoutId ? await draftFromWorkout(db, fromWorkoutId) : null), [fromWorkoutId]);
+  const fromWorkout = useLiveQuery(async () => {
+    const draft = fromWorkoutId ? await draftFromWorkout(db, fromWorkoutId) : null;
+    // One block again, whatever part of the workout it was.
+    return draft && { ...draft, exercises: draft.exercises.map((e) => ({ ...e, partId: null })) };
+  }, [fromWorkoutId]);
   const copyOf = useLiveQuery(async () => (copyFromId ? ((await getRoutineFull(db, copyFromId)) ?? null) : null), [copyFromId]);
   if (id && (loaded === undefined || share === undefined)) return null;
   if (id && loaded === null) {
@@ -34,8 +40,10 @@ export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = n
   if (loaded && loaded.routine.userId !== userId) {
     return share ? <SharedRoutine full={loaded} share={share} userId={userId} /> : <main className="mx-auto max-w-md px-4 pt-6 text-center text-muted">Routine not found.</main>;
   }
+  if (loaded?.routine.parts) return <EditSession initial={toDraft(loaded)} userId={userId} />;
   if (fromWorkoutId && fromWorkout === undefined) return null;
   if (copyFromId && copyOf === undefined) return null;
+  if (copyOf?.routine.parts) return <EditSession initial={copyDraft(copyOf)} userId={userId} />;
   const initial: RoutineDraft = loaded
     ? toDraft(loaded)
     : copyOf
@@ -55,6 +63,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
   const names = useLiveQuery(() => db.exercises.bulkGet(draft.exercises.map((e) => e.exerciseId)), [draft.exercises]);
   const overrides = useTrackingOverrides(db, userId);
   /** "Log as" changes made here; saved (per exercise, for every routine and workout) with the routine. */
+  const { open, peek } = useExercisePeek(userId);
   const [logAs, setLogAs] = useState<Map<string, TrackingType>>(new Map());
   const trackingAt = (i: number) => logAs.get(draft.exercises[i]!.exerciseId) ?? effectiveTracking(names?.[i], overrides);
   const changeLogAs = (i: number, t: TrackingType) => {
@@ -181,6 +190,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
         {draft.exercises.map((e, i) => (
           <li key={e.key}>
             <EditorExercise
+              onOpen={open}
               entry={e}
               exercise={names?.[i]}
               tracking={trackingAt(i)}
@@ -233,6 +243,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
           }}
         />
       )}
+      {peek}
     </main>
   );
 }

@@ -120,6 +120,27 @@ export async function openRoutines(page: Page) {
   await page.getByRole("heading", { level: 1, name: "Routines" }).waitFor();
 }
 
+/** From the Routines page: the editor for a new routine of the strength kind. */
+export async function newStrengthRoutine(page: Page) {
+  await page.getByRole("button", { name: "+ New routine" }).click();
+  await page.getByRole("list", { name: "Routine", exact: true }).getByRole("button", { name: /^Strength/ }).click();
+  await page.getByPlaceholder("e.g. Legs").waitFor();
+}
+
+/** Start workout → Cardio, and the sheet for one activity. */
+export async function openActivity(page: Page, activity: string) {
+  await startButton(page).click();
+  await page.getByRole("button", { name: /^Cardio/ }).click();
+  await page.getByRole("dialog", { name: "Cardio", exact: true }).getByRole("button", { name: new RegExp(`^${activity}`) }).click();
+}
+
+/** Routines → Today's WOD. */
+export async function openWods(page: Page) {
+  await openRoutines(page);
+  await page.getByRole("button", { name: /^Today's WOD/ }).click();
+  await page.getByRole("heading", { level: 1, name: "WOD" }).waitFor();
+}
+
 /** Workout → Exercises. */
 export async function openExercises(page: Page) {
   await openTab(page, "Workout");

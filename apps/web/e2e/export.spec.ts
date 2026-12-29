@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { autoConfirm, logSquatWorkout, signedIn, startButton } from "./helpers";
+import { autoConfirm, logSquatWorkout, openWods, signedIn } from "./helpers";
 
 /**
  * Logging a workout unlocks achievements, and on a slow machine the celebration can appear after
@@ -43,9 +43,9 @@ test("export on a phone opens the share sheet with a CSV that re-imports cleanly
   expect(shared[0]!.type).toBe("text/csv");
   const lines = shared[0]!.text.replace(/^\uFEFF/, "").trim().split("\r\n");
   expect(lines[0]).toBe(
-    "title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe,routine_name,variant,tracking_type,wod_name,wod_format,wod_level,wod_moves,wod_result",
+    "title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe,routine_name,variant,tracking_type,wod_name,wod_format,wod_level,wod_moves,wod_result,part",
   );
-  expect(lines.slice(1).map((l) => l.split(",").slice(-15, -5))).toEqual([
+  expect(lines.slice(1).map((l) => l.split(",").slice(-16, -6))).toEqual([
     ["0", "normal", "100", "5", "", "", "", "", "", "weight_reps"],
     ["1", "normal", "105", "3", "", "", "", "", "", "weight_reps"],
   ]);
@@ -86,8 +86,7 @@ test("a WOD is in the export, and importing the file says it is left out", async
   await closeCelebrations(page);
   await signedIn(page);
   await page.goto("/");
-  await startButton(page).click();
-  await page.getByRole("button", { name: /^WOD/ }).click();
+  await openWods(page);
   await page.getByRole("button", { name: /^Grace/ }).click();
   await page.getByRole("button", { name: "Start Grace" }).click();
   await page.getByRole("button", { name: "Start now" }).click();
@@ -101,7 +100,7 @@ test("a WOD is in the export, and importing the file says it is left out", async
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const path = await (await download).path();
-  expect(await readFile(path, "utf8")).toMatch(/,Grace,For time,Rx,30 Clean and jerks 60 kg,3:\d\d\r\n$/);
+  expect(await readFile(path, "utf8")).toMatch(/,Grace,For time,Rx,30 Clean and jerks 60 kg,3:\d\d,\r\n$/);
 
   await page.goto("/import");
   await page.getByLabel("Hevy export file").setInputFiles({ name: "export.csv", mimeType: "text/csv", buffer: await readFile(path) });

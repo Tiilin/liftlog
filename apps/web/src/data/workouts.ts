@@ -52,13 +52,14 @@ export async function addExercises(
   workout: Workout,
   exerciseIds: string[],
   clock: Clock = () => new Date(),
+  partId: string | null = null,
 ): Promise<void> {
   const now = iso(clock);
   await db.transaction("rw", db.workouts, db.workoutExercises, db.workoutSets, async () => {
     const current = await listWorkoutExercises(db, workout.id);
     let position = current.length ? Math.max(...current.map((c) => c.position)) + 1 : 0;
     for (const exerciseId of exerciseIds) {
-      const we = newWorkoutExerciseRow({ userId: workout.userId, now, newId: uuid }, { workoutId: workout.id, exerciseId, position: position++ });
+      const we = newWorkoutExerciseRow({ userId: workout.userId, now, newId: uuid }, { workoutId: workout.id, exerciseId, position: position++, partId });
       await db.workoutExercises.add(we);
       const previous = await getPreviousSets(db, workout.userId, exerciseId, workout.id);
       const template = previous.length ? previous : [undefined];
@@ -189,11 +190,15 @@ export async function toggleWorkoutSuperset(db: LiftlogDB, workoutExerciseId: st
 
 /** Count sets that are not completed, to warn before finishing. */
 export async function countIncompleteSets(db: LiftlogDB, workoutId: string): Promise<number> {
-  let n = 0;
-  for (const we of await listWorkoutExercises(db, workoutId)) {
-    n += (await listSets(db, we.id)).filter((s) => !s.completedAt).length;
-  }
-  return n;
+  // Of a session only the sets in strength parts that were done or begun: the others are left as whole parts.
+  const parts = (await db.workouts.get(workoutId))?.session?.parts;
+  const rows = await Promise.all((await listWorkoutExercises(db, workoutId)).map(async (we) => ({ partId: we.partId, sets: await listSets(db, we.id) })));
+  const begun = new Set(rows.filter((r) => r.sets.some((s) => s.completedAt)).map((r) => r.partId));
+  return rows.reduce((n, { partId, sets }) => {
+    const part = partId && parts?.find((p) => p.id === partId);
+    if (part && (part.circuit || part.state === "skipped" || (!part.state && !begun.has(partId)))) return n;
+    return n + sets.filter((s) => !s.completedAt).length;
+  }, 0);
 }
 
 /**
@@ -213,7 +218,9 @@ export async function finishWorkout(db: LiftlogDB, workoutId: string, clock: Clo
       }
       if (!done.length) await db.workoutExercises.update(we.id, { deletedAt: now, updatedAt: now });
     }
-    if (completed === 0) {
+    // A warm-up or a WOD has no sets.
+    const partDone = !!(await db.workouts.get(workoutId))?.session?.parts.some((p) => p.state === "done");
+    if (completed === 0 && !partDone) {
       await db.workouts.update(workoutId, { deletedAt: now, updatedAt: now });
       return false;
     }
@@ -234,15 +241,21 @@ async function touchWorkout(db: LiftlogDB, workoutId: string, now: string) {
   await db.workouts.update(workoutId, { updatedAt: now });
 }
 
+/** The part of the session an exercise belongs to. */
+export const partOf = (workout: Pick<Workout, "session">, we: Pick<WorkoutExercise, "partId">) => workout.session?.parts.find((p) => p.id === we.partId);
+/** Sets of a circuit are light and quick, so they never say what to lift in a strength part, nor the other way round. */
+export const inCircuit = (workout: Pick<Workout, "session">, we: Pick<WorkoutExercise, "partId">): boolean => !!partOf(workout, we)?.circuit;
+
 /**
  * Sets from the most recent finished workout containing this exercise
- * (completed sets only, in order). Later: filter by routine variant (SPEC step 5).
+ * (completed sets only, in order). `circuit`: from the last circuit it was in, else those don't count.
  */
 export async function getPreviousSets(
   db: LiftlogDB,
   userId: string,
   exerciseId: string,
   excludeWorkoutId?: string,
+  circuit = false,
 ): Promise<WorkoutSet[]> {
   const wes = await db.workoutExercises
     .where("exerciseId")
@@ -256,7 +269,7 @@ export async function getPreviousSets(
     workouts.filter((w): w is Workout => !!w && alive(w) && w.finishedAt !== null).map((w) => [w.id, w]),
   );
   const candidates = wes
-    .filter((we) => finished.has(we.workoutId))
+    .filter((we) => finished.has(we.workoutId) && inCircuit(finished.get(we.workoutId)!, we) === circuit)
     .sort((a, b) => finished.get(b.workoutId)!.startedAt.localeCompare(finished.get(a.workoutId)!.startedAt) || b.position - a.position);
   const latest = candidates[0];
   if (!latest) return [];

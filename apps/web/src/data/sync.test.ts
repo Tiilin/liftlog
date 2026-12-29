@@ -6,13 +6,14 @@ import { LiftlogDB } from "./db";
 import { saveRoutine, type RoutineDraft } from "./routines";
 import { pendingCount, pull, push, syncNow, type FetchLike } from "./sync";
 import { addBodyWeight } from "./body-weight";
+import { saveTrainingProfile } from "./training-profile";
 import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
 const U = "u1";
 const SQUAT = "00000000-0000-5000-8000-000000000001";
 
 /** In-memory server with the same semantics as the API: LWW on updatedAt, cursor by server time. */
-function fakeServer({ legacy = false } = {}) {
+function fakeServer({ legacy = false, unknown = [] as string[] } = {}) {
   const rows = new Map<string, { table: string; row: { id: string; updatedAt: string }; syncedAt: number }>();
   let clock = 1_000;
   const fetchFn: FetchLike = async (input, init) => {
@@ -24,7 +25,7 @@ function fakeServer({ legacy = false } = {}) {
         for (const row of (changes[table] ?? []) as { id: string; updatedAt: string }[]) {
           const cur = rows.get(row.id);
           if (cur && cur.row.updatedAt >= row.updatedAt) continue;
-          rows.set(row.id, { table, row: { ...row, userId: U } as never, syncedAt: ++clock });
+          rows.set(row.id, { table, row: { ...Object.fromEntries(Object.entries(row).filter(([k]) => !unknown.includes(k))), userId: U } as never, syncedAt: ++clock });
           applied++;
         }
       }
@@ -36,7 +37,7 @@ function fakeServer({ legacy = false } = {}) {
     for (const r of rows.values()) if (r.syncedAt > sinceN) changes[r.table]!.push(r.row);
     return Response.json({ changes, cursor: new Date(clock).toISOString(), more: false });
   };
-  return { fetchFn, rows };
+  return { fetchFn, rows, unknown };
 }
 
 let phone: LiftlogDB;
@@ -121,6 +122,42 @@ describe("sync", () => {
     expect(await pendingCount(phone, U)).toBe(0);
     await pull(laptop, server.fetchFn);
     expect((await laptop.bodyWeights.toArray()).map((r) => r.weightKg)).toEqual([82.4]);
+  });
+
+  it("keeps the parts of a session while the API doesn't know about them, and sends them once it does (#217)", async () => {
+    const server = fakeServer({ unknown: ["parts", "type", "partId", "session"] });
+    const part = { id: "00000000-0000-4000-8000-0000000000a1", kind: "warmup" as const, name: "Warm-up", minutes: 5, items: [] };
+    const id = await saveRoutine(phone, U, { name: "Saturday", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", type: "session", parts: [part], exercises: [] }, clock);
+    await syncNow(phone, U, server.fetchFn);
+    expect(await phone.routines.get(id)).toMatchObject({ type: "session", parts: [part] });
+    expect(await pendingCount(phone, U)).toBe(1);
+    server.unknown.length = 0;
+    await syncNow(phone, U, server.fetchFn);
+    expect(await pendingCount(phone, U)).toBe(0);
+    await syncNow(laptop, U, server.fetchFn);
+    expect(await laptop.routines.get(id)).toMatchObject({ type: "session", parts: [part] });
+  });
+
+  it("keeps the plan's place while the API cuts it out, but takes a newer plan without one (#217)", async () => {
+    const plan = { sports: ["strength" as const], focus: "muscle" as const, aim: null, yogaAim: null, levels: {}, season: null, days: 3, routines: {} };
+    const server = fakeServer();
+    await saveTrainingProfile(phone, U, { ...plan, placeId: "none" }, clock());
+    await push(phone, U, server.fetchFn);
+    const stored = [...server.rows.values()][0]!;
+    stored.row = { ...stored.row, profile: plan } as typeof stored.row;
+    await pull(phone, server.fetchFn, U);
+    expect((await phone.trainingProfiles.toArray())[0]!.profile.placeId).toBe("none");
+    expect(await pendingCount(phone, U)).toBe(1);
+    await syncNow(phone, U, server.fetchFn);
+    await syncNow(laptop, U, server.fetchFn);
+    expect((await laptop.trainingProfiles.toArray())[0]!.profile.placeId).toBe("none");
+    expect(await pendingCount(phone, U)).toBe(0);
+
+    await saveTrainingProfile(laptop, U, plan, clock());
+    await syncNow(laptop, U, server.fetchFn);
+    await syncNow(phone, U, server.fetchFn);
+    expect((await phone.trainingProfiles.toArray())[0]!.profile.placeId).toBeUndefined();
+    expect(await pendingCount(phone, U)).toBe(0);
   });
 
   it("records errors instead of throwing", async () => {

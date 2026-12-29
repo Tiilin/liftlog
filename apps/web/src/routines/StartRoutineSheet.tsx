@@ -2,10 +2,9 @@ import { isoWeek, type TaggedPartner, type Variant } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
-import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, type RoutineFull } from "../data/routines";
+import { exercisesForVariant, finishedRoutineWorkouts, plannedSets, startRoutineWorkout, toDraft, type RoutineFull } from "../data/routines";
 import { routineSteps, useProgression } from "../data/progression";
 import { effectiveTracking, useTrackingOverrides } from "../data/tracking";
-import { ShareIcon } from "../icons";
 import { ExerciseDetail } from "../library/ExerciseDetail";
 import { Button } from "../ui";
 import { createPortal } from "react-dom";
@@ -16,20 +15,12 @@ import { requestSync } from "../data/sync";
 import { useFriendsToTag } from "../friends/store";
 import { PartnerPicker } from "../workout/PartnerPicker";
 import { formatWorkoutDuration } from "../workout/format";
+import { useKit } from "../session/parts";
+import { SessionStart } from "../session/SessionStart";
 import { ExerciseLines } from "./ExerciseLines";
-import { ShareRoutineSheet } from "./ShareRoutineSheet";
+import { ShareButton, ShareRoutineSheet } from "./ShareRoutineSheet";
 
-/** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
-export function StartRoutineSheet({
-  full,
-  suggested,
-  userId,
-  onClose,
-  onEdit,
-  onStarted = onClose,
-  sharedBy,
-  extra,
-}: {
+interface Props {
   full: RoutineFull;
   suggested: Variant;
   userId: string;
@@ -41,7 +32,29 @@ export function StartRoutineSheet({
   sharedBy?: string;
   /** Below the heading, e.g. a way to pick another routine. */
   extra?: ReactNode;
-}) {
+}
+
+/** Bottom sheet to start a routine with the suggested heavy/light variant (one tap to switch). */
+export function StartRoutineSheet(props: Props) {
+  return props.full.routine.parts ? <StartSavedSession {...props} /> : <StartRoutine {...props} />;
+}
+
+/** A routine made of several parts (issue #217). */
+function StartSavedSession({ full, userId, onClose, onEdit, onStarted = onClose, sharedBy, extra }: Props) {
+  const kit = useKit(userId);
+  return kit ? <SessionStart draft={toDraft(full)} kit={kit} userId={userId} onClose={onClose} onStarted={onStarted} onEdit={onEdit} editLabel={sharedBy ? "Details" : "Edit"} sharedBy={sharedBy} extra={extra} /> : null;
+}
+
+function StartRoutine({
+  full,
+  suggested,
+  userId,
+  onClose,
+  onEdit,
+  onStarted = onClose,
+  sharedBy,
+  extra,
+}: Props) {
   const { routine } = full;
   const [variant, setVariant] = useState<Variant>(suggested);
   // Preview what this session will contain: "both" exercises plus the chosen variant's own.
@@ -57,7 +70,7 @@ export function StartRoutineSheet({
   const day: Variant = routine.variantsEnabled ? variant : "heavy";
   const setCount = exercises.reduce((n, e) => n + (e.targets[day] ? plannedSets(e.targets[day]).length : 0), 0);
   /** The last time this day was done, for how long it takes. */
-  const lastDone = done?.find((w) => !routine.variantsEnabled || w.variant === variant);
+  const lastDone = done?.find((w) => !w.session && (!routine.variantsEnabled || w.variant === variant));
   const place = useLiveQuery(() => placeOfRoutine(db, userId, routine.id), [userId, routine.id]);
   const facts = [
     ...(place ? [place.name] : []),
@@ -88,11 +101,7 @@ export function StartRoutineSheet({
             {sharedBy && <p className="text-sm font-medium text-accent">Shared by {sharedBy}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {!sharedBy && (
-              <button onClick={() => setSharing(true)} aria-label="Share with friends" className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-accent active:bg-border">
-                <ShareIcon />
-              </button>
-            )}
+            {!sharedBy && <ShareButton onClick={() => setSharing(true)} />}
             <button onClick={onEdit} className="rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{sharedBy ? "Details" : "Edit"}</button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, ex, signedIn, startButton, startEmptyWorkout } from "./helpers";
+import { autoConfirm, ex, openActivity, signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 const cardio = (n: number, slug: string, name: string) => ({ ...ex(n, name, "quadriceps", "body only"), slug, category: "cardio", trackingType: "distance_duration" });
 
@@ -11,9 +11,7 @@ async function setup(page: Page) {
 }
 
 async function start(page: Page, activity: string) {
-  await startButton(page).click();
-  await page.getByRole("button", { name: /^Activity/ }).click();
-  await page.getByRole("dialog", { name: "Start activity" }).getByRole("button", { name: new RegExp(`^${activity}`) }).click();
+  await openActivity(page, activity);
   await page.getByRole("button", { name: "Start clock" }).click();
 }
 
@@ -72,7 +70,7 @@ test("a run against the clock: pause, reload, stop, enter the distance and corre
   // Next time the picker shows this result.
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Workout" }).click();
   await startButton(page).click();
-  await page.getByRole("button", { name: /^Activity/ }).click();
+  await page.getByRole("button", { name: /^Cardio/ }).click();
   await expect(page.getByRole("button", { name: /^Run.*Last: 10 km · 48:30 · 4:51 \/km/ })).toBeVisible();
 });
 
@@ -84,7 +82,7 @@ test("discarding a ride saves nothing, and a normal workout still starts", async
   await expect(startButton(page)).toBeVisible();
   await expect(page.getByText("No workouts yet.")).toBeVisible();
   await startEmptyWorkout(page);
-  await expect(page.getByText("Add your first exercise")).toBeVisible();
+  await expect(page.getByText("Add exercises, or a part")).toBeVisible();
 });
 
 test("a run can be started before the new library rows have arrived", async ({ page }) => {

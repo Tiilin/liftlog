@@ -309,6 +309,13 @@
       "when": 1798560422390,
       "tag": "0043_training_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798583905961,
+      "tag": "0044_sessions",
+      "breakpoints": true
     }
   ]
 }

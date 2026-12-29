@@ -26,7 +26,7 @@ export const HEVY_COLUMNS = [
   "duration_seconds",
   "rpe",
 ] as const;
-export const LIFTLOG_COLUMNS = ["routine_name", "variant", "tracking_type", "wod_name", "wod_format", "wod_level", "wod_moves", "wod_result"] as const;
+export const LIFTLOG_COLUMNS = ["routine_name", "variant", "tracking_type", "wod_name", "wod_format", "wod_level", "wod_moves", "wod_result", "part"] as const;
 export const EXPORT_COLUMNS = [...HEVY_COLUMNS, ...LIFTLOG_COLUMNS] as const;
 
 export interface ExportInput {
@@ -66,21 +66,22 @@ function measures(s: WorkoutSet, t: TrackingType) {
   return { kg, reps, km, sec };
 }
 
-/** The workout's name: its WOD or routine, else the first line of its notes, else "Workout". */
+/** The workout's name: its session, WOD or routine, else the first line of its notes, else "Workout". */
 export function workoutTitle(w: Workout, routineName: string | undefined): string {
-  return w.wod?.name || routineName || w.notes?.split("\n")[0]?.trim() || "Workout";
+  return w.session?.name || w.wod?.name || routineName || w.notes?.split("\n")[0]?.trim() || "Workout";
 }
+
+type Row = Partial<Record<(typeof EXPORT_COLUMNS)[number], string | number | null>>;
+/** `head`: the workout's title, start, end and notes. */
+const rowOf = ([title, start_time, end_time, description]: string[], row: Row): string =>
+  EXPORT_COLUMNS.map((c) => csvField({ title, start_time, end_time, description, ...row }[c])).join(",");
 
 /**
  * A WOD is scored as a whole, so it is one row: no exercise or set, the WOD columns instead.
  * A time also goes in Hevy's seconds column, as a number to count with.
  */
-function wodRow(head: string[], w: LoggedWod): string {
-  const row: Partial<Record<(typeof EXPORT_COLUMNS)[number], string | number | null>> = {
-    title: head[0],
-    start_time: head[1],
-    end_time: head[2],
-    description: head[3],
+const wodRow = (head: string[], w: LoggedWod, part?: string) =>
+  rowOf(head, {
     duration_seconds: w.format === "time" ? w.result?.seconds : null,
     wod_name: w.name,
     wod_format: wodFormatLine(w) + (w.alternate ? ", one move a minute" : ""),
@@ -88,12 +89,10 @@ function wodRow(head: string[], w: LoggedWod): string {
     wod_moves: w.moves.map((m) => wodMoveLine(w, m)).join("; "),
     // The hard spaces are for the screen; in a spreadsheet they only get in the way of searching.
     wod_result: w.result && formatWodResult(w, w.result).replace(/\u00a0/g, " "),
-  };
-  return EXPORT_COLUMNS.map((c) => csvField(row[c])).join(",");
-}
-const NO_WOD = ["", "", "", "", ""];
+    part,
+  });
 
-/** Finished workouts, oldest first, one row per completed set or WOD. */
+/** Finished workouts, oldest first, one row per completed set or WOD. In a session also one per part that has neither, like a warm-up. */
 export function buildWorkoutsCsv(input: ExportInput): string {
   const sets = new Map<string, WorkoutSet[]>();
   for (const s of input.workoutSets) {
@@ -111,14 +110,15 @@ export function buildWorkoutsCsv(input: ExportInput): string {
   for (const w of workouts) {
     const routine = w.routineId ? input.routines.get(w.routineId)?.name : undefined;
     const head = [workoutTitle(w, routine), formatHevyDate(w.startedAt), formatHevyDate(w.finishedAt!), w.notes ?? ""];
-    if (w.wod) {
+    const { session } = w;
+    if (w.wod && !session) {
       lines.push(wodRow(head, w.wod));
       continue;
     }
     // Hevy numbers supersets from 0 within a workout.
     const supersets = new Map<number, number>();
     const wes = (blocks.get(w.id) ?? []).sort((a, b) => a.position - b.position);
-    for (const we of wes) {
+    const add = (we: WorkoutExercise, part?: string) => {
       const exercise = input.exercises.get(we.exerciseId);
       const tracking = effectiveTracking(exercise, input.overrides);
       let superset: number | null = null;
@@ -129,29 +129,31 @@ export function buildWorkoutsCsv(input: ExportInput): string {
       const done = (sets.get(we.id) ?? []).sort((a, b) => a.position - b.position);
       done.forEach((s, i) => {
         const m = measures(s, tracking);
-        lines.push(
-          [
-            ...head,
-            exercise?.name ?? "Unknown exercise",
-            superset,
-            we.notes ?? "",
-            i,
-            s.setType,
-            m.kg,
-            m.reps,
-            m.km,
-            m.sec,
-            s.rpe,
-            routine ?? "",
-            w.variant ?? "",
-            tracking,
-            ...NO_WOD,
-          ]
-            .map(csvField)
-            .join(","),
-        );
+        lines.push(rowOf(head, {
+          exercise_title: exercise?.name ?? "Unknown exercise",
+          superset_id: superset,
+          exercise_notes: we.notes,
+          set_index: i,
+          set_type: s.setType,
+          weight_kg: m.kg,
+          reps: m.reps,
+          distance_km: m.km,
+          duration_seconds: m.sec,
+          rpe: s.rpe,
+          routine_name: routine,
+          variant: w.variant,
+          tracking_type: tracking,
+          part,
+        }));
       });
+    };
+    for (const p of session?.parts ?? []) {
+      const mine = wes.filter((we) => we.partId === p.id);
+      for (const we of mine) add(we, p.name);
+      if (p.kind === "wod" && w.wod?.result) lines.push(wodRow(head, w.wod, p.name));
+      else if (!mine.length && p.state === "done") lines.push(rowOf(head, { duration_seconds: p.seconds, part: p.name }));
     }
+    for (const we of wes) if (!session?.parts.some((p) => p.id === we.partId)) add(we);
   }
   // BOM so Excel reads å/ä/ö as UTF-8; the importer skips it.
   return "\uFEFF" + lines.join("\r\n") + "\r\n";

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, choose, dismissCelebration, logSquatWorkout, openExercises, openRoutines, signedIn } from "./helpers";
+import { autoConfirm, choose, dismissCelebration, logSquatWorkout, newStrengthRoutine, openExercises, openRoutines, signedIn } from "./helpers";
 
 /** A field of a planned squat set in the editor. */
 const planned = (page: Page, set: number, field: string) => page.getByLabel(`Barbell Squat set ${set}: ${field}`, { exact: true });
@@ -15,7 +15,7 @@ async function alternate(page: Page, how: string) {
 
 async function createLegs(page: Page, alternation: "weekly" | "per_session") {
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
@@ -137,7 +137,7 @@ test("an exercise can be used on heavy or light days only", async ({ page }) => 
   await signedIn(page);
   await page.goto("/");
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Legs");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("squat");
@@ -173,7 +173,7 @@ test("plan warm-ups and a rep range, reorder by dragging, and start with those s
   await signedIn(page);
   await page.goto("/");
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   // Cancel and Save instead of the tab bar while editing.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await page.getByPlaceholder("e.g. Legs").fill("Legs");

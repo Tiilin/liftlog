@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, SwipeRightIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
+import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, LayersIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, SwipeRightIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
 import { RingMark } from "../tree/Rings";
 import { json, localSetting } from "./local-setting";
 
@@ -18,6 +18,8 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "sessions", date: "2026-12-30", icon: <LayersIcon />, title: "Sessions and circuits", text: "Put a warm-up, your upper day and a circuit in one session, and go through it part by part. Circuits have a clock that beeps when it's time to go. Try a ready-made one: Start workout, then Sessions." },
+  { id: "training-plan", date: "2026-12-30", icon: <SparklesIcon />, title: "One training plan", text: "Find a program and Your training are now one. Get a plan on the Workout page, swap exercises, choose where you train and start a day right away. Running, cycling and the rest are now called Cardio." },
   { id: "swipe-back", date: "2026-12-30", icon: <SwipeRightIcon />, title: "Swipe to go back", text: "On iPhone, swipe right anywhere on a page to go back, not only from the edge. You land where you were in the list." },
   { id: "ring-journey", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Step into your tree", text: "Open your tree or the calendar on your Profile and scroll in through the rings, week by week, back to where the year began. Every workout is a knot in the wood. Pull the week up to see all of it." },
   { id: "crosscut", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Liftlog is now Crosscut", text: "Same app, new name and a new look. A crosscut is the cut through a tree that shows its rings. Everything you have logged is here as before." },

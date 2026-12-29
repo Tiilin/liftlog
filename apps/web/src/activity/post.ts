@@ -13,7 +13,7 @@ export interface Post {
   id: string;
   /** The page it opens. */
   to: string;
-  kind: Activity | "strength" | "wod";
+  kind: Activity | "strength" | "wod" | "session";
   title: string;
   /** "Yesterday, 18:20 · with Sam" */
   when: string;
@@ -92,14 +92,17 @@ export function trendOf(f: WorkoutFacts, facts: readonly WorkoutFacts[]): Trend 
 
 export function ownPost(f: WorkoutFacts, facts: readonly WorkoutFacts[], routineName: string | null | undefined, place: Place | null): Post {
   const { workout, logged } = f;
-  const wod = workout.wod;
+  const session = workout.session;
+  // A session with a WOD in it is shown as the session.
+  const wod = session ? null : workout.wod;
+  const did = session?.parts.filter((p) => p.state === "done") ?? [];
   const time: Stat = ["Time", formatWorkoutDuration(f.durationMin * 60_000)];
   const sets = f.exerciseSets.reduce((n, e) => n + e.sets, 0);
   return {
     id: workout.id,
     to: `/workouts/${workout.id}`,
-    kind: logged?.activity ?? (wod ? "wod" : "strength"),
-    title: wod?.name ?? (logged ? activityTitle(logged.activity, new Date(workout.startedAt)) : (routineName ?? muscleLabel(f))),
+    kind: logged?.activity ?? (session ? "session" : wod ? "wod" : "strength"),
+    title: session?.name ?? wod?.name ?? (logged ? activityTitle(logged.activity, new Date(workout.startedAt)) : (routineName ?? muscleLabel(f))),
     when: [whenLabel(workout.startedAt), withPartners(workout)].filter(Boolean).join(" · "),
     place: logged ? null : place,
     variant: workout.variant,
@@ -107,12 +110,12 @@ export function ownPost(f: WorkoutFacts, facts: readonly WorkoutFacts[], routine
       ? activityStats(logged.activity, logged.set.distanceM, logged.set.durationSeconds)
       : wod?.result
         ? [["Result", formatWodResult(wod, wod.result)]]
-        : [time, ...(f.volumeKg > 0 ? [["Volume", `${Math.round(f.volumeKg).toLocaleString()} kg`] satisfies Stat] : []), ["Sets", String(sets)]],
+        : [time, ...(f.volumeKg > 0 ? [["Volume", `${Math.round(f.volumeKg).toLocaleString()} kg`] satisfies Stat] : []), ...(session ? (workout.wod?.result ? [[workout.wod.name, formatWodResult(workout.wod, workout.wod.result)] satisfies Stat] : []) : [["Sets", String(sets)] satisfies Stat])],
     exercises: logged || wod ? [] : f.exerciseSets.map((e) => ({ name: e.exercise.name, sets: e.sets })),
     muscles: logged || wod ? null : musclesOf(f.exerciseSets.map((e) => e.exercise)),
     records: f.records.length,
     trend: trendOf(f, facts),
-    line: wod ? wodFormatLine(wod) : undefined,
+    line: session ? did.map((p) => p.name).join(" · ") : wod ? wodFormatLine(wod) : undefined,
   };
 }
 

@@ -6,11 +6,15 @@ import {
   bodyPartSets,
   buildRoutineRows,
   buildWorkoutRows,
+  circuitLine,
   countsForMuscles,
   effectiveTracking,
   formatNames,
   formatSet,
   formatWodResult,
+  itemAmount,
+  moveLine,
+  partResult,
   wodFormatLine,
   wodMoveLine,
   workoutPartners,
@@ -18,6 +22,7 @@ import {
   metricsFor,
   WEEK_PARITIES,
   type LoggedWod,
+  type SessionPart,
   type TargetValues,
   type TrackingType,
   type WorkoutSet,
@@ -209,6 +214,24 @@ const wodInfo = (w: LoggedWod | null) =>
     ? { wod: { name: w.name, format: wodFormatLine(w), ...(w.level ? { level: w.level } : {}), moves: w.moves.map((m) => wodMoveLine(w, m)), result: formatWodResult(w, w.result) } }
     : {};
 
+/** A session is made of parts: the exercises say which one they were in, and here is how each went. */
+const sessionInfo = (w: Pick<typeof workouts.$inferSelect, "session" | "wod">, done: { we: Pick<typeof workoutExercises.$inferSelect, "partId">; sets: unknown[] }[]) =>
+  w.session
+    ? {
+        session: {
+          name: w.session.name,
+          parts: w.session.parts.map((p) => {
+            const result = p.state === "done" && partResult(p, w, done.filter((e) => e.we.partId === p.id).reduce((n, e) => n + e.sets.length, 0));
+            return { name: p.name, kind: p.kind, state: p.state ?? "not done", ...(result ? { result } : {}) };
+          }),
+        },
+      }
+    : {};
+const inPart = (parts: SessionPart[] | null | undefined, partId: string | null) => {
+  const part = partId && parts?.find((p) => p.id === partId);
+  return part ? { part: part.name } : {};
+};
+
 export const listWorkoutsInput = dateRangeInput.extend({ limit: z.number().int().min(1).max(30).default(10).describe("Max workouts to return (newest first)") });
 
 export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typeof listWorkoutsInput>) {
@@ -221,8 +244,9 @@ export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typ
     variant: w.variant,
     ...withNames(w),
     ...wodInfo(w.wod),
+    ...sessionInfo(w, ex),
     volumeKg: Math.round(workoutVolume(ex.flatMap((e) => e.sets))),
-    exercises: ex.map((e) => ({ name: e.name, sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
+    exercises: ex.map((e) => ({ name: e.name, ...inPart(w.session?.parts, e.we.partId), sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
   }));
 }
 
@@ -237,10 +261,12 @@ export async function getWorkout(db: AnyDb, userId: string, workoutId: string) {
     variant: w.workout.variant,
     ...withNames(w.workout),
     ...wodInfo(w.workout.wod),
+    ...sessionInfo(w.workout, w.exercises),
     notes: w.workout.notes,
     exercises: w.exercises.map((e) => ({
       exerciseId: e.we.exerciseId,
       name: e.name,
+      ...inPart(w.workout.session?.parts, e.we.partId),
       ...(e.we.notes ? { notes: e.we.notes } : {}),
       ...(e.we.supersetGroup ? { supersetGroup: e.we.supersetGroup } : {}),
       sets: e.sets.map((s) => ({
@@ -387,6 +413,18 @@ async function sharedRoutineOwners(db: AnyDb, userId: string): Promise<Map<strin
   return new Map(shares.map((s) => [s.routineId, s.ownerName]));
 }
 
+/** What a part holds, in words. One that is a routine is described by that routine. */
+const partInfo = (p: SessionPart, names: ReadonlyMap<string, string>) =>
+  p.routineId
+    ? { kind: p.kind, routineId: p.routineId, name: names.get(p.routineId) ?? `${p.name} (deleted)` }
+    : {
+        kind: p.kind,
+        name: p.name,
+        ...(p.circuit ? { circuit: circuitLine(p.circuit), moves: p.circuit.moves.map((m, i) => [m.name, moveLine(p.circuit!, i)].filter(Boolean).join(", ")) } : {}),
+        ...(p.items?.length ? { items: p.items.map((i) => [i.name, itemAmount(i)].filter(Boolean).join(", ")) } : {}),
+        ...(p.kind === "wod" ? { wod: p.wod ? [`${p.wod.name}, ${wodFormatLine(p.wod)}`, ...p.wod.moves.map((m) => wodMoveLine(p.wod!, m))] : "The WOD of the day" } : {}),
+      };
+
 /** The user's routines, then routines friends share with them (read-only, `sharedBy` = the owner's name). */
 export async function listRoutines(db: AnyDb, userId: string) {
   const shared = await sharedRoutineOwners(db, userId);
@@ -421,9 +459,14 @@ export async function listRoutines(db: AnyDb, userId: string) {
     if (t.sets) out.setList = t.sets.map(({ setType, ...values }) => ({ type: setType, ...Object.fromEntries(Object.entries(values).filter(([, v]) => v != null)) }));
     return out;
   };
+  const linked = rs.flatMap((r) => r.parts?.flatMap((p) => p.routineId ?? []) ?? []);
+  const names = new Map(linked.length ? (await db.select({ id: routines.id, name: routines.name }).from(routines).where(and(inArray(routines.id, linked), isNull(routines.deletedAt)))).map((r) => [r.id, r.name]) : []);
   return rs.map((r) => ({
     routineId: r.id,
     name: r.name,
+    // Without a type it is what most are: exercises with sets.
+    ...(r.type ? { type: r.type } : {}),
+    ...(r.parts ? { parts: r.parts.map((p) => partInfo(p, names)) } : {}),
     // A friend's routine: can be used for workouts, but only its owner can change it.
     ...(r.userId !== userId ? { sharedBy: shared.get(r.id) ?? "a friend", readOnly: true } : {}),
     notes: r.notes,
@@ -435,6 +478,7 @@ export async function listRoutines(db: AnyDb, userId: string) {
       .map((x) => ({
         exerciseId: x.re.exerciseId,
         name: x.name,
+        ...inPart(r.parts, x.re.partId),
         // Omitted when empty to keep results compact.
         ...(x.re.notes ? { notes: x.re.notes } : {}),
         ...(x.re.supersetGroup ? { supersetGroup: x.re.supersetGroup } : {}),
@@ -529,6 +573,7 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
         const owner = (await sharedRoutineOwners(tx, userId)).get(routineId);
         throw new Error(owner ? `This routine is shared by ${owner} and only they can change it. Use create_routine to make your own version.` : "Routine not found");
       }
+      if (existing.type) throw new Error("This one is made of parts (a session, a circuit, a WOD, a warm-up, a skill or a cool-down) and can only be changed in the app. Use create_routine for a new list of exercises.");
       createdAt = existing.createdAt.toISOString();
       // Replace the exercise list: soft-delete the old rows so devices drop them.
       const old = await tx.select({ id: routineExercises.id }).from(routineExercises).where(and(eq(routineExercises.routineId, routineId), isNull(routineExercises.deletedAt)));

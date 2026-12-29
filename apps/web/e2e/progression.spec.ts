@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { autoConfirm, dismissCelebration, openRoutines, signedIn, startButton } from "./helpers";
+import { autoConfirm, dismissCelebration, newStrengthRoutine, openRoutines, signedIn, startButton } from "./helpers";
 
 const goals = (page: Page) => page.getByRole("region", { name: "Goals" });
 const openProfile = (page: Page) => page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
 
 async function createRoutine(page: Page) {
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await page.getByPlaceholder("e.g. Legs").fill("Full body");
   await page.getByRole("button", { name: "+ Add exercises" }).click();
   await page.getByLabel("Search exercises").fill("barbell");

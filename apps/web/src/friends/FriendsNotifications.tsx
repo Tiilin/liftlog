@@ -269,7 +269,7 @@ function RoutineInvites({ userId, answers }: { userId: string; answers: ReturnTy
     <Section title="Shared routines" label="Shared routines" folding={allDone}>
       {shown.map((r) =>
         isDone(r.id) ? (
-          <Confirmed key={r.id} id={r.id} title={`${r.routineName} is added`} detail="You'll find it under Routines" onGone={remove} />
+          <Confirmed key={r.id} id={r.id} title={`${r.routineName} is added`} detail="You'll find it under Start workout" onGone={remove} />
         ) : (
           <div key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
             <button onClick={() => setOpen(r)} aria-label={`Look at ${r.routineName} from ${r.ownerName}`} className="-my-2 flex min-w-0 flex-1 items-center gap-3 py-2 text-left">

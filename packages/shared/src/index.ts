@@ -26,4 +26,5 @@ export * from "./muscles";
 export * from "./partner";
 export * from "./garmin";
 export * from "./wod";
+export * from "./session";
 export * from "./tree";

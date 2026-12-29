@@ -1,5 +1,5 @@
 import { schema } from "@liftlog/db";
-import { routineSharePreviewSchema, routineSharesResponseSchema, shareRoutineRequestSchema, type Exercise, type RoutineShare } from "@liftlog/shared";
+import { routineSharePreviewSchema, routineSharesResponseSchema, shareRoutineRequestSchema, type Exercise, type RoutineShare, type SessionPart } from "@liftlog/shared";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
@@ -72,9 +72,37 @@ export async function endSharesBetween(db: AnyDb, a: string, b: string) {
     );
 }
 
-/** SQL condition: the routine is shared with `userId` (accepted and still open) by the row's owner. */
+/**
+ * SQL condition: the routine is shared with `userId` (accepted and still open) by the row's owner, on its own
+ * or as a part of a session that is (issue #217): a session points at its routines, so the friend needs them too.
+ */
 export const sharedWith = (userId: string, routineId: SQL.Aliased | SQL | unknown, ownerId: unknown): SQL =>
-  sql`exists (select 1 from ${routineShares} where ${routineShares.friendId} = ${userId} and ${routineShares.acceptedAt} is not null and ${routineShares.endedAt} is null and ${routineShares.routineId} = ${routineId} and ${routineShares.ownerId} = ${ownerId})`;
+  sql`exists (select 1 from ${routineShares} where ${routineShares.friendId} = ${userId} and ${routineShares.acceptedAt} is not null and ${routineShares.endedAt} is null and ${routineShares.ownerId} = ${ownerId}
+    and (${routineShares.routineId} = ${routineId} or exists (select 1 from ${routines} as "shared_session" where "shared_session"."id" = ${routineShares.routineId} and "shared_session"."user_id" = ${ownerId}
+      and "shared_session"."parts" @> jsonb_build_array(jsonb_build_object('routineId', ${routineId}::text)))))`;
+
+/** The routines a session is made of. */
+const partRoutines = (parts: readonly SessionPart[] | null | undefined) => [...new Set((parts ?? []).flatMap((p) => p.routineId ?? []))];
+
+/** Stamps the user's routines and what is in them as just synced, so the friends' next pull has all of it. */
+async function stampRoutines(db: AnyDb, ownerId: string, ids: string[]) {
+  if (!ids.length) return;
+  const stamp = { syncedAt: sql`clock_timestamp()` };
+  await db.update(routines).set(stamp).where(and(inArray(routines.id, ids), eq(routines.userId, ownerId)));
+  const res = await db.update(routineExercises).set(stamp).where(and(inArray(routineExercises.routineId, ids), eq(routineExercises.userId, ownerId))).returning({ id: routineExercises.id });
+  if (res.length) await db.update(routineExerciseTargets).set(stamp).where(and(inArray(routineExerciseTargets.routineExerciseId, res.map((r) => r.id)), eq(routineExerciseTargets.userId, ownerId)));
+}
+
+/** After a session was saved: a routine that is new in it was perhaps last changed long before, so friends who follow the session wouldn't get it. */
+export async function stampPartsOfShared(db: AnyDb, ownerId: string, sessionIds: string[]) {
+  if (!sessionIds.length) return;
+  const rows = await db
+    .selectDistinct({ id: routines.id, parts: routines.parts })
+    .from(routines)
+    .innerJoin(routineShares, and(eq(routineShares.routineId, routines.id), eq(routineShares.ownerId, ownerId), isNotNull(routineShares.acceptedAt), isNull(routineShares.endedAt)))
+    .where(and(inArray(routines.id, sessionIds), eq(routines.userId, ownerId)));
+  await stampRoutines(db, ownerId, rows.flatMap((r) => partRoutines(r.parts)));
+}
 
 /**
  * Other users' custom exercises the user needs: used in a routine shared with them, or in their
@@ -92,12 +120,13 @@ export async function sharedExercises(db: AnyDb, userId: string, since: Date | n
 export function sharedExercisesQuery(db: AnyDb, userId: string, since: Date | null) {
   const re = routineExercises;
   const we = schema.workoutExercises;
-  const s = routineShares;
+  const r = routines;
   const at = since ? sql`${since.toISOString()}::timestamptz` : null;
-  const viaShare = sql`exists (select 1 from ${re} join ${s} on ${s.routineId} = ${re.routineId} and ${s.ownerId} = ${re.userId}
-    where ${re.exerciseId} = ${exercises.id} and ${re.deletedAt} is null and ${s.friendId} = ${userId}
-    and ${s.acceptedAt} is not null and ${s.endedAt} is null
-    ${at ? sql`and (${exercises.syncedAt} > ${at} or ${re.syncedAt} > ${at} or ${s.updatedAt} > ${at})` : sql``})`;
+  // Accepting a share stamps the routines, so what a new share needs counts as changed. A circuit names its exercises in the part.
+  const viaShare = sql`exists (select 1 from ${r} left join ${re} on ${re.routineId} = ${r.id} and ${re.userId} = ${r.userId} and ${re.deletedAt} is null and ${re.exerciseId} = ${exercises.id}
+    where ${r.userId} <> ${userId} and ${sharedWith(userId, r.id, r.userId)}
+    and (${re.id} is not null or ${r.parts} @> jsonb_build_array(jsonb_build_object('circuit', jsonb_build_object('moves', jsonb_build_array(jsonb_build_object('exerciseId', ${exercises.id}::text))))))
+    ${at ? sql`and (${exercises.syncedAt} > ${at} or ${re.syncedAt} > ${at} or ${r.syncedAt} > ${at})` : sql``})`;
   const viaWorkout = sql`exists (select 1 from ${we} where ${we.exerciseId} = ${exercises.id} and ${we.userId} = ${userId}
     ${at ? sql`and (${exercises.syncedAt} > ${at} or ${we.syncedAt} > ${at})` : sql``})`;
   return db
@@ -151,7 +180,7 @@ export function createRoutineShareRoutes(db: AnyDb, push: Push = noPush) {
     const body = shareRoutineRequestSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "Invalid share" }, 400);
     const [routine] = await db
-      .select({ id: routines.id, name: routines.name })
+      .select({ id: routines.id, name: routines.name, type: routines.type })
       .from(routines)
       .where(and(eq(routines.id, body.data.routineId), eq(routines.userId, me), isNull(routines.deletedAt)));
     if (!routine) return c.json({ error: "Routine not found" }, 404);
@@ -172,7 +201,7 @@ export function createRoutineShareRoutes(db: AnyDb, push: Push = noPush) {
     const name = displayName(c.get("name"), c.get("email"));
     for (const { friendId } of invited) {
       notifyLater(
-        push.notify(friendId, "friends", { title: `${name} shared a routine with you`, body: `${routine.name}. Tap to look at it.`, url: "/friends/notifications", tag: "routine-share" }),
+        push.notify(friendId, "friends", { title: `${name} shared a ${routine.type === "session" ? "session" : "routine"} with you`, body: `${routine.name}. Tap to look at it.`, url: "/friends/notifications", tag: "routine-share" }),
       );
     }
     const shares = await loadShares(db, eq(routineShares.routineId, routine.id));
@@ -190,22 +219,27 @@ export function createRoutineShareRoutes(db: AnyDb, push: Push = noPush) {
       .where(and(eq(routineShares.id, id.data), pendingInvitesFor(c.get("userId"))));
     if (!found) return c.json({ error: "This routine isn't shared with you any more." }, 404);
     const { routine } = found;
+    const ownerId = routine.userId;
+    const linkedIds = partRoutines(routine.parts);
+    const linked = linkedIds.length ? await db.select().from(routines).where(and(inArray(routines.id, linkedIds), eq(routines.userId, ownerId), isNull(routines.deletedAt))) : [];
+    const all = [routine, ...linked];
     const rows = await db
       .select({ re: routineExercises, exercise: exercises })
       .from(routineExercises)
       .innerJoin(exercises, eq(exercises.id, routineExercises.exerciseId))
-      .where(and(eq(routineExercises.routineId, routine.id), eq(routineExercises.userId, routine.userId), isNull(routineExercises.deletedAt)))
+      .where(and(inArray(routineExercises.routineId, all.map((r) => r.id)), eq(routineExercises.userId, ownerId), isNull(routineExercises.deletedAt)))
       .orderBy(routineExercises.position);
     const targets = rows.length
       ? await db
           .select()
           .from(routineExerciseTargets)
-          .where(and(inArray(routineExerciseTargets.routineExerciseId, rows.map((r) => r.re.id)), eq(routineExerciseTargets.userId, routine.userId), isNull(routineExerciseTargets.deletedAt)))
+          .where(and(inArray(routineExerciseTargets.routineExerciseId, rows.map((r) => r.re.id)), eq(routineExerciseTargets.userId, ownerId), isNull(routineExerciseTargets.deletedAt)))
       : [];
     const own = new Map(rows.filter((r) => r.exercise.ownerId !== null).map((r) => [r.exercise.id, toExercise(r.exercise)]));
     return c.json(
       routineSharePreviewSchema.parse({
         routine: fromDb(routine),
+        linked: linked.map(fromDb),
         routineExercises: rows.map((r) => fromDb(r.re)),
         routineExerciseTargets: targets.map(fromDb),
         exercises: [...own.values()],
@@ -224,20 +258,9 @@ export function createRoutineShareRoutes(db: AnyDb, push: Push = noPush) {
         .where(and(eq(routineShares.id, id), pendingInvitesFor(me)))
         .returning();
       if (!share) return null;
-      // Re-stamp the routine's rows so the friend's next incremental pull picks up all of them.
-      const stamp = { syncedAt: sql`clock_timestamp()` };
-      await tx.update(routines).set(stamp).where(and(eq(routines.id, share.routineId), eq(routines.userId, share.ownerId)));
-      const res = await tx
-        .update(routineExercises)
-        .set(stamp)
-        .where(and(eq(routineExercises.routineId, share.routineId), eq(routineExercises.userId, share.ownerId)))
-        .returning({ id: routineExercises.id });
-      if (res.length) {
-        await tx
-          .update(routineExerciseTargets)
-          .set(stamp)
-          .where(and(inArray(routineExerciseTargets.routineExerciseId, res.map((r) => r.id)), eq(routineExerciseTargets.userId, share.ownerId)));
-      }
+      // Re-stamp the rows so the friend's next incremental pull picks up all of them.
+      const [routine] = await tx.select({ parts: routines.parts }).from(routines).where(eq(routines.id, share.routineId));
+      await stampRoutines(tx, share.ownerId, [share.routineId, ...partRoutines(routine?.parts)]);
       return share;
     });
     if (!done) return c.json({ error: "not found" }, 404);

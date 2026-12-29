@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SET_TYPES, VARIANTS } from "./enums";
+import { workoutSessionSchema } from "./session";
 import { loggedWodSchema } from "./wod";
 
 const syncFields = {
@@ -30,6 +31,8 @@ export const workoutSchema = z.object({
   climbM: z.number().int().nonnegative().nullish(),
   /** What was done and how it went, for a workout of the day (issue #203). Missing from older apps. */
   wod: loggedWodSchema.nullish(),
+  /** The parts, for a workout made of several (issue #217). Its WOD is in `wod` and its sets are ordinary rows. */
+  session: workoutSessionSchema.nullish(),
   /** Where it was done, or `NOWHERE`. Without it the routine's place counts. Missing from older apps. */
   placeId: z.uuid().nullish(),
   ...syncFields,
@@ -43,6 +46,8 @@ export const workoutExerciseSchema = z.object({
   position: z.number().int(),
   notes: z.string().nullable(),
   supersetGroup: z.number().int().positive().nullable().default(null),
+  /** The part of the session it belongs to. */
+  partId: z.uuid().nullish(),
   ...syncFields,
 });
 export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;

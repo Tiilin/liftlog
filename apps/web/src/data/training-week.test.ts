@@ -46,6 +46,24 @@ describe("buildWeek", () => {
     expect(n).toBeGreaterThan(2000);
   });
 
+  it("does a day somewhere else, with a swap that only counts there", () => {
+    for (const focus of ["general", "powerlifting"] as const) {
+      const home = { ...at(["dumbbells"]), id: "home" };
+      const make = (over: Partial<TrainingProfile>) => buildWeek({ profile: profile(["strength"], { focus, ...over }), place: gym, places: [gym, home], bySlug: everything, bests: new Map(), month: 0 }).sessions;
+      const plan = (s: ReturnType<typeof make>[number]) => (s.plan.kind === "routine" ? s.plan : null)!;
+      const [first] = make({});
+      const row = plan(first!).entries[0]!.swap!;
+      const swaps = { [row.key]: "Something_Else" };
+      expect(plan(make({ swaps })[0]!).entries.map((e) => e.exercise.slug)).toEqual(["Something_Else", ...plan(first!).entries.slice(1).map((e) => e.exercise.slug)]);
+      const moved = make({ swaps, elsewhere: { [first!.key]: "home" } });
+      expect(moved.map((s) => plan(s).place.id)).toEqual(["home", "p", "p", "p"]);
+      expect(plan(moved[0]!).entries.length).toBeGreaterThan(2);
+      expect(plan(moved[0]!).entries.map((e) => e.exercise.slug)).not.toContain("Something_Else");
+      // A place that is gone falls back to the usual one.
+      expect(plan(make({ elsewhere: { [first!.key]: "none-such" } })[0]!).place.id).toBe("p");
+    }
+  });
+
   it("gives the main sport the most days and says what didn't fit", () => {
     expect([...shareDays(["running", "strength"], 5)]).toEqual([["running", 3], ["strength", 2]]);
     expect([...shareDays(["strength"], 5)]).toEqual([["strength", 5]]);

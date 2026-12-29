@@ -9,8 +9,8 @@ export const ListIcon = () => (
 export const UserIcon = () => (
   <svg {...base} aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
 );
-export const SearchIcon = () => (
-  <svg {...base} width={18} height={18} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+export const SearchIcon = ({ size = 18 }: { size?: number }) => (
+  <svg {...base} width={size} height={size} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
 );
 export const ChevronLeft = () => (
   <svg {...base} aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
@@ -150,6 +150,17 @@ export const SparklesIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
 /** A workout of the day (Lucide "flame"). */
 export const FlameIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>
+);
+/** Rounds of the same exercises (Lucide "repeat"). */
+export const RepeatIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg>
+);
+/** A workout made of several parts (Lucide "layers"). */
+export const LayersIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="m12 2 10 5-10 5L2 7l10-5Z" /><path d="m2 12 10 5 10-5M2 17l10 5 10-5" /></svg>
+);
+export const PlusIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
 );
 export const SwipeRightIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>

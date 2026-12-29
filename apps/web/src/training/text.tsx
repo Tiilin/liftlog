@@ -15,6 +15,7 @@ export const SPORT_TEXT: Record<Sport, { label: string; about: string; icon: Rea
 };
 export const FOCUS_TEXT: Record<Focus, { label: string; about: string }> = {
   general: { label: "All-round strength", about: "Strong and fit, the whole body" },
+  stronger: { label: "Get stronger", about: "Heavier weights, fewer reps, longer rest" },
   muscle: { label: "Build muscle", about: "Bodybuilding: more sets, medium weights" },
   powerlifting: { label: "Powerlifting", about: "Squat, bench press and deadlift" },
   olympic: { label: "Olympic weightlifting", about: "Snatch, and clean and jerk" },
@@ -40,7 +41,7 @@ export const seasonText = (s: Season) => (s.from === s.to ? MONTH_NAMES[s.from]!
 
 export const LEVEL_TEXT: Record<Level, string> = { beginner: "Beginner", intermediate: "Some", advanced: "A lot" };
 
-export const sportName = (p: TrainingProfile, s: Sport) => (s !== "strength" || !p.focus ? SPORT_TEXT[s].label : p.focus === "general" ? "Strength" : p.focus === "muscle" ? "Muscle building" : FOCUS_TEXT[p.focus].label);
+export const sportName = (p: TrainingProfile, s: Sport) => (s !== "strength" || !p.focus ? SPORT_TEXT[s].label : p.focus === "general" || p.focus === "stronger" ? "Strength" : p.focus === "muscle" ? "Muscle building" : FOCUS_TEXT[p.focus].label);
 
 /** "Powerlifting, running and yoga" */
 export function profileTitle(p: TrainingProfile): string {

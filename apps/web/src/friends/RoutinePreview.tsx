@@ -1,11 +1,25 @@
-import type { RoutineShare, RoutineSharePreview } from "@liftlog/shared";
+import type { Routine, RoutineShare, RoutineSharePreview } from "@liftlog/shared";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { apiErrorText } from "../data/api";
+import { db } from "../data/db";
+import { knownFrom } from "../data/routine-kind";
 import { previewShare } from "../data/routine-shares";
-import { toRoutineFull } from "../data/routines";
+import { toDraft, toRoutineFull } from "../data/routines";
 import { RoutineExercises } from "../routines/RoutineExercises";
+import { PartsToRead } from "../session/PartContents";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
+
+const fullOf = (p: RoutineSharePreview, r: Routine) => toRoutineFull(r, p.routineExercises.filter((re) => re.routineId === r.id), p.routineExerciseTargets);
+
+/** A session, or a routine that isn't strength. */
+function PreviewParts({ preview }: { preview: RoutineSharePreview }) {
+  const ids = [...new Set(preview.routineExercises.map((re) => re.exerciseId))];
+  const local = useLiveQuery(() => db.exercises.bulkGet(ids), [ids.join()]);
+  const byId = new Map([...(local ?? []).filter((e) => !!e), ...preview.exercises].map((e) => [e.id, e]));
+  return <PartsToRead draft={toDraft(fullOf(preview, preview.routine))} routines={knownFrom((preview.linked ?? []).map((r) => fullOf(preview, r)))} byId={byId} />;
+}
 
 /** What a friend wants to share, to look through before answering. Nothing is saved on this device until it's accepted. */
 export function RoutinePreview({ userId, share, onAnswer, onClose }: { userId: string; share: RoutineShare; onAnswer: (accept: boolean) => void; onClose: () => void }) {
@@ -32,7 +46,7 @@ export function RoutinePreview({ userId, share, onAnswer, onClose }: { userId: s
           {preview?.routine.notes && <p className="mt-3 whitespace-pre-wrap text-sm">{preview.routine.notes}</p>}
         </div>
         {preview ? (
-          <RoutineExercises full={toRoutineFull(preview.routine, preview.routineExercises, preview.routineExerciseTargets)} userId={userId} extra={preview.exercises} inSheet />
+          preview.routine.parts ? <PreviewParts preview={preview} /> : <RoutineExercises full={fullOf(preview, preview.routine)} userId={userId} extra={preview.exercises} inSheet />
         ) : (
           <p role={error ? "alert" : "status"} className="py-6 text-center text-muted">{error ?? "Loading routine…"}</p>
         )}

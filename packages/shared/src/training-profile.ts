@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const SPORTS = ["strength", "crossfit", "calisthenics", "yoga", "running", "cycling", "swimming", "skiing"] as const;
 export type Sport = (typeof SPORTS)[number];
-export const FOCUSES = ["general", "muscle", "powerlifting", "olympic"] as const;
+export const FOCUSES = ["general", "stronger", "muscle", "powerlifting", "olympic"] as const;
 export type Focus = (typeof FOCUSES)[number];
 export const AIMS = ["start", "further", "faster"] as const;
 export type Aim = (typeof AIMS)[number];
@@ -26,6 +26,12 @@ export const trainingProfileSchema = z.object({
   days: z.number().int().min(2).max(6),
   /** The user's own routine for a session of the week, by the session's key. */
   routines: z.record(z.string().max(200), z.uuid()),
+  /** Where they train: a place's id, or "none" for no equipment. Left out: the first place. */
+  placeId: z.string().max(64).optional(),
+  /** Sessions done somewhere else: a session's key to a place. */
+  elsewhere: z.record(z.string().max(200), z.string().max(64)).optional(),
+  /** Exercises swapped by hand: a session's key, place and row to a slug. */
+  swaps: z.record(z.string().max(300), z.string().max(200)).optional(),
 });
 export type TrainingProfile = z.infer<typeof trainingProfileSchema>;
 

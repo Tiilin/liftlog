@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openRoutines, signedIn, startEmptyWorkout } from "./helpers";
+import { newStrengthRoutine, openRoutines, signedIn, startEmptyWorkout } from "./helpers";
 
 /** Drags a finger from (x, y) by (dx, dy), and lets go unless `hold`. */
 async function drag(page: Page, x: number, y: number, dx: number, dy = 0, { hold = false, ms = 320, steps = 8 } = {}) {
@@ -87,7 +87,7 @@ test("the swipe leaves editors and sideways lists alone, and closes a page opene
   await page.goto("/");
   await noBrowserSwipe(page);
   await openRoutines(page);
-  await page.getByRole("button", { name: "+ New routine" }).click();
+  await newStrengthRoutine(page);
   await expect(page).toHaveURL(/routines\/new/);
   await drag(page, 100, 500, 220);
   await expect(page).toHaveURL(/routines\/new/);

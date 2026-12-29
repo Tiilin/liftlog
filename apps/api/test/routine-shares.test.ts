@@ -1,5 +1,5 @@
 import { schema } from "@liftlog/db";
-import { friendsBadgeResponseSchema, friendsResponseSchema, routineSharePreviewSchema, routineSharesResponseSchema, syncPullResponseSchema, type PushPayload, type SyncChanges } from "@liftlog/shared";
+import { friendsBadgeResponseSchema, friendsResponseSchema, routineSharePreviewSchema, routineSharesResponseSchema, syncPullResponseSchema, type PushPayload, type SessionPart, type SyncChanges } from "@liftlog/shared";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { listRoutines, saveRoutine } from "../src/mcp/data";
@@ -215,5 +215,63 @@ describe("routine sharing", () => {
     await ctx.app.request(`/api/friends/${annaId}`, req(tim, "DELETE"));
     expect((await pull(anna)).changes.routines).toEqual([]);
     expect((await pull(anna)).shares!.every((s) => s.endedAt !== null)).toBe(true);
+  });
+});
+
+describe("sharing a session", () => {
+  const id = (n: number) => `eeeeeeee-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const [S, STRENGTH, CIRCUIT, LATER, OWN_MOVE] = [id(1), id(2), id(3), id(4), id(5)] as const;
+  const at = "2026-12-19T10:00:00.000Z";
+  const base = { notes: null, variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even" } as const;
+  const part = (n: number, kind: SessionPart["kind"], routineId: string): SessionPart => ({ id: id(n), kind, name: "Part", minutes: null, routineId });
+  const session = (parts: SessionPart[], updatedAt: string): SyncChanges => ({ ...empty(), routines: [{ id: S, name: "Saturday", ...base, type: "session", parts, ...ts(updatedAt) }] });
+  let cursor: string;
+
+  beforeAll(async () => {
+    await befriend(tim, anna, "anna@example.com");
+    await ctx.db.insert(schema.exercises).values({ id: OWN_MOVE, slug: "tims-crawl", name: "Tim's crawl", category: "strength", isCustom: true, ownerId: (await ctx.db.select().from(schema.user)).find((u) => u.email === "tim@example.com")!.id });
+    const strength = (routineId: string, n: number, name: string): Pick<SyncChanges, "routines" | "routineExercises"> => ({
+      routines: [{ id: routineId, name, ...base, ...ts(at) }],
+      routineExercises: [{ id: id(n), routineId, exerciseId: SQUAT_ID, position: 0, restSeconds: null, notes: null, supersetGroup: null, variant: null, ...ts(at) }],
+    });
+    const [a, b] = [strength(STRENGTH, 10, "Squat day"), strength(LATER, 11, "Later")];
+    const circuit: SessionPart = { id: id(20), kind: "circuit", name: "Core", minutes: null, circuit: { rounds: 3, clock: null, between: 0, moves: [{ exerciseId: OWN_MOVE, name: "Tim's crawl", amount: 10, unit: "reps", kg: null }] } };
+    await push(tim, { ...empty(), routines: [...a.routines, ...b.routines, { id: CIRCUIT, name: "Core", ...base, type: "circuit", parts: [circuit], ...ts(at) }], routineExercises: [...a.routineExercises, ...b.routineExercises] });
+    await push(tim, session([part(30, "strength", STRENGTH), part(31, "circuit", CIRCUIT)], at));
+    cursor = (await pull(anna)).cursor;
+    await share(tim, [annaId], S);
+  });
+
+  it("shows what its routines hold before it is accepted, and nothing syncs until then", async () => {
+    const invite = (await friends(anna)).routineInvites![0]!;
+    const res = await ctx.app.request(`/api/routine-shares/${invite.id}/preview`, { headers: { cookie: anna } });
+    const preview = routineSharePreviewSchema.parse(await res.json());
+    expect(preview.routine).toMatchObject({ name: "Saturday", type: "session" });
+    expect(preview.linked!.map((r) => r.name).sort()).toEqual(["Core", "Squat day"]);
+    expect(preview.routineExercises).toMatchObject([{ routineId: STRENGTH, exerciseId: SQUAT_ID }]);
+    expect((await pull(anna)).changes.routines).toEqual([]);
+  });
+
+  it("brings its routines along once accepted, with the owner's own exercises in a circuit", async () => {
+    const invite = (await friends(anna)).routineInvites![0]!;
+    await ctx.app.request(`/api/routine-shares/${invite.id}/accept`, req(anna, "POST"));
+    const got = await pull(anna, cursor);
+    expect(got.changes.routines.map((r) => r.name).sort()).toEqual(["Core", "Saturday", "Squat day"]);
+    expect(got.changes.routineExercises.map((r) => r.routineId)).toEqual([STRENGTH]);
+    expect(got.sharedExercises!.map((e) => e.name)).toContain("Tim's crawl");
+    expect(got.shares!.filter((x) => !x.endedAt)).toMatchObject([{ routineId: S }]);
+    expect((await pull(bo)).changes.routines).toEqual([]);
+  });
+
+  it("an old routine put in later reaches the friend too", async () => {
+    // Later than the few seconds every pull sends again.
+    const since = new Date(Date.now()).toISOString();
+    expect((await pull(anna, since)).changes.routines).toEqual([]);
+    await push(tim, session([part(30, "strength", STRENGTH), part(32, "strength", LATER)], "2026-12-20T10:00:00.000Z"));
+    const got = await pull(anna, since);
+    expect(got.changes.routines.map((r) => r.name)).toEqual(expect.arrayContaining(["Saturday", "Later"]));
+    expect(got.changes.routineExercises.map((r) => r.routineId)).toContain(LATER);
+    // What was taken out of it isn't shared any more.
+    expect((await pull(anna)).changes.routines.map((r) => r.name)).not.toContain("Core");
   });
 });

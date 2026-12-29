@@ -13,7 +13,7 @@ import { navigate } from "../router";
 import { formatWorkoutDuration } from "../workout/format";
 
 const PAGE = 10;
-const kindOf = (f: WorkoutFacts) => (f.workout.wod ? "WOD" : (f.logged?.activity.label ?? "Strength"));
+const kindOf = (f: WorkoutFacts) => (f.workout.wod?.result ? "WOD" : (f.logged?.activity.label ?? "Strength"));
 
 /** Everything the user has done, as cards, newest first. Can be narrowed to one kind. */
 export function OwnActivities({ userId, facts }: { userId: string; facts: WorkoutFacts[] }) {
