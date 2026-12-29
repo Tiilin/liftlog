@@ -388,7 +388,6 @@ test("sharing a routine with friends", async ({ page }) => {
   });
   await openRoutines(page);
   await page.getByRole("button", { name: /^Lower, suggested/ }).click();
-  await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("button", { name: "Share with friends" }).click();
   await page.getByRole("dialog", { name: "Share Lower" }).getByText("Following this routine").waitFor();
   await settle(page);

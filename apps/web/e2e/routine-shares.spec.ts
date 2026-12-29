@@ -127,6 +127,8 @@ test("accept a friend's routine, see it read-only, save a copy and unsubscribe",
   const start = page.getByRole("dialog", { name: "Start Anna's legs" });
   await expect(start).toContainText("Shared by Anna");
   await expect(start).toContainText("4 sets 6 reps 80 kg");
+  // Only your own routines can be shared.
+  await expect(start.getByRole("button", { name: "Share with friends" })).toHaveCount(0);
   await start.getByRole("button", { name: "Details" }).click();
 
   // Read-only: no editor, but a copy and unsubscribe.
