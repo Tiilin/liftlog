@@ -6,7 +6,7 @@ import { describeDevice } from "./device";
 import { confirmDialog } from "./dialog";
 import { Button, Card } from "./ui";
 
-const OFFLINE = "Can't reach Liftlog right now. Try again in a minute.";
+const OFFLINE = "Can't reach Crosscut right now. Try again in a minute.";
 
 function lastActive(iso: string, now = new Date()): string {
   const at = new Date(iso);
@@ -36,7 +36,7 @@ export function SignedInDevices() {
   }, [load]);
 
   async function remove(ask: { title: string; confirmLabel: string }, act: () => Promise<void>, done: string) {
-    if (!(await confirmDialog({ ...ask, message: "It happens the next time Liftlog is online there. Signing in again takes Face ID or a code from your email.", destructive: true }))) return;
+    if (!(await confirmDialog({ ...ask, message: "It happens the next time Crosscut is online there. Signing in again takes Face ID or a code from your email.", destructive: true }))) return;
     setMessage(null);
     try {
       await act();

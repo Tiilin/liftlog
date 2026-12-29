@@ -23,7 +23,7 @@ export const exerciseSchema = z.object({
   pregnancyFriendly: z.boolean().optional(),
   /** Shown under the Calisthenics chip, whatever the category. Missing on rows cached before the field existed. */
   calisthenics: z.boolean().optional(),
-  /** Shown under the CrossFit chip, whatever the category. Missing on rows cached before the field existed. */
+  /** Shown under the Functional chip, whatever the category. Missing on rows cached before the field existed. */
   crossfit: z.boolean().optional(),
   isCustom: z.boolean(),
   ownerId: z.string().nullable(),

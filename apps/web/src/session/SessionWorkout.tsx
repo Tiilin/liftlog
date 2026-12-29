@@ -85,9 +85,9 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   const unfolded = new Set(mine?.unfolded);
   const allOpen = parts.every((p) => unfolded.has(p.id));
   const toggle = (p: SessionPart) => {
-    if (unfolded.has(p.id)) return setUnfolded(db, workout.id, [...unfolded].filter((id) => id !== p.id));
+    if (unfolded.has(p.id)) return setUnfolded(db, workout.id, (was) => was.filter((id) => id !== p.id));
     // Opening one that is left to do means going on with it. Looking at a finished one doesn't.
-    return p.id === currentId || p.state === "done" ? setUnfolded(db, workout.id, [...unfolded, p.id]) : showPart(db, workout.id, p.id);
+    return p.id === currentId || p.state === "done" ? setUnfolded(db, workout.id, (was) => [...was, p.id]) : showPart(db, workout.id, p.id);
   };
   /** On to what is left after this part. The finished one is folded. */
   async function go(after: string) {
@@ -155,7 +155,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
       <div className="flex flex-col gap-3 px-3 pt-3">
         <div className="flex items-center justify-between gap-3">
           <PlaceChip workout={workout} />
-          {parts.length > 1 && <button onClick={() => void setUnfolded(db, workout.id, allOpen ? [] : parts.map((p) => p.id))} className="ml-auto min-h-10 shrink-0 px-1 text-sm font-semibold text-accent">{allOpen ? "Close all" : "Open all"}</button>}
+          {parts.length > 1 && <button onClick={() => void setUnfolded(db, workout.id, () => (allOpen ? [] : parts.map((p) => p.id)))} className="ml-auto min-h-10 shrink-0 px-1 text-sm font-semibold text-accent">{allOpen ? "Close all" : "Open all"}</button>}
         </div>
         {(partners.length > 0 || tagged.length > 0) && <PartnerPicker partners={partners} value={tagged} onChange={(p) => void setWorkoutPartners(db, workout.id, p).then(requestSync)} />}
         {left.length === 0 && (

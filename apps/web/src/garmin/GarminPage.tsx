@@ -25,7 +25,7 @@ export function GarminPage({ userId }: { userId: string }) {
   }, [userId]);
 
   async function disconnect() {
-    if (!(await confirmDialog({ title: "Disconnect Garmin?", message: "Liftlog forgets your key. Activities you already have stay.", confirmLabel: "Disconnect", destructive: true }))) return;
+    if (!(await confirmDialog({ title: "Disconnect Garmin?", message: "Crosscut forgets your key. Activities you already have stay.", confirmLabel: "Disconnect", destructive: true }))) return;
     setError(null);
     await garmin.disconnect(db).then(() => setMessage(null), () => setError("Couldn't disconnect. Try again."));
   }
@@ -35,13 +35,13 @@ export function GarminPage({ userId }: { userId: string }) {
   return (
     <>
       {waiting.length > 0 ? (
-        <Choose userId={userId} found={waiting} onDone={(added) => setMessage(added ? `${count(added)} in Liftlog` : null)} />
+        <Choose userId={userId} found={waiting} onDone={(added) => setMessage(added ? `${count(added)} in Crosscut` : null)} />
       ) : (
         <Card className="flex items-center gap-4">
           <span className="shrink-0 text-emerald-500"><CircleCheckIcon size={36} strokeWidth={2} /></span>
           <div role="status">
             <p className="font-semibold">{message ?? "Garmin is connected"}</p>
-            <p className="text-sm text-muted">New runs, rides, walks, swims and skiing come in when you open Liftlog.</p>
+            <p className="text-sm text-muted">New runs, rides, walks, swims and skiing come in when you open Crosscut.</p>
           </div>
         </Card>
       )}
@@ -61,7 +61,7 @@ export function GarminPage({ userId }: { userId: string }) {
       </Card>
       <Card className="flex flex-col gap-1">
         <p className="font-semibold">Your key</p>
-        <p className="text-sm text-muted">Garmin emails you about a week before it runs out. Liftlog tells you when it's time for a new one.</p>
+        <p className="text-sm text-muted">Garmin emails you about a week before it runs out. Crosscut tells you when it's time for a new one.</p>
       </Card>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <button onClick={() => void disconnect()} className="py-2 text-sm font-semibold text-danger">Disconnect Garmin</button>
@@ -136,7 +136,7 @@ function Connect({ userId, renew }: { userId: string; renew: boolean }) {
           </Step>
         </ol>
       </Card>
-      <p className="px-1 text-sm text-muted">The key can only read your Garmin data. It is stored encrypted on Liftlog's server and never shown to friends. Garmin decides over its keys and may turn one off if it doesn't like how it is used. You can disconnect any time.</p>
+      <p className="px-1 text-sm text-muted">The key can only read your Garmin data. It is stored encrypted on Crosscut's server and never shown to friends. Garmin decides over its keys and may turn one off if it doesn't like how it is used. You can disconnect any time.</p>
     </>
   );
 }

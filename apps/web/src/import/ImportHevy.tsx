@@ -99,7 +99,7 @@ export function ImportHevy({ userId }: { userId: string }) {
           </h2>
           <p className="text-muted">
             {done.sets.toLocaleString()} sets
-            {done.duplicates > 0 && ` · ${done.duplicates} already in Liftlog, skipped`}
+            {done.duplicates > 0 && ` · ${done.duplicates} already in Crosscut, skipped`}
           </p>
           {done.linked + done.notFound > 0 && (
             <p className="text-sm text-muted">

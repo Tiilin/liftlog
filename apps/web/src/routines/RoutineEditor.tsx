@@ -153,7 +153,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
                 role="radio"
                 aria-checked={view === v}
                 onClick={() => setView(v)}
-                className={`rounded-lg py-1.5 font-semibold ${view === v ? (v === "heavy" ? "bg-orange-500 text-white" : "bg-sky-500 text-white") : "text-muted"}`}
+                className={`rounded-lg py-1.5 font-semibold ${view === v ? (v === "heavy" ? "variant-heavy" : "variant-light") : "text-muted"}`}
               >
                 {v === "heavy" ? "Heavy day" : "Light day"}
               </button>

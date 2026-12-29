@@ -25,8 +25,8 @@ export function followRedirect(data: unknown): boolean {
 
 export const SCOPE_TEXT: Record<string, string> = {
   "liftlog:read": "See your workouts, routines, exercises and progress",
-  "liftlog:write": "Create and change routines in Liftlog",
-  openid: "Know who you are in Liftlog",
+  "liftlog:write": "Create and change routines in Crosscut",
+  openid: "Know who you are in Crosscut",
   profile: "See your name",
   email: "See your email address",
   offline_access: "Stay connected until you disconnect it",

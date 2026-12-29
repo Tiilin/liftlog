@@ -6,7 +6,7 @@ import { levelLabel } from "../data/wod-levels";
 
 /**
  * Workout history → CSV in the column layout of Hevy's "Export Workouts" file, so the file opens in
- * anything that reads Hevy exports, including our own importer (`import/hevy.ts`). Liftlog-only
+ * anything that reads Hevy exports, including our own importer (`import/hevy.ts`). Crosscut-only
  * fields are extra columns at the end. Built on the phone from Dexie; the API is never involved.
  */
 

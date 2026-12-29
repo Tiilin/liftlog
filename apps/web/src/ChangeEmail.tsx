@@ -7,7 +7,7 @@ import { ApiError, apiErrorText } from "./data/api";
 import { unlockName } from "./device";
 import { Button, Card } from "./ui";
 
-const OFFLINE = "Can't reach Liftlog right now. Try again in a minute.";
+const OFFLINE = "Can't reach Crosscut right now. Try again in a minute.";
 const FALLBACK = "That didn't work. Try again.";
 const problem = (e: unknown) => apiErrorText(e, FALLBACK, OFFLINE);
 
@@ -153,7 +153,7 @@ export function ChangeEmail({ email }: { email: string }) {
           Can't open that inbox? Use {unlock}
         </button>
       )}
-      {!old && <p className="text-center text-xs text-muted">Nothing there? Look in spam, and check the spelling. An address that already has a Liftlog account can't be used.</p>}
+      {!old && <p className="text-center text-xs text-muted">Nothing there? Look in spam, and check the spelling. An address that already has a Crosscut account can't be used.</p>}
       {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
       <button type="button" onClick={() => go(null)} className="py-1 text-sm font-semibold text-muted">
         {old ? "Cancel" : "Use another address"}

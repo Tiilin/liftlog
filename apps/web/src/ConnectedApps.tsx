@@ -27,7 +27,7 @@ export function ConnectedApps() {
   }, [load]);
 
   async function disconnect(app: ConnectedApp) {
-    if (!(await confirmDialog({ title: `Disconnect ${app.name}?`, message: "It will lose access to your Liftlog data right away.", confirmLabel: "Disconnect", destructive: true }))) return;
+    if (!(await confirmDialog({ title: `Disconnect ${app.name}?`, message: "It will lose access to your Crosscut data right away.", confirmLabel: "Disconnect", destructive: true }))) return;
     let failed = false;
     await disconnectApp(app.clientId).catch(() => (failed = true));
     await load(); // clears the error of an earlier try

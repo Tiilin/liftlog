@@ -4,7 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { AnyDb } from "./auth";
 
 /**
- * Who may use Liftlog. Admins come from ADMIN_EMAILS, fixed invites from
+ * Who may use Crosscut. Admins come from ADMIN_EMAILS, fixed invites from
  * ALLOWED_EMAILS, and admins invite friends at runtime (invites table).
  */
 export interface Access {

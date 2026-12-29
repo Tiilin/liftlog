@@ -60,7 +60,7 @@ export function stroke(c: CanvasRenderingContext2D, { p, w, start = 0, end = 0, 
 }
 
 export interface Colours { ink: string; skin: string; cloth: string; metal: string; main: string; also: string }
-export const COLOURS: Colours = { ink: "#14161d", skin: "#cdd5e0", cloth: "#4a5262", metal: "#f7f8fa", main: "46,120,250", also: "104,164,255" };
+export const COLOURS: Colours = { ink: "#14161d", skin: "#cdd5e0", cloth: "#4a5262", metal: "#f7f8fa", main: "196,84,30", also: "226,142,88" };
 
 /** What the body wears, and how it is built under it. */
 export interface Wear { top: string; legs: string; /** How broad arms, legs and trunk are, 1 for the bare body. */ arm: number; leg: number; trunk: number; /** How much of the muscle lines shows. */ lines: number }

@@ -20,5 +20,5 @@ for i in $(seq 1 "$attempts"); do
   [ "$i" -lt "$attempts" ] && sleep "$delay"
 done
 
-echo "::error::Liftlog API is down: $url answered HTTP ${status:-none}${routing:+ (x-render-routing: $routing)}. Redeploy liftlog-api on Render."
+echo "::error::Crosscut API is down: $url answered HTTP ${status:-none}${routing:+ (x-render-routing: $routing)}. Redeploy liftlog-api on Render."
 exit 1

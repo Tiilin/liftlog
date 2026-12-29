@@ -86,7 +86,7 @@ const activityFromGarmin = z.object({
   averageHR: z.number().nullish(),
 });
 
-/** Null for types Liftlog has no activity for, and for anything that doesn't look as expected. */
+/** Null for types Crosscut has no activity for, and for anything that doesn't look as expected. */
 function toActivity(raw: unknown): GarminActivity | null {
   const a = activityFromGarmin.safeParse(raw).data;
   const slug = a && garminTypeSlug(a.activityType.typeKey);
@@ -158,7 +158,7 @@ function createGarminClient(fetchFn: typeof fetch, budget: ReturnType<typeof cre
     if (Date.now() < pausedUntil) throw new Limited("paused after a 429", pausedUntil);
     await budget.take(by);
     // Never follow a redirect: the key must not travel anywhere else.
-    const res = await fetchFn(url, { method, headers: { accept: "*/*", authorization, "user-agent": "Liftlog/1.0" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    const res = await fetchFn(url, { method, headers: { accept: "*/*", authorization, "user-agent": "Crosscut/1.0" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
     const body = await res.text();
     await budget.add(Buffer.byteLength(body));
     if (res.status !== 429) return { status: res.status, body };
@@ -216,11 +216,11 @@ export function createGarminRoutes(db: AnyDb, secret: string, fetchFn: typeof fe
   const nothing: GarminResponse = { status: "off", auto: true, started: false, activities: [] };
   const TRY_LATER = "Couldn't reach Garmin right now. Try again in a moment.";
   const refusal = (err: unknown) => {
-    if (err instanceof UsedUp) return "That's all the times Liftlog can ask Garmin today. New activities come tomorrow.";
+    if (err instanceof UsedUp) return "That's all the times Crosscut can ask Garmin today. New activities come tomorrow.";
     if (!(err instanceof Limited)) return TRY_LATER;
     const minutes = Math.max(1, Math.ceil((err.until - Date.now()) / 60_000));
     const wait = minutes > 90 ? `${Math.ceil(minutes / 60)} hours` : minutes === 1 ? "a minute" : `${minutes} minutes`;
-    return `Garmin is limiting requests from Liftlog right now. Your key may be fine: try again in about ${wait}.`;
+    return `Garmin is limiting requests from Crosscut right now. Your key may be fine: try again in about ${wait}.`;
   };
   /** The message only: the request it came from carries the key. */
   const warn = (err: unknown) => {

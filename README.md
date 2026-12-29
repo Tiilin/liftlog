@@ -1,8 +1,8 @@
-# Liftlog
+# Crosscut
 
-An offline-first workout tracker for the gym, built as a PWA for iPhone, and it works on Android Chrome too. Log sets fast without signal, follow routines that alternate heavy and light days, and watch your lifts go up.
+An offline-first workout tracker where every week of training leaves a ring in your tree, built as a PWA for iPhone, and it works on Android Chrome too. Log sets fast without signal, follow routines that alternate heavy and light days, and watch your lifts go up.
 
-Liftlog is a hobby project for personal use and a few friends. It is not published to an app store or monetized.
+Crosscut is a hobby project for personal use and a few friends. It is not published to an app store or monetized.
 
 <p align="center">
   <img src="docs/screenshots/workout.png" width="250" alt="Workout tab: the next session of the week, Start workout, Routines and Exercises">
@@ -19,7 +19,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 - **Smart progression:** when you train a routine, each exercise says when there is something new to aim for today, such as 97.5 kg × 5 with +2.5 kg, based on how last time went and on the [2026 ACSM guidelines](https://acsm.org/science-spotlight-acsm-releases-new-position-stand-on-resistance-training/) for strength training. Tap it to see why, or to repeat last time instead. Turn it off in Settings and the *Previous* column is back
 - **Goals:** pick one or several exercises on the Profile, a weight and a pace, and the suggestions follow that plan so the weight doesn't run away. Or choose to keep your level
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
-- **Finish page:** finishing a workout opens a full-screen recap: a headline such as *Weekly goal reached* or *2 new PRs*, time, total lifted and sets, what you lifted compared with a real object (about a hippo, say), how much more than last time on the same routine and day, the weekly goal ring filling up, and any badge you just unlocked. It only ever shows what went well
+- **Finish page:** finishing a workout opens a full-screen recap: a headline such as *Weekly goal reached* or *2 new PRs*, time, total lifted and sets, what you lifted compared with a real object (about a hippo, say), how much more than last time on the same routine and day, this week's ring growing on your tree, and any badge you just unlocked. It only ever shows what went well
 - **Past workouts at a glance:** each exercise in a finished workout is one line (4 sets, 8 reps, 72.5 kg); tap it for every set. A trophy marks the sets that were personal records, for weight, volume or estimated 1RM
 - **Muscle map:** a front and back figure on the finish page and on every past workout shows which muscles you trained, main ones in full colour and the ones that helped in a lighter tint
 - **Swipe to delete:** swipe a set to the left to remove it, during a workout or when planning a routine. *Undo* stays for a few seconds
@@ -40,9 +40,9 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Run, ride, walk, swim and ski
 
-*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride, walk, pool swim, open water swim, or cross-country skiing on snow, roller skis or a SkiErg. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Liftlog works out your pace (min/km) or average speed (km/h); swims are in metres with pace per 100 m, and a pool swim can be entered as lengths of a 25 or 50 m pool; time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
+*Start workout → Activity* starts a clock for a run, trail run, mountain bike ride, road ride, walk, pool swim, open water swim, or cross-country skiing on snow, roller skis or a SkiErg. The clock can be paused and stays right when the phone is locked or the app is closed. Stop it, type in the distance, and Crosscut works out your pace (min/km) or average speed (km/h); swims are in metres with pace per 100 m, and a pool swim can be entered as lengths of a 25 or 50 m pool; time, distance and note can be corrected afterwards. An activity counts toward your weekly goal, streak and calendar like any workout, but not in sets per muscle group. There is no GPS tracking.
 
-**From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides, walks, swims and cross-country skiing are there when you open Liftlog, with average heart rate and climb. An activity you also timed in Liftlog gets the watch's numbers instead of showing up twice. Everyone connects with a key of their own; Garmin's keys are personal and for non-commercial use.
+**From a Garmin watch:** paste a personal key from Garmin Connect under Settings → Data → Garmin, choose what to bring over from the last 30 days, and new runs, rides, walks, swims and cross-country skiing are there when you open Crosscut, with average heart rate and climb. An activity you also timed in Crosscut gets the watch's numbers instead of showing up twice. Everyone connects with a key of their own; Garmin's keys are personal and for non-commercial use.
 
 <p align="center">
   <img src="docs/screenshots/activity-clock.png" width="250" alt="A run in progress: a large clock at 48:30 with Pause and Stop">
@@ -53,7 +53,7 @@ Liftlog is a hobby project for personal use and a few friends. It is not publish
 
 ### Workout of the day
 
-*Start workout → WOD* has a new CrossFit-style workout every day, the same for everyone who uses Liftlog. Don't feel like it? Ask for another idea, pick one of 13 well-known ones like Cindy, Fran and Murph, or make your own from the gym's whiteboard. There are three kinds: for time, as many rounds as possible (AMRAP) and every minute on the minute (EMOM). Choose *Beginner*, *Intermediate* or *Rx*, and weights, moves and reps change to fit.
+*Start workout → WOD* has a new functional fitness workout every day, the same for everyone who uses Crosscut. Don't feel like it? Ask for another idea, pick one of 13 well-known ones like Cindy, Fran and Murph, or make your own from the gym's whiteboard. There are three kinds: for time, as many rounds as possible (AMRAP) and every minute on the minute (EMOM). Choose *Beginner*, *Intermediate* or *Rx*, and weights, moves and reps change to fit.
 
 A big clock and one large button keep count while you work, with beeps when it's time to go. Your result is saved with your best to beat next time. Do the day's WOD several days in a row for a streak (one rest day a week is fine), and see how your friends did on the same one, with the level and weight they used. A WOD counts toward your weekly goal like any workout, but not in sets per muscle group.
 
@@ -65,7 +65,7 @@ A big clock and one large button keep count while you work, with beeps when it's
 
 ### A week that fits you
 
-Tell Liftlog what you train: strength (all-round, muscle, powerlifting or Olympic lifts), CrossFit, calisthenics, yoga, running, cycling, swimming or cross-country skiing, one or several, and which matters most. A few taps later you have a week with a session for each day, from squat days with weights to intervals and yoga flows. *Up next* on the Workout tab shows what is left this week, and anything you log ticks off a session of its kind. Use one of your own routines for a day if you like that better. What you train also comes first in the exercise list, the charts and *Start workout*, and nothing is hidden.
+Tell Crosscut what you train: strength (all-round, muscle, powerlifting or Olympic lifts), functional fitness, calisthenics, yoga, running, cycling, swimming or cross-country skiing, one or several, and which matters most. A few taps later you have a week with a session for each day, from squat days with weights to intervals and yoga flows. *Up next* on the Workout tab shows what is left this week, and anything you log ticks off a session of its kind. Use one of your own routines for a day if you like that better. What you train also comes first in the exercise list, the charts and *Start workout*, and nothing is hidden.
 
 Skiers get a whole year: snow in the season, then an easy month, roller skis, running and strength over the summer, and SkiErg intervals as winter gets closer. Any ski session can be moved between snow, roller skis and SkiErg.
 
@@ -104,7 +104,7 @@ Share a routine with friends: open it and tap the share button. They get an invi
 
 ### Exercise library and progress
 
-Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions (without its duplicates), plus 36 calisthenics exercises of our own (front lever, planche, L-sit, pistol squat and more, with instructions, each with an animation), 12 exercises common in CrossFit (thrusters, wall balls, double-unders, SkiErg and more) and 47 yoga poses from [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (held for time, with Sanskrit names, each with an animation of our own). Everything is searchable, browsable by category (Strength, Stretching, Cardio, Plyometrics, Yoga) and filterable by muscle and equipment, both in the library and when adding exercises to a workout. The ones you logged most recently come first. A *Calisthenics* chip gathers the bodyweight strength moves on bars, rings and the floor. A *CrossFit* chip gathers the moves common there, from cleans and snatches to burpees and rowing. A *Pregnancy* chip lists a curated set of pregnancy-friendly exercises and poses based on [ACOG's guidance](https://www.acog.org/womens-health/faqs/exercise-during-pregnancy), with a reminder to talk to your midwife or doctor; the app never asks or stores whether you are pregnant. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days. Calisthenics, yoga and 26 common strength exercises (squat, bench press, Romanian deadlift, curls, cable rows and more) are animated: a hand-drawn figure shows how the move is done: into position, the hold or the rep, and back, with the working muscles coloured and stronger where it is hardest. Yoga has its own calmer look, with a mat and a disc behind that swells with the breath, and strength exercises are seen at an angle with the bar, bench or cable machine they need. Animations can be paused, and start paused when the phone asks for reduced motion. The share button on an exercise opens the iPhone share sheet with a link to it (or copies the link on desktop), so you can send a friend the move you mean; the link opens that exercise in the app, after sign-in if needed.
+Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) with images and instructions (without its duplicates), plus 36 calisthenics exercises of our own (front lever, planche, L-sit, pistol squat and more, with instructions, each with an animation), 12 exercises common in functional fitness (thrusters, wall balls, double-unders, SkiErg and more) and 47 yoga poses from [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (held for time, with Sanskrit names, each with an animation of our own). Everything is searchable, browsable by category (Strength, Stretching, Cardio, Plyometrics, Yoga) and filterable by muscle and equipment, both in the library and when adding exercises to a workout. The ones you logged most recently come first. A *Calisthenics* chip gathers the bodyweight strength moves on bars, rings and the floor. A *Functional* chip gathers the moves common there, from cleans and snatches to burpees and rowing. A *Pregnancy* chip lists a curated set of pregnancy-friendly exercises and poses based on [ACOG's guidance](https://www.acog.org/womens-health/faqs/exercise-during-pregnancy), with a reminder to talk to your midwife or doctor; the app never asks or stores whether you are pregnant. Each exercise has a history chart with estimated 1RM, heaviest weight, best set, volume and reps, and can be filtered by heavy or light days. Calisthenics, yoga and 26 common strength exercises (squat, bench press, Romanian deadlift, curls, cable rows and more) are animated: a hand-drawn figure shows how the move is done: into position, the hold or the rep, and back, with the working muscles coloured and stronger where it is hardest. Yoga has its own calmer look, with a mat and a disc behind that swells with the breath, and strength exercises are seen at an angle with the bar, bench or cable machine they need. Animations can be paused, and start paused when the phone asks for reduced motion. The share button on an exercise opens the iPhone share sheet with a link to it (or copies the link on desktop), so you can send a friend the move you mean; the link opens that exercise in the app, after sign-in if needed.
 
 **Create your own exercises** when a machine or variation is missing, in the library or right in the middle of a workout. Only a name is needed; add how it's logged, the equipment, the muscles (tap them on the figure) and how to do it if you like. While you type, similar exercises that already exist are suggested. Your own get a *Yours* chip, work offline, sync to your other devices and stay private, except in routines you share.
 
@@ -112,11 +112,11 @@ Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-e
   <img src="docs/screenshots/library.png" width="250" alt="Exercise library with search, category chips and filters">
   <img src="docs/screenshots/create-exercise.png" width="250" alt="New exercise: Belt squat, logged as weight and reps on a machine, with quadriceps and glutes as main muscles">
   <img src="docs/screenshots/library-calisthenics.png" width="250" alt="Calisthenics chip with bodyweight strength exercises">
-  <img src="docs/screenshots/exercise-animation.png" width="250" alt="Animated figure holding a front lever, with the working muscles in blue">
+  <img src="docs/screenshots/exercise-animation.png" width="250" alt="Animated figure holding a front lever, with the working muscles in copper">
   <img src="docs/screenshots/library-yoga.png" width="250" alt="Yoga poses, each with a drawn figure">
-  <img src="docs/screenshots/yoga-animation.png" width="250" alt="Animated figure in Tree Pose on a yoga mat, with the working muscles in blue">
+  <img src="docs/screenshots/yoga-animation.png" width="250" alt="Animated figure in Tree Pose on a yoga mat, with the working muscles in copper">
   <img src="docs/screenshots/library-pregnancy.png" width="250" alt="Pregnancy chip with curated exercises and a note to talk to your midwife or doctor">
-  <img src="docs/screenshots/exercise.png" width="250" alt="Barbell Squat with an animated figure at the bottom of the squat, a barbell on its back and the working muscles in blue">
+  <img src="docs/screenshots/exercise.png" width="250" alt="Barbell Squat with an animated figure at the bottom of the squat, a barbell on its back and the working muscles in copper">
   <img src="docs/screenshots/progress.png" width="250" alt="Progress chart for Barbell Squat">
 </p>
 
@@ -125,7 +125,7 @@ Close to 900 exercises from [free-exercise-db](https://github.com/yuhonas/free-e
 Your own profile picture (picked from the photo library or camera, resized on the phone before upload, and shown to your friends too), a weekly goal and week streak, a 12-week chart of duration, volume or reps, statistics per period with a muscle distribution chart (six muscle groups against the period before, tap one for its muscles and exercises), and a calendar of training days. **Activities**, the profile's second tab, has everything you have done as cards: when and where, the numbers, the muscles you trained or how a run compares with your last ones, and which friends gave it a high-five. *My exercises* lists every exercise you have trained with sessions, last date and your current best, searchable and sortable, and opens its progress chart. *Body weight* keeps a log of weigh-ins (today and your last weight are filled in, so logging is one tap) with a week, month or year chart, and syncs between your devices. Everything except the picture is computed on the phone from your own data.
 
 <p align="center">
-  <img src="docs/screenshots/profile.png" width="250" alt="Profile with workouts, weekly goal, streak and weekly chart">
+  <img src="docs/screenshots/profile.png" width="250" alt="Profile with workouts, streak, this year's tree and weekly chart">
   <img src="docs/screenshots/activities.png" width="250" alt="Activities on the profile: each workout as a card with gym, time, volume, sets, exercises and trained muscles">
   <img src="docs/screenshots/my-exercises.png" width="250" alt="My exercises with sessions, last date and estimated 1RM per exercise">
   <img src="docs/screenshots/body-weight.png" width="250" alt="Body weight with the latest weigh-in, change over the last year and a weekly chart">
@@ -133,9 +133,20 @@ Your own profile picture (picked from the photo library or camera, resized on th
   <img src="docs/screenshots/calendar.png" width="250" alt="Calendar with training days highlighted">
 </p>
 
+### Every week leaves a ring
+
+A crosscut is the cut through a tree that shows its rings. Your training grows a tree like that: a ring for every week, wider the more you trained, and a new tree every year. Each kind of training is a wood of its own, so a year of heavy lifting looks nothing like a year of running, yoga or swimming. This week is the green ring just inside the bark, whole when you reach your weekly goal. A week off is a thin ring, because trees rest too.
+
+Touch a ring to see what you did that week, and look back at earlier years. Your friends' trees are on their profiles, drawn the same way. They share only how many workouts of each kind a week had.
+
+<p align="center">
+  <img src="docs/screenshots/tree.png" width="250" alt="A tree with a ring for every week of 2026, and a close-up of the picked week">
+  <img src="docs/screenshots/friend-tree.png" width="250" alt="Sam's profile with this year's tree and the ones from the years before">
+</p>
+
 ### Achievements and friends
 
-More than 90 badges, in groups you tap to open: workout counts, streaks and total weight lifted, but also distances (from your first 5 km to 5,000 km on the bike), trophies for beating your best, different yoga poses and CrossFit exercises, WODs, training with friends and goals you reached. Each is a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away and who else gave one. Tap a workout for a page of its own, or a friend for their profile, laid out like yours. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification and can answer with a tap: "Thanks!", or "I'm in!" when you asked to train together. Tap a high-five you got to open the workout it was for. Friends see when you trained, where (if you say so: pick a gym or home on the workout), which exercises and how many sets, and how far you ran or rode, never your weights and reps (except on the workout of the day, and personal records, which you can leave out).
+More than 90 badges, in groups you tap to open: workout counts, streaks and total weight lifted, but also distances (from your first 5 km to 5,000 km on the bike), trophies for beating your best, different yoga poses and functional fitness exercises, WODs, training with friends and goals you reached. Each is a hand-drawn illustration in a bronze, silver or gold medallion (no emoji, so they look the same on iPhone and Android). Each workout also shows what it lifted on its own, from a grand piano to a fire engine. The Friends page shows everyone's week side by side, each on the way to their own goal, and a feed of what friends trained, their new badges and personal records, with a high-five one tap away and who else gave one. Tap a workout for a page of its own, or a friend for their profile, laid out like yours. Press and hold a friend's ring to cheer them on with a few kind words, once a day; they get it as a notification and can answer with a tap: "Thanks!", or "I'm in!" when you asked to train together. Tap a high-five you got to open the workout it was for. Friends see when you trained, where (if you say so: pick a gym or home on the workout), which exercises and how many sets, and how far you ran or rode, never your weights and reps (except on the workout of the day, and personal records, which you can leave out).
 
 **Training together:** pick up to three friends with the *With…* chip on a workout. When you finish, each of them is asked if they want to add it to their own history, and can change weights and reps first. Nothing is saved for them until they say yes. If they logged it themselves too, they choose which one to keep.
 
@@ -154,9 +165,9 @@ Only want one phone out? Turn on *Log Sam's sets too*, for each friend you like:
 
 ### Notifications
 
-Once Liftlog is on the Home Screen, turn on notifications in Settings → Notifications and pick what you want: news from friends (requests, shared routines, cheers and answers), a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
+Once Crosscut is on the Home Screen, turn on notifications in Settings → Notifications and pick what you want: news from friends (requests, shared routines, cheers and answers), a nudge on Wednesday or Saturday evening when your weekly goal or streak needs a workout, and a feel-good summary of your week on Friday afternoon. Nudges never pile on: none once the goal is met or out of reach, and the summary only ever celebrates what you did.
 
-Tapping the Friday summary opens **Your week** (also linked from the weekly goal on Profile): the week's workouts and training days, time and volume, new personal records (the same ones that got a *New PR* badge while logging: weight, reps, time or distance), badges unlocked and sets per muscle group, with earlier weeks a swipe of the arrow away.
+Tapping the Friday summary opens **Your week** (also linked from the tree on Profile): the week's workouts and training days, time and volume, new personal records (the same ones that got a *New PR* badge while logging: weight, reps, time or distance), badges unlocked and sets per muscle group, with earlier weeks a swipe of the arrow away.
 
 <p align="center">
   <img src="docs/screenshots/notifications.png" width="250" alt="Notification settings with friends, streak reminders and Friday summary">
@@ -174,7 +185,7 @@ The gear on the Profile opens a short menu, Hevy style, where each group has its
 
 ### Always the latest version
 
-When a new version is out, Liftlog asks you to update: one tap and a second later you have it. It never asks in the middle of a workout or while you edit a routine. Afterwards *What's new* shows what changed since last time, once. Every earlier update is listed in Settings → What's new.
+When a new version is out, Crosscut asks you to update: one tap and a second later you have it. It never asks in the middle of a workout or while you edit a routine. Afterwards *What's new* shows what changed since last time, once. Every earlier update is listed in Settings → What's new.
 
 <p align="center">
   <img src="docs/screenshots/update.png" width="250" alt="Time for a new version: a full screen with an Update button">
@@ -192,7 +203,7 @@ Follows the system theme, or pick light or dark in Settings → Appearance.
 
 ### Invite friends, keep your account safe
 
-Liftlog is by invitation only. Everyone can invite friends by email, up to five unanswered invites at a time. The admin sees who invited whom and can turn invites off. You can change your email address, see where you are signed in and sign out a lost phone. You can also delete your account: everything in it goes at once, friends keep the workouts you did together under "Former friend", and you can export your workouts first.
+Crosscut is by invitation only. Everyone can invite friends by email, up to five unanswered invites at a time. The admin sees who invited whom and can turn invites off. You can change your email address, see where you are signed in and sign out a lost phone. You can also delete your account: everything in it goes at once, friends keep the workouts you did together under "Former friend", and you can export your workouts first.
 
 <p align="center">
   <img src="docs/screenshots/sign-in-code.png" width="250" alt="Signing in with a 6-digit code from the email">

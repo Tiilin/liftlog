@@ -2,18 +2,23 @@
 
 /* Dark is the default; light overrides the same tokens (see theme.ts). */
 @theme {
-  --color-bg: #0f1115;
-  --color-surface: #1a1d23;
-  --color-surface-2: #23272f;
-  --color-border: #2e333c;
-  --color-fg: #ffffff;
-  --color-muted: #8b93a1;
-  --color-accent: #3b82f6;
-  --color-accent-strong: #2563eb;
+  --color-bg: #15100c;
+  --color-surface: #211a14;
+  --color-surface-2: #2f261d;
+  --color-border: #41352a;
+  --color-fg: #fdf8f0;
+  --color-muted: #ab9b88;
+  --color-accent: #c96f38;
+  --color-accent-strong: #a8551f;
   --color-danger: #f87171;
   --color-warn: #fbbf24;
-  --color-good: #34d399;
+  --color-good: #5fd08a;
   --color-note: #fde68ae6;
+  /* The green that grows, for Finish and done sets. */
+  --color-emerald-300: #a3e6bd;
+  --color-emerald-400: #5fd08a;
+  --color-emerald-500: #37a566;
+  --color-emerald-600: #2c8b54;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
 }
 
@@ -21,36 +26,36 @@
   color-scheme: dark;
   /* Sits a little into the home indicator's area, like the native bar. */
   --tab-bar-bottom: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.8rem));
-  --glass: rgb(44 48 56 / 0.45);
-  --glass-solid: #2a2e36;
+  --glass: rgb(62 49 38 / 0.45);
+  --glass-solid: #332820;
   --glass-edge: rgb(255 255 255 / 0.16);
   --glass-shine: rgb(255 255 255 / 0.22);
   --glass-shadow: rgb(0 0 0 / 0.45);
-  --glass-pill: rgb(8 10 14 / 0.5);
+  --glass-pill: rgb(14 9 5 / 0.5);
   --glass-pill-pressed: rgb(255 255 255 / 0.14);
 }
 
 /* `.light` on <html> is set before first paint by the inline script in index.html. */
 :root.light {
   color-scheme: light;
-  --color-bg: #f2f3f5;
-  --color-surface: #ffffff;
-  --color-surface-2: #e8eaee;
-  --color-border: #d7dae0;
-  --color-fg: #0f1115;
-  --color-muted: #5f6672;
-  --color-accent: #2f6fe4;
-  --color-accent-strong: #2563eb;
+  --color-bg: #f6efe4;
+  --color-surface: #fffcf6;
+  --color-surface-2: #ece1d0;
+  --color-border: #dccdb7;
+  --color-fg: #2a1c12;
+  --color-muted: #6f5f4f;
+  --color-accent: #a8551f;
+  --color-accent-strong: #8f4517;
   --color-danger: #dc2626;
   --color-warn: #b45309;
-  --color-good: #059669;
+  --color-good: #2b7f50;
   --color-note: #92400e;
   --glass: rgb(255 255 255 / 0.45);
   --glass-solid: #ffffff;
   --glass-edge: rgb(255 255 255 / 0.8);
   --glass-shine: #ffffff;
-  --glass-shadow: rgb(15 17 21 / 0.18);
-  --glass-pill: rgb(15 17 21 / 0.08);
+  --glass-shadow: rgb(42 28 18 / 0.18);
+  --glass-pill: rgb(42 28 18 / 0.09);
   --glass-pill-pressed: rgb(255 255 255 / 0.75);
 }
 
@@ -116,35 +121,35 @@ body {
   100% { transform: scale(1) rotate(0); }
 }
 @keyframes celebrate-in { from { transform: translateY(24px); opacity: 0; } }
-@keyframes celebrate-spin {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to { transform: translate(-50%, -50%) rotate(360deg); }
-}
 @keyframes celebrate-burst {
   0% { transform: rotate(calc(var(--i) * 25.7deg)) translateY(0) scale(1); opacity: 1; }
   100% { transform: rotate(calc(var(--i) * 25.7deg)) translateY(-150px) scale(0.3); opacity: 0; }
 }
 .celebrate-card { animation: celebrate-in 0.35s ease-out both; }
 .celebrate-badge { animation: celebrate-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.15s both; }
-.celebrate-rays {
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--color-accent) 22%, transparent) 0deg 10deg, transparent 10deg 30deg);
-  border-radius: 9999px;
-  mask-image: radial-gradient(circle, black 30%, transparent 70%);
-  transform: translate(-50%, -50%);
-  animation: celebrate-spin 14s linear infinite;
+/* Rings spreading out from the middle, like the ones a week adds. */
+.celebrate-rays { transform: translate(-50%, -50%); }
+.celebrate-rays::before, .celebrate-rays::after {
+  content: ""; position: absolute; inset: 0;
+  border-radius: 48% 52% 51% 49% / 52% 49% 51% 48%;
+  background: repeating-radial-gradient(closest-side, transparent 0 9%, color-mix(in srgb, var(--color-accent) 34%, transparent) 9% 11%);
+  mask-image: radial-gradient(closest-side, black 35%, transparent 96%);
+  animation: celebrate-rings 9s ease-in-out infinite alternate;
 }
+.celebrate-rays::after { rotate: 40deg; opacity: 0.6; animation-direction: alternate-reverse; }
+@keyframes celebrate-rings { from { scale: 0.9; } to { scale: 1.12; } }
 .celebrate-spark {
   position: absolute; left: 50%; top: 5.5rem; width: 8px; height: 8px; margin: -4px;
   border-radius: 9999px;
-  background: hsl(calc(var(--i) * 40 + 20) 90% 60%);
+  background: #ecd0a0;
   animation: celebrate-burst 0.9s ease-out 0.35s both;
 }
+.celebrate-spark:nth-child(3n) { background: #5fd08a; }
+.celebrate-spark:nth-child(3n + 1) { background: #c96f38; }
 /* Finish page: sparks start at its art, the weekly goal ring fills from before to after this workout. */
 .finish-spark { top: 4.5rem; }
-@keyframes finish-ring { from { stroke-dashoffset: var(--ring-from); } to { stroke-dashoffset: var(--ring-to); } }
-.finish-ring { animation: finish-ring 0.9s ease-out 0.5s both; }
 @media (prefers-reduced-motion: reduce) {
-  .celebrate-card, .celebrate-badge, .celebrate-rays, .celebrate-spark, .finish-ring { animation: none; }
+  .celebrate-card, .celebrate-badge, .celebrate-rays::before, .celebrate-rays::after, .celebrate-spark { animation: none; }
   .celebrate-spark { display: none; }
 }
 
@@ -265,3 +270,49 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 @media (prefers-reduced-motion: reduce) {
   .tab-bar, .tab-bar-pill, .tab-bar-pill > span { transition: none; }
 }
+
+/* The tree (tree/TreeSlice.tsx): wood keeps its colours in light and dark. */
+.tree-bark { fill: #4a3222; stroke: #2f1f15; stroke-width: 1.5; }
+.tree-inner-bark { fill: #7a5535; }
+.wood-rest { fill: #dcbf90; }
+.wood-heavy { fill: #6b3f22; }
+.wood-light { fill: #e3c28f; }
+.wood-running { fill: #cf7f45; }
+.wood-cycling { fill: #8f9a56; }
+.wood-swimming { fill: #6f93a3; }
+.wood-skiing { fill: #f0e6d3; }
+.wood-yoga { fill: #8d5a78; }
+.wood-crossfit { fill: #a5382f; }
+.wood-calisthenics { fill: #dba53f; }
+.tree-edge { stroke: #3b1f0b; stroke-opacity: 0.5; stroke-width: 0.3; }
+.grain-heavy { stroke: #4a2912; }
+.grain-running { stroke: #8f4a1e; }
+.grain-cycling { stroke: #5f6a30; }
+.grain-swimming { stroke: #b9d3dc; }
+.grain-skiing { stroke: #b9a888; }
+.grain-yoga { stroke: #c9a0b8; }
+.tree-room { fill: none; stroke: var(--color-muted); stroke-opacity: 0.45; stroke-width: 0.7; stroke-dasharray: 2 3; }
+.tree-glass { background: var(--color-surface-2); box-shadow: 0 0 0 3px var(--color-border); }
+.tree-heart { fill: #c98f55; }
+.tree-pith { fill: #5f3a1c; }
+.tree-now-track { stroke: #5d3f28; }
+.tree-now { stroke: #5fd08a; stroke-dasharray: 1 1; }
+.tree-now[data-grow] { animation: tree-grow 1.4s cubic-bezier(0.3, 0, 0.2, 1) 0.6s both; }
+@keyframes tree-grow { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: 0; } }
+.tree-picked { stroke: #fff; stroke-width: 0.7; }
+.tree-range { accent-color: #a8703c; height: 2.5rem; }
+@media (prefers-reduced-motion: reduce) { .tree-now[data-grow] { animation: none; } }
+
+/* The app's rings outside the tree (tree/Rings.tsx). Green is what grows right now. */
+.ring-new { stroke: var(--color-good); }
+.ring-new-fill { fill: #5fd08a; }
+.ring-bark { fill: #4a3222; }
+.ring-track { stroke: var(--color-border); }
+.ring-old { stroke: var(--color-muted); stroke-opacity: 0.45; }
+.ring-heart { fill: var(--color-muted); fill-opacity: 0.6; }
+.ring-growing { stroke-dasharray: 1 2; animation: ring-growing 1.8s ease-in-out infinite; }
+@keyframes ring-growing { 0% { stroke-dashoffset: 1; opacity: 0; } 15% { opacity: 1; } 60%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ring-growing { animation: none; stroke-dasharray: none; } }
+/* Heavy and light days in the woods they become: walnut and oak. */
+.variant-heavy { background: #6b3f22; color: #fbe9d2; }
+.variant-light { background: #ecd0a0; color: #54351b; }

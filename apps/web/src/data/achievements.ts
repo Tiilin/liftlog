@@ -253,7 +253,7 @@ const waysDefs: AchievementDef[] = [
     [1, "silver", "Head to toe", "Train all six body parts in one week"],
     [10, "gold", "Head to toe, again", "Train all six body parts in 10 different weeks"],
   ]),
-  { id: "crossfit-10", group: "variety", icon: "jump-rope", tier: "silver", title: "Box regular", description: "Train 10 different CrossFit exercises", target: 10, unit: "exercises", metric: "crossfit" },
+  { id: "crossfit-10", group: "variety", icon: "jump-rope", tier: "silver", title: "Box regular", description: "Train 10 different functional fitness exercises", target: 10, unit: "exercises", metric: "crossfit" },
   { id: "inventor", group: "variety", icon: "bulb", tier: "bronze", title: "Inventor", description: "Train an exercise you made yourself" },
 ];
 

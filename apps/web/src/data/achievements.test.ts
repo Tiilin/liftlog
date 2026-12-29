@@ -147,7 +147,7 @@ describe("achievements for activities, trophies and the rest (#211)", () => {
     expect(open([done("Walking_Outdoor", 1, 2), done("Bicycling", 1, 4), done("Swimming_Pool", 1, 8)], "triathlete")).toEqual([]);
   });
 
-  it("counts different yoga, calisthenics and CrossFit exercises, and your own", () => {
+  it("counts different yoga, calisthenics and functional fitness exercises, and your own", () => {
     const some = (n: number, over: Partial<Exercise>) => fact(at(2), { exerciseSets: Array.from({ length: n }, (_, i) => exercise({ id: `e${i}`, ...over })) });
     expect(open([some(9, { category: "yoga" }), some(9, { category: "yoga" })], "yoga")).toEqual([]);
     expect(open([some(25, { category: "yoga" })], "yoga")).toEqual(["yoga-10", "yoga-25"]);

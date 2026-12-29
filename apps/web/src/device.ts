@@ -27,8 +27,8 @@ export function deviceName(p: Platform = platform()): string {
 /** Where to allow notifications after the user blocked them. */
 export function blockedNotificationsHelp(p: Platform = platform()): string {
   return p === "android"
-    ? "Notifications are blocked. In Chrome, tap the icon left of the address, then Permissions → Notifications. For the installed app: Android Settings → Apps → Liftlog → Notifications."
-    : "Notifications are blocked. Allow them for Liftlog in your phone's Settings → Notifications.";
+    ? "Notifications are blocked. In Chrome, tap the icon left of the address, then Permissions → Notifications. For the installed app: Android Settings → Apps → Crosscut → Notifications."
+    : "Notifications are blocked. Allow them for Crosscut in your phone's Settings → Notifications.";
 }
 
 /** "iPhone · Home Screen app", for the list of places the user is signed in. */

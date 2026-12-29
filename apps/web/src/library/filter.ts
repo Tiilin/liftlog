@@ -32,12 +32,12 @@ export const PREGNANCY_CHIP = "pregnancy";
  * some yoga). Shown right after Strength, and only when the synced library has flagged exercises.
  */
 export const CALISTHENICS_CHIP = "calisthenics";
-/** Not a category either: moves common in CrossFit, across categories (issue #202). Same rules as Calisthenics. */
+/** Not a category either: moves common in functional fitness, across categories (issue #202). Same rules as Calisthenics. Called `crossfit` in the data, see SPEC.md. */
 export const CROSSFIT_CHIP = "crossfit";
 /** Not a category: the exercises the user created. Shown first, and only when there are any. */
 export const OWN_CHIP = "own";
 /** Display labels where title case isn't right. */
-const CATEGORY_LABELS: Record<string, string> = { [OWN_CHIP]: "Yours", [CROSSFIT_CHIP]: "CrossFit" };
+const CATEGORY_LABELS: Record<string, string> = { [OWN_CHIP]: "Yours", [CROSSFIT_CHIP]: "Functional" };
 
 export const categoryGroup = (category: string) => CATEGORY_GROUPS[category] ?? category;
 export const categoryLabel = (group: string) => CATEGORY_LABELS[group] ?? titleCase(group);

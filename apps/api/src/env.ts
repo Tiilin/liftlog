@@ -11,7 +11,7 @@ const envSchema = z.object({
   /** Comma-separated admin emails. Admins can invite friends. */
   ADMIN_EMAILS: z.string().default(""),
   RESEND_API_KEY: z.string().optional(),
-  MAIL_FROM: z.string().default("Liftlog <onboarding@resend.dev>"),
+  MAIL_FROM: z.string().default("Crosscut <onboarding@resend.dev>"),
   PORT: z.coerce.number().default(8787),
   /** Web Push (VAPID) key pair; generate with `npx web-push generate-vapid-keys`. Unset = push off. */
   VAPID_PUBLIC_KEY: z.string().optional(),

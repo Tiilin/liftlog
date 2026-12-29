@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
 import { adjustTimer, clearTimer, getTimer, remainingMs, shouldWarn } from "../data/rest";
 import { useRestWarning } from "../data/settings";
+import { GrowingRing } from "../tree/Rings";
 import { playChime, playWarning } from "./sound";
 
 /** The timer (by `startedAt`) that already played its warning; module-level so a remount doesn't repeat it. */
@@ -60,8 +61,8 @@ export function RestTimerBar() {
       style={{ bottom: "calc(var(--tab-bar-bottom) + 4.5rem)" }}
     >
       <div className={`mx-auto max-w-md overflow-hidden rounded-2xl shadow-lg shadow-black/40 ${done ? "bg-emerald-600 text-white" : "bg-surface-2"}`}>
-        <div className="h-1 bg-accent transition-[width] duration-200" style={{ width: `${progress * 100}%` }} />
         <div className="flex items-center gap-2 px-3 py-2">
+          {!done && <GrowingRing part={progress} className="h-11 w-11 shrink-0" />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs opacity-70">{done ? "Rest over" : `Rest · ${exercise?.name ?? ""}`}</p>
             <p className="text-2xl font-bold tabular-nums" aria-live={done ? "assertive" : "off"}>

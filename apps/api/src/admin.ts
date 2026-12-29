@@ -42,7 +42,7 @@ const listInvites = (db: AnyDb, where?: SQL) =>
 type Row = Awaited<ReturnType<typeof listInvites>>[number];
 
 const toJson = (r: Row): Invite => ({ id: r.id, email: r.email, createdAt: r.createdAt.toISOString(), joinedAt: r.joinedAt?.toISOString() ?? null });
-/** For the inviter: an account from before the invite doesn't show, since that would tell who uses Liftlog. */
+/** For the inviter: an account from before the invite doesn't show, since that would tell who uses Crosscut. */
 const toOwnJson = (r: Row): Invite => toJson(r.joinedAt && r.joinedAt < r.createdAt ? { ...r, joinedAt: null } : r);
 
 type Refusal = { status: 403 | 409 | 429; error: string };

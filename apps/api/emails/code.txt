@@ -1,4 +1,4 @@
-Your Liftlog code is {{{CODE}}}
+Your Crosscut code is {{{CODE}}}
 
 Enter it in the app to continue as {{{USER_EMAIL_ADDRESS}}}.
 It works once, for {{{EXPIRES_MINUTES}}} minutes.

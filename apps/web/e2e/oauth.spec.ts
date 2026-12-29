@@ -13,7 +13,7 @@ test("consent page explains access and returns to Claude on Allow", async ({ pag
   });
 
   await page.goto(`/oauth/consent?${signedQuery}`);
-  await expect(page.getByRole("heading", { name: "Connect Claude to Liftlog?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect Claude to Crosscut?" })).toBeVisible();
   await expect(page.getByText("See your workouts, routines, exercises and progress")).toBeVisible();
   const write = page.getByRole("switch", { name: /create and change routines/ });
   await expect(write).toBeChecked();

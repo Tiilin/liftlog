@@ -20,6 +20,7 @@ import { Celebration } from "./achievements/Celebration";
 import { ImportHevy } from "./import/ImportHevy";
 import { FriendActivity } from "./friends/FriendActivity";
 import { FriendProfile } from "./friends/FriendProfile";
+import { FriendTreePage } from "./friends/FriendTree";
 import { FriendsNotifications } from "./friends/FriendsNotifications";
 import { FriendsPage } from "./friends/FriendsPage";
 import { ReviewWorkout } from "./friends/ReviewWorkout";
@@ -28,6 +29,8 @@ import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
 import { WeekPage } from "./profile/WeekPage";
+import { RingMark } from "./tree/Rings";
+import { TreePage } from "./tree/TreePage";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
 import { RoutinesPage } from "./routines/RoutinesPage";
@@ -52,14 +55,14 @@ export function App() {
 
 function MainApp() {
   const session = useAppSession();
-  if (session.status === "pending") return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
+  if (session.status === "pending") return <div role="status" aria-label="Loading" className="flex h-full items-center justify-center text-accent"><RingMark growing className="h-16 w-16" /></div>;
   if (session.status === "signedOut") return <Login unreachable={session.unreachable} />;
   const { user, offline } = session;
   return (
     <>
       {offline && (
         <p role="status" className="bg-surface-2 px-4 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 text-center text-sm text-muted">
-          Can't reach Liftlog right now. Your workouts are saved on this phone and sync later.
+          Can't reach Crosscut right now. Your workouts are saved on this phone and sync later.
         </p>
       )}
       <SignedIn userId={user.id} email={user.email} name={user.name} />
@@ -118,6 +121,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
   const detail = path.match(/^\/exercises\/([0-9a-f-]{36})$/)?.[1];
   const workoutId = path.match(/^\/workouts\/([0-9a-f-]{36})$/)?.[1];
   const reviewId = path.match(/^\/friends\/workouts\/([0-9a-f-]{36})$/)?.[1];
+  const friendTree = decodeURIComponent(path).match(/^\/friends\/([^/]+)\/tree(?:\/(\d{4}))?$/);
   const friendPath = decodeURIComponent(path).match(/^\/friends\/([^/]+)(?:\/activities(?:\/([0-9a-f-]{36}))?)?$/);
   const routineMatch = path.match(/^\/routines\/(new|[0-9a-f-]{36})$/)?.[1];
 
@@ -165,12 +169,16 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <Library syncing={syncing} syncError={syncError} userId={userId} />
       ) : path.startsWith("/settings") ? (
         <Settings email={email} userId={userId} />
+      ) : path === "/tree" ? (
+        <TreePage userId={userId} />
       ) : path.startsWith("/week") ? (
         <WeekPage userId={userId} />
       ) : path.startsWith("/statistics") ? (
         <Statistics userId={userId} />
       ) : reviewId ? (
         <ReviewWorkout key={path + location.search} userId={userId} workoutId={reviewId} keepBoth={new URLSearchParams(location.search).get("keep") === "both"} />
+      ) : friendTree ? (
+        <FriendTreePage userId={userId} friendId={friendTree[1]!} year={friendTree[2] ? Number(friendTree[2]) : null} />
       ) : path === "/friends/notifications" ? (
         <FriendsNotifications userId={userId} />
       ) : friendPath?.[2] ? (

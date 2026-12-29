@@ -45,19 +45,19 @@ export function Login({ oauth = false, unreachable = false }: { oauth?: boolean;
     <main className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 px-5 py-10">
       <header className="text-center">
         <img src="/favicon.svg" alt="" className="mx-auto mb-4 h-16 w-16" />
-        <h1 className="text-3xl font-bold">Liftlog</h1>
+        <h1 className="text-3xl font-bold">Crosscut</h1>
         <p className="mt-1 text-muted">
           {oauth
             ? "Sign in to connect your training data."
             : sharedExercise
               ? "Sign in to see this exercise."
-              : "Track every set."}
+              : "Every week leaves a ring."}
         </p>
       </header>
 
       {deleted && (
         <p role="status" className="rounded-2xl bg-surface p-4 text-center">
-          Your account and everything in it has been deleted. Thanks for training with Liftlog.
+          Your account and everything in it has been deleted. Thanks for training with Crosscut.
         </p>
       )}
 

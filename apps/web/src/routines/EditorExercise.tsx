@@ -106,7 +106,7 @@ export function EditorExercise({
           <ExerciseThumb exercise={exercise} name={exercise?.name} className="h-11 w-11" />
           <span className="min-w-0 flex-1">
             <span className="block text-lg font-semibold leading-snug text-accent">{exercise?.name ?? "…"}</span>
-            {scope && <span className={`block text-sm font-medium ${scope === "heavy" ? "text-orange-400" : "text-sky-400"}`}>{SCOPE_LABEL[scope]}</span>}
+            {scope && <span className={`block text-sm font-medium ${scope === "heavy" ? "text-accent" : "text-fg"}`}>{SCOPE_LABEL[scope]}</span>}
           </span>
         </button>
         {menu}

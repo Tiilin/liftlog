@@ -25,9 +25,9 @@ export async function showPart(db: LiftlogDB, workoutId: string, partId: string,
   await openPart.set({ workoutId, partId, since: Date.now(), unfolded: partId ? [...rest, partId] : rest }, db);
 }
 /** Fold or unfold parts without changing which one you are on. */
-export async function setUnfolded(db: LiftlogDB, workoutId: string, unfolded: string[]): Promise<void> {
+export async function setUnfolded(db: LiftlogDB, workoutId: string, change: (was: string[]) => string[]): Promise<void> {
   const o = await openPart.get(db);
-  if (o?.workoutId === workoutId) await openPart.set({ ...o, unfolded }, db);
+  if (o?.workoutId === workoutId) await openPart.set({ ...o, unfolded: change(o.unfolded) }, db);
 }
 export const secondsSince = (ms: number) => Math.round((Date.now() - ms) / 1000);
 

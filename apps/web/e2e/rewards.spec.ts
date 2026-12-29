@@ -52,7 +52,7 @@ test("beat last time chip, live PR badge and the finish summary", async ({ page 
   // 105 × 5 + 92.5 × 5 = 987.5 kg → grand piano.
   await expect(finish).toContainText("988 kg");
   await expect(finish).toContainText("That's about a grand piano");
-  await expect(finish.getByLabel("Weekly goal")).toHaveText("2 of 3 this week");
+  await expect(finish.getByLabel("Weekly goal")).toContainText("2 of 3 this week");
   // An empty workout has no routine to compare with.
   await expect(finish.getByLabel("Compared with last time")).toHaveCount(0);
   await finish.getByRole("button", { name: "Done" }).click();

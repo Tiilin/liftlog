@@ -118,7 +118,7 @@ describe("buildImportRows", () => {
     expect(rows).toMatchObject({ linkedToRoutine: 0, routineNotFound: 0 });
   });
 
-  it("links a Liftlog export's routine by exact name and keeps its variant", () => {
+  it("links a Crosscut export's routine by exact name and keeps its variant", () => {
     const csv = [
       `${HEADER},routine_name,variant,tracking_type`,
       `Push,"1 Dec 2026, 18:00","1 Dec 2026, 19:00",,Squat,,,0,normal,100,5,,,,Push,heavy,weight_reps`,
