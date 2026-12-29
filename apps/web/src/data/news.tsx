@@ -17,6 +17,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "share-routine-button", date: "2026-12-29", icon: <ClipboardIcon />, title: "Share a routine faster", text: "The share button now sits next to Edit when you open one of your routines, so you no longer have to go into editing to find it." },
   { id: "set-checks", date: "2026-12-29", icon: <CircleCheckIcon size={24} strokeWidth={2} />, title: "A nicer tick", text: "Finishing a set now feels as good as it should. And today's suggestion only shows up when there is something new to try. Find it any time in the menu of the exercise." },
   { id: "answer-friends", date: "2026-12-28", icon: <MegaphoneIcon />, title: "Answer your friends", text: "Say yes to \"Want to train together?\" or thank a friend for a cheer, right behind the bell on the Friends page. Tap a high-five to see the workout it was for." },
   { id: "activity-cards", date: "2026-12-28", icon: <UserIcon />, title: "New look for profiles and activities", text: "Your profile has an Activities tab with everything you have done, and friends' profiles look the same. Tap a friend's workout to see more, and who else gave it a high-five." },

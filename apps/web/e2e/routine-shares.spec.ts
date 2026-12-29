@@ -47,13 +47,10 @@ test("share a routine with a friend and stop sharing", async ({ page }) => {
   await page.getByLabel("Search exercises").fill("squat");
   await page.getByRole("button", { name: /Barbell Squat/ }).click();
   await page.getByRole("button", { name: "Add 1 exercise" }).click();
-  // Sharing needs a saved routine.
-  await expect(page.getByRole("button", { name: "Share with friends" })).toHaveCount(0);
   await page.getByRole("button", { name: "Save" }).click();
 
   await page.getByRole("button", { name: /^Legs/ }).click();
-  await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("button", { name: "Share with friends" }).click();
+  await page.getByRole("dialog", { name: "Start Legs" }).getByRole("button", { name: "Share with friends" }).click();
   const sheet = page.getByRole("dialog", { name: "Share Legs" });
   await sheet.getByRole("button", { name: "Share with Anna" }).click();
   await expect(sheet).toContainText("Invited, waiting for an answer");
@@ -130,6 +127,8 @@ test("accept a friend's routine, see it read-only, save a copy and unsubscribe",
   const start = page.getByRole("dialog", { name: "Start Anna's legs" });
   await expect(start).toContainText("Shared by Anna");
   await expect(start).toContainText("4 sets 6 reps 80 kg");
+  // Only your own routines can be shared.
+  await expect(start.getByRole("button", { name: "Share with friends" })).toHaveCount(0);
   await start.getByRole("button", { name: "Details" }).click();
 
   // Read-only: no editor, but a copy and unsubscribe.

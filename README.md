@@ -81,7 +81,7 @@ Routines can switch between heavy and light variants by week, every other sessio
 
 Plan each exercise set by set: warm-ups, drop sets, pyramids and rep ranges such as 8 to 12. Exercises are reordered by dragging and can have their own rest time and log type (weight & reps, reps, time, distance & time or weight & distance). Routines also support notes and supersets.
 
-Share a routine with friends from the routine editor. They get an invite behind the bell on the Friends page (and a push notification), can look through the exercises first, and once they accept, the routine shows up in their list marked "Shared by" you, with your targets. They follow it rather than get a copy: when you change the routine, their app gets the change. They can't edit it, but they can save their own copy or unsubscribe, and you can stop sharing with someone at any time.
+Share a routine with friends: open it and tap the share button. They get an invite behind the bell on the Friends page (and a push notification), can look through the exercises first, and once they accept, the routine shows up in their list marked "Shared by" you, with your targets. They follow it rather than get a copy: when you change the routine, their app gets the change. They can't edit it, but they can save their own copy or unsubscribe, and you can stop sharing with someone at any time.
 
 <p align="center">
   <img src="docs/screenshots/start-routine.png" width="250" alt="Starting the Upper routine with Heavy suggested for week 51">
