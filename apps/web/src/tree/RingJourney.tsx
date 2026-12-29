@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { ownPost } from "../activity/post";
 import { KindMark } from "../activity/PostCard";
+import { Stats, type Stat } from "../activity/Stats";
 import { ACTIVITIES } from "../data/activities";
 import { db } from "../data/db";
 import { workoutFacts, type WorkoutFacts } from "../data/profile-stats";
@@ -16,7 +17,7 @@ import { VariantBadge } from "../routines/VariantBadge";
 import { navigate } from "../router";
 import { Sheet } from "../sheet";
 import { ActivityIcon } from "../workout/ActivityIcon";
-import { cameraFor, datesOf, journeyOf, lookAt, posOfWeek, smooth, viewOf, weekAt, weekUnder, type JourneyYear, type Look } from "./journey";
+import { cameraFor, datesOf, journeyOf, lookAt, posOfWeek, smooth, viewOf, weekAt, weekUnder, type JourneyWeek, type JourneyYear, type Look } from "./journey";
 import { dayX, paint, type Knot, type Scene } from "./paint";
 import { WOOD_TEXT } from "./woods";
 
@@ -27,7 +28,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 const woodsIn = (t: Pick<TreeYear, "rings">) => WOODS.map((wood) => ({ wood, n: t.rings.reduce((n, r) => n + (r.woods[wood] ?? 0), 0) })).filter((w) => w.n > 0).sort((a, b) => b.n - a.n);
 
 /** Where one was when a workout was opened, to come back to the same week. */
-let left: { year: number; pos: number; at: number } | null = null;
+let left: { year: number; pos: number; at: number; whole: boolean } | null = null;
 
 /** A year of training as a way in through its tree, see journey.ts. `close` starts at this week. */
 export function RingJourney({ userId, close = false }: { userId: string; close?: boolean }) {
@@ -55,6 +56,8 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
   /** The week in focus, null when the whole tree is seen. */
   const [at, setAt] = useState<number | null>(null);
   const [made, setMade] = useState(false);
+  /** The week as a list, day by day. */
+  const [whole, setWhole] = useState(back?.whole ?? false);
   const view = useMemo(() => size && viewOf(size.w, size.h), [size]);
   const years = useMemo(() => view && journeyOf(trees, facts, userId, view), [trees, facts, userId, view]);
   const year = years?.[shown];
@@ -229,7 +232,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
   });
 
   const open = (f: WorkoutFacts) => {
-    left = { year: year!.tree.year, pos: scroller.current!.scrollTop, at: Date.now() };
+    left = { year: year!.tree.year, pos: scroller.current!.scrollTop, at: Date.now(), whole };
     navigate(`/workouts/${f.workout.id}`);
   };
   const tap = (e: MouseEvent<HTMLDivElement>) => {
@@ -273,11 +276,16 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
 
       <section aria-label={week ? "Week" : "Year"} className="tree-bottom pointer-events-none absolute inset-x-0 bottom-0 px-4 pt-10">
         <div className="pointer-events-auto mx-auto flex h-44 max-w-md flex-col">
-          {week && year ? <WeekPanel week={week} current={year.tree.current && at === year.weeks.length - 1} facts={facts} onOpen={open} />
+          {week && year ? <WeekPanel week={week} current={year.tree.current && at === year.weeks.length - 1} facts={facts} onOpen={open} onWhole={() => setWhole(true)} />
             : year ? <YearPanel tree={year.tree} trees={trees} onYear={toYear} onIn={() => intoWeek(year.weeks.length - 1)} onMade={() => setMade(true)} /> : null}
         </div>
       </section>
 
+      {whole && week && year && (
+        <Sheet label="The whole week" onClose={() => setWhole(false)}>
+          <WholeWeek week={week} today={today} facts={facts} onOpen={open} onBefore={at! > 0 ? () => travel(posOfWeek(year, at! - 1), 380) : undefined} onAfter={at! < year.weeks.length - 1 ? () => travel(posOfWeek(year, at! + 1), 380) : undefined} />
+        </Sheet>
+      )}
       {made && year && (
         <Sheet label={`What ${year.tree.year} is made of`} title={`What ${year.tree.year} is made of`} onClose={() => setMade(false)}>
           <ul className="flex flex-col divide-y divide-border px-4 pb-4">
@@ -295,13 +303,34 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
   );
 }
 
-/** The week in focus: how much, and its workouts to open. */
-function WeekPanel({ week, current, facts, onOpen }: { week: JourneyYear["weeks"][number]; current: boolean; facts: WorkoutFacts[]; onOpen: (f: WorkoutFacts) => void }) {
+const useRoutineNames = (facts: WorkoutFacts[]) => useLiveQuery(async () => new Map(await Promise.all([...new Set(facts.flatMap((f) => f.workout.routineId ?? []))].map(async (id) => [id, await routineNameFor(db, id)] as const))), [facts]);
+/** A finger has to go this far up to open the whole week. */
+const LIFT = 22;
+
+/** The week in focus: how much, and its workouts to open. Swipe it up, or tap the handle, for the whole week. */
+function WeekPanel({ week, current, facts, onOpen, onWhole }: { week: JourneyWeek; current: boolean; facts: WorkoutFacts[]; onOpen: (f: WorkoutFacts) => void; onWhole: () => void }) {
   const done = week.days.flat();
-  const names = useLiveQuery(async () => new Map(await Promise.all([...new Set(facts.flatMap((f) => f.workout.routineId ?? []))].map(async (id) => [id, await routineNameFor(db, id)] as const))), [facts]);
+  const names = useRoutineNames(facts);
   const { ring } = week;
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const lifted = useRef(false);
+  const move = (e: PointerEvent) => {
+    if (!from.current || !e.buttons) return;
+    const up = from.current.y - e.clientY;
+    if (up < LIFT || up < Math.abs(e.clientX - from.current.x)) return;
+    from.current = null;
+    lifted.current = true;
+    onWhole();
+  };
   return (
-    <>
+    <div
+      className="tree-week"
+      onPointerDown={(e) => { from.current = { x: e.clientX, y: e.clientY }; lifted.current = false; }}
+      onPointerMove={move}
+      // The end of a swipe isn't a tap on the workout under it.
+      onClickCapture={(e) => { if (lifted.current) e.stopPropagation(); }}
+    >
+      <button onClick={onWhole} aria-label="Show the whole week" className="touch-none mx-auto -mt-5 flex h-7 w-24 items-center justify-center"><span className="h-1.5 w-10 rounded-full bg-muted/60" /></button>
       <h2 className="text-lg font-bold tabular-nums">Week {isoWeek(ring.start)}<span className="ml-2 text-sm font-normal text-muted">{datesOf(week)}</span></h2>
       <p className="truncate text-sm text-muted">
         {done.length ? [plural(ring.workouts, "workout"), formatWeekly("duration", ring.minutes), ring.volumeKg ? formatWeekly("volume", ring.volumeKg) : null, ring.records ? plural(ring.records, "record") : null].filter(Boolean).join(" · ") : current ? "Your next workout starts this ring." : "A week of rest. Trees need those too."}
@@ -323,7 +352,60 @@ function WeekPanel({ week, current, facts, onOpen }: { week: JourneyYear["weeks"
           );
         })}
       </ul>
-    </>
+    </div>
+  );
+}
+
+/** The week as a list, to see all of it at a glance. */
+function WholeWeek({ week, today, facts, onOpen, onBefore, onAfter }: { week: JourneyWeek; today: string; facts: WorkoutFacts[]; onOpen: (f: WorkoutFacts) => void; onBefore?: () => void; onAfter?: () => void }) {
+  const names = useRoutineNames(facts);
+  const { ring } = week;
+  const step = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-accent disabled:opacity-30";
+  return (
+    <div className="flex h-[74dvh] min-h-0 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <button onClick={onBefore} disabled={!onBefore} aria-label="Week before" className={step}><ChevronLeft /></button>
+        <div className="text-center">
+          <h2 className="text-xl font-bold tabular-nums">Week {isoWeek(ring.start)}</h2>
+          <p className="text-sm text-muted">{datesOf(week)}</p>
+        </div>
+        <button onClick={onAfter} disabled={!onAfter} aria-label="Week after" className={step}><span className="scale-150"><ChevronRight /></span></button>
+      </div>
+      <Stats className="mt-3 shrink-0" stats={[["Workouts", String(ring.workouts)], ["Time", formatWeekly("duration", ring.minutes)], ...(ring.volumeKg ? [["Volume", formatWeekly("volume", ring.volumeKg)] satisfies Stat] : []), ...(ring.records ? [["Records", String(ring.records)] satisfies Stat] : [])]} />
+      <ol className="mt-3 min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain border-t border-border">
+        {names && week.dates.map((date, d) => {
+          const key = date.toLocaleDateString("sv-SE");
+          const done = week.days[d]!;
+          return (
+            <li key={key} className={`flex gap-2 ${done.length ? "py-2" : "py-2.5"}`}>
+              <span className={`w-14 shrink-0 whitespace-nowrap text-sm tabular-nums ${done.length ? "pt-2" : ""} ${key === today ? "font-bold text-accent" : done.length ? "font-semibold" : "text-muted"}`}>
+                {date.toLocaleDateString(undefined, { weekday: "short" })} {date.getDate()}
+              </span>
+              {done.length ? (
+                <ul className="flex min-w-0 flex-1 flex-col gap-1">
+                  {done.map((f) => {
+                    const post = ownPost(f, facts, names.get(f.workout.routineId ?? ""), null);
+                    return (
+                      <li key={f.workout.id}>
+                        <button onClick={() => onOpen(f)} className="flex w-full items-center gap-3 rounded-xl py-1 text-left active:bg-surface-2">
+                          <KindMark kind={post.kind} />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5"><span className="truncate font-semibold">{post.title}</span>{post.variant && <VariantBadge variant={post.variant} className="shrink-0" />}{post.records > 0 && <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-amber-500"><TrophyIcon strokeWidth={2.5} />{post.records}</span>}</span>
+                            <span className="block truncate text-sm tabular-nums text-muted">{post.stats.slice(0, 2).map(([, v]) => v).join(" · ")}</span>
+                            {post.exercises.length > 0 && <span className="block truncate text-xs text-muted">{post.exercises.map((e) => e.name).join(", ")}</span>}
+                          </span>
+                          <span className="shrink-0 text-muted"><ChevronRight /></span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <span className="text-sm text-muted">{key < today ? "Rest" : key === today ? "Today" : ""}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

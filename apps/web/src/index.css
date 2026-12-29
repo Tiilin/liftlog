@@ -324,3 +324,5 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 .tree-bottom { padding-bottom: calc(var(--tab-bar-bottom) + 4rem); background: linear-gradient(transparent, var(--color-bg) 2.25rem); }
 .tree-glassy { background: var(--glass-solid); border: 0.5px solid var(--glass-edge); }
 .tree-months { top: calc(max(0.75rem, env(safe-area-inset-top)) + 6rem); bottom: calc(var(--tab-bar-bottom) + 17.5rem); }
+.tree-week { touch-action: none; }
+.tree-week ul { touch-action: pan-x; }
