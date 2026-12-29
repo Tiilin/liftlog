@@ -236,7 +236,7 @@ describe("migrations", () => {
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
     const library = await db.select().from(schema.exercises);
-    // 0030 adds the swims, 0031 the CrossFit exercises, 0042 the skiing.
+    // 0030 adds the swims, 0031 the CrossFit exercises, 0043 the skiing.
     expect(library).toHaveLength(old.length + toActivityRows().length + toCrossfitRows().length);
     for (const r of toActivityRows()) expect(r.id).toBe(uuidV5(r.slug));
     for (const r of toActivityRows()) expect(library.find((x) => x.id === r.id), r.slug).toMatchObject(r);
@@ -254,7 +254,7 @@ describe("migrations", () => {
 
     const after = await db.select().from(schema.exercises);
     const swims = toActivityRows().filter((r) => r.slug.startsWith("Swimming_"));
-    expect(after).toHaveLength(1 + 2 + toCrossfitRows().length + 2); // 0031 adds those, 0042 the skiing
+    expect(after).toHaveLength(1 + 2 + toCrossfitRows().length + 2); // 0031 adds those, 0043 the skiing
     for (const r of swims) expect(after.find((x) => x.id === r.id), r.slug).toMatchObject(r);
 
     const empty = drizzle(new PGlite(), { schema });
@@ -292,9 +292,9 @@ describe("migrations", () => {
     expect(await libraryExerciseCount(empty)).toBe(0);
   }, 30_000);
 
-  it("0042 adds cross-country and roller skiing, and nothing to an empty library", async () => {
+  it("0043 adds cross-country and roller skiing, and nothing to an empty library", async () => {
     const db = drizzle(new PGlite(), { schema });
-    await migrate(db, { migrationsFolder: migrationsBefore("0042") });
+    await migrate(db, { migrationsFolder: migrationsBefore("0043") });
     const past = new Date("2026-01-01T00:00:00Z");
     const old = toExerciseRows(sample);
     await insertOldRows(db, old, past);
@@ -344,9 +344,13 @@ describe("migrations", () => {
     ]);
     await db.insert(schema.routines).values({ id: routineId, userId: "u1", name: "Push", ...stamps });
     await db.insert(schema.routineExercises).values({ id: crypto.randomUUID(), userId: "u1", routineId, exerciseId: id("Rope_Crunch"), position: 0, ...stamps });
-    const goal = (userId: string, slug: string, kg: number) => ({ id: crypto.randomUUID(), userId, exerciseId: id(slug), pace: "steady" as const, kg, startKg: 10, startedAt: past, ...stamps });
+    // By hand, for the same reason.
+    const goal = (userId: string, slug: string, kg: number) =>
+      db.execute(sql`insert into exercise_goals (id, user_id, exercise_id, pace, kg, start_kg, started_at, created_at, updated_at, synced_at) values (${crypto.randomUUID()}, ${userId}, ${id(slug)}, 'steady', ${kg}, 10, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()})`);
     // u1 has a goal on both, u2 only on the one that goes.
-    await db.insert(schema.exerciseGoals).values([goal("u1", "Neck_Press", 50), goal("u1", "Barbell_Guillotine_Bench_Press", 60), goal("u2", "Neck_Press", 70)]);
+    await goal("u1", "Neck_Press", 50);
+    await goal("u1", "Barbell_Guillotine_Bench_Press", 60);
+    await goal("u2", "Neck_Press", 70);
     await db.insert(schema.exercisePrefs).values({ id: crypto.randomUUID(), userId: "u1", exerciseId: id("Step_Mill"), trackingType: "distance_duration", ...stamps });
 
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });

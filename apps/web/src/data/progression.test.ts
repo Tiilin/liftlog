@@ -4,6 +4,7 @@ import { liveQuery } from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import { exerciseGoals, followGoal, goalDate, saveGoals, WINDOW, type Goal } from "./goals";
+import { workoutFacts } from "./profile-stats";
 import { fillFrom, goalSteps, nextStep, routineSteps, stepText, weightStep, workoutSteps, type Session } from "./progression";
 import { getRoutineFull, saveRoutine, startRoutineWorkout, type RoutineDraft } from "./routines";
 import { finishWorkout, listSets, listWorkoutExercises, toggleSetComplete, updateSet } from "./workouts";
@@ -187,6 +188,35 @@ describe("from the database", () => {
     await saveGoals(db, U, new Map([[BENCH, null]]));
     expect((await exerciseGoals(db, U)).size).toBe(0);
     expect((await db.exerciseGoals.toArray())[0]).toMatchObject({ deletedAt: expect.any(String), _dirty: 1 });
+  });
+
+  it("remembers a goal that was reached when it is changed or removed (#211)", async () => {
+    const id = await saveRoutine(db, U, draft, clock);
+    const goal: Goal = { pace: "faster", kg: 105, startKg: 100, startedAt: clock().toISOString() };
+    await saveGoals(db, U, new Map([[BENCH, goal]]));
+    await train(id, 100, [5, 5, 5]);
+    expect((await workoutFacts(db, U))[0]!.goalsReached).toEqual([]);
+    await train(id, 105, [5, 5, 5]);
+    const reached = (await workoutFacts(db, U))[0]!;
+    expect(reached.goalsReached).toEqual([BENCH]);
+
+    await saveGoals(db, U, new Map([[BENCH, { ...goal, kg: 140 }]]));
+    expect((await exerciseGoals(db, U)).get(BENCH)).toMatchObject({ kg: 140, reachedAt: reached.workout.finishedAt });
+    expect((await workoutFacts(db, U)).map((f) => f.goalsReached)).toEqual([[BENCH], []]);
+    await saveGoals(db, U, new Map([[BENCH, null]]));
+    expect((await workoutFacts(db, U)).map((f) => f.goalsReached)).toEqual([[BENCH], []]);
+  });
+
+  it("does not mark a goal that was never reached, or one to keep the level", async () => {
+    const id = await saveRoutine(db, U, draft, clock);
+    const goal: Goal = { pace: "faster", kg: 120, startKg: 100, startedAt: clock().toISOString() };
+    await saveGoals(db, U, new Map([[BENCH, goal]]));
+    await train(id, 100, [5, 5, 5]);
+    await saveGoals(db, U, new Map([[BENCH, { ...goal, pace: "keep", kg: 100 }]]));
+    await train(id, 100, [5, 5, 5]);
+    await saveGoals(db, U, new Map([[BENCH, null]]));
+    expect((await db.exerciseGoals.toArray()).map((g) => g.reachedAt)).toEqual([null]);
+    expect((await workoutFacts(db, U)).flatMap((f) => f.goalsReached)).toEqual([]);
   });
 
   it("shows a changed goal right away in a live query", async () => {

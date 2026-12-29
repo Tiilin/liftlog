@@ -56,7 +56,67 @@ const medal = (tier: BadgeTier) => (g: G) => (
   </>
 );
 
+/** A cup with what it was won for on the front. */
+const cup = (emblem: ReactNode) => (g: G) => (
+  <>
+    <path d="M18 14H9C9 26 13 32 21 33M46 14H55C55 26 51 32 43 33" stroke="#e7a414" strokeWidth={4} strokeLinecap="round" fill="none" />
+    <path d="M15 7H49V26C49 37 42 44 32 44C22 44 15 37 15 26Z" fill={g("gold")} />
+    <rect x={28} y={43} width={8} height={7} fill="#d99312" />
+    <rect x={18} y={49} width={28} height={9} rx={3} fill={g("wood")} />
+    <circle cx={32} cy={24} r={13} fill="#fff7d6" />
+    {emblem}
+    <path d="M19 12V26" {...hl} strokeOpacity={0.7} />
+  </>
+);
+const miniCup = (x: number, y: number, k: number, fill: string) => (
+  <g transform={`translate(${x} ${y}) scale(${k})`}>
+    <path d="M-9 -12H-15C-15 -3 -12 1 -7 1M9 -12H15C15 -3 12 1 7 1" stroke={fill} strokeWidth={3.5} strokeLinecap="round" fill="none" />
+    <path d="M-11 -17H11V-4C11 4 6 8 0 8C-6 8 -11 4 -11 -4Z" fill={fill} />
+    <rect x={-2.5} y={7} width={5} height={6} fill={fill} />
+    <rect x={-10} y={12} width={20} height={6} rx={2} fill="#7a4a12" />
+    <path d="M-7 -13V-4" {...hl} strokeOpacity={0.7} />
+  </g>
+);
+
 const ART = {
+  "cup-weight": cup(
+    <>
+      <circle cx={32} cy={24} r={10} fill="#d42a1f" />
+      <circle cx={32} cy={24} r={6.5} fill="none" stroke={W} strokeOpacity={0.6} strokeWidth={1.5} />
+      <circle cx={32} cy={24} r={2.8} fill={W} />
+    </>,
+  ),
+  "cup-volume": cup(
+    <>
+      <rect x={23} y={25} width={5} height={7} rx={1.2} fill="#5b9dff" />
+      <rect x={29.5} y={20} width={5} height={12} rx={1.2} fill="#2563eb" />
+      <rect x={36} y={15} width={5} height={17} rx={1.2} fill="#1d4fd8" />
+    </>,
+  ),
+  "cup-reps": cup(<path d="M23 24A9 9 0 0 1 39 18.5M39.5 13V19.500H33M41 24A9 9 0 0 1 25 29.500M24.5 35V28.500H31" stroke="#15803d" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />),
+  "cup-full": (g: G) => (
+    <>
+      {cup(<path d="M25 24L30 29.500L39.5 18.5" stroke="#15803d" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />)(g)}
+      <path d={starPath(9, 46, 6, 2.6)} fill="#d42a1f" />
+      <path d={starPath(55, 46, 6, 2.6)} fill="#2563eb" />
+    </>
+  ),
+  cups: (g: G) => (
+    <>
+      {miniCup(14, 38, 0.8, g("silver"))}
+      {miniCup(50, 38, 0.8, g("bronze"))}
+      {miniCup(32, 32, 1.25, g("gold"))}
+    </>
+  ),
+  "step-up": (g: G) => (
+    <>
+      <rect x={5} y={44} width={16} height={14} rx={2.5} fill={g("teal")} />
+      <rect x={23} y={35} width={16} height={23} rx={2.5} fill={g("blue")} />
+      <rect x={41} y={25} width={16} height={33} rx={2.5} fill={g("purple")} />
+      <path d="M8 34L42 9" stroke="#f59e0b" strokeWidth={5} strokeLinecap="round" />
+      <path d="M31 6L46 6L42 20" stroke="#f59e0b" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
   party: (g: G) => (
     <>
       <path d="M30 22C30 15 36 12 38 5" stroke="#a855f7" strokeWidth={3} strokeLinecap="round" fill="none" />
@@ -330,6 +390,260 @@ const ART = {
       <circle cx={58} cy={45} r={1.6} fill="#bfdbfe" />
     </>
   ),
+  plane: (g: G) => (
+    <>
+      <path d="M26 30L12 10H19L42 30Z" fill={g("grey")} />
+      <path d="M10 34L3 18H10L20 30Z" fill={g("red")} />
+      <path d="M8 31H48C55 31 61 35 61 38.5C61 42 55 44 48 44H20C13 44 8 39 8 31Z" fill="#f1f5f9" />
+      <path d="M10 38C12 42 16 44 20 44H48C55 44 61 42 61 38.5Z" fill={g("blue")} />
+      <path d="M36 40L18 60H26L48 40Z" fill={g("grey")} />
+      <path d="M52 33H56C58 34 59 35.5 59.5 37H52Z" fill="#334155" />
+      {[20, 26, 32, 38, 44].map((x) => <circle key={x} cx={x} cy={35.5} r={1.6} fill="#334155" />)}
+    </>
+  ),
+  comet: (g: G) => (
+    <>
+      <path d="M4 10L36 32L30 42Z" fill="#fdba74" fillOpacity={0.8} />
+      <path d="M20 4L46 30L36 38Z" fill="#fde047" fillOpacity={0.9} />
+      <path d="M4 30L30 38L30 50Z" fill="#fb7185" fillOpacity={0.8} />
+      <circle cx={42} cy={42} r={16} fill={g("orange")} />
+      <path d={starPath(42, 42.5, 10, 4.4)} fill="#fff7d6" />
+      <circle cx={54} cy={12} r={2} fill="#fde047" />
+      <circle cx={12} cy={54} r={2} fill="#a78bfa" />
+    </>
+  ),
+  "sun-moon": (g: G) => (
+    <>
+      <path d="M32 6A26 26 0 0 0 32 58Z" fill="#7dd3fc" />
+      <path d="M32 6A26 26 0 0 1 32 58Z" fill="#312e81" />
+      <path d="M32 20V13M22 24L17 19M18 34H11M22 44L17 49M32 48V55" stroke="#f59e0b" strokeWidth={3} strokeLinecap="round" />
+      <path d="M32 22A12 12 0 0 0 32 46Z" fill={g("sun")} />
+      <path d="M32 22A12 12 0 0 1 32 46Z" fill="#e2e8f0" />
+      <circle cx={37} cy={30} r={2} fill="#94a3b8" />
+      <circle cx={36} cy={39} r={2.6} fill="#94a3b8" />
+      <path d={starPath(50, 22, 3.4, 1.5)} fill="#fde68a" />
+      <path d={starPath(50, 43, 2.8, 1.2)} fill="#fde68a" />
+    </>
+  ),
+  door: (g: G) => (
+    <>
+      <rect x={14} y={6} width={36} height={50} rx={2} fill="#78350f" />
+      <rect x={18} y={10} width={28} height={46} fill="#bae6fd" />
+      <circle cx={38} cy={20} r={5} fill={g("sun")} />
+      <path d="M18 42C26 34 36 34 46 40V56H18Z" fill={g("green")} />
+      <path d="M31 56C30 48 38 46 36 38" stroke="#fde68a" strokeWidth={4} fill="none" />
+      <path d="M18 10L30 15V61L18 56Z" fill={g("red")} />
+      <circle cx={27} cy={37} r={1.8} fill="#fde047" />
+      <rect x={8} y={55} width={48} height={3} rx={1.5} fill="#57534e" />
+    </>
+  ),
+  shoe: (g: G) => (
+    <>
+      <path d="M7 22C12 26 17 25 21 19L25 17C30 27 38 33 49 35C56 36 60 40 60 46H6C4 38 4 30 7 22Z" fill={g("orange")} />
+      <path d="M4 45H60C60 51 57 54 52 54H12C7 54 4 51 4 45Z" fill="#f8fafc" />
+      <path d="M4 49H60C59 52.5 56 54 52 54H12C8 54 5 52 4 49Z" fill="#94a3b8" />
+      <path d="M27 29L33 24M32 33L38 28M38 36L43 31" stroke={W} strokeWidth={3} strokeLinecap="round" />
+      <path d="M8 40C17 42 26 40 31 34" stroke={W} strokeWidth={3.5} strokeLinecap="round" fill="none" />
+      <path d="M9 27C8 31 8 34 8.5 37" {...hl} />
+    </>
+  ),
+  bike: (g: G) => (
+    <>
+      {[16, 48].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy={42} r={12} fill="none" stroke={INK} strokeWidth={4} />
+          <circle cx={x} cy={42} r={12} fill="none" stroke="#94a3b8" strokeWidth={1.2} />
+          <path d={`M${x} 32V52M${x - 10} 42H${x + 10}`} stroke="#cbd5e1" strokeWidth={1} />
+          <circle cx={x} cy={42} r={2.5} fill="#64748b" />
+        </g>
+      ))}
+      <path d="M16 42L25 23H42L30 42ZM25 23L30 42M48 42L41 17" stroke={g("red")} strokeWidth={4.5} strokeLinejoin="round" strokeLinecap="round" fill="none" />
+      <path d="M41 17L49 14" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+      <path d="M19 19H29" stroke={INK} strokeWidth={5} strokeLinecap="round" />
+      <path d="M25 23L24 19" stroke="#64748b" strokeWidth={3} />
+      <circle cx={30} cy={42} r={4} fill={g("gold")} />
+    </>
+  ),
+  goggles: (g: G) => (
+    <>
+      <path d="M8 28C2 24 2 14 12 12M56 28C62 24 62 14 52 12" stroke="#1d4ed8" strokeWidth={4} strokeLinecap="round" fill="none" />
+      <path d="M27 29C30 25 34 25 37 29" stroke="#1d4ed8" strokeWidth={4} fill="none" />
+      <rect x={5} y={20} width={24} height={19} rx={9.5} fill={g("blue")} />
+      <rect x={35} y={20} width={24} height={19} rx={9.5} fill={g("blue")} />
+      <rect x={9} y={24} width={16} height={11} rx={5.5} fill="#a5f3fc" />
+      <rect x={39} y={24} width={16} height={11} rx={5.5} fill="#a5f3fc" />
+      <path d="M12 30L17 26M42 30L47 26" stroke={W} strokeWidth={2.5} strokeLinecap="round" />
+      <path d="M4 50C10 44 16 44 22 50C28 56 34 56 40 50C46 44 54 44 60 50" stroke="#38bdf8" strokeWidth={4.5} strokeLinecap="round" fill="none" />
+    </>
+  ),
+  bib: (g: G) => (
+    <>
+      <path d="M20 4L26 18M44 4L38 18" stroke="#ef4444" strokeWidth={4} strokeLinecap="round" />
+      <rect x={7} y={14} width={50} height={38} rx={4} fill={W} />
+      <path d="M11 14H53A4 4 0 0 1 57 18V25H7V18A4 4 0 0 1 11 14Z" fill={g("red")} />
+      {[[12, 19], [52, 19], [12, 47], [52, 47]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r={1.8} fill="#94a3b8" />)}
+      <circle cx={34} cy={29.5} r={3.2} fill={INK} />
+      <path d="M32 35L28 41L20 43M32 35L38 39L43 36M32 35L25 33L21 37M28 41L35 43L33 49" stroke={INK} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
+  helmet: (g: G) => (
+    <>
+      <path d="M5 38C5 20 18 10 34 10C50 10 60 22 60 38C60 41 57 42 54 41L38 38L10 43C7 43 5 41 5 38Z" fill={g("teal")} />
+      <path d="M14 33C16 24 21 19 28 17M28 33C30 26 34 21 40 18M42 34C44 29 47 26 51 24" stroke="#134e4a" strokeWidth={5} strokeLinecap="round" fill="none" />
+      <path d="M18 42L27 55L42 39" stroke={INK} strokeWidth={3} strokeLinejoin="round" fill="none" />
+      <rect x={23} y={52} width={9} height={6} rx={2} fill="#fbbf24" />
+      <path d="M10 31C12 23 16 18 21 15" {...hl} />
+    </>
+  ),
+  signpost: (g: G) => (
+    <>
+      <path d="M2 56C12 44 24 46 32 50C42 44 54 46 62 56Z" fill={g("green")} />
+      <rect x={29} y={6} width={6} height={48} rx={2} fill={g("wood")} />
+      <path d="M12 11H46L55 18L46 25H12Z" fill={g("yellow")} />
+      <path d="M52 28H20L11 35L20 42H52Z" fill={g("orange")} />
+      <path d="M18 18H40M26 35H46" stroke={W} strokeOpacity={0.85} strokeWidth={3} strokeLinecap="round" />
+    </>
+  ),
+  buoy: (g: G) => (
+    <>
+      <path d="M32 4V14" stroke="#64748b" strokeWidth={3} />
+      <path d="M32 4L45 8L32 13Z" fill={g("yellow")} />
+      <path d="M22 14H42L49 44H15Z" fill={g("red")} />
+      <path d="M20 23H44L46.5 34H17.500Z" fill={W} />
+      <path d="M2 44C8 38 14 38 20 44C26 50 32 50 38 44C44 38 54 38 62 44V52C56 60 8 60 2 52Z" fill={g("blue")} />
+      <path d="M8 52C14 48 18 48 24 52M38 53C44 49 50 49 56 52" {...hl} />
+    </>
+  ),
+  triathlon: (g: G) => (
+    <>
+      <circle cx={32} cy={19} r={15} fill={g("blue")} />
+      <path d="M21 17C25 13 28 13 32 17C36 21 39 21 43 17M21 25C25 21 28 21 32 25C36 29 39 29 43 25" stroke={W} strokeWidth={3} strokeLinecap="round" fill="none" />
+      <circle cx={17} cy={44} r={15} fill={g("green")} />
+      <circle cx={17} cy={44} r={8.5} fill="none" stroke={W} strokeWidth={3} />
+      <path d="M17 36V52M9 44H25" stroke={W} strokeWidth={1.5} />
+      <circle cx={47} cy={44} r={15} fill={g("orange")} />
+      <circle cx={49.5} cy={35.5} r={3} fill={W} />
+      <path d="M47.5 40L44 46L38 47M47.5 40L52 43.500L56 42M47.5 40L42 39L39 42M44 46L50 48.500L48 54" stroke={W} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
+  lotus: (g: G) => (
+    <>
+      <path d="M3 32C14 30 24 36 32 52C18 54 6 46 3 32Z" fill="#db2777" />
+      <path d="M61 32C50 30 40 36 32 52C46 54 58 46 61 32Z" fill="#db2777" />
+      <path d="M12 18C24 22 32 34 32 52C18 48 10 34 12 18Z" fill="#f472b6" />
+      <path d="M52 18C40 22 32 34 32 52C46 48 54 34 52 18Z" fill="#f472b6" />
+      <path d="M32 8C43 20 43 40 32 52C21 40 21 20 32 8Z" fill="#fbcfe8" />
+      <path d="M32 40V50" stroke={g("gold")} strokeWidth={4} strokeLinecap="round" />
+      <path d="M10 57H54" stroke="#22c55e" strokeWidth={5} strokeLinecap="round" />
+      <path d="M27 20C25.5 26 25.5 31 27 36" {...hl} strokeOpacity={0.8} />
+    </>
+  ),
+  rings: (g: G) => (
+    <>
+      <path d="M18 3V30M46 3V30" stroke={g("blue")} strokeWidth={5} />
+      <rect x={13} y={14} width={10} height={6} rx={1.5} fill="#94a3b8" />
+      <rect x={41} y={14} width={10} height={6} rx={1.5} fill="#94a3b8" />
+      <circle cx={18} cy={42} r={12.5} fill="none" stroke="#92400e" strokeWidth={6.5} />
+      <circle cx={18} cy={42} r={12.5} fill="none" stroke="#fbbf77" strokeWidth={4} />
+      <circle cx={46} cy={42} r={12.5} fill="none" stroke="#92400e" strokeWidth={6.5} />
+      <circle cx={46} cy={42} r={12.5} fill="none" stroke="#fbbf77" strokeWidth={4} />
+    </>
+  ),
+  figure: (g: G) => (
+    <>
+      <circle cx={32} cy={10} r={7} fill="#cbd5e1" />
+      <path d="M20 24L10 40M44 24L54 40" stroke={g("orange")} strokeWidth={7} strokeLinecap="round" />
+      <path d="M27 42L24 59M37 42L40 59" stroke={g("green")} strokeWidth={8.5} strokeLinecap="round" />
+      <path d="M22 19H42L41 31H23Z" fill={g("red")} />
+      <path d="M23 31H41L39.5 43H24.500Z" fill={g("yellow")} />
+      <circle cx={20} cy={22.5} r={5} fill={g("purple")} />
+      <circle cx={44} cy={22.5} r={5} fill={g("purple")} />
+      <path d="M32 20V42M26 35H38M26 39H38" stroke={W} strokeOpacity={0.55} strokeWidth={1.5} />
+    </>
+  ),
+  "jump-rope": (g: G) => (
+    <>
+      <path d="M17 26C2 44 14 60 32 47C50 34 56 46 48 54C40 62 26 58 30 46C33 37 46 36 47 26" stroke="#0284c7" strokeWidth={5} fill="none" strokeLinecap="round" />
+      <path d="M17 26C2 44 14 60 32 47C50 34 56 46 48 54C40 62 26 58 30 46C33 37 46 36 47 26" stroke="#38bdf8" strokeWidth={2.6} fill="none" strokeLinecap="round" />
+      <g transform="rotate(14 20 16)">
+        <rect x={14} y={3} width={10} height={25} rx={4} fill={g("red")} />
+        <path d="M14 11H24M14 17H24" stroke="#7f1d1d" strokeWidth={2} />
+      </g>
+      <g transform="rotate(-14 44 16)">
+        <rect x={40} y={3} width={10} height={25} rx={4} fill={g("red")} />
+        <path d="M40 11H50M40 17H50" stroke="#7f1d1d" strokeWidth={2} />
+      </g>
+    </>
+  ),
+  bulb: (g: G) => (
+    <>
+      <path d="M32 2V6M9 11L12 14M55 11L52 14M3 31H8M61 31H56" stroke="#f59e0b" strokeWidth={3} strokeLinecap="round" />
+      <path d="M32 10C44 10 51 18 51 28C51 37 43 40 42 47H22C21 40 13 37 13 28C13 18 20 10 32 10Z" fill={g("yellow")} />
+      <path d="M23 31H41M23 26V36M41 26V36M19.5 28V34M44.5 28V34" stroke={INK} strokeWidth={3} strokeLinecap="round" />
+      <rect x={23} y={47} width={18} height={5} rx={2} fill="#94a3b8" />
+      <rect x={25} y={53} width={14} height={5} rx={2.5} fill="#64748b" />
+      <path d="M19 24C20 19 23 16 28 15" {...hl} strokeOpacity={0.8} />
+    </>
+  ),
+  whistle: (g: G) => (
+    <>
+      <path d="M46 20C54 10 60 14 58 4" stroke="#1d4ed8" strokeWidth={3.5} strokeLinecap="round" fill="none" />
+      <path d="M22 20H58V33H40A18 18 0 1 1 22 20Z" fill={g("orange")} />
+      <path d="M38 20H46V27H38Z" fill={INK} />
+      <circle cx={23} cy={38} r={9} fill="#7c2d12" />
+      <circle cx={25} cy={40} r={5} fill={g("gold")} />
+      <path d="M8 32C10 27 14 24 19 23.5" {...hl} strokeOpacity={0.7} />
+      <path d="M6 16L10 19M15 8L17 13M27 6V11" stroke="#f59e0b" strokeWidth={3} strokeLinecap="round" />
+    </>
+  ),
+  clipboard: (g: G) => (
+    <>
+      <rect x={10} y={8} width={44} height={51} rx={5} fill={g("wood")} />
+      <rect x={15} y={14} width={34} height={40} rx={2} fill={W} />
+      <rect x={22} y={4} width={20} height={11} rx={3} fill="#94a3b8" />
+      <text x={32} y={35} textAnchor="middle" fontFamily="system-ui,-apple-system,sans-serif" fontWeight={800} fontSize={18} fill="#dc2626">
+        Rx
+      </text>
+      <path d="M20 42H44M20 48H36" stroke="#cbd5e1" strokeWidth={3} strokeLinecap="round" />
+    </>
+  ),
+  friends: (g: G) => (
+    <>
+      <circle cx={21} cy={18} r={9} fill="#fcd9b6" />
+      <path d="M12 17C12 6 30 6 30 17C25 17 22 14 20 12C18 15 15 17 12 17Z" fill="#7c4a2b" />
+      <path d="M4 56C4 38 11 30 21 30C31 30 38 38 38 56Z" fill={g("blue")} />
+      <circle cx={44} cy={21} r={9} fill="#a8754f" />
+      <path d="M35 20C35 9 53 9 53 20C49 18 46 16 44 16C42 16 39 18 35 20Z" fill={INK} />
+      <path d="M28 56C28 40 34 33 44 33C54 33 60 40 60 56Z" fill={g("orange")} />
+      <path d="M9 50C9 42 12 37 17 35M35 48C36 43 38 40 41 38.5" {...hl} />
+    </>
+  ),
+  house: (g: G) => (
+    <>
+      <rect x={43} y={9} width={7} height={14} fill="#78350f" />
+      <rect x={11} y={27} width={42} height={31} fill="#fef3c7" />
+      <path d="M32 5L60 30H4Z" fill={g("red")} />
+      {[[16, 32], [38, 32], [16, 45], [38, 45]].map(([x, y]) => (
+        <g key={`${x}${y}`}>
+          <rect x={x} y={y} width={10} height={10} rx={1.5} fill={g("yellow")} />
+          <circle cx={x! + 5} cy={y! + 4} r={2.2} fill={INK} />
+          <path d={`M${x! + 1.5} ${y! + 10}C${x! + 1.5} ${y! + 6} ${x! + 8.5} ${y! + 6} ${x! + 8.5} ${y! + 10}Z`} fill={INK} />
+        </g>
+      ))}
+      <rect x={28} y={43} width={8} height={15} rx={1} fill={g("blue")} />
+    </>
+  ),
+  target: (g: G) => (
+    <>
+      <path d="M18 50L12 60M42 50L48 60" stroke="#78350f" strokeWidth={4} strokeLinecap="round" />
+      <circle cx={30} cy={34} r={24} fill={g("red")} />
+      <circle cx={30} cy={34} r={17.5} fill={W} />
+      <circle cx={30} cy={34} r={11.5} fill={g("red")} />
+      <circle cx={30} cy={34} r={5} fill={W} />
+      <path d="M30 34L52 12" stroke={INK} strokeWidth={3} strokeLinecap="round" />
+      <path d="M48 16V7L56 2V9H62L57 16Z" fill={g("gold")} />
+    </>
+  ),
   piano: () => (
     <>
       <path d="M8 30L40 10L44 14L12 32Z" fill="#111827" stroke="#6b7280" strokeWidth={1.2} strokeLinejoin="round" />
@@ -497,11 +811,21 @@ export function BadgeArt({ art, className }: { art: string; className?: string }
   );
 }
 
+function Plate({ mark, fill }: { mark: string; fill: string }) {
+  const w = 11 + mark.length * 6;
+  return (
+    <g transform="translate(32 55.5)">
+      <rect x={-w / 2} y={-7.5} width={w} height={15} rx={7.5} fill={INK} stroke={fill} strokeWidth={2} />
+      <text y={3.7} textAnchor="middle" fontFamily="system-ui,-apple-system,sans-serif" fontWeight={800} fontSize={10.5} fill={W}>{mark}</text>
+    </g>
+  );
+}
+
 /**
  * Achievement medallion: the metal ring shows the tier. Locked badges get a dashed muted ring,
  * greyed-out art and a lock, so they differ by shape as well as colour.
  */
-export function BadgeMedal({ art, tier, locked = false, className }: { art: string; tier: BadgeTier; locked?: boolean; className?: string }) {
+export function BadgeMedal({ art, tier, mark, locked = false, className }: { art: string; tier: BadgeTier; /** The step of a series, on a plate at the bottom. */ mark?: string; locked?: boolean; className?: string }) {
   const [p, g] = useScope();
   const key = isBadgeArt(art) ? art : FALLBACK_ART;
   return (
@@ -519,6 +843,7 @@ export function BadgeMedal({ art, tier, locked = false, className }: { art: stri
       <g transform="translate(32 33) scale(0.66) translate(-32 -32)" filter={locked ? `url(#${p}grey)` : undefined} opacity={locked ? 0.35 : 1}>
         {ART[key](g)}
       </g>
+      {mark && !locked && <Plate mark={mark} fill={g(tier)} />}
       {locked && (
         <g transform="translate(47 47)">
           <circle r={9.5} fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth={1} />

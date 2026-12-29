@@ -17,6 +17,8 @@ export const exerciseGoalSchema = z.object({
   kg: z.number().positive().max(2000),
   startKg: z.number().positive().max(2000),
   startedAt: z.iso.datetime(),
+  /** When a goal weight on this exercise was first reached. Written when that goal is changed or removed, so its achievement stays (issue #211). */
+  reachedAt: z.iso.datetime().nullish(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   deletedAt: z.iso.datetime().nullable(),

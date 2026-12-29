@@ -299,8 +299,15 @@
     {
       "idx": 42,
       "version": "7",
-      "when": 1798559054887,
-      "tag": "0042_training_profiles",
+      "when": 1798556678020,
+      "tag": "0042_goal_reached",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798560422390,
+      "tag": "0043_training_profiles",
       "breakpoints": true
     }
   ]

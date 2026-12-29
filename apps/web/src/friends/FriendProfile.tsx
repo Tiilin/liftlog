@@ -155,7 +155,7 @@ export function FriendProfile({ userId, friendId, tab }: { userId: string; frien
               <div className="grid grid-cols-4 gap-2 rounded-2xl bg-surface p-4">
                 {s.achievements.recent.map((a) => (
                   <span key={a.id} className="flex flex-col items-center gap-1.5">
-                    <BadgeMedal art={achievementLook(a.id).icon} tier={achievementLook(a.id).tier} className="h-12 w-12 drop-shadow-md" />
+                    <BadgeMedal art={achievementLook(a.id).icon} tier={achievementLook(a.id).tier} mark={achievementLook(a.id).mark} className="h-12 w-12 drop-shadow-md" />
                     <span className="line-clamp-2 text-center text-xs leading-tight">{a.title}</span>
                   </span>
                 ))}

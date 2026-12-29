@@ -1,8 +1,10 @@
 import { bodyPartSets, countsForMuscles, formatWodResult, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { activityOf, formatDistance, type Activity } from "./activities";
 import type { LiftlogDB } from "./db";
+import { exerciseGoals, reachesGoal } from "./goals";
 import { loadFinishedHistory } from "./history";
 import { bestsFrom, exerciseRecord, raiseBests, type Bests, type ExerciseRecord } from "./records";
+import { beatsPrevious } from "./rewards";
 import { effectiveTracking, trackingOverrides } from "./tracking";
 
 /** Aggregates for the profile page, all derived from finished local workouts. */
@@ -28,10 +30,17 @@ export interface WorkoutFacts {
   logged?: { activity: Activity; set: WorkoutSet } | null;
   /** Personal records set in this workout, at most one per exercise. */
   records: ExerciseRecord[];
+  /** Exercises where a goal weight was reached: the goal now, or an earlier one that has been changed or removed. */
+  goalsReached?: string[];
+  /** Sets that beat the matching one the time before (`beatsPrevious()`), records included. */
+  beaten?: number;
 }
 
 /** Newest first. Records come from replaying the workouts in order, by each exercise's "Log as" type. */
 export async function workoutFacts(db: LiftlogDB, userId: string): Promise<WorkoutFacts[]> {
+  // Before the history: Dexie doesn't track reads made after its native `Promise.all`.
+  const goals = await exerciseGoals(db, userId);
+  const reachedBefore = (await db.exerciseGoals.where("userId").equals(userId).toArray()).filter((g) => g.reachedAt);
   const { workouts, workoutExercises, setsByWorkoutExercise, exercises } = await loadFinishedHistory(db, userId);
   const byWorkout = new Map<string, WorkoutExercise[]>(workouts.map((w) => [w.id, []]));
   for (const we of workoutExercises) byWorkout.get(we.workoutId)!.push(we);
@@ -39,6 +48,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
   const overrides = await trackingOverrides(db, userId);
   const bests = new Map<string, Bests>();
 
+  const lastSets = new Map<string, WorkoutSet[]>();
   const out: WorkoutFacts[] = [];
   for (const workout of workouts) {
     let volumeKg = 0;
@@ -68,17 +78,26 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     }
     const exerciseIds = [...setsByExercise].filter(([, sets]) => sets.length > 0).map(([id]) => id);
     const records: ExerciseRecord[] = [];
+    let beaten = 0;
     for (const [id, sets] of setsByExercise) {
       const tracking = effectiveTracking(exercises.get(id), overrides);
       const before = bests.get(id) ?? {};
       const record = exerciseRecord(id, sets, tracking, before);
       if (record) records.push(record);
+      // Compared as during the workout: same routine and variant, or the last time anywhere. Working sets in order.
+      const from = workout.routineId ? `${workout.routineId}/${workout.variant ?? "heavy"}/${id}` : id;
+      beaten += sets.filter((s, i) => beatsPrevious(s, lastSets.get(from)?.[i], tracking) !== null).length;
+      if (sets.length) for (const key of new Set([from, id])) lastSets.set(key, sets);
       bests.set(id, raiseBests(before, bestsFrom([{ sets }], tracking)));
     }
     const blocks = byWorkout.get(workout.id)!.map((we) => ({ exercise: exercises.get(we.exerciseId), sets: setsByWorkoutExercise.get(we.id)! }));
     const activity = activityOf(workout, blocks);
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, logged: activity, records });
+    const goalsReached = [
+      ...Object.entries(bestKgByExercise).flatMap(([id, kg]) => (goals.has(id) && reachesGoal(goals.get(id)!, kg, workout.startedAt) ? [id] : [])),
+      ...reachedBefore.flatMap((g) => (workout.finishedAt! >= g.reachedAt! ? [g.exerciseId] : [])),
+    ];
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, logged: activity, records, beaten, goalsReached });
   }
   return out.reverse();
 }

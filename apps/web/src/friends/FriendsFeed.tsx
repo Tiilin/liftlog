@@ -28,7 +28,7 @@ function NewsItem({ f, item }: { f: Friend; item: Extract<FeedItem, { kind: "ach
   return (
     <button onClick={() => navigate(`/friends/${f.userId}`)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left active:bg-surface-2">
       {look ? (
-        <BadgeMedal art={look.icon} tier={look.tier} className="h-11 w-11 shrink-0" />
+        <BadgeMedal art={look.icon} tier={look.tier} mark={look.mark} className="h-11 w-11 shrink-0" />
       ) : (
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-400 text-black"><TrophyIcon size={22} /></span>
       )}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { autoConfirm, choose, logSquatWorkout, seenAchievementIds, signedIn, startButton, startEmptyWorkout } from "./helpers";
+import { autoConfirm, choose, logSquatWorkout, seenAchievementIds, setMeta, signedIn, startButton, startEmptyWorkout } from "./helpers";
 
 test("finishing a first workout celebrates once; profile and achievements page show progress", async ({ page }) => {
   await autoConfirm(page);
@@ -39,6 +39,9 @@ test("finishing a first workout celebrates once; profile and achievements page s
   await page.goto("/achievements");
   await expect(party).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Achievements" })).toBeVisible();
+  // One card per group; tapping it opens the whole list.
+  await page.getByRole("button", { name: /^Training/ }).click();
+  await expect(page.getByRole("heading", { name: "Training", level: 1 })).toBeVisible();
   await expect(page.getByRole("listitem", { name: "First rep, unlocked" })).toContainText("Unlocked");
   await expect(page.getByRole("listitem", { name: "Getting started, locked" })).toContainText("1 / 10");
   // Badges are illustrated SVG medallions (no emoji); locked ones are marked by more than colour.
@@ -47,7 +50,7 @@ test("finishing a first workout celebrates once; profile and achievements page s
 
   // Seen once means seen: no repeat after a reload.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Achievements" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Training", level: 1 })).toBeVisible();
   await page.waitForTimeout(500);
   await expect(party).toHaveCount(0);
 
@@ -96,5 +99,45 @@ test("no celebration for achievements earned before the feature was first opened
   await page.reload();
   await expect(startButton(page)).toBeVisible();
   await page.waitForTimeout(800);
+  await expect(page.getByRole("dialog", { name: "Achievement unlocked" })).toHaveCount(0);
+});
+
+test("a 10 km run unlocks achievements, biggest first, and moves the next step along", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/");
+  await startButton(page).click();
+  await page.getByRole("button", { name: /^Activity/ }).click();
+  await page.getByRole("dialog", { name: "Start activity" }).getByRole("button", { name: /^Run/ }).click();
+  await page.getByRole("button", { name: "Start clock" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  const sheet = page.getByRole("dialog", { name: "Run done" });
+  await sheet.getByLabel("Distance (km)").fill("10");
+  await sheet.getByLabel("Minutes").fill("55");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  const finish = page.getByRole("dialog", { name: "Workout complete" });
+  const unlocked = finish.getByRole("region", { name: /chievements unlocked/ });
+  await expect(unlocked).toContainText(/Ten K.*Five K/);
+  await finish.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => seenAchievementIds(page)).toContain("run-10");
+
+  await page.goto("/achievements");
+  await page.getByRole("button", { name: /^Distance, \d+ of \d+ unlocked/ }).click();
+  await expect(page.getByRole("listitem", { name: "Ten K, unlocked" })).toBeVisible();
+  // Only the next step has a progress bar.
+  await expect(page.getByRole("listitem", { name: "Half marathon, locked" })).toContainText("10 / 21.1 km");
+  await expect(page.getByRole("listitem", { name: "Marathon, locked", exact: true })).not.toContainText("/ 42.2 km");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "Achievements", level: 1 })).toBeVisible();
+});
+
+test("achievements added in an update unlock quietly for old workouts", async ({ page }) => {
+  await autoConfirm(page);
+  await signedIn(page);
+  await page.goto("/");
+  await logSquatWorkout(page, [["100", "5"]]);
+  // As stored by the app before the update: watching for long, and without the badge it has now earned.
+  await setMeta(page, "achievements.seen", JSON.stringify({ since: "2020-01-01T00:00:00.000Z", ids: [] }));
+  await page.reload();
+  await expect.poll(() => seenAchievementIds(page)).toContain("workouts-1");
   await expect(page.getByRole("dialog", { name: "Achievement unlocked" })).toHaveCount(0);
 });

@@ -584,6 +584,8 @@ export const exerciseGoals = pgTable(
     kg: real("kg").notNull(),
     startKg: real("start_kg").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    /** When a goal weight here was first reached; kept when the goal is changed or removed (issue #211). */
+    reachedAt: timestamp("reached_at", { withTimezone: true }),
     ...timestamps,
     ...synced,
   },

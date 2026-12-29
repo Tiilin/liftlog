@@ -175,7 +175,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : path.startsWith("/import") ? (
         <ImportHevy userId={userId} />
       ) : path.startsWith("/achievements") ? (
-        <AchievementsPage userId={userId} />
+        <AchievementsPage userId={userId} group={path.split("/")[2]} />
       ) : path.startsWith("/body-weight") ? (
         <BodyWeightPage userId={userId} />
       ) : path.startsWith("/calendar") ? (
