@@ -7,7 +7,8 @@ import type { RoutineDraft } from "../data/routines";
 import { circuitLine } from "../data/sessions";
 import { defaultTarget, effectiveTracking, useTrackingOverrides } from "../data/tracking";
 import { wodLevel } from "../data/wod-levels";
-import { ChevronDown, TrashIcon } from "../icons";
+import { ChevronDown, ChevronRight, TrashIcon } from "../icons";
+import { useExercisePeek } from "../library/ExercisePeek";
 import { EditorExercise } from "../routines/EditorExercise";
 import { ReorderSheet } from "../routines/ReorderSheet";
 import { MenuSheet } from "../sheet";
@@ -27,13 +28,14 @@ interface Props {
   userId: string;
   onPart: (patch: Partial<SessionPart>) => void;
   onExercises: (next: Entry[]) => void;
-  onRemove: () => void;
   onClose: () => void;
 }
+type EditorProps = Props & { onOpen: (id: string) => void };
 
 /** One part on a page of its own, on top of the session. Changes are kept in the draft until that is saved. */
 export function PartEditor(props: Props) {
-  const { part, onPart, onRemove, onClose } = props;
+  const { part, onPart, onClose, userId } = props;
+  const { open, peek } = useExercisePeek(userId);
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={part.name} className="fixed inset-0 z-30 overflow-y-auto bg-bg">
       <StatusBarFill />
@@ -43,17 +45,23 @@ export function PartEditor(props: Props) {
           <button onClick={onClose} className="rounded-full bg-accent px-5 py-2 font-semibold text-white">Done</button>
         </header>
         {part.kind !== "wod" && <input aria-label="Name of the part" value={part.name} maxLength={60} onChange={(e) => onPart({ name: e.target.value })} className="w-full border-b border-border bg-transparent px-1 pb-2 text-2xl font-bold outline-none focus:border-accent" />}
-        {part.kind === "strength" ? <Strength {...props} /> : part.kind === "circuit" ? <CircuitEditor {...props} /> : part.kind === "wod" ? <WodEditor {...props} /> : <ListEditor {...props} />}
-        <Button variant="ghost" onClick={onRemove} className="text-danger">Remove this part</Button>
+        {part.kind === "strength" ? <Strength {...props} onOpen={open} /> : part.kind === "circuit" ? <CircuitEditor {...props} onOpen={open} /> : part.kind === "wod" ? <WodEditor {...props} onOpen={open} /> : <ListEditor {...props} onOpen={open} />}
       </div>
+      {peek}
     </div>,
     document.body,
   );
 }
 
+/** Blue when it can be opened. A line in the user's own words has nothing to open. */
+function ExerciseName({ id, name, onOpen }: { id: string | undefined; name: string; onOpen: (id: string) => void }) {
+  if (!id) return <span className="min-w-0 flex-1 font-medium">{name}</span>;
+  return <button type="button" aria-label={`Open ${name}`} onClick={() => onOpen(id)} className="min-h-10 min-w-0 flex-1 text-left font-semibold text-accent active:opacity-70">{name}</button>;
+}
+
 const Line = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex min-h-15 items-center justify-between gap-3 py-2"><span>{label}</span>{children}</div>;
 
-function Strength({ part, draft, kit, userId, onExercises }: Props) {
+function Strength({ part, draft, kit, userId, onExercises, onOpen }: EditorProps) {
   const overrides = useTrackingOverrides(db, userId);
   const [picking, setPicking] = useState(false);
   const [reordering, setReordering] = useState(false);
@@ -72,6 +80,7 @@ function Strength({ part, draft, kit, userId, onExercises }: Props) {
         {mine.map((e, i) => (
           <li key={e.key}>
             <EditorExercise
+              onOpen={onOpen}
               entry={e}
               exercise={of(e)}
               tracking={effectiveTracking(of(e), overrides)}
@@ -107,7 +116,7 @@ function Strength({ part, draft, kit, userId, onExercises }: Props) {
 
 const inSeconds = (e: Exercise) => e.trackingType === "duration";
 
-function CircuitEditor({ part, kit, userId, onPart }: Props) {
+function CircuitEditor({ part, kit, userId, onPart, onOpen }: EditorProps) {
   const c = part.circuit!;
   const [picking, setPicking] = useState(false);
   const [reordering, setReordering] = useState(false);
@@ -135,7 +144,7 @@ function CircuitEditor({ part, kit, userId, onPart }: Props) {
           return (
             <div key={`${m.exerciseId}-${i}`} className="rounded-2xl bg-surface p-3 pl-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 font-semibold">{m.name}</span>
+                <ExerciseName id={m.exerciseId} name={m.name} onOpen={onOpen} />
                 <button type="button" aria-label={`Remove ${m.name}`} onClick={() => set({ moves: c.moves.filter((_, k) => k !== i) })} className="flex h-10 w-10 shrink-0 items-center justify-center text-muted"><TrashIcon /></button>
               </div>
               {(!c.clock || weighted) && (
@@ -175,7 +184,7 @@ function Num({ label, unit, value, onChange }: { label: string; unit: string; va
   );
 }
 
-function WodEditor({ part, userId, onPart }: Props) {
+function WodEditor({ part, kit, userId, onPart, onOpen }: EditorProps) {
   const daily = useDailyWod();
   const [choosing, setChoosing] = useState(false);
   const w = part.wod ?? daily;
@@ -184,7 +193,10 @@ function WodEditor({ part, userId, onPart }: Props) {
       <div className="rounded-2xl bg-surface p-4">
         <p className="text-2xl font-bold">{part.wod ? w.name : "WOD of the day"}</p>
         <p className="text-muted">{part.wod ? wodFormatLine(w) : `A new one every day. Today it is ${w.name}, ${wodFormatLine(w)}.`}</p>
-        <ul className="mt-3 border-t border-border pt-2">{w.moves.map((m, i) => <li key={i} className="flex py-1.5"><MoveText wod={w} move={m} /></li>)}</ul>
+        <ul className="mt-3 border-t border-border pt-2">{w.moves.map((m, i) => {
+          const id = kit.bySlug.get(m.slug ?? "")?.id;
+          return <li key={i} className="flex">{id ? <button type="button" aria-label={`Open ${m.name}`} onClick={() => onOpen(id)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left active:opacity-70"><MoveText wod={w} move={m} /><span className="shrink-0 text-muted"><ChevronRight /></span></button> : <span className="flex min-h-11 flex-1 items-center"><MoveText wod={w} move={m} /></span>}</li>;
+        })}</ul>
         <Button variant="secondary" className="mt-3" onClick={() => setChoosing(true)}>Choose another WOD</Button>
       </div>
       <p className="px-1 text-sm text-muted">You pick the level when you get to it.</p>
@@ -196,7 +208,7 @@ function WodEditor({ part, userId, onPart }: Props) {
 const UNIT_LABEL: Record<PartItem["unit"], string> = { reps: "reps", s: "seconds", min: "minutes" };
 const START_AMOUNT: Record<PartItem["unit"], number> = { reps: 10, s: 30, min: 2 };
 
-function ListEditor({ part, draft, kit, userId, onPart }: Props) {
+function ListEditor({ part, draft, kit, userId, onPart, onOpen }: EditorProps) {
   const daily = useDailyWod();
   const [text, setText] = useState("");
   const items = part.items ?? [];
@@ -229,7 +241,7 @@ function ListEditor({ part, draft, kit, userId, onPart }: Props) {
           {items.map((it, i) => (
             <li key={`${i}-${it.name}`} className="py-2 pl-4 pr-1">
               <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 font-medium">{it.name}</span>
+                <ExerciseName id={kit.bySlug.get(it.slug ?? "")?.id} name={it.name} onOpen={onOpen} />
                 <button type="button" aria-label={`Remove ${it.name}`} onClick={() => set(items.filter((_, k) => k !== i))} className="flex h-10 w-10 shrink-0 items-center justify-center text-muted"><TrashIcon /></button>
               </div>
               <div className="flex items-center gap-3 pb-1">

@@ -11,6 +11,7 @@ import { Button, NoteField, StatusBarFill } from "../ui";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { confirmDialog } from "../dialog";
 import { copyDraft, incomingShare } from "../data/routine-shares";
+import { useExercisePeek } from "../library/ExercisePeek";
 import { EditSession } from "../session/SessionBuilder";
 import { EditorExercise } from "./EditorExercise";
 import { ReorderSheet } from "./ReorderSheet";
@@ -57,6 +58,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
   const names = useLiveQuery(() => db.exercises.bulkGet(draft.exercises.map((e) => e.exerciseId)), [draft.exercises]);
   const overrides = useTrackingOverrides(db, userId);
   /** "Log as" changes made here; saved (per exercise, for every routine and workout) with the routine. */
+  const { open, peek } = useExercisePeek(userId);
   const [logAs, setLogAs] = useState<Map<string, TrackingType>>(new Map());
   const trackingAt = (i: number) => logAs.get(draft.exercises[i]!.exerciseId) ?? effectiveTracking(names?.[i], overrides);
   const changeLogAs = (i: number, t: TrackingType) => {
@@ -183,6 +185,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
         {draft.exercises.map((e, i) => (
           <li key={e.key}>
             <EditorExercise
+              onOpen={open}
               entry={e}
               exercise={names?.[i]}
               tracking={trackingAt(i)}
@@ -235,6 +238,7 @@ function Editor({ initial, userId, isCopy = false }: { initial: RoutineDraft; us
           }}
         />
       )}
+      {peek}
     </main>
   );
 }

@@ -27,6 +27,7 @@ export function EditorExercise({
   onReorder,
   onToggleSuperset,
   onRemove,
+  onOpen,
 }: {
   entry: Entry;
   exercise: Exercise | undefined;
@@ -41,6 +42,8 @@ export function EditorExercise({
   onReorder: () => void;
   onToggleSuperset: () => void;
   onRemove: () => void;
+  /** Look at the exercise itself. */
+  onOpen: (id: string) => void;
 }) {
   const name = exercise?.name ?? "Exercise";
   const [range, setRange] = useState(() => [entry.heavy, entry.light].some((t) => t.list?.some((s) => s.repsMax != null)));
@@ -99,11 +102,13 @@ export function EditorExercise({
     <section aria-label={name} className={`rounded-2xl bg-surface p-3 ${superset.group ? "border-l-4 border-violet-500" : ""}`}>
       {superset.letter && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-violet-400">Superset {superset.letter}</p>}
       <header className="mb-2 flex items-center gap-3">
-        <ExerciseThumb exercise={exercise} name={exercise?.name} className="h-11 w-11" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold leading-snug text-accent">{exercise?.name ?? "…"}</span>
-          {scope && <span className={`block text-sm font-medium ${scope === "heavy" ? "text-orange-400" : "text-sky-400"}`}>{SCOPE_LABEL[scope]}</span>}
-        </span>
+        <button type="button" aria-label={`Open ${name}`} onClick={() => onOpen(entry.exerciseId)} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left active:opacity-70">
+          <ExerciseThumb exercise={exercise} name={exercise?.name} className="h-11 w-11" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-semibold leading-snug text-accent">{exercise?.name ?? "…"}</span>
+            {scope && <span className={`block text-sm font-medium ${scope === "heavy" ? "text-orange-400" : "text-sky-400"}`}>{SCOPE_LABEL[scope]}</span>}
+          </span>
+        </button>
         {menu}
       </header>
       <ExerciseControls name={name} notes={entry.notes} onNotesChange={(notes) => onChange({ notes })} className="mb-3">
