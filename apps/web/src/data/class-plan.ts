@@ -168,6 +168,19 @@ export function readyCircuit(id: string, bySlug: ReadonlyMap<string, Exercise>):
   return { ...EMPTY_SESSION, type: "circuit", name: c?.name ?? "", parts: [newPart("circuit", c?.name ?? "Circuit", { circuit: { rounds: c?.rounds ?? 3, clock: c ? c.clock : { work: 40, rest: 20 }, between: c?.between ?? 60, moves } })] };
 }
 
+/** Ready sessions: the one around the day's WOD, and circuits with a warm-up before and stretches after. */
+export const READY_SESSIONS: readonly { id: string; name: string; about: string; circuits?: readonly string[] }[] = [
+  { id: "crossfit", name: CLASS_NAME, about: "Warm-up, strength, WOD and more" },
+  { id: "home-session", name: "Full body at home", about: "Two circuits without equipment", circuits: ["body", "core"] },
+  { id: "dumbbell-session", name: "Dumbbells and core", about: "A pair of dumbbells and a mat", circuits: ["dumbbells", "core"] },
+];
+export function readySession(id: string, bySlug: ReadonlyMap<string, Exercise>): RoutineDraft | null {
+  const s = READY_SESSIONS.find((r) => r.id === id);
+  if (!s?.circuits) return null;
+  const parts = s.circuits.flatMap((c) => readyCircuit(c, bySlug).parts!);
+  return { ...EMPTY_SESSION, name: s.name, parts: [newPart("warmup", "Warm-up", { minutes: 6, items: warmupItems([], true) }), ...parts, newPart("cooldown", "Cool-down", { minutes: 5, items: cooldownItems(["legs", "hinge", "push"]) })] };
+}
+
 /* ---- Minutes ---- */
 
 /** `daily` stands in for "the WOD of the day". */

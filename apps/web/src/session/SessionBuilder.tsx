@@ -1,6 +1,6 @@
 import { PART_KINDS, type SessionPart } from "@liftlog/shared";
 import { useState, type ReactNode } from "react";
-import { CLASS_NAME, crossfitClass, dayIndex, EMPTY_SESSION, READY_CIRCUITS, readyCircuit, sessionMinutes } from "../data/class-plan";
+import { crossfitClass, dayIndex, EMPTY_SESSION, READY_CIRCUITS, readyCircuit, sessionMinutes } from "../data/class-plan";
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
 import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft } from "../data/routines";
@@ -10,7 +10,7 @@ import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
 import { wodAt, wodLevel } from "../data/wod-levels";
 import { confirmDialog } from "../dialog";
-import { ChevronRight, FlameIcon, LayersIcon, TrashIcon } from "../icons";
+import { ChevronRight, TrashIcon } from "../icons";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { ReorderSheet } from "../routines/ReorderSheet";
@@ -63,9 +63,8 @@ const Choice = ({ icon, title, about, onClick }: { icon?: ReactNode; title: stri
 function Kinds() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-2.5 px-4 pb-28 pt-4">
-      <PageHeader title="New" parent="/routines" />
-      <h2 className="px-1 font-bold">Routine</h2>
-      <p className="-mt-2 mb-0.5 px-1 text-sm text-muted">One kind of training. Do it on its own, or use it in your sessions.</p>
+      <PageHeader title="New routine" parent="/routines" />
+      <p className="mb-0.5 px-1 text-sm text-muted">One kind of training. Do it on its own, or use it in your sessions.</p>
       <ul aria-label="Routine" className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
         {(["strength", "circuit", "wod", "warmup", "skill", "cooldown"] as const).map((k) => (
           <li key={k}>
@@ -77,10 +76,6 @@ function Kinds() {
           </li>
         ))}
       </ul>
-      <h2 className="mt-3 px-1 font-bold">Session</h2>
-      <p className="-mt-2 mb-0.5 px-1 text-sm text-muted">Several routines in a row, saved as one workout.</p>
-      <Choice icon={<LayersIcon size={22} />} title="Put a session together" about="Such as a warm-up, your upper day and a circuit" onClick={() => navigate("/sessions/new/mix")} />
-      <Choice icon={<FlameIcon size={22} />} title={`Start from a ${CLASS_NAME}`} about="Warm-up, skill, strength, WOD and cool-down" onClick={() => navigate("/sessions/new/crossfit")} />
     </main>
   );
 }
@@ -110,7 +105,7 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
   const [adding, setAdding] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [removed, setRemoved] = useState<Removed[]>([]);
-  const back = () => (history.length > 1 ? history.back() : navigate("/routines", { replace: true }));
+  const back = () => (history.length > 1 ? history.back() : navigate("/sessions", { replace: true }));
   const open = draft.parts.find((p) => p.id === editing);
   /** With what the routines hold now. */
   const whole = expand(draft, kit.routines);
@@ -187,7 +182,7 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
     if (!draft.id || !(await confirmDialog({ title: "Delete this session?", message: "Your routines and past workouts are kept.", confirmLabel: "Delete session", destructive: true }))) return;
     await deleteRoutine(db, draft.id);
     requestSync();
-    navigate("/routines", { replace: true });
+    navigate("/sessions", { replace: true });
   }
 
   const empty = whole.parts.some((p) => (p.kind === "circuit" || p.kind === "strength") && isEmpty(p, whole));
@@ -198,7 +193,7 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
       <header className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-bg/95 px-4 py-2.5 backdrop-blur">
         <button onClick={back} className="justify-self-start py-2 pr-3 text-accent">Cancel</button>
         <h1 className="font-semibold">{draft.id ? "Edit session" : "New session"}</h1>
-        <button onClick={() => void save().then(() => (draft.id ? back() : navigate("/routines", { replace: true })))} disabled={!ok} className="justify-self-end rounded-full bg-accent px-5 py-2 font-semibold text-white disabled:opacity-40">Save</button>
+        <button onClick={() => void save().then(() => (draft.id ? back() : navigate("/sessions", { replace: true })))} disabled={!ok} className="justify-self-end rounded-full bg-accent px-5 py-2 font-semibold text-white disabled:opacity-40">Save</button>
       </header>
       <div>
         <input aria-label="Session name" value={draft.name} maxLength={80} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="Session name" className="w-full border-b border-border bg-transparent px-1 pb-2 text-2xl font-bold outline-none placeholder:text-muted/70 focus:border-accent" />

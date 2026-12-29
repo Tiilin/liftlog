@@ -9,8 +9,8 @@ export const ListIcon = () => (
 export const UserIcon = () => (
   <svg {...base} aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
 );
-export const SearchIcon = () => (
-  <svg {...base} width={18} height={18} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+export const SearchIcon = ({ size = 18 }: { size?: number }) => (
+  <svg {...base} width={size} height={size} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
 );
 export const ChevronLeft = () => (
   <svg {...base} aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>

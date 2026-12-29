@@ -24,7 +24,7 @@ export const KIND_TEXT: Record<PartKind, { label: string; about: string }> = {
   skill: { label: "Skill practice", about: "One hard move while you are fresh" },
   strength: { label: "Strength", about: "Exercises with sets and weights" },
   circuit: { label: "Circuit", about: "Rounds, by the clock or by reps" },
-  wod: { label: "WOD", about: "Today's, a well-known one or your own" },
+  wod: { label: "WOD", about: "Today's, a classic or your own" },
   cooldown: { label: "Cool-down", about: "Stretches to tick off" },
 };
 /** What the parts that are lists are for, said where they are edited and done. */

@@ -147,12 +147,14 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <WodsPage userId={userId} path={path} />
       ) : path.startsWith("/sessions/new") ? (
         <SessionsPage userId={userId} path={path} />
+      ) : path.startsWith("/sessions") ? (
+        <RoutinesPage key="session" userId={userId} of="session" />
       ) : path.startsWith("/training") ? (
         <TrainingPage userId={userId} path={path} />
       ) : path.startsWith("/programs") ? (
         <ProgramFinder userId={userId} path={path} />
       ) : path.startsWith("/routines") ? (
-        <RoutinesPage userId={userId} />
+        <RoutinesPage key="routine" userId={userId} of="routine" />
       ) : workoutId ? (
         <WorkoutDetail id={workoutId} userId={userId} />
       ) : path.startsWith("/history") ? (

@@ -13,6 +13,7 @@ import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listW
 import { useFriendsToTag } from "../friends/store";
 import { VariantBadge } from "../routines/VariantBadge";
 import { AddToWorkout } from "../session/AddToWorkout";
+import { KIND_TEXT, PartIcon } from "../session/parts";
 import { Button, StatusBarFill } from "../ui";
 import { ExerciseBlock } from "./ExerciseBlock";
 import { ExercisePicker } from "./ExercisePicker";
@@ -98,10 +99,14 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
           />
         )}
         {exercises?.length === 0 && (
-          <p className="py-6 text-center text-muted">Add your first exercise to get started.</p>
+          <p className="py-6 text-center text-muted">Add exercises, or a part such as a circuit.</p>
         )}
         {routine?.notes && (
           <p aria-label="Routine notes" className="whitespace-pre-line rounded-2xl bg-surface p-3 text-sm text-note">{routine.notes}</p>
+        )}
+        {/* Without a routine the exercises are a strength part, looking the same before and after something else is added. */}
+        {!workout.routineId && !!exercises?.length && (
+          <h2 className="flex items-center gap-3 px-1 pt-1 text-xl font-bold"><PartIcon kind="strength" />{KIND_TEXT.strength.label}</h2>
         )}
         {/* Once the suggestions are known, so nothing moves when they arrive. */}
         {steps && exercises?.map((we, i) => (

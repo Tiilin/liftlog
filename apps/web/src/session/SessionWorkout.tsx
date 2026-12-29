@@ -1,8 +1,9 @@
-import { formatElapsed, formatWodResult, isLinkedToNext, supersetPositions, wodFormatLine, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
+import { formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { dailyWod } from "../data/daily-wod";
+import { setWorkoutPartners } from "../data/partners";
 import { finishPageFacts } from "../data/finish-page";
 import { clearTimer } from "../data/rest";
 import { workoutSteps } from "../data/progression";
@@ -15,13 +16,17 @@ import { LEVEL_LABEL, levelOf, levelsOf, versionLine, wodAt, wodLevel } from "..
 import { bestAttempt, builtIn, GET_READY, wodAttempts } from "../data/wods";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listSets, listWorkoutExercises } from "../data/workouts";
 import { alertDialog, confirmDialog } from "../dialog";
+import { useFriendsToTag } from "../friends/store";
 import { CheckIcon, ChevronRight, InfoIcon, TrophyIcon } from "../icons";
 import { navigate } from "../router";
 import { Button, StatusBarFill } from "../ui";
 import { ActiveWod } from "../wod/ActiveWod";
 import { MoveText, Segments } from "../wod/parts";
-import { ExerciseBlock } from "../workout/ExerciseBlock";
+import { ExerciseBlock, type ExerciseFriend } from "../workout/ExerciseBlock";
 import { ExercisePicker } from "../workout/ExercisePicker";
+import { PartnerPicker } from "../workout/PartnerPicker";
+import { PlaceChip } from "../workout/PlaceChip";
+import { usePartnerLastSets } from "../workout/usePartnerLastSets";
 import { playChime, playWarning, unlockAudio } from "../workout/sound";
 import { useWakeLock } from "../workout/useWakeLock";
 import { AddToWorkout } from "./AddToWorkout";
@@ -48,6 +53,11 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  const partners = useFriendsToTag(workout.userId);
+  const tagged = workoutPartners(workout);
+  const tagFriends = tagged.filter(isTaggedFriend);
+  const lastTogether = usePartnerLastSets(workout, tagFriends, exercises);
+  const friends = tagFriends.map((f) => ({ ...f, last: lastTogether?.get(f.userId) }));
   const { parts } = session;
   const mine = open?.workoutId === workout.id ? open : null;
   const current = mine ? parts.find((p) => p.id === mine.partId) ?? null : nextPart(parts);
@@ -129,6 +139,8 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
       </header>
 
       <div className="flex flex-col gap-3 px-3 pt-3">
+        <PlaceChip workout={workout} />
+        {(partners.length > 0 || tagged.length > 0) && <PartnerPicker partners={partners} value={tagged} onChange={(p) => void setWorkoutPartners(db, workout.id, p).then(requestSync)} />}
         {left.length === 0 && (
           <section aria-label="All parts done" className="rounded-2xl bg-surface p-4 text-center">
             <p className="text-xl font-bold">That was everything</p>
@@ -166,7 +178,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
                 {p.minutes && !p.state && mine && <span aria-label="Time in this part" className="shrink-0 text-sm tabular-nums text-muted">{formatElapsed(Math.max(0, now - mine.since))} of {p.minutes} min</span>}
               </header>
               {p.kind === "strength" ? (
-                <><Sets workout={workout} exercises={exercisesHere} partId={p.id} />{onward()}</>
+                <><Sets workout={workout} exercises={exercisesHere} partId={p.id} friends={friends} />{onward()}</>
               ) : p.kind === "circuit" ? (
                 p.state === "done" ? <><p className="mb-2 px-1 text-sm text-muted">{p.circuit?.clock ? "Add your reps if you counted them." : "Change a number if it went differently."}</p><Sets workout={workout} exercises={exercisesHere} partId={null} />{after && <Button className="mt-3" onClick={() => void go(p.id)}>Next: {after.name}</Button>}</> : <CircuitReady part={p} workout={workout}>{!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}</CircuitReady>
               ) : p.kind === "wod" ? (
@@ -177,7 +189,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
             </section>
           );
         })}
-        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} />
+        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} exercisesToo={current?.kind !== "strength"} />
         <Button variant="ghost" onClick={() => void discard()} className="mt-4 text-danger">Discard workout</Button>
       </div>
     </main>
@@ -185,7 +197,8 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
 }
 
 /** Ordinary exercises with sets. `partId` null = a circuit's, where nothing is added. */
-function Sets({ workout, exercises, partId }: { workout: Workout; exercises: WorkoutExercise[]; partId: string | null }) {
+type Friend = Omit<ExerciseFriend, "last" | "line"> & { last?: { lines: Map<string, string>; sets: Map<string, PartnerSet[]> } };
+function Sets({ workout, exercises, partId, friends = [] }: { workout: Workout; exercises: WorkoutExercise[]; partId: string | null; friends?: Friend[] }) {
   const showRpe = useShowRpe();
   const steps = useLiveQuery(() => workoutSteps(db, workout), [workout.id]);
   const [picking, setPicking] = useState(false);
@@ -193,7 +206,7 @@ function Sets({ workout, exercises, partId }: { workout: Workout; exercises: Wor
   return (
     <div className="flex flex-col gap-3">
       {steps && exercises.map((we, i) => (
-        <ExerciseBlock key={we.id} we={we} showRpe={showRpe} superset={positions[i]} linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)} hasNext={i < exercises.length - 1} step={partId ? (steps.get(we.exerciseId) ?? null) : null} />
+        <ExerciseBlock key={we.id} we={we} showRpe={showRpe} superset={positions[i]} linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)} hasNext={i < exercises.length - 1} step={partId ? (steps.get(we.exerciseId) ?? null) : null} friends={friends.map((f) => ({ ...f, last: f.last?.sets.get(we.exerciseId), line: f.last?.lines.get(we.exerciseId) }))} />
       ))}
       {partId && <Button variant="secondary" onClick={() => setPicking(true)}>+ Add exercises</Button>}
       {picking && (

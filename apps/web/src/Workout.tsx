@@ -13,7 +13,7 @@ import { SessionWorkout } from "./session/SessionWorkout";
 import { FinishPage } from "./workout/FinishPage";
 import { WorkoutCard } from "./history/WorkoutCard";
 import { StartWorkout } from "./workout/StartWorkout";
-import { ClipboardIcon, SearchIcon } from "./icons";
+import { ClipboardIcon, LayersIcon, SearchIcon } from "./icons";
 import { GarminCard } from "./garmin/GarminCard";
 import { NextSession } from "./training/WeekCards";
 import { navigate } from "./router";
@@ -52,12 +52,13 @@ export function Workout({ userId, email }: { userId: string; email: string }) {
 
       <StartWorkout userId={userId} />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-2.5">
         {[
           { label: "Routines", icon: <ClipboardIcon />, to: "/routines" },
-          { label: "Exercises", icon: <SearchIcon />, to: "/exercises" },
+          { label: "Sessions", icon: <LayersIcon />, to: "/sessions" },
+          { label: "Exercises", icon: <SearchIcon size={24} />, to: "/exercises" },
         ].map((t) => (
-          <button key={t.to} onClick={() => navigate(t.to)} className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-left font-semibold active:bg-surface-2">
+          <button key={t.to} onClick={() => navigate(t.to)} className="flex flex-col items-center gap-2 rounded-2xl bg-surface px-2 py-3.5 font-semibold active:bg-surface-2">
             {t.icon}
             {t.label}
           </button>
