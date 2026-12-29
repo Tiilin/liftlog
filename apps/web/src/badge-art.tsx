@@ -503,11 +503,16 @@ const ART = {
   ),
   "jump-rope": (g: G) => (
     <>
-      <path d="M14 26C10 62 54 62 50 26" stroke="#38bdf8" strokeWidth={4} fill="none" strokeLinecap="round" />
-      <path d="M20 30C24 48 40 48 44 30" stroke="#0284c7" strokeWidth={4} fill="none" strokeLinecap="round" />
-      <rect x={9} y={6} width={10} height={24} rx={4} fill={g("red")} />
-      <rect x={45} y={6} width={10} height={24} rx={4} fill={g("red")} />
-      <path d="M9 13H19M9 19H19M45 13H55M45 19H55" stroke="#7f1d1d" strokeWidth={2} />
+      <path d="M17 26C2 44 14 60 32 47C50 34 56 46 48 54C40 62 26 58 30 46C33 37 46 36 47 26" stroke="#0284c7" strokeWidth={5} fill="none" strokeLinecap="round" />
+      <path d="M17 26C2 44 14 60 32 47C50 34 56 46 48 54C40 62 26 58 30 46C33 37 46 36 47 26" stroke="#38bdf8" strokeWidth={2.6} fill="none" strokeLinecap="round" />
+      <g transform="rotate(14 20 16)">
+        <rect x={14} y={3} width={10} height={25} rx={4} fill={g("red")} />
+        <path d="M14 11H24M14 17H24" stroke="#7f1d1d" strokeWidth={2} />
+      </g>
+      <g transform="rotate(-14 44 16)">
+        <rect x={40} y={3} width={10} height={25} rx={4} fill={g("red")} />
+        <path d="M40 11H50M40 17H50" stroke="#7f1d1d" strokeWidth={2} />
+      </g>
     </>
   ),
   bulb: (g: G) => (
@@ -747,7 +752,7 @@ export function BadgeArt({ art, className }: { art: string; className?: string }
 }
 
 function Plate({ mark, fill }: { mark: string; fill: string }) {
-  const w = 8 + mark.length * 5.6;
+  const w = 11 + mark.length * 6;
   return (
     <g transform="translate(32 55.5)">
       <rect x={-w / 2} y={-7.5} width={w} height={15} rx={7.5} fill={INK} stroke={fill} strokeWidth={2} />
