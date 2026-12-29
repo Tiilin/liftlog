@@ -25,12 +25,11 @@ import { FriendsNotifications } from "./friends/FriendsNotifications";
 import { FriendsPage } from "./friends/FriendsPage";
 import { ReviewWorkout } from "./friends/ReviewWorkout";
 import { BodyWeightPage } from "./profile/BodyWeightPage";
-import { CalendarPage } from "./profile/CalendarPage";
 import { Profile } from "./profile/Profile";
 import { Statistics } from "./profile/Statistics";
 import { WeekPage } from "./profile/WeekPage";
 import { RingMark } from "./tree/Rings";
-import { TreePage } from "./tree/TreePage";
+import { RingJourney } from "./tree/RingJourney";
 import { Settings } from "./Settings";
 import { RoutineEditor } from "./routines/RoutineEditor";
 import { RoutinesPage } from "./routines/RoutinesPage";
@@ -167,7 +166,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : path.startsWith("/settings") ? (
         <Settings email={email} userId={userId} />
       ) : path === "/tree" ? (
-        <TreePage userId={userId} />
+        <RingJourney userId={userId} />
       ) : path.startsWith("/week") ? (
         <WeekPage userId={userId} />
       ) : path.startsWith("/statistics") ? (
@@ -191,7 +190,7 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
       ) : path.startsWith("/body-weight") ? (
         <BodyWeightPage userId={userId} />
       ) : path.startsWith("/calendar") ? (
-        <CalendarPage userId={userId} />
+        <RingJourney userId={userId} close />
       ) : path.startsWith("/profile") ? (
         <Profile email={email} userId={userId} name={name} tab={path === "/profile/activities" ? "activities" : "overview"} />
       ) : (

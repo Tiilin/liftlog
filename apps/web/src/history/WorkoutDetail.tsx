@@ -58,7 +58,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   if (detail === null) {
     return (
       <main className="mx-auto max-w-md px-4 pt-4">
-        <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+        <button onClick={back} data-back className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
         <MissingWorkout key={id} />
       </main>
     );
@@ -81,7 +81,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   const block = workout.session?.parts.length === 1 && workout.session.parts[0]!.kind === "strength";
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-      <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+      <button onClick={back} data-back className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
       <PostHeader
         kind={workout.session ? "session" : "strength"}
         when={whenLabel(workout.startedAt)}

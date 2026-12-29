@@ -26,7 +26,7 @@ export interface TreeYear {
 /** A week belongs to the year its Thursday is in, like week numbers do. */
 const yearOf = (monday: Date) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 3).getFullYear();
 
-const woodOf = (f: WorkoutFacts): Wood => {
+export const woodOf = (f: WorkoutFacts): Wood => {
   if (f.workout.variant === "heavy") return "heavy";
   const sport = sportOf(f);
   // A walk is on foot too.

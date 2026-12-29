@@ -23,9 +23,8 @@ test("a workout grows this week's ring, and the tree opens from the Profile", { 
   await page.goto("/profile");
   await page.getByRole("button", { name: "Open your tree" }).click();
   await expect(page).toHaveURL(/\/tree$/);
-  await expect(page.getByRole("heading", { name: "2026", exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Week", exact: true })).toContainText("1 lifting day");
-  await expect(page.getByRole("region", { name: "What it is made of" })).toContainText("Oak");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your 2026");
+  await expect(page.getByRole("region", { name: "Year" })).toContainText("1 lifting day");
 });
 
 test("a friend's trees are on their profile, earlier years too", async ({ page }) => {

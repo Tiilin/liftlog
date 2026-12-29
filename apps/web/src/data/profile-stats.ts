@@ -193,7 +193,7 @@ export function bodyPartStats(facts: WorkoutFacts[], now: number, days: number):
 }
 
 /** yyyy-mm-dd (local) → workouts that day. */
-export function workoutsByDay(facts: WorkoutFacts[]): Map<string, WorkoutFacts[]> {
+export function workoutsByDay(facts: readonly WorkoutFacts[]): Map<string, WorkoutFacts[]> {
   const map = new Map<string, WorkoutFacts[]>();
   for (const f of facts) {
     const key = localDayKey(new Date(f.workout.startedAt));

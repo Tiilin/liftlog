@@ -8,10 +8,10 @@ export type RingLook = Pick<TreeRing, "workouts" | "woods">;
 const SIZE = 200;
 const C = SIZE / 2;
 /** Where the wood of a whole year ends. Outside it come this week's ring and the bark. */
-const WOOD = 82;
+export const WOOD = 82;
 
 /** Every tree has a shape of its own, the same each time. */
-function shapeOf(seed: string) {
+export function shapeOf(seed: string) {
   let h = 2166136261;
   for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const part = (n: number) => (((h >>> n) & 255) / 255) * Math.PI * 2;
@@ -21,7 +21,7 @@ function shapeOf(seed: string) {
 type Shape = ReturnType<typeof shapeOf>;
 
 /** The heart sits off centre, as in most trees, so the rings are wider on one side. */
-const OFF = { x: -7, y: 6 };
+export const OFF = { x: -7, y: 6 };
 
 const point = (shape: Shape, r: number, angle: number, bump = 0) => {
   const at = Math.min(1, r / WOOD);
@@ -58,7 +58,7 @@ const GRAIN: Partial<Record<Wood, { dash: string; width: number; round?: boolean
 };
 
 /** The kind most of the week was, which gives the ring its edge. */
-const mainWood = (r: RingLook) => WOODS.reduce<Wood | undefined>((best, w) => ((r.woods[w] ?? 0) > ((best && r.woods[best]) ?? 0) ? w : best), undefined);
+export const mainWood = (r: RingLook) => WOODS.reduce<Wood | undefined>((best, w) => ((r.woods[w] ?? 0) > ((best && r.woods[best]) ?? 0) ? w : best), undefined);
 
 /**
  * Outer edge of every ring. The tree has its whole size when all `weeks` are there: a young one is

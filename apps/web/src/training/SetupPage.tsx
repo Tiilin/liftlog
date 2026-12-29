@@ -79,7 +79,7 @@ export function SetupPage({ userId, profile, step, only }: { userId: string; pro
   const frame = (title: string, hint: string | null, body: ReactNode, button = false) => (
     <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-44 pt-4">
       <header className="flex items-center gap-3">
-        <button onClick={() => (history.length > 1 ? history.back() : navigate("/training"))} className="-ml-2 flex items-center text-accent" aria-label="Back"><ChevronLeft /></button>
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/training"))} data-back className="-ml-2 flex items-center text-accent" aria-label="Back"><ChevronLeft /></button>
         {!only && (
           <div role="img" aria-label={`Question ${at + 1} of ${steps.length}`} className="flex flex-1 gap-1.5 pr-4">
             {steps.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full ${i <= at ? "bg-accent" : "bg-surface-2"}`} />)}

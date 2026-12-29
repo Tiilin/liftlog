@@ -72,7 +72,7 @@ function Form({ userId, saved }: { userId: string; saved: Wod | null }) {
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
+    <main data-no-swipe className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <PageHeader title={saved ? "Edit WOD" : "New WOD"} parent="/wods" />
       <input aria-label="Name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Name (optional)" className={`${FIELD} !bg-surface`} />
       <div className="flex flex-col gap-2">
