@@ -316,3 +316,11 @@ html.pressing, html.pressing * { -webkit-user-select: none !important; user-sele
 /* Heavy and light days in the woods they become: walnut and oak. */
 .variant-heavy { background: #6b3f22; color: #fbe9d2; }
 .variant-light { background: #ecd0a0; color: #54351b; }
+
+/* The way in through the trees (tree/RingJourney.tsx). */
+.tree-journey { touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tree-journey::-webkit-scrollbar { display: none; }
+.tree-top { padding-top: max(0.75rem, env(safe-area-inset-top)); background: linear-gradient(var(--color-bg) 78%, transparent); }
+.tree-bottom { padding-bottom: calc(var(--tab-bar-bottom) + 4rem); background: linear-gradient(transparent, var(--color-bg) 2.25rem); }
+.tree-glassy { background: var(--glass-solid); border: 0.5px solid var(--glass-edge); }
+.tree-months { top: calc(max(0.75rem, env(safe-area-inset-top)) + 6rem); bottom: calc(var(--tab-bar-bottom) + 17.5rem); }
