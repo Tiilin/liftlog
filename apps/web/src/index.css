@@ -66,20 +66,31 @@ body {
 
 /*
  * Every button gives under the finger and springs back. Cards give less, being larger. Rows in a list
- * and plain text buttons don't move: rows light up, text fades.
+ * and plain text buttons don't move: rows light up, text fades. A button stretched over its card
+ * ([data-open], PostCard.tsx) must never be scaled itself: that shrinks its tap area to its text in
+ * the middle of the tap, and the click is lost. The card around it gives instead.
+ *
+ * What shrinks also pulls its edge away from a finger near it. So while a button is pressed, an
+ * invisible ::after keeps the area it had. Its inset makes up for the scale, and for the spring going
+ * a little further. Anything new that shrinks when pressed needs one too.
  */
 @layer base {
-  button { transition: scale 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s; }
+  button, article:has([data-open]) { transition: scale 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s; }
   button:not([class*="rounded"], [class*="active:"], :disabled, .touch-none, .tab-bar *):active { opacity: 0.55; transition-duration: 0.08s; }
   @media (prefers-reduced-motion: no-preference) {
-    button[class*="rounded"]:not(:disabled, .five, .set-check, .touch-none, .tab-bar *):active { scale: 0.95; transition-duration: 0.08s; }
-    button[class*="rounded-2xl"]:not(:disabled, .five, .touch-none):active { scale: 0.98; }
+    button[class*="rounded"]:not(:disabled, [data-open], .five, .set-check, .touch-none, .tab-bar *):active { scale: 0.95; transition-duration: 0.08s; }
+    button[class*="rounded-2xl"]:not(:disabled, [data-open], .five, .touch-none):active, article:has([data-open]:active) { scale: 0.98; }
+    button[class*="rounded"]:not(:disabled, [data-open], .touch-none, .tab-bar *):active::after { content: ""; position: absolute; inset: -4%; }
   }
 }
+
+/* Over the card's other buttons while pressed, as they move with the card. */
+[data-open]:active::after { inset: -2%; z-index: 20; }
 
 /* The check of a set: gives more than other buttons, springs back, and the check draws itself. Only transitions, so nothing plays when sets load. */
 .set-check { transition: scale 0.4s cubic-bezier(0.3, 2.2, 0.5, 1), background-color 0.15s ease-out; }
 .set-check:active { scale: 0.82; transition-duration: 0.08s, 0.15s; }
+.set-check:active::after { inset: -16%; }
 .set-check-drawn { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; }
 .set-check[data-done] .set-check-drawn { stroke-dashoffset: 0; transition: stroke-dashoffset 0.28s ease-out 0.06s; }
 .set-check[data-done] .set-check-idle { opacity: 0; }
