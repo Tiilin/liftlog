@@ -226,25 +226,25 @@ export function SetRow(props: {
   const theirs = partnerFields(tracking);
   return (
     <SwipeToDelete label={swipeLabel} onDelete={props.onDelete}>
-    <div role="rowgroup" aria-label={`Set ${props.label}`} className={`rounded-lg ${done ? "bg-emerald-500/15" : ""}`}>
-      {row}
-      {props.partners.map(({ userId, name, entered, prefill }) => (
-        <div key={userId} role="row" aria-label={`${name}, set ${props.label}`} className="grid items-center gap-2 px-1 pb-1.5" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
-          <span />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-semibold text-accent">{name}</span>
-            {previous !== null && <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>}
-          </span>
-          {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
-          {theirs.includes("partnerWeightKg") && (
-            <NumberCell aria={`${name}'s weight in kg`} value={formatKg(entered.partnerWeightKg)} placeholder={formatKg(prefill.partnerWeightKg)} mode="decimal" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerWeightKg: parseDecimal(s) })} />
-          )}
-          {theirs.includes("partnerReps") && (
-            <NumberCell aria={`${name}'s reps`} value={entered.partnerReps == null ? "" : String(entered.partnerReps)} placeholder={prefill.partnerReps == null ? "" : String(prefill.partnerReps)} mode="numeric" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerReps: parseInteger(s) })} />
-          )}
-        </div>
-      ))}
-    </div>
+      <div role="rowgroup" aria-label={`Set ${props.label}`} className={`rounded-lg ${done ? "bg-emerald-500/15" : ""}`}>
+        {row}
+        {props.partners.map(({ userId, name, entered, prefill }) => (
+          <div key={userId} role="row" aria-label={`${name}, set ${props.label}`} className="grid items-center gap-2 px-1 pb-1.5" style={{ gridTemplateColumns: gridCols(tracking, showRpe) }}>
+            <span />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-semibold text-accent">{name}</span>
+              {previous !== null && <span className="block truncate text-xs text-muted">{formatPartnerValues(prefill, tracking)}</span>}
+            </span>
+            {/* Weight comes first in every exercise type that has it, so these line up with the user's own fields. */}
+            {theirs.includes("partnerWeightKg") && (
+              <NumberCell aria={`${name}'s weight in kg`} value={formatKg(entered.partnerWeightKg)} placeholder={formatKg(prefill.partnerWeightKg)} mode="decimal" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerWeightKg: parseDecimal(s) })} />
+            )}
+            {theirs.includes("partnerReps") && (
+              <NumberCell aria={`${name}'s reps`} value={entered.partnerReps == null ? "" : String(entered.partnerReps)} placeholder={prefill.partnerReps == null ? "" : String(prefill.partnerReps)} mode="numeric" onCommit={(s) => updatePartnerSet(db, set.id, userId, { partnerReps: parseInteger(s) })} />
+            )}
+          </div>
+        ))}
+      </div>
     </SwipeToDelete>
   );
 }

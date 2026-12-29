@@ -1,4 +1,4 @@
-import { isTaggedFriend, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, partnerSetColumns, setAsPartner, setVolume, toggleSupersetLink, workoutPartners, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { isTaggedFriend, isWorkingSet, newSetRow, newWorkoutExerciseRow, newWorkoutRow, partnerSetColumns, setAsPartner, setVolume, toggleSupersetLink, workoutPartners, type PartnerNumbers, type PartnerValues, type SetType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 import { usualPlace } from "./place-rows";
 
@@ -81,15 +81,15 @@ export async function updateSet(db: LiftlogDB, setId: string, patch: SetPatch, c
   await db.workoutSets.update(setId, { ...patch, updatedAt: iso(clock) });
 }
 
-type PartnerPatch = Partial<Pick<PartnerValues, "partnerWeightKg" | "partnerReps">>;
+type PartnerPatch = Partial<PartnerNumbers>;
 
 /** The columns for a set after changing some friends' numbers, by user id. The others keep theirs. */
 async function partnerPatch(db: LiftlogDB, set: WorkoutSet, changes: ReadonlyMap<string, PartnerPatch>) {
   const we = await db.workoutExercises.get(set.workoutExerciseId);
   const workout = we && (await db.workouts.get(we.workoutId));
   if (!workout) return {};
-  return partnerSetColumns(workout, new Map(workoutPartners(workout).filter(isTaggedFriend).map(({ userId }) => {
-    const { partnerWeightKg, partnerReps } = setAsPartner(set, workout, userId);
+  return partnerSetColumns(new Map(workoutPartners(workout).filter(isTaggedFriend).map(({ userId }) => {
+    const { partnerWeightKg, partnerReps } = setAsPartner(set, userId);
     return [userId, { partnerWeightKg, partnerReps, ...changes.get(userId) }];
   })));
 }
@@ -142,11 +142,8 @@ export async function toggleSetComplete(
 
 /** Friends' numbers when the set is ticked: what was entered, else what their empty fields stood for. */
 async function completedForPartners(db: LiftlogDB, set: WorkoutSet, partners: ReadonlyMap<string, PartnerValues>, own: { weightKg: number | null; reps: number | null }) {
-  const we = await db.workoutExercises.get(set.workoutExerciseId);
-  const workout = we && (await db.workouts.get(we.workoutId));
-  if (!workout) return {};
   return partnerPatch(db, set, new Map([...partners].map(([userId, p]) => {
-    const entered = setAsPartner(set, workout, userId);
+    const entered = setAsPartner(set, userId);
     const fill = p.same ? { partnerWeightKg: own.weightKg, partnerReps: own.reps } : p;
     return [userId, { partnerWeightKg: entered.partnerWeightKg ?? fill.partnerWeightKg, partnerReps: entered.partnerReps ?? fill.partnerReps }];
   })));

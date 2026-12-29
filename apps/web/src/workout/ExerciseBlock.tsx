@@ -1,6 +1,6 @@
-import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { db } from "../data/db";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
@@ -35,7 +35,6 @@ export function ExerciseBlock({
   superset,
   linkedToNext = false,
   hasNext = false,
-  workout,
   friends = [],
   step,
 }: {
@@ -44,7 +43,6 @@ export function ExerciseBlock({
   superset?: SupersetPosition;
   linkedToNext?: boolean;
   hasNext?: boolean;
-  workout: Workout;
   /** Friends tagged on the workout (training together). */
   friends?: ExerciseFriend[];
   /** What to aim for today. Null when there is nothing to suggest. */
@@ -88,7 +86,7 @@ export function ExerciseBlock({
   // Time and distance are the same for everyone, so those exercises have no lines for friends.
   const logged = partnerFields(tracking).length ? friends.filter((f) => f.log) : [];
   const theirs = logged.map((f) => {
-    const own = sets.map((s) => setAsPartner(s, workout, f.userId));
+    const own = sets.map((s) => setAsPartner(s, f.userId));
     return { userId: f.userId, name: f.name, own, prefill: partnerPrefill(own, f.last, fill?.map((x) => x!)) };
   });
 
@@ -172,13 +170,14 @@ export function ExerciseBlock({
           {heads.map((h) => <span key={h} className="text-center">{h}</span>)}
           <span className="text-right">✓</span>
         </div>
-        {sets.map((s, i) => (
-          <Fragment key={s.id}>
-          {deletedBetween(sets[i - 1]?.position ?? -Infinity, s.position)}
-          <SetRow set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} onDelete={() => removeSet(s, labels[i]!)} />
-          </Fragment>
-        ))}
-        {deletedBetween(sets.at(-1)?.position ?? -Infinity, Infinity)}
+        {/* One list, so a line with Undo keeps its time when the set after it is deleted too. */}
+        {[
+          ...sets.flatMap((s, i) => [
+            ...deletedBetween(sets[i - 1]?.position ?? -Infinity, s.position),
+            <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} onDelete={() => removeSet(s, labels[i]!)} />,
+          ]),
+          ...deletedBetween(sets.at(-1)?.position ?? -Infinity, Infinity),
+        ]}
       </div>
       <button onClick={() => addSet(db, we)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-sm font-semibold active:bg-border">
         + Add set

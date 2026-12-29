@@ -14,7 +14,7 @@ const EDGE = 24;
  * Swipe a row to the left for Delete, like in iOS lists (issue #237). A long swipe deletes at once.
  * Touch only: the same action must also be in a menu.
  */
-export function SwipeToDelete({ label, onDelete, children }: { label: string; onDelete: () => void; children: ReactNode }) {
+export function SwipeToDelete({ label, onDelete, disabled = false, children }: { label: string; onDelete: () => void; disabled?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -22,8 +22,10 @@ export function SwipeToDelete({ label, onDelete, children }: { label: string; on
   /** Mounted while there is something to see, so a closed row has no hidden button. */
   const [shown, setShown] = useState(false);
   const remove = useRef(onDelete);
+  const off = useRef(disabled);
   useLayoutEffect(() => {
     remove.current = onDelete;
+    off.current = disabled;
   });
   const control = useRef<{ close: () => void; remove: () => void } | null>(null);
 
@@ -58,6 +60,8 @@ export function SwipeToDelete({ label, onDelete, children }: { label: string; on
     const away = () => {
       if (gone) return;
       gone = true;
+      // Saves a number that is still being typed, here or in another row.
+      (document.activeElement as HTMLElement | null)?.blur?.();
       place(el.offsetWidth, true);
       window.setTimeout(() => remove.current(), 200);
     };
@@ -65,7 +69,7 @@ export function SwipeToDelete({ label, onDelete, children }: { label: string; on
 
     const onStart = (e: TouchEvent) => {
       start = null;
-      if (gone || e.touches.length !== 1) return;
+      if (gone || off.current || e.touches.length !== 1) return;
       const { clientX: x, clientY: y } = e.touches[0]!;
       if (x < EDGE || x > window.innerWidth - EDGE) return;
       const target = e.target as HTMLElement;

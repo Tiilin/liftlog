@@ -93,7 +93,7 @@ body {
 .swipe-delete[data-full] > svg { scale: 1.35; }
 /* The line with Undo that takes its place (workout/DeletedSet.tsx). */
 .deleted-set { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s ease-in, opacity 0.2s ease-in, margin 0.25s ease-in; }
-.deleted-set[data-folding] { grid-template-rows: 0fr; margin-bottom: -0.25rem; opacity: 0; }
+.deleted-set[data-folding] { grid-template-rows: 0fr; margin-bottom: calc(-1 * var(--set-row-gap, 0.25rem)); opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .swipe-delete > svg, .deleted-set { transition: none; }
 }

@@ -281,6 +281,20 @@
       "when": 1798491649134,
       "tag": "0039_cheer_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798552491503,
+      "tag": "0040_first_partner",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798552941546,
+      "tag": "0041_drop_first_partner",
+      "breakpoints": true
     }
   ]
 }

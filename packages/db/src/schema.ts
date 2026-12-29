@@ -254,14 +254,9 @@ export const workouts = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     notes: text("notes"),
     /**
-     * The friend the user tagged on this workout (issue #82), with their name then. No
-     * foreign key: a stale id must never fail a sync push. Only acted on while the two are friends.
+     * The friends the user tagged on this workout, with their names then (issues #82 and #132). No
+     * foreign key: a stale id must never fail a sync push. Only acted on while they are friends.
      */
-    partnerUserId: text("partner_user_id"),
-    partnerName: text("partner_name"),
-    /** The user logged the partner's sets too on this phone (issue #111). */
-    logForPartner: boolean("log_for_partner"),
-    /** Friends tagged besides the one above (issue #132); null in rows from older apps. */
     morePartners: jsonb("more_partners").$type<NonNullable<Workout["morePartners"]>>(),
     /** The activity on Garmin it came from (issue #192), and what the watch knew besides distance and time. */
     garminActivityId: text("garmin_activity_id"),
@@ -318,10 +313,7 @@ export const workoutSets = pgTable(
     distanceM: real("distance_m"),
     rpe: real("rpe"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
-    /** The tagged friend's weight and reps on this set, when the user logs for both (issue #111). */
-    partnerWeightKg: real("partner_weight_kg"),
-    partnerReps: integer("partner_reps"),
-    /** The same for the friends in `workouts.more_partners`, by user id (issue #132). */
+    /** The tagged friends' weight and reps on this set by user id, when the user logs for them too (issue #111). */
     morePartnerSets: jsonb("more_partner_sets").$type<NonNullable<WorkoutSet["morePartnerSets"]>>(),
     ...timestamps,
     ...synced,

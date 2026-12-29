@@ -56,9 +56,9 @@ export async function loadFriends(db: AnyDb, me: string): Promise<Partner[]> {
   return rows.map((r) => ({ userId: r.id, name: displayName(r.name, r.email) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** This friend is tagged on the workout, wherever the tag is stored (`workoutPartners()`). */
-const tags = (w: { partnerUserId: SQLWrapper; morePartners: SQLWrapper }, friendId: string | SQLWrapper): SQL =>
-  sql`(${w.partnerUserId} = ${friendId} or coalesce(${w.morePartners} @> jsonb_build_array(jsonb_build_object('userId', ${friendId}::text)), false))`;
+/** This friend is tagged on the workout. */
+const tags = (w: { morePartners: SQLWrapper }, friendId: string | SQLWrapper): SQL =>
+  sql`coalesce(${w.morePartners} @> jsonb_build_array(jsonb_build_object('userId', ${friendId}::text)), false)`;
 /** The friends' ids on a workout row. */
 const taggedIds = (w: WorkoutRow) => workoutPartners(w).filter(isTaggedFriend).map((p) => p.userId);
 
@@ -164,7 +164,7 @@ export async function linkWorkouts(db: AnyDb, push: Push, me: Partner, workoutId
   const mine = await db
     .select()
     .from(workouts)
-    .where(and(inArray(workouts.id, workoutIds), eq(workouts.userId, me.userId), isNull(workouts.deletedAt), isNotNull(workouts.finishedAt), or(isNotNull(workouts.partnerUserId), isNotNull(workouts.morePartners))));
+    .where(and(inArray(workouts.id, workoutIds), eq(workouts.userId, me.userId), isNull(workouts.deletedAt), isNotNull(workouts.finishedAt), isNotNull(workouts.morePartners)));
   if (!mine.length) return;
   const friends = new Set((await loadFriends(db, me.userId)).map((f) => f.userId));
   for (const w of mine) {
@@ -245,7 +245,7 @@ async function withSets(db: AnyDb, workoutIds: string[]): Promise<Set<string>> {
  */
 export async function askPartners(db: AnyDb, push: Push, me: Partner, now = new Date()): Promise<void> {
   const notAsked = (friendId: SQLWrapper) => sql`not exists (select 1 from ${partnerLoggedWorkouts} where ${partnerLoggedWorkouts.workoutId} = ${workouts.id} and ${partnerLoggedWorkouts.partnerId} = ${friendId})`;
-  const more = sql`t.value->>'userId'`;
+  const tag = sql`t.value->>'userId'`;
   const tagged = await db
     .select()
     .from(workouts)
@@ -254,10 +254,7 @@ export async function askPartners(db: AnyDb, push: Push, me: Partner, now = new 
         eq(workouts.userId, me.userId),
         isNotNull(workouts.finishedAt),
         isNull(workouts.deletedAt),
-        or(
-          and(isNotNull(workouts.partnerUserId), notAsked(workouts.partnerUserId)),
-          sql`exists (select 1 from jsonb_array_elements(${workouts.morePartners}) t where ${more} is not null and ${notAsked(more)})`,
-        ),
+        sql`exists (select 1 from jsonb_array_elements(${workouts.morePartners}) t where ${tag} is not null and ${notAsked(tag)})`,
       ),
     );
   if (!tagged.length) return;
@@ -367,7 +364,7 @@ async function suggestedExercises(db: AnyDb, w: WorkoutRow, friendId: string): P
   return wes
     .map(({ we, name, trackingType }) => {
       const tracking = effectiveTracking({ id: we.exerciseId, trackingType }, overrides);
-      const mine = sets.filter((s) => s.workoutExerciseId === we.id).map((s) => setAsPartner(s, w, friendId));
+      const mine = sets.filter((s) => s.workoutExerciseId === we.id).map((s) => setAsPartner(s, friendId));
       const prefill = partnerPrefill(mine, last.find((l) => l.exerciseId === we.exerciseId)?.sets);
       return {
         exerciseId: we.exerciseId,
