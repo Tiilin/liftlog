@@ -17,6 +17,8 @@ import { formatKg, loggedVolume } from "./workout-badges";
  * only: a comparison appears only when this workout did better, never when it didn't.
  */
 
+const TIERS = ["bronze", "silver", "gold"];
+
 /** The facts that need the workout to be finished already. `rewards` must be computed before finishing. */
 export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards: RewardSummary, weeklyGoal: number): Promise<FinishSummary | null> {
   const workout = await db.workouts.get(workoutId);
@@ -26,6 +28,8 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
   const facts = await workoutFacts(db, workout.userId);
   const achievements = computeAchievements(facts, weeklyGoal)
     .filter((a) => a.unlockedAt === workout.finishedAt)
+    // The biggest first: one run can unlock several.
+    .sort((a, b) => TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier))
     .map(({ id, title, description }) => ({ id, title, description }));
 
   const { exercises } = (await workoutDetail(db, workoutId))!;

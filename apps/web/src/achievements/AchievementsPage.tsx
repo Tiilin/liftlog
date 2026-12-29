@@ -1,10 +1,14 @@
-import { GROUP_LABEL, formatProgress, type AchievementGroup, type AchievementState } from "../data/achievements";
+import { useState } from "react";
+import { GROUP_LABEL, SERIES, formatProgress, type AchievementGroup, type AchievementState, type SeriesId } from "../data/achievements";
+import { Sheet } from "../sheet";
 import { PageHeader } from "../profile/PageHeader";
+import { BadgeMedal } from "../badge-art";
 import { Badge } from "./Badge";
 import { useAchievements } from "./useAchievements";
 
 export function AchievementsPage({ userId }: { userId: string }) {
   const all = useAchievements(userId);
+  const [open, setOpen] = useState<SeriesId | null>(null);
   if (!all) return null;
   const unlocked = all.filter((a) => a.unlockedAt).length;
   const groups = Object.keys(GROUP_LABEL) as AchievementGroup[];
@@ -26,11 +30,57 @@ export function AchievementsPage({ userId }: { userId: string }) {
         <section key={g} aria-label={GROUP_LABEL[g]} className="flex flex-col gap-2">
           <h2 className="text-lg font-bold">{GROUP_LABEL[g]}</h2>
           <ul className="flex flex-col gap-2">
-            {all.filter((a) => a.group === g).map((a) => <Row key={a.id} a={a} />)}
+            {(Object.keys(SERIES) as SeriesId[]).map((id) => {
+              const steps = all.filter((a) => a.series === id && a.group === g);
+              return steps.length > 0 && <SeriesRow key={id} id={id} steps={steps} onOpen={() => setOpen(id)} />;
+            })}
+            {all.filter((a) => a.group === g && !a.series).map((a) => <Row key={a.id} a={a} />)}
           </ul>
         </section>
       ))}
+      {open && (
+        <Sheet label={SERIES[open].title} title={SERIES[open].title} onClose={() => setOpen(null)}>
+          <ul className="flex flex-col gap-1 pb-2">
+            {all.filter((a) => a.series === open).map((a) => <Row key={a.id} a={a} />)}
+          </ul>
+        </Sheet>
+      )}
     </main>
+  );
+}
+
+/** The steps of a series side by side, with progress to the next one. A tap shows each step. */
+function SeriesRow({ id, steps, onOpen }: { id: SeriesId; steps: AchievementState[]; onOpen: () => void }) {
+  const next = steps.find((a) => !a.unlockedAt);
+  const got = steps.filter((a) => a.unlockedAt).length;
+  return (
+    <li>
+      <button onClick={onOpen} aria-label={`${SERIES[id].title}, ${got} of ${steps.length} unlocked`} className="w-full rounded-2xl bg-surface p-4 text-left active:bg-surface-2">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="font-semibold">{SERIES[id].title}</span>
+          <span className="shrink-0 text-sm tabular-nums text-muted">{got} of {steps.length}</span>
+        </span>
+        <span className="block text-sm text-muted">{SERIES[id].about}</span>
+        <span className="mt-3 grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(5, steps.length)}, minmax(0, 1fr))` }}>
+          {steps.map((a) => (
+            <span key={a.id} className="flex flex-col items-center gap-1">
+              <BadgeMedal art={a.icon} tier={a.tier} locked={!a.unlockedAt} className={`w-full max-w-12 ${a.unlockedAt ? "drop-shadow-md" : ""}`} />
+              <span className={`whitespace-nowrap text-xs tabular-nums ${a.unlockedAt ? "font-semibold" : "text-muted"}`}>{a.mark}</span>
+            </span>
+          ))}
+        </span>
+        {next ? (
+          <span className="mt-3 flex items-center gap-2">
+            <span className="h-1.5 flex-1 rounded-full bg-surface-2">
+              <span className="block h-1.5 rounded-full bg-accent" style={{ width: `${(next.value / next.target!) * 100}%` }} />
+            </span>
+            <span className="shrink-0 text-xs tabular-nums text-muted">{formatProgress(next)}</span>
+          </span>
+        ) : (
+          <span className="mt-3 block text-xs font-medium text-good">All unlocked</span>
+        )}
+      </button>
+    </li>
   );
 }
 

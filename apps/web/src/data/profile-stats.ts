@@ -1,3 +1,4 @@
+import { exerciseGoals } from "./goals";
 import { bodyPartSets, countsForMuscles, formatWodResult, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { activityOf, formatDistance, type Activity } from "./activities";
 import type { LiftlogDB } from "./db";
@@ -28,6 +29,8 @@ export interface WorkoutFacts {
   logged?: { activity: Activity; set: WorkoutSet } | null;
   /** Personal records set in this workout, at most one per exercise. */
   records: ExerciseRecord[];
+  /** Exercises lifted at their goal weight, after the goal was set. */
+  goalsReached?: string[];
 }
 
 /** Newest first. Records come from replaying the workouts in order, by each exercise's "Log as" type. */
@@ -39,6 +42,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
   const overrides = await trackingOverrides(db, userId);
   const bests = new Map<string, Bests>();
 
+  const goals = await exerciseGoals(db, userId);
   const out: WorkoutFacts[] = [];
   for (const workout of workouts) {
     let volumeKg = 0;
@@ -78,7 +82,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
     const blocks = byWorkout.get(workout.id)!.map((we) => ({ exercise: exercises.get(we.exerciseId), sets: setsByWorkoutExercise.get(we.id)! }));
     const activity = activityOf(workout, blocks);
     const durationMin = Math.max(0, (Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)) / 60000);
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, logged: activity, records });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, logged: activity, records, goalsReached: Object.entries(bestKgByExercise).filter(([id, kg]) => { const g = goals.get(id); return g && g.pace !== "keep" && kg >= g.kg && workout.startedAt >= g.startedAt; }).map(([id]) => id) });
   }
   return out.reverse();
 }

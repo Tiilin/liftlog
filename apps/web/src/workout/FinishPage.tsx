@@ -138,13 +138,13 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
 
         {achievements.length > 0 && (
           <section aria-label="Achievements unlocked" className="mt-3 rounded-2xl bg-surface p-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-accent">Achievement unlocked</h3>
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-accent">{achievements.length === 1 ? "Achievement unlocked" : `${achievements.length} achievements unlocked`}</h3>
             <ul className="mt-2 flex flex-col gap-3">
               {achievements.map((a) => {
                 const look = achievementLook(a.id);
                 return (
                   <li key={a.id} className="flex items-center gap-3">
-                    <BadgeMedal art={look.icon} tier={look.tier} className="h-12 w-12 shrink-0 drop-shadow-md" />
+                    <BadgeMedal art={look.icon} tier={look.tier} mark={look.mark} className="h-12 w-12 shrink-0 drop-shadow-md" />
                     <span className="min-w-0">
                       <span className="block font-semibold">{a.title}</span>
                       <span className="block text-sm text-muted">{a.description}</span>
