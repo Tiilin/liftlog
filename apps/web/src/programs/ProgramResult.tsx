@@ -96,7 +96,7 @@ export function ProgramResult({ userId, places, goal, days: dayCount, placeId, a
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-52 pt-4">
       <header>
-        <button onClick={() => history.back()} className="-ml-2 flex items-center text-accent" aria-label="Back"><ChevronLeft /></button>
+        <button onClick={() => history.back()} data-back className="-ml-2 flex items-center text-accent" aria-label="Back"><ChevronLeft /></button>
       </header>
       <div>
         <p className="text-sm font-semibold text-accent">Your program</p>

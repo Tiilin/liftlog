@@ -13,7 +13,7 @@ export function RoutinesPage({ userId }: { userId: string }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4">
       <header className="flex items-center gap-1">
-        <button onClick={() => (history.length > 1 ? history.back() : navigate("/"))} className="-ml-2 flex items-center text-accent" aria-label="Back">
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/"))} data-back className="-ml-2 flex items-center text-accent" aria-label="Back">
           <ChevronLeft />
         </button>
         <h1 className="flex-1 text-2xl font-bold">Routines</h1>

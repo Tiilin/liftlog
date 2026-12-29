@@ -52,7 +52,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
   if (detail === null) {
     return (
       <main className="mx-auto max-w-md px-4 pt-4">
-        <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+        <button onClick={back} data-back className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
         <MissingWorkout key={id} />
       </main>
     );
@@ -73,7 +73,7 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
 
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-      <button onClick={back} className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
+      <button onClick={back} data-back className="-ml-2 flex items-center text-accent"><ChevronLeft />Back</button>
       <PostHeader
         kind="strength"
         when={whenLabel(workout.startedAt)}

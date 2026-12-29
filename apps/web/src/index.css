@@ -114,6 +114,18 @@ body {
   .swipe-delete > svg, .deleted-set { transition: none; }
 }
 
+/*
+ * Swiping right to go back (swipe-back.ts): the page before shows to the left of the one being pulled
+ * away. Over everything in the page, under the tab bar, which stays where it is.
+ */
+/* What is pulled out to the right must not make the page wider: that zooms out and moves what is fixed. */
+html.swiping-back #root { overflow-x: clip; }
+.page-below { position: fixed; inset: 0; z-index: 14; overflow: hidden; pointer-events: none; background: var(--color-bg); clip-path: inset(0 100% 0 0); }
+.page-below-scroll { position: absolute; inset: 0; overflow: hidden; }
+.page-below-scroll * { animation: none !important; transition: none !important; }
+.page-below-shade { position: absolute; inset: 0; background: rgb(0 0 0 / 0.35); }
+.page-below-edge { position: absolute; inset-block: 0; left: 0; width: 1.5rem; margin-left: -1.5rem; background: linear-gradient(to left, rgb(0 0 0 / 0.3), transparent); }
+
 /* Achievement unlock: badge pops in, rays turn slowly, sparks burst once. */
 @keyframes celebrate-pop {
   0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }

@@ -107,7 +107,7 @@ function Question<T extends string | number>({ n, title, hint, value, options, o
   return (
     <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-28 pt-4">
       <header className="flex items-center gap-3">
-        <button onClick={() => (history.length > 1 ? history.back() : navigate("/routines"))} className="-ml-2 flex items-center text-accent" aria-label="Back">
+        <button onClick={() => (history.length > 1 ? history.back() : navigate("/routines"))} data-back className="-ml-2 flex items-center text-accent" aria-label="Back">
           <ChevronLeft />
         </button>
         <div role="img" aria-label={`Question ${n} of 3`} className="flex flex-1 gap-1.5 pr-4">
