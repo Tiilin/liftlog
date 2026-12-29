@@ -88,7 +88,7 @@ export const SKILLS: readonly Skill[] = [
 /* ---- A class around a WOD ---- */
 
 /** What the ready-made one is called, everywhere it is shown. */
-export const CLASS_NAME = "WOD session";
+export const CLASS_NAME = "Functional fitness";
 
 type LiftPick = readonly [slug: string, ...needs: Place["gear"]];
 const LIFTS: readonly { reps: Dose["reps"]; sets: number; picks: readonly LiftPick[] }[] = [
