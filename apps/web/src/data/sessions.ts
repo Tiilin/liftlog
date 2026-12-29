@@ -15,10 +15,20 @@ const stamp = () => new Date().toISOString();
 /** How long the suggested class may take, remembered on the device. */
 export const classMinutes = localSetting<30 | 45 | 60>("session.minutes", 60, json(z.union([z.literal(30), z.literal(45), z.literal(60)])));
 
-/** The part that is open and since when. Local: the workout itself says what is done. */
-const openSchema = z.object({ workoutId: z.string(), partId: z.string(), since: z.number() });
+/** The part you are on and since when, and which ones are unfolded. Local: the workout itself says what is done. */
+const openSchema = z.object({ workoutId: z.string(), partId: z.string(), since: z.number(), unfolded: z.array(z.string()) });
 export const openPart = localSetting<z.infer<typeof openSchema>, null>("session.open", null, json(openSchema));
-export const showPart = (db: LiftlogDB, workoutId: string, partId: string) => openPart.set({ workoutId, partId, since: Date.now() }, db);
+const unfoldedIn = async (db: LiftlogDB, workoutId: string) => { const o = await openPart.get(db); return o?.workoutId === workoutId ? o.unfolded : []; };
+/** On to a part, whose clock starts now. `leaving` folds the one that is finished; the others stay as they are. */
+export async function showPart(db: LiftlogDB, workoutId: string, partId: string, leaving?: string): Promise<void> {
+  const rest = (await unfoldedIn(db, workoutId)).filter((id) => id !== leaving && id !== partId);
+  await openPart.set({ workoutId, partId, since: Date.now(), unfolded: partId ? [...rest, partId] : rest }, db);
+}
+/** Fold or unfold parts without changing which one you are on. */
+export async function setUnfolded(db: LiftlogDB, workoutId: string, unfolded: string[]): Promise<void> {
+  const o = await openPart.get(db);
+  if (o?.workoutId === workoutId) await openPart.set({ ...o, unfolded }, db);
+}
 export const secondsSince = (ms: number) => Math.round((Date.now() - ms) / 1000);
 
 /**

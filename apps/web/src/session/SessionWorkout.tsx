@@ -1,6 +1,6 @@
 import { formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { dailyWod } from "../data/daily-wod";
 import { setWorkoutPartners } from "../data/partners";
@@ -8,7 +8,7 @@ import { finishPageFacts } from "../data/finish-page";
 import { clearTimer } from "../data/rest";
 import { workoutSteps } from "../data/progression";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
-import { cancelSessionWod, circuitLine, circuitRun, itemAmount, moveLine, nextPart, openPart, partLine, partResult, patchPart, saveSessionWod, secondsSince, showPart, startCircuit, startSessionWod } from "../data/sessions";
+import { cancelSessionWod, circuitLine, circuitRun, itemAmount, moveLine, nextPart, openPart, partLine, partResult, patchPart, saveSessionWod, secondsSince, setUnfolded, showPart, startCircuit, startSessionWod } from "../data/sessions";
 import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
@@ -17,7 +17,7 @@ import { bestAttempt, builtIn, GET_READY, wodAttempts } from "../data/wods";
 import { addExercises, countIncompleteSets, discardWorkout, finishWorkout, listSets, listWorkoutExercises } from "../data/workouts";
 import { alertDialog, confirmDialog } from "../dialog";
 import { useFriendsToTag } from "../friends/store";
-import { CheckIcon, ChevronRight, InfoIcon, TrophyIcon } from "../icons";
+import { CheckIcon, ChevronDown, InfoIcon, TrophyIcon } from "../icons";
 import { navigate } from "../router";
 import { Button, StatusBarFill } from "../ui";
 import { ActiveWod } from "../wod/ActiveWod";
@@ -33,7 +33,7 @@ import { AddToWorkout } from "./AddToWorkout";
 import { CircuitClock } from "./CircuitClock";
 import { LIST_TEXT, PartIcon, useDailyWod, WodPicker } from "./parts";
 
-/** A workout made of parts: one is open at a time, and the others are a tap away in any order. */
+/** A workout made of parts: you are on one of them, and each can be folded and unfolded in any order. */
 export function SessionWorkout({ workout, session }: { workout: Workout; session: WorkoutSession }) {
   useWakeLock();
   const run = useLiveQuery(() => circuitRun.get(db), []);
@@ -67,6 +67,13 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   useEffect(() => {
     if (known && !mine && currentId) void showPart(db, workout.id, currentId);
   }, [known, mine, currentId, workout.id]);
+  /** The part to bring into view once it is unfolded. */
+  const coming = useRef<string | null>(null);
+  useEffect(() => {
+    if (!coming.current || coming.current !== mine?.partId) return;
+    document.getElementById(`part-${coming.current}`)?.scrollIntoView({ block: "start" });
+    coming.current = null;
+  }, [mine]);
   if (run === undefined || !known || !exercises || !done || !names) return null;
 
   const wodPart = parts.find((p) => p.kind === "wod" && !p.state);
@@ -75,16 +82,23 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   const circuit = run?.workoutId === workout.id ? parts.find((p) => p.id === run.partId) : undefined;
   if (run && circuit?.circuit) return <CircuitClock part={circuit} run={run} />;
 
-  const show = (id: string) => showPart(db, workout.id, id);
-  /** On to what is left after this part. With nothing left, all of them are closed. */
+  const unfolded = new Set(mine?.unfolded);
+  const allOpen = parts.every((p) => unfolded.has(p.id));
+  const toggle = (p: SessionPart) => {
+    if (unfolded.has(p.id)) return setUnfolded(db, workout.id, [...unfolded].filter((id) => id !== p.id));
+    // Opening one that is left to do means going on with it. Looking at a finished one doesn't.
+    return p.id === currentId || p.state === "done" ? setUnfolded(db, workout.id, [...unfolded, p.id]) : showPart(db, workout.id, p.id);
+  };
+  /** On to what is left after this part. The finished one is folded. */
   async function go(after: string) {
     const fresh = (await db.workouts.get(workout.id))?.session?.parts ?? parts;
     const next = nextPart(fresh, after);
-    await showPart(db, workout.id, next?.id ?? "");
-    window.scrollTo({ top: 0 });
+    coming.current = next?.id ?? null;
+    await showPart(db, workout.id, next?.id ?? "", after);
+    if (!next) window.scrollTo({ top: 0 });
   }
   async function end(part: SessionPart, state: "done" | "skipped") {
-    const seconds = state === "done" && mine && part.kind !== "strength" ? secondsSince(mine.since) : null;
+    const seconds = state === "done" && mine?.partId === part.id && part.kind !== "strength" ? secondsSince(mine.since) : null;
     // A rest from the last set has no place in the next part.
     await clearTimer(db);
     await patchPart(db, workout.id, part.id, { state, ...(seconds ? { seconds } : {}) });
@@ -139,7 +153,10 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
       </header>
 
       <div className="flex flex-col gap-3 px-3 pt-3">
-        <PlaceChip workout={workout} />
+        <div className="flex items-center justify-between gap-3">
+          <PlaceChip workout={workout} />
+          {parts.length > 1 && <button onClick={() => void setUnfolded(db, workout.id, allOpen ? [] : parts.map((p) => p.id))} className="ml-auto min-h-10 shrink-0 px-1 text-sm font-semibold text-accent">{allOpen ? "Close all" : "Open all"}</button>}
+        </div>
         {(partners.length > 0 || tagged.length > 0) && <PartnerPicker partners={partners} value={tagged} onChange={(p) => void setWorkoutPartners(db, workout.id, p).then(requestSync)} />}
         {left.length === 0 && (
           <section aria-label="All parts done" className="rounded-2xl bg-surface p-4 text-center">
@@ -150,33 +167,32 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
         )}
         {parts.map((p) => {
           const exercisesHere = exercises.filter((e) => e.partId === p.id);
-          if (p.id !== currentId) {
-            const result = p.state === "done" ? partResult(p, workout, done[p.id] ?? 0) : p.state === "skipped" ? "Skipped" : partLine(p, exercisesHere.map((e) => names.get(e.exerciseId) ?? ""), daily);
-            return (
-              <button key={p.id} onClick={() => void show(p.id)} aria-label={`${p.name}${p.state ? `, ${p.state}` : ""}`} className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-3 text-left active:bg-surface-2">
-                <PartIcon kind={p.kind} done={p.state === "done"} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{p.name}</span>
-                  <span className="line-clamp-1 text-sm tabular-nums text-muted">{result || "Done"}</span>
-                </span>
-                <span className="text-muted"><ChevronRight /></span>
-              </button>
-            );
-          }
+          const on = unfolded.has(p.id);
+          const result = p.state === "done" ? partResult(p, workout, done[p.id] ?? 0) || "Done" : p.state === "skipped" ? "Skipped" : partLine(p, exercisesHere.map((e) => names.get(e.exerciseId) ?? ""), daily);
           const after = nextPart(parts, p.id);
           const onward = (label = "Done") => (
             <div className="mt-3">
-              <Button onClick={() => { unlockAudio(); void end(p, "done"); }}>{after ? `${label}, next: ${after.name}` : label}</Button>
+              {p.state === "done"
+                ? after && <Button onClick={() => void go(p.id)}>Next: {after.name}</Button>
+                : <Button onClick={() => { unlockAudio(); void end(p, "done"); }}>{after ? `${label}, next: ${after.name}` : label}</Button>}
               {!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}
             </div>
           );
           return (
-            <section key={p.id} aria-label={p.name} className="py-1">
-              <header className="mb-2 flex items-center gap-3 px-1">
-                <PartIcon kind={p.kind} done={p.state === "done"} />
-                <h2 className="min-w-0 flex-1 text-xl font-bold">{p.name}</h2>
-                {p.minutes && !p.state && mine && <span aria-label="Time in this part" className="shrink-0 text-sm tabular-nums text-muted">{formatElapsed(Math.max(0, now - mine.since))} of {p.minutes} min</span>}
-              </header>
+            <section key={p.id} id={`part-${p.id}`} aria-label={p.name} className="scroll-mt-[calc(env(safe-area-inset-top)+6rem)]">
+              <h2>
+                <button onClick={() => void toggle(p)} aria-expanded={on} aria-label={`${p.name}${p.state ? `, ${p.state}` : ""}`} className={`flex w-full items-center gap-3 rounded-2xl px-3 text-left active:bg-surface-2 ${on ? "py-2" : "bg-surface py-3"}`}>
+                  <PartIcon kind={p.kind} done={p.state === "done"} />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block ${on ? "text-xl font-bold" : "font-semibold"}`}>{p.name}</span>
+                    {!on && <span className="line-clamp-1 text-sm tabular-nums text-muted">{result}</span>}
+                  </span>
+                  {on && p.id === currentId && p.minutes && !p.state && mine && <span aria-label="Time in this part" className="shrink-0 text-sm tabular-nums text-muted">{formatElapsed(Math.max(0, now - mine.since))} / {p.minutes} min</span>}
+                  <span className={`text-muted transition-transform motion-reduce:transition-none ${on ? "rotate-180" : ""}`}><ChevronDown /></span>
+                </button>
+              </h2>
+              {/* Lists stay while folded, so that a countdown in one goes on. */}
+              {(on || p.items) && <div hidden={!on} className="pt-1">
               {p.kind === "strength" ? (
                 <><Sets workout={workout} exercises={exercisesHere} partId={p.id} friends={friends} />{onward()}</>
               ) : p.kind === "circuit" ? (
@@ -186,10 +202,11 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
               ) : (
                 <><p className="mb-3 px-1 text-sm text-muted">{LIST_TEXT[p.kind]}</p><Checklist workoutId={workout.id} part={p} />{onward()}</>
               )}
+              </div>}
             </section>
           );
         })}
-        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} exercisesToo={current?.kind !== "strength"} />
+        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} exercisesToo={!parts.some((p) => p.kind === "strength" && unfolded.has(p.id))} />
         <Button variant="ghost" onClick={() => void discard()} className="mt-4 text-danger">Discard workout</Button>
       </div>
     </main>
