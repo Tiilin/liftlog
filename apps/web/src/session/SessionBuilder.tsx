@@ -1,6 +1,6 @@
 import { PART_KINDS, type SessionPart } from "@liftlog/shared";
 import { useState, type ReactNode } from "react";
-import { crossfitClass, dayIndex, EMPTY_SESSION, READY_CIRCUITS, readyCircuit, sessionMinutes } from "../data/class-plan";
+import { CLASS_NAME, crossfitClass, dayIndex, EMPTY_SESSION, READY_CIRCUITS, readyCircuit, sessionMinutes } from "../data/class-plan";
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
 import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft } from "../data/routines";
@@ -80,7 +80,7 @@ function Kinds() {
       <h2 className="mt-3 px-1 font-bold">Session</h2>
       <p className="-mt-2 mb-0.5 px-1 text-sm text-muted">Several routines in a row, saved as one workout.</p>
       <Choice icon={<LayersIcon size={22} />} title="Put a session together" about="Such as a warm-up, your upper day and a circuit" onClick={() => navigate("/sessions/new/mix")} />
-      <Choice icon={<FlameIcon size={22} />} title="Start from a CrossFit session" about="Warm-up, skill, strength, WOD and cool-down" onClick={() => navigate("/sessions/new/crossfit")} />
+      <Choice icon={<FlameIcon size={22} />} title={`Start from a ${CLASS_NAME}`} about="Warm-up, skill, strength, WOD and cool-down" onClick={() => navigate("/sessions/new/crossfit")} />
     </main>
   );
 }

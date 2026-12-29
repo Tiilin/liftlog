@@ -5,7 +5,7 @@ import { DEFAULT_REST_SECONDS } from "./rest";
 import type { RoutineDraft } from "./routines";
 
 /**
- * What goes into a session made of parts (issue #217): a CrossFit class around a WOD, and a few
+ * What goes into a session made of parts (issue #217): a whole class around a WOD, and a few
  * circuits to start from. Our own choices, not from an official programme.
  */
 
@@ -85,7 +85,10 @@ export const SKILLS: readonly Skill[] = [
   } },
 ];
 
-/* ---- A CrossFit class ---- */
+/* ---- A class around a WOD ---- */
+
+/** What the ready-made one is called, everywhere it is shown. */
+export const CLASS_NAME = "WOD session";
 
 type LiftPick = readonly [slug: string, ...needs: Place["gear"]];
 const LIFTS: readonly { reps: Dose["reps"]; sets: number; picks: readonly LiftPick[] }[] = [
@@ -140,7 +143,7 @@ export function crossfitClass({ minutes, wod, own = false, index, level, place, 
   ];
   const heavy = dose && targetFromSets(dose.list);
   const exercises: RoutineDraft["exercises"] = lift && heavy ? [{ exerciseId: lift.exercise.id, notes: "", supersetGroup: null, restSeconds: dose.rest, heavy, light: suggestLight(heavy), partId: strength.id }] : [];
-  let draft: RoutineDraft = { ...EMPTY_SESSION, name: "CrossFit session", parts, exercises };
+  let draft: RoutineDraft = { ...EMPTY_SESSION, name: CLASS_NAME, parts, exercises };
   for (const drop of ["skill", "strength", "cooldown"] as const) {
     if (sessionMinutes(draft, wod) <= minutes + 5) break;
     draft = { ...draft, parts: draft.parts!.filter((p) => p.kind !== drop), exercises: drop === "strength" ? [] : draft.exercises };

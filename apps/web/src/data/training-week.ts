@@ -1,5 +1,6 @@
 import type { Aim, Exercise, Focus, Gear, Level, Sport, TargetSet, TrainingProfile, YogaAim } from "@liftlog/shared";
 import type { Activity } from "./activities";
+import { CLASS_NAME } from "./class-plan";
 import { NO_EQUIPMENT, type Place } from "./places";
 import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type ProgramDays } from "./programs";
 import { partOf, type YearPart } from "./season";
@@ -250,7 +251,7 @@ export function buildWeek({ profile, place, bySlug, bests, month }: WeekInput): 
     if (sport === "yoga") return keyed(Array.from({ length: n }, (_, i) => yoga(profile.yogaAim ?? "mobility", i, level)), profile.yogaAim ?? "mobility");
     if (sport === "crossfit") {
       // Every day is a whole class around the day's WOD, with another lift and skill each time.
-      return keyed(Array.from({ length: n }, (_, i) => ({ name: "CrossFit session", minutes: null, plan: { kind: "wod" as const, index: i } })), "wod");
+      return keyed(Array.from({ length: n }, (_, i) => ({ name: CLASS_NAME, minutes: null, plan: { kind: "wod" as const, index: i } })), "wod");
     }
     if (sport === "calisthenics") {
       const plans = calisthenics(level);

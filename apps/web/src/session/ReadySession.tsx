@@ -10,7 +10,7 @@ import { useKit, type Kit } from "./parts";
 import { changeFirst } from "./SessionBuilder";
 import { SessionStart } from "./SessionStart";
 
-/** A made one to start right away: today's whole CrossFit session, or a circuit by its id. Nothing is saved as a routine. */
+/** A made one to start right away: today's whole WOD session, or a circuit by its id. Nothing is saved as a routine. */
 export function ReadySession({ what, userId, onClose }: { what: string; userId: string; onClose: () => void }) {
   const kit = useKit(userId);
   return kit ? <Ready what={what} kit={kit} userId={userId} onClose={onClose} /> : null;

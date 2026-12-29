@@ -4,7 +4,7 @@ import { wodFormatLine, type Exercise } from "@liftlog/shared";
 import { db } from "../data/db";
 import { dailyWod } from "../data/daily-wod";
 import { useToday } from "../data/today";
-import { READY_CIRCUITS } from "../data/class-plan";
+import { CLASS_NAME, READY_CIRCUITS } from "../data/class-plan";
 import { startWorkout } from "../data/workouts";
 import { activityExercises, type Activity } from "../data/activities";
 import { mainActivity, useTrainingProfile } from "../data/training-profile";
@@ -47,7 +47,7 @@ export function StartWorkout({ userId }: { userId: string }) {
   const wodRows = (strong: boolean) => (
     <>
       <Row strong={strong} icon={<FlameIcon />} title="Today's WOD" about={`${daily.name}, ${wodFormatLine(daily)}`} onClick={() => navigate("/wods")} />
-      <Row strong={strong} icon={<LayersIcon />} title="CrossFit session" about="Warm-up, skill, strength, the WOD and a cool-down" onClick={() => setStep("ready:crossfit")} />
+      <Row strong={strong} icon={<LayersIcon />} title={CLASS_NAME} about="Warm-up, skill, strength, the WOD and a cool-down" onClick={() => setStep("ready:crossfit")} />
     </>
   );
   const tile = (label: string, about: string, icon: ReactNode, onClick: () => void) => (
@@ -76,7 +76,7 @@ export function StartWorkout({ userId }: { userId: string }) {
             </div>
             {routines && <OwnRoutines inSheet own={routines.own} onPick={setStep} />}
             {routines && <RoutineGroup inSheet title="From friends" routines={routines.shared} onPick={setStep} />}
-            <Row icon={<SparklesIcon />} title="Ready-made" about="Today's WOD, a CrossFit session and circuits" onClick={() => setStep("made")} />
+            <Row icon={<SparklesIcon />} title="Ready-made" about={`Today's WOD, a ${CLASS_NAME} and circuits`} onClick={() => setStep("made")} />
             <button onClick={() => navigate("/sessions/new")} className="min-h-11 font-semibold text-accent">New routine or session</button>
           </div>
         </Sheet>
