@@ -278,7 +278,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
 
       <header className="tree-top pointer-events-none absolute inset-x-0 top-0 px-4 pb-6">
         <div className="mx-auto flex max-w-md items-center gap-2">
-          <button onClick={() => (history.length > 1 ? history.back() : navigate("/profile"))} aria-label="Back" className="tree-glassy pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent"><ChevronLeft /></button>
+          <button data-back onClick={() => (history.length > 1 ? history.back() : navigate("/profile"))} aria-label="Back" className="tree-glassy pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent"><ChevronLeft /></button>
           <h1 className="min-w-0 flex-1 text-center text-xl font-bold tabular-nums">{week ? week.dates[3]!.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : year ? `Your ${year.tree.year}` : "Your tree"}</h1>
           <button onClick={wholeTree} disabled={!week} aria-label="Whole tree" className={`tree-glassy pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent transition-opacity ${week ? "" : "opacity-0"}`}><RingsIcon /></button>
         </div>

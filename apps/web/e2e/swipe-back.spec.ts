@@ -120,3 +120,18 @@ test("the swipe leaves editors and sideways lists alone, and closes a page opene
   await drag(page, 100, 450, 220);
   await expect(picker).toBeVisible();
 });
+
+test("the way in through the rings swipes back too, sideways only", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/profile");
+  await noBrowserSwipe(page);
+  await page.getByRole("button", { name: "Open your tree" }).click();
+  await expect(page).toHaveURL(/tree$/);
+  const back = page.locator("[data-back]");
+  await expect(back).toBeVisible();
+  await drag(page, 150, 250, 30, 100);
+  await expect(page).toHaveURL(/tree$/);
+  await drag(page, 100, 250, 220);
+  await expect(page).toHaveURL(/profile$/);
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+});

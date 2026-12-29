@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
+import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, SwipeRightIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
 import { RingMark } from "../tree/Rings";
 import { json, localSetting } from "./local-setting";
 
@@ -18,6 +18,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "swipe-back", date: "2026-12-30", icon: <SwipeRightIcon />, title: "Swipe to go back", text: "On iPhone, swipe right anywhere on a page to go back, not only from the edge. You land where you were in the list." },
   { id: "ring-journey", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Step into your tree", text: "Open your tree or the calendar on your Profile and scroll in through the rings, week by week, back to where the year began. Every workout is a knot in the wood. Pull the week up to see all of it." },
   { id: "crosscut", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Liftlog is now Crosscut", text: "Same app, new name and a new look. A crosscut is the cut through a tree that shows its rings. Everything you have logged is here as before." },
   { id: "tree-rings", date: "2026-12-30", icon: <RingMark className="h-6 w-6" />, title: "Every week leaves a ring", text: "Your training now grows a tree, a new one every year. Lifting, running, yoga and the rest each have a wood of their own. Find it on your Profile, and your friends' trees on theirs." },
