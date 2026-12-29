@@ -1,7 +1,7 @@
 import { platform } from "./device";
 import { pageBelow, type PageBelow } from "./page-below";
 
-/** The left edge belongs to iOS, which has a back swipe of its own there. */
+/** Where iOS may start a back swipe of its own. Ours starts there too, so theirs is asked to stay out. */
 const EDGE = 24;
 /** Let go past this share of the width, or faster than this (px/ms), and it goes back. */
 const FAR = 0.4;
@@ -103,9 +103,12 @@ export function swipeBack() {
     if (settling || drag) return;
     const { clientX, clientY } = e.touches[0]!;
     const target = e.target as Element;
-    if (clientX < EDGE) return;
     const found = pageAt(target);
-    if (found) start = { x: clientX, y: clientY, target, ...found };
+    if (!found) return;
+    // Stops iOS's swipe, but also the tap, so not on something to tap. If iOS takes the touch anyway
+    // it is cancelled for us, and our page goes back in place.
+    if (clientX < EDGE && !target.closest("button, a, input, textarea, label")) e.preventDefault();
+    start = { x: clientX, y: clientY, target, ...found };
   };
 
   const onMove = (e: TouchEvent) => {
@@ -146,15 +149,20 @@ export function swipeBack() {
       start = null;
       return;
     }
+    // The browser took over, with its own swipe at the edge: no spring of ours under it.
+    if (e.type === "touchcancel") {
+      start = null;
+      return finish();
+    }
     const first = trail[0];
     const last = trail[trail.length - 1];
     // Held still before letting go: no speed left.
     const speed = first && last && e.timeStamp - last.t < 80 ? (last.x - first.x) / Math.max(1, last.t - first.t) : 0;
-    release(e.type === "touchend" && speed > -FLICK && (speed > FLICK || x > innerWidth * FAR));
+    release(speed > -FLICK && (speed > FLICK || x > innerWidth * FAR));
   };
 
-  document.addEventListener("touchstart", onStart, { passive: true });
-  // Must be non-passive to keep the page from scrolling along.
+  // Non-passive to keep iOS's own swipe out at the edge, and the page from scrolling along.
+  document.addEventListener("touchstart", onStart, { passive: false });
   document.addEventListener("touchmove", onMove, { passive: false });
   document.addEventListener("touchend", onEnd);
   document.addEventListener("touchcancel", onEnd);

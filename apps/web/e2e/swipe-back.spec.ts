@@ -74,6 +74,12 @@ test("a flick goes back between pages drawn by the same component", async ({ pag
   await expect(below(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeInViewport();
   expect((await page.getByRole("heading", { name: "Settings" }).boundingBox())!.x).toBeLessThan(80);
+
+  // From the very edge of the screen too.
+  await page.getByRole("button", { name: /Account/ }).click();
+  await expect(page).toHaveURL(/settings\/account/);
+  await drag(page, 1, 500, 250);
+  await expect(page).toHaveURL(/settings$/);
 });
 
 test("the swipe leaves editors and sideways lists alone, and closes a page opened from the picker", async ({ page }) => {
