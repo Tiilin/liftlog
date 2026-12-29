@@ -48,12 +48,13 @@ async function annasServer(page: Page, { friends = true, together = true, more =
   });
   await page.route("**/api/partners/session*", (r) => {
     const id = new URL(r.request().url()).searchParams.get("workoutId")!;
-    const mine = server.store.rows.get(id)?.row as { partnerUserId?: string | null; morePartners?: { name: string }[] } | undefined;
+    const mine = server.store.rows.get(id)?.row as { morePartners?: { userId: string | null; name: string }[] } | undefined;
+    const tagged = mine?.morePartners?.some((p) => p.userId === "u2");
     if (server.invite && server.mine) return r.fulfill({ json: { linked: null, suggestion: null, conflictWith: "Anna" } });
     return r.fulfill({
       json: {
-        linked: mine?.partnerUserId === "u2" ? { userId: "u2", name: "Anna", ...(mine.morePartners?.length ? { names: ["Anna", ...mine.morePartners.map((p) => p.name)] } : {}), volumeKg: 1440 } : null,
-        suggestion: mine && !mine.partnerUserId ? { userId: "u2", name: "Anna" } : null,
+        linked: tagged ? { userId: "u2", name: "Anna", names: mine!.morePartners!.map((p) => p.name), volumeKg: 1440 } : null,
+        suggestion: mine && !tagged ? { userId: "u2", name: "Anna" } : null,
       },
     });
   });
@@ -183,8 +184,8 @@ test("log both people's sets on one phone, starting from your own numbers the fi
   await expect(page.getByRole("dialog", { name: "Workout complete" })).toBeVisible();
 
   // Everything the server needs to suggest the workout to her is synced with the user's own rows.
-  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ partnerUserId: "u2", logForPartner: true, finishedAt: expect.any(String) });
-  await expect.poll(() => rowsOf(server, "workoutSets")).toMatchObject([{ weightKg: 100, reps: 5, partnerWeightKg: 62.5, partnerReps: 9 }]);
+  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ morePartners: [{ userId: "u2", log: true }], finishedAt: expect.any(String) });
+  await expect.poll(() => rowsOf(server, "workoutSets")).toMatchObject([{ weightKg: 100, reps: 5, morePartnerSets: { u2: { weightKg: 62.5, reps: 9 } } }]);
 });
 
 test("check a workout a friend logged for you, change it and add it", async ({ page }) => {
@@ -212,7 +213,7 @@ test("check a workout a friend logged for you, change it and add it", async ({ p
   await expect(page.getByRole("region", { name: "Exercises" }).getByText("42.5 kg")).toBeVisible();
   await expect(page.getByLabel("Trained with", { exact: true })).toHaveText("With Anna");
   expect(server.answers).toEqual([{ keep: "theirs" }]);
-  await expect.poll(() => rowsOf(server, "workouts").find((w) => (w as unknown as { partnerUserId: string }).partnerUserId === "u2")).toMatchObject({ startedAt: "2026-12-20T10:00:00.000Z", partnerName: "Anna" });
+  await expect.poll(() => rowsOf(server, "workouts").find((w) => (w as unknown as { morePartners?: { userId: string }[] }).morePartners?.[0]?.userId === "u2")).toMatchObject({ startedAt: "2026-12-20T10:00:00.000Z", morePartners: [{ name: "Anna" }] });
 });
 
 test("say no to a workout, or choose between it and your own", async ({ page }) => {
@@ -311,14 +312,14 @@ test("train with several friends: up to three, logging chosen for each", async (
   const finish = page.getByRole("dialog", { name: "Workout complete" });
   await expect(finish.getByRole("region", { name: "Together" })).toContainText("You, Anna and Bo", { timeout: 15_000 });
   await finish.getByRole("button", { name: "Done" }).click();
-  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ partnerUserId: "u2", logForPartner: true, morePartners: [{ ...BO, log: true }] });
-  expect(rowsOf(server, "workoutSets")).toMatchObject([{ weightKg: 100, partnerWeightKg: 60, partnerReps: 8, morePartnerSets: { u3: { weightKg: 80, reps: 5 } } }]);
+  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ morePartners: [{ userId: "u2", name: "Anna", log: true }, { ...BO, log: true }] });
+  expect(rowsOf(server, "workoutSets")).toMatchObject([{ weightKg: 100, morePartnerSets: { u2: { weightKg: 60, reps: 8 }, u3: { weightKg: 80, reps: 5 } } }]);
 
   // From history, one at a time.
   await page.getByRole("region", { name: "Recent workouts" }).getByRole("button", { name: /with Anna and Bo/ }).click();
   await tagFriends(page, "Trained with", "Anna");
   await expect(page.getByLabel("Trained with", { exact: true })).toHaveText("With Bo");
-  await expect.poll(() => rowsOf(server, "workoutSets")).toMatchObject([{ partnerWeightKg: 80, partnerReps: 5, morePartnerSets: {} }]);
+  await expect.poll(() => rowsOf(server, "workoutSets")).toMatchObject([{ morePartnerSets: { u3: { weightKg: 80, reps: 5 } } }]);
 });
 
 test("adding a friend's workout names everyone who was there", async ({ page }) => {
@@ -332,5 +333,5 @@ test("adding a friend's workout names everyone who was there", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Workout with Anna, Bo and Eva" })).toBeVisible();
   await page.getByRole("button", { name: "Add to my history" }).click();
   await expect(page.getByLabel("Trained with", { exact: true })).toHaveText("With Anna, Bo and Eva");
-  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ partnerUserId: "u2", morePartners: [BO, { userId: null, name: "Eva" }] });
+  await expect.poll(() => rowsOf(server, "workouts")[0]).toMatchObject({ morePartners: [{ userId: "u2" }, BO, { userId: null, name: "Eva" }] });
 });

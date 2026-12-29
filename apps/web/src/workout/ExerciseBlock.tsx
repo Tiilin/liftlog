@@ -1,4 +1,4 @@
-import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type Workout, type WorkoutExercise } from "@liftlog/shared";
+import { partnerFields, partnerPrefill, setAsPartner, TRACKING_TYPES, type PartnerSet, type SupersetPosition, type TrackingType, type WorkoutExercise } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
@@ -34,7 +34,6 @@ export function ExerciseBlock({
   superset,
   linkedToNext = false,
   hasNext = false,
-  workout,
   friends = [],
   step,
 }: {
@@ -43,7 +42,6 @@ export function ExerciseBlock({
   superset?: SupersetPosition;
   linkedToNext?: boolean;
   hasNext?: boolean;
-  workout: Workout;
   /** Friends tagged on the workout (training together). */
   friends?: ExerciseFriend[];
   /** What to aim for today. Null when there is nothing to suggest. */
@@ -85,7 +83,7 @@ export function ExerciseBlock({
   // Time and distance are the same for everyone, so those exercises have no lines for friends.
   const logged = partnerFields(tracking).length ? friends.filter((f) => f.log) : [];
   const theirs = logged.map((f) => {
-    const own = sets.map((s) => setAsPartner(s, workout, f.userId));
+    const own = sets.map((s) => setAsPartner(s, f.userId));
     return { userId: f.userId, name: f.name, own, prefill: partnerPrefill(own, f.last, fill?.map((x) => x!)) };
   });
 

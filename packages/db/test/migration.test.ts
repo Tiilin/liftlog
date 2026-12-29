@@ -444,12 +444,53 @@ describe("migrations", () => {
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
     const [workout] = await db.select().from(schema.workouts).where(eq(schema.workouts.id, tims));
-    expect(workout).toMatchObject({ partnerUserId: "anna", partnerName: "anna", logForPartner: true, morePartners: null });
+    expect(workout).toMatchObject({ morePartners: [{ userId: "anna", name: "anna", log: true }] });
     await db.insert(schema.partnerLoggedWorkouts).values({ workoutId: tims, partnerId: "bo", askedAt: new Date() });
     await expect(db.insert(schema.partnerLoggedWorkouts).values({ workoutId: tims, partnerId: "anna" })).rejects.toThrow();
     await db.insert(schema.partnerSessions).values({ workoutAId: bos, workoutBId: tims });
     await expect(db.insert(schema.partnerSessions).values({ workoutAId: annas, workoutBId: tims })).rejects.toThrow();
     expect((await db.select().from(schema.partnerLoggedWorkouts)).map((r) => [r.partnerId, r.answer])).toEqual([["anna", "theirs"], ["bo", null]]);
+  }, 30_000);
+
+  it("0040 moves the first friend in with the others, and touches nothing else", async () => {
+    const pg = new PGlite();
+    const db = drizzle(pg, { schema });
+    await migrate(db, { migrationsFolder: migrationsBefore("0040") });
+    await db.insert(schema.user).values({ id: "tim", name: "Tim", email: "t@x.se" });
+    await upsertLibraryExercises(db, toExerciseRows(sample));
+    const [squat] = await db.select().from(schema.exercises).where(eq(schema.exercises.slug, "Barbell_Squat"));
+    const past = "2026-01-01T00:00:00Z";
+    const bo = { userId: "bo", name: "Bo", log: true };
+    /** A workout with these partner columns, and one set. Returns both ids. */
+    const add = async (friend: [string | null, string | null, boolean | null, object[] | null], numbers: [number | null, number | null, object | null]) => {
+      const [w, we, s] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+      await pg.query(`INSERT INTO workouts (id, user_id, started_at, partner_user_id, partner_name, log_for_partner, more_partners, updated_at, synced_at) VALUES ($1, 'tim', $6, $2, $3, $4, $5, $6, $6)`, [w, friend[0], friend[1], friend[2], friend[3] && JSON.stringify(friend[3]), past]);
+      await pg.query(`INSERT INTO workout_exercises (id, user_id, workout_id, exercise_id, position) VALUES ($1, 'tim', $2, $3, 0)`, [we, w, squat!.id]);
+      await pg.query(`INSERT INTO workout_sets (id, user_id, workout_exercise_id, position, partner_weight_kg, partner_reps, more_partner_sets, updated_at, synced_at) VALUES ($1, 'tim', $2, 0, $3, $4, $5, $6, $6)`, [s, we, numbers[0], numbers[1], numbers[2] && JSON.stringify(numbers[2]), past]);
+      return { w, s };
+    };
+    const several = await add(["anna", "Anna", true, [bo]], [42.1, 10, { bo: { weightKg: 50, reps: 8 } }]);
+    const one = await add(["anna", "Anna", null, null], [null, null, null]);
+    // An app from before #132 could leave the same friend in both places.
+    const twice = await add(["bo", "Bo", false, [bo]], [null, 5, null]);
+    const alone = await add([null, null, null, null], [null, null, null]);
+
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+    const workouts = new Map((await db.select().from(schema.workouts)).map((x) => [x.id, x]));
+    const sets = new Map((await db.select().from(schema.workoutSets)).map((x) => [x.id, x]));
+    expect(workouts.get(several.w)?.morePartners).toEqual([{ userId: "anna", name: "Anna", log: true }, bo]);
+    expect(sets.get(several.s)?.morePartnerSets).toEqual({ anna: { weightKg: 42.1, reps: 10 }, bo: { weightKg: 50, reps: 8 } });
+    expect(workouts.get(one.w)?.morePartners).toEqual([{ userId: "anna", name: "Anna" }]);
+    expect(sets.get(one.s)?.morePartnerSets).toBeNull();
+    expect(workouts.get(twice.w)?.morePartners).toEqual([{ userId: "bo", name: "Bo" }]);
+    expect(sets.get(twice.s)?.morePartnerSets).toEqual({ bo: { weightKg: null, reps: 5 } });
+    expect(workouts.get(alone.w)?.morePartners).toBeNull();
+    // Phones pull what moved, and a newer edit on a phone still wins.
+    const old = new Date(past).getTime();
+    expect([several, one, twice, alone].map((x) => workouts.get(x.w)!.syncedAt.getTime() > old)).toEqual([true, true, true, false]);
+    expect([several, one, twice, alone].map((x) => sets.get(x.s)!.syncedAt.getTime() > old)).toEqual([true, false, true, false]);
+    expect([...workouts.values()].every((x) => x.updatedAt.getTime() === old)).toBe(true);
   }, 30_000);
 
   it("leaves the database with exactly the columns in schema.ts", async () => {
@@ -460,6 +501,8 @@ describe("migrations", () => {
       .filter((t) => is(t, PgTable))
       .map((t) => getTableConfig(t))
       .flatMap((t) => t.columns.map((c) => `${t.name}.${c.name}`));
-    expect(rows.map((r) => r.c).sort()).toEqual(expected.sort());
+    // Unused since 0040 and dropped in the next migration (issue #144).
+    const leaving = ["workouts.partner_user_id", "workouts.partner_name", "workouts.log_for_partner", "workout_sets.partner_weight_kg", "workout_sets.partner_reps"];
+    expect(rows.map((r) => r.c).sort()).toEqual([...expected, ...leaving].sort());
   }, 30_000);
 });

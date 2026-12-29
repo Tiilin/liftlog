@@ -111,7 +111,6 @@ export function ActiveWorkout({ workout }: { workout: Workout }) {
             superset={positions[i]}
             linkedToNext={isLinkedToNext(positions.map((p) => p.group), i)}
             hasNext={i < exercises.length - 1}
-            workout={workout}
             step={steps.get(we.exerciseId) ?? null}
             friends={friends.map((f) => ({ ...f, last: lastTogether?.get(f.userId)?.sets.get(we.exerciseId), line: lastTogether?.get(f.userId)?.lines.get(we.exerciseId) }))}
           />

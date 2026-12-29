@@ -24,51 +24,34 @@ export interface TaggedPartner {
 export type TaggedFriend = TaggedPartner & { userId: string };
 export const isTaggedFriend = (p: TaggedPartner): p is TaggedFriend => p.userId !== null;
 
-type PartnerColumns = Pick<Workout, "partnerUserId" | "partnerName" | "logForPartner" | "morePartners">;
+type PartnerColumns = Pick<Workout, "morePartners">;
 
-/**
- * Everyone tagged on a workout. The first friend lives in the original columns, which older apps
- * read and write; the others in `morePartners` (issue #132).
- */
-export function workoutPartners(w: PartnerColumns): TaggedPartner[] {
-  const first: TaggedPartner[] = w.partnerUserId ? [{ userId: w.partnerUserId, name: w.partnerName ?? "partner", log: !!w.logForPartner }] : [];
-  // An older app may have moved one of the others to the first place.
-  const more = (w.morePartners ?? []).filter((p) => p.userId === null || p.userId !== w.partnerUserId);
-  return [...first, ...more.map((p) => ({ userId: p.userId, name: p.name, log: !!p.log }))];
+/** Everyone tagged on a workout. */
+export const workoutPartners = (w: PartnerColumns): TaggedPartner[] => (w.morePartners ?? []).map((p) => ({ userId: p.userId, name: p.name, log: !!p.log }));
+
+/** The column for these people, the reverse of `workoutPartners()`. */
+export const partnerColumns = (partners: readonly TaggedPartner[]): Required<PartnerColumns> => ({
+  // Never null: a push without it leaves what the server has.
+  morePartners: partners.map(({ userId, name, log }) => ({ userId, name, ...(log ? { log } : {}) })),
+});
+
+/** One friend's weight and reps on a set the user logged. */
+export interface PartnerNumbers {
+  partnerWeightKg: number | null;
+  partnerReps: number | null;
+}
+type PartnerSetColumns = Pick<WorkoutSet, "morePartnerSets">;
+
+/** The set with `userId`'s numbers as the partner's. */
+export function setAsPartner<S extends PartnerSetColumns>(set: S, userId: string): S & PartnerNumbers {
+  const theirs = set.morePartnerSets?.[userId];
+  return { ...set, partnerWeightKg: theirs?.weightKg ?? null, partnerReps: theirs?.reps ?? null };
 }
 
-/** The columns for these people, the reverse of `workoutPartners()`. */
-export function partnerColumns(partners: readonly TaggedPartner[]): Required<PartnerColumns> {
-  const first = partners.find(isTaggedFriend);
-  return {
-    partnerUserId: first?.userId ?? null,
-    partnerName: first?.name ?? null,
-    logForPartner: first ? first.log : null,
-    // Never null: that is how a row from an older app looks, and the server then keeps what it has.
-    morePartners: partners.filter((p) => p !== first).map(({ userId, name, log }) => ({ userId, name, ...(log ? { log } : {}) })),
-  };
-}
-
-type PartnerSetColumns = Pick<WorkoutSet, "partnerWeightKg" | "partnerReps" | "morePartnerSets">;
-
-/** The set with `userId`'s numbers as the partner's, wherever they are stored. */
-export function setAsPartner<S extends PartnerSetColumns>(set: S, workout: Pick<Workout, "partnerUserId">, userId: string): S & { partnerWeightKg: number | null; partnerReps: number | null } {
-  const more = set.morePartnerSets?.[userId];
-  const own = workout.partnerUserId === userId;
-  return { ...set, partnerWeightKg: (own ? set.partnerWeightKg : null) ?? more?.weightKg ?? null, partnerReps: (own ? set.partnerReps : null) ?? more?.reps ?? null };
-}
-
-/** The columns of a set for these friends' numbers, the reverse of `setAsPartner()`. */
-export function partnerSetColumns(workout: Pick<Workout, "partnerUserId">, values: ReadonlyMap<string, { partnerWeightKg: number | null; partnerReps: number | null }>): Required<PartnerSetColumns> {
-  const first = workout.partnerUserId ? values.get(workout.partnerUserId) : undefined;
-  return {
-    partnerWeightKg: first?.partnerWeightKg ?? null,
-    partnerReps: first?.partnerReps ?? null,
-    morePartnerSets: Object.fromEntries(
-      [...values].filter(([id, v]) => id !== workout.partnerUserId && (v.partnerWeightKg != null || v.partnerReps != null)).map(([id, v]) => [id, { weightKg: v.partnerWeightKg, reps: v.partnerReps }]),
-    ),
-  };
-}
+/** The column of a set for these friends' numbers, the reverse of `setAsPartner()`. */
+export const partnerSetColumns = (values: ReadonlyMap<string, PartnerNumbers>): Required<PartnerSetColumns> => ({
+  morePartnerSets: Object.fromEntries([...values].filter(([, v]) => v.partnerWeightKg != null || v.partnerReps != null).map(([id, v]) => [id, { weightKg: v.partnerWeightKg, reps: v.partnerReps }])),
+});
 
 /** Two workouts are the same session when they started at most this far apart. */
 export const PARTNER_SESSION_WINDOW_MS = 3 * 3600_000;
@@ -131,7 +114,7 @@ export function partnerFields(tracking: TrackingType): ("partnerWeightKg" | "par
   }
 }
 
-type PartnerSetSource = Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds" | "distanceM" | "partnerWeightKg" | "partnerReps">;
+type PartnerSetSource = Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds" | "distanceM"> & Partial<PartnerNumbers>;
 
 /** The partner's version of a set the user logged, or null when there is nothing in it for them. */
 export function partnerSetValues(set: PartnerSetSource, tracking: TrackingType): Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds" | "distanceM"> | null {
@@ -146,14 +129,12 @@ export function partnerSetValues(set: PartnerSetSource, tracking: TrackingType):
   };
 }
 
-export interface PartnerValues {
-  partnerWeightKg: number | null;
-  partnerReps: number | null;
+export interface PartnerValues extends PartnerNumbers {
   /** These are simply the user's own numbers for the set, so they follow when the user changes theirs. */
   same: boolean;
 }
 
-type PrefillSet = Pick<WorkoutSet, "id" | "setType" | "weightKg" | "reps" | "partnerWeightKg" | "partnerReps">;
+type PrefillSet = Pick<WorkoutSet, "id" | "setType" | "weightKg" | "reps"> & Partial<PartnerNumbers>;
 
 /**
  * What the partner's empty fields stand for, per set id. In order: the same working set of the last

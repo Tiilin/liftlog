@@ -27,11 +27,10 @@ export async function deleteUser(db: AnyDb, userId: string): Promise<void> {
     await tx
       .update(workouts)
       .set({
-        partnerName: sql`case when ${workouts.partnerUserId} = ${userId} then ${FORMER_FRIEND}::text else ${workouts.partnerName} end`,
-        morePartners: sql`case when ${workouts.morePartners} @> jsonb_build_array(${tag}) then ${renamed} else ${workouts.morePartners} end`,
+        morePartners: renamed,
         syncedAt: sql`clock_timestamp()`,
       })
-      .where(and(ne(workouts.userId, userId), or(eq(workouts.partnerUserId, userId), sql`${workouts.morePartners} @> jsonb_build_array(${tag})`)));
+      .where(and(ne(workouts.userId, userId), sql`${workouts.morePartners} @> jsonb_build_array(${tag})`));
 
     const usedBy = (t: typeof workoutExercises | typeof routineExercises) => exists(tx.select({ one: sql`1` }).from(t).where(and(eq(t.exerciseId, exercises.id), ne(t.userId, userId))));
     const wasShared = exists(
@@ -46,7 +45,7 @@ export async function deleteUser(db: AnyDb, userId: string): Promise<void> {
         .select({ one: sql`1` })
         .from(workoutExercises)
         .innerJoin(workouts, eq(workouts.id, workoutExercises.workoutId))
-        .where(and(eq(workoutExercises.exerciseId, exercises.id), isNotNull(workouts.partnerUserId))),
+        .where(and(eq(workoutExercises.exerciseId, exercises.id), sql`jsonb_array_length(${workouts.morePartners}) > 0`)),
     );
     await tx
       .update(exercises)

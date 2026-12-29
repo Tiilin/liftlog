@@ -23,7 +23,7 @@ const push = async (cookie: string, changes: Partial<SyncChanges>) => {
 };
 const pull = async (cookie: string, since?: string) =>
   syncPullResponseSchema.parse(await (await send(cookie, "GET", `/api/sync/pull${since ? `?since=${encodeURIComponent(since)}` : ""}`)).json());
-const workout = (id: string, extra: object = {}) => ({ id, routineId: null, name: "Push", variant: null, startedAt: AT, finishedAt: "2026-12-17T11:00:00.000Z", notes: null, partnerUserId: null, partnerName: null, morePartners: null, ...ts, ...extra }) as unknown as SyncChanges["workouts"][number];
+const workout = (id: string, extra: object = {}) => ({ id, routineId: null, name: "Push", variant: null, startedAt: AT, finishedAt: "2026-12-17T11:00:00.000Z", notes: null, morePartners: null, ...ts, ...extra }) as unknown as SyncChanges["workouts"][number];
 const logged = (id: string, workoutId: string, exerciseId: string) => ({ id, workoutId, exerciseId, position: 0, notes: null, supersetGroup: null, ...ts }) as unknown as SyncChanges["workoutExercises"][number];
 const inRoutine = (id: string, routineId: string, exerciseId: string) => ({ id, routineId, exerciseId, position: 0, restSeconds: null, notes: null, supersetGroup: null, variant: null, ...ts });
 const routine = (id: string) => ({ id, name: "Push day", notes: null, variantsEnabled: false, alternation: "weekly" as const, heavyWeekParity: "even" as const, ...ts });
@@ -122,8 +122,8 @@ describe("delete account", () => {
     const bo = { userId: users.bo.id, name: "Bo" };
     await push(users.anna.cookie, {
       workouts: [
-        workout(ANNA_WORKOUT, { partnerUserId: users.tim.id, partnerName: "Tim" }),
-        workout(SECOND, { partnerUserId: users.bo.id, partnerName: "Bo", morePartners: [{ userId: users.tim.id, name: "Tim" }, bo] }),
+        workout(ANNA_WORKOUT, { morePartners: [{ userId: users.tim.id, name: "Tim" }] }),
+        workout(SECOND, { morePartners: [{ userId: users.tim.id, name: "Tim" }, bo] }),
       ],
       workoutExercises: [logged(uuid(30), ANNA_WORKOUT, LOGGED_EX)],
     });
@@ -132,8 +132,8 @@ describe("delete account", () => {
 
     const after = await pull(users.anna.cookie, cursor);
     const byId = (id: string) => after.changes.workouts.find((w) => w.id === id)!;
-    expect(byId(ANNA_WORKOUT)).toMatchObject({ partnerName: FORMER_FRIEND, updatedAt: AT });
-    expect(byId(SECOND)).toMatchObject({ partnerName: "Bo", morePartners: [{ name: FORMER_FRIEND }, bo] });
+    expect(byId(ANNA_WORKOUT)).toMatchObject({ morePartners: [{ name: FORMER_FRIEND }], updatedAt: AT });
+    expect(byId(SECOND)).toMatchObject({ morePartners: [{ name: FORMER_FRIEND }, bo] });
     // Tim's exercise in Anna's history keeps its name, but is in nobody's library.
     expect(after.sharedExercises?.find((e) => e.id === LOGGED_EX)).toMatchObject({ name: "Tim's 1", ownerId: null, isCustom: true });
     expect(after.sharedExercises?.find((e) => e.id === LOGGED_EX)?.deletedAt).not.toBeNull();
