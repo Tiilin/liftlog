@@ -136,7 +136,10 @@ const NEW_FIELDS = ["parts", "type", "partId", "session"] as const;
  */
 function withUnknownToServer(local: Row | undefined, remote: Row): Row | null {
   const mine = local as (Row & Record<string, unknown>) | undefined;
-  const kept = NEW_FIELDS.filter((f) => mine?.[f] != null && !(f in remote));
+  const kept: string[] = NEW_FIELDS.filter((f) => mine?.[f] != null && !(f in remote));
+  // The training plan is one field. The very version this phone sent, without some of its answers, was cut by the API.
+  const [plan, sent] = [remote, mine].map((r) => (r as { profile?: object } | undefined)?.profile);
+  if (plan && sent && local!.updatedAt === remote.updatedAt && Object.entries(sent).some(([k, v]) => v !== undefined && !(k in plan))) kept.push("profile");
   if (!kept.length) return null;
   return { ...remote, ...Object.fromEntries(kept.map((f) => [f, mine![f]])), updatedAt: new Date(Date.parse(remote.updatedAt) + 1).toISOString(), [DIRTY]: 1 };
 }

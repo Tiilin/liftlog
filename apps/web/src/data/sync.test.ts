@@ -6,6 +6,7 @@ import { LiftlogDB } from "./db";
 import { saveRoutine, type RoutineDraft } from "./routines";
 import { pendingCount, pull, push, syncNow, type FetchLike } from "./sync";
 import { addBodyWeight } from "./body-weight";
+import { saveTrainingProfile } from "./training-profile";
 import { addExercises, finishWorkout, listSets, listWorkoutExercises, startWorkout, toggleSetComplete, updateSet } from "./workouts";
 
 const U = "u1";
@@ -135,6 +136,28 @@ describe("sync", () => {
     expect(await pendingCount(phone, U)).toBe(0);
     await syncNow(laptop, U, server.fetchFn);
     expect(await laptop.routines.get(id)).toMatchObject({ type: "session", parts: [part] });
+  });
+
+  it("keeps the plan's place while the API cuts it out, but takes a newer plan without one (#217)", async () => {
+    const plan = { sports: ["strength" as const], focus: "muscle" as const, aim: null, yogaAim: null, levels: {}, season: null, days: 3, routines: {} };
+    const server = fakeServer();
+    await saveTrainingProfile(phone, U, { ...plan, placeId: "none" }, clock());
+    await push(phone, U, server.fetchFn);
+    const stored = [...server.rows.values()][0]!;
+    stored.row = { ...stored.row, profile: plan } as typeof stored.row;
+    await pull(phone, server.fetchFn);
+    expect((await phone.trainingProfiles.toArray())[0]!.profile.placeId).toBe("none");
+    expect(await pendingCount(phone, U)).toBe(1);
+    await syncNow(phone, U, server.fetchFn);
+    await syncNow(laptop, U, server.fetchFn);
+    expect((await laptop.trainingProfiles.toArray())[0]!.profile.placeId).toBe("none");
+    expect(await pendingCount(phone, U)).toBe(0);
+
+    await saveTrainingProfile(laptop, U, plan, clock());
+    await syncNow(laptop, U, server.fetchFn);
+    await syncNow(phone, U, server.fetchFn);
+    expect((await phone.trainingProfiles.toArray())[0]!.profile.placeId).toBeUndefined();
+    expect(await pendingCount(phone, U)).toBe(0);
   });
 
   it("records errors instead of throwing", async () => {
