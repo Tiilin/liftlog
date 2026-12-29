@@ -56,8 +56,8 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
   const view = useMemo(() => size && viewOf(size.w, size.h), [size]);
   const years = useMemo(() => view && journeyOf(trees, facts, userId, view), [trees, facts, userId, view]);
   const year = years?.[shown];
-  /** Looking somewhere else than the scroll says: on the way there, or while pinching. */
-  const over = useRef<Look | null>(null);
+  /** Looking somewhere else than the scroll says: on the way there, or while pinching. `leaving` is on the way out to the whole tree. */
+  const over = useRef<(Look & { leaving?: boolean }) | null>(null);
   const knots = useRef<Knot[]>([]);
   const frame = useRef(0);
   const flight = useRef(0);
@@ -101,10 +101,12 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
     const g = c.getContext("2d")!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const look = over.current ?? lookAt(year, el.scrollTop);
+    // On the way out the week is gone at once, so it doesn't flash by.
+    const near = !over.current?.leaving;
     const scene: Scene = { year, first: shown === 0, view, goal, today, icons: (f) => icons?.get(kindOf(f)) ?? null, trophy: icons?.get("trophy") ?? null };
     knots.current = paint(g, scene, look);
-    setAt(look.close > 0.6 ? weekAt(year, look.r) : null);
-    const seen = smooth((look.close - 0.8) / 0.2);
+    setAt(near && look.close > 0.6 ? weekAt(year, look.r) : null);
+    const seen = near ? smooth((look.close - 0.8) / 0.2) : 0;
     if (letters.current) letters.current.style.opacity = String(seen);
     if (marker.current) marker.current.style.top = `${(1 - (look.r - year.heart) / (year.top - year.heart)) * 100}%`;
   };
@@ -118,7 +120,7 @@ function Journey({ userId, facts, trees, goal, today, close }: { userId: string;
     const step = () => {
       const p = calm() ? 1 : Math.min(1, (performance.now() - start) / ms);
       const e = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
-      over.current = { r: from.r + (to.r - from.r) * e, close: from.close + (to.close - from.close) * e };
+      over.current = { r: from.r + (to.r - from.r) * e, close: from.close + (to.close - from.close) * e, leaving: to.close === 0 };
       if (p < 1) flight.current = requestAnimationFrame(step);
       else { scroller.current!.scrollTop = pos; over.current = null; }
       now();
