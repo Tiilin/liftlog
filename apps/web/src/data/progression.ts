@@ -3,7 +3,7 @@ import type { LiftlogDB } from "./db";
 import { exerciseGoals, followGoal, WINDOW, type Goal } from "./goals";
 import { bool, localSetting } from "./local-setting";
 import { placeOfRoutine, weightsAt } from "./places";
-import { exercisesForVariant, finishedRoutineWorkouts, getRoutineFull, plannedSets, type RoutineFull } from "./routines";
+import { doneFor, exercisesForVariant, finishedRoutineWorkouts, getRoutineFull, plannedSets, type RoutineFull } from "./routines";
 import { effectiveTracking, trackingOverrides } from "./tracking";
 import { listSets } from "./workouts";
 
@@ -190,13 +190,13 @@ function lightStep(light: Session[], heavy: Session[], plan: TargetSet[], heavyP
 }
 
 /** Newest first: the last three sessions, and all within the last half year. */
-async function sessionsOf(db: LiftlogDB, workouts: Workout[], exerciseId: string): Promise<Session[]> {
-  const inWorkout = new Map((await db.workoutExercises.where("exerciseId").equals(exerciseId).toArray()).filter((x) => !x.deletedAt).map((x) => [x.workoutId, x.id]));
+async function sessionsOf(db: LiftlogDB, workouts: Workout[], exerciseId: string, routineId: string): Promise<Session[]> {
+  const rows = (await db.workoutExercises.where("exerciseId").equals(exerciseId).toArray()).filter((x) => !x.deletedAt);
   const since = new Date(Date.now() - WINDOW).toISOString();
   const out: Session[] = [];
   for (const w of workouts) {
     if (out.length >= SHOWN && w.startedAt < since) break;
-    const id = inWorkout.get(w.id);
+    const id = rows.filter((x) => x.workoutId === w.id && doneFor(w, x, routineId)).at(-1)?.id;
     const sets = id ? (await listSets(db, id)).filter(isWorkingSet) : [];
     if (sets.length) out.push({ startedAt: w.startedAt, sets });
   }
@@ -215,10 +215,10 @@ async function stepsFor(db: LiftlogDB, userId: string, full: RoutineFull, day: V
     if (!target) continue;
     const exercise = await db.exercises.get(re.exerciseId);
     const tracking = effectiveTracking(exercise, overrides);
-    const history = await sessionsOf(db, on(day), re.exerciseId);
+    const history = await sessionsOf(db, on(day), re.exerciseId, full.routine.id);
     const sessions = history.slice(0, SHOWN);
     if (day === "light" && re.variant === null && targets.heavy && tracking === "weight_reps") {
-      const step = lightStep(sessions, await sessionsOf(db, on("heavy"), re.exerciseId), plannedSets(target), plannedSets(targets.heavy), exercise);
+      const step = lightStep(sessions, await sessionsOf(db, on("heavy"), re.exerciseId, full.routine.id), plannedSets(target), plannedSets(targets.heavy), exercise);
       if (step) steps.set(re.exerciseId, step);
       continue;
     }

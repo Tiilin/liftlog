@@ -42,6 +42,8 @@ export type RoutineSharesResponse = z.infer<typeof routineSharesResponseSchema>;
 /** GET /api/routine-shares/:id/preview: what a pending share holds, for the friend to look through before answering. */
 export const routineSharePreviewSchema = z.object({
   routine: routineSchema,
+  /** The routines a session is made of; their exercises are in the lists below. Missing from older servers. */
+  linked: z.array(routineSchema).optional(),
   routineExercises: z.array(routineExerciseSchema),
   routineExerciseTargets: z.array(routineExerciseTargetSchema),
   /** The owner's own exercises in the routine; library exercises are already on the device. */

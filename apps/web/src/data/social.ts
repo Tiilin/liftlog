@@ -118,7 +118,7 @@ export async function buildSummary(db: LiftlogDB, userId: string, settings: Prof
   const shown = (f: WorkoutFacts) => ({
     id: f.workout.id,
     day: localDayKey(new Date(f.workout.startedAt)),
-    label: (routineNames.get(f.workout.routineId ?? "") ?? f.activity?.label ?? muscleLabel(f)).slice(0, 80),
+    label: (f.workout.session?.name ?? routineNames.get(f.workout.routineId ?? "") ?? f.activity?.label ?? muscleLabel(f)).slice(0, 80),
   });
 
   const where = (f: WorkoutFacts) => {

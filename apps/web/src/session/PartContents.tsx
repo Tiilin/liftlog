@@ -1,12 +1,11 @@
-import type { SessionPart } from "@liftlog/shared";
+import { expandTarget, itemAmount, moveLine, type Exercise, type SessionPart } from "@liftlog/shared";
 import type { RoutineDraft } from "../data/routines";
-import { itemAmount, moveLine } from "../data/sessions";
-import { expandTarget } from "@liftlog/shared";
+import { expand, type KnownRoutine } from "../data/routine-kind";
 import { MoveText } from "../wod/parts";
-import { useDailyWod, type Kit } from "./parts";
+import { PartIcon, useDailyWod, type Kit } from "./parts";
 
 /** Everything in a part, to look at. */
-export function PartContents({ part, exercises, kit }: { part: SessionPart; exercises: RoutineDraft["exercises"]; kit: Kit }) {
+export function PartContents({ part, exercises, kit }: { part: SessionPart; exercises: RoutineDraft["exercises"]; kit: Pick<Kit, "byId"> }) {
   const daily = useDailyWod();
   const wod = part.wod ?? daily;
   const rows: [string, string][] = part.kind === "strength"
@@ -19,5 +18,20 @@ export function PartContents({ part, exercises, kit }: { part: SessionPart; exer
         ? wod.moves.map((m, i) => <li key={i} className="flex py-2.5"><MoveText wod={wod} move={m} /></li>)
         : rows.map(([name, amount], i) => <li key={i} className="flex justify-between gap-3 py-2.5"><span>{name}</span><span className="shrink-0 tabular-nums text-muted">{amount}</span></li>)}
     </ul>
+  );
+}
+
+/** A friend's session or routine, read-only: every part with what is in it. */
+export function PartsToRead({ draft, routines, byId }: { draft: Pick<RoutineDraft, "parts" | "exercises">; routines: ReadonlyMap<string, KnownRoutine>; byId: ReadonlyMap<string, Exercise> }) {
+  const { parts, exercises } = expand(draft, routines);
+  return (
+    <ol aria-label="Parts" className="flex flex-col gap-5">
+      {parts?.map((p) => (
+        <li key={p.id}>
+          <h3 className="mb-2 flex items-center gap-3 px-1 font-semibold"><PartIcon kind={p.kind} />{p.name}</h3>
+          <PartContents part={p} exercises={exercises} kit={{ byId }} />
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -124,7 +124,7 @@ export async function workoutRewards(db: LiftlogDB, workout: Workout): Promise<R
     const exercise = await db.exercises.get(we.exerciseId);
     const tracking = effectiveTracking(exercise, overrides);
     const sets = await listSets(db, we.id);
-    const previous = await previousForWorkout(db, workout, we.exerciseId);
+    const previous = await previousForWorkout(db, workout, we.exerciseId, we.partId);
     const bests = await exerciseBests(db, workout.userId, we.exerciseId, tracking);
     const name = exercise?.name ?? "Exercise";
     const activity = activityFor(exercise);

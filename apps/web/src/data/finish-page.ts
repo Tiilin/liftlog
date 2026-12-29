@@ -1,10 +1,10 @@
-import { formatElapsed, isWorkingSet, type Workout } from "@liftlog/shared";
+import { partResult, formatElapsed, isWorkingSet, type Workout } from "@liftlog/shared";
 import { biggestFirst, computeAchievements } from "./achievements";
 import { formatDistance, formatRate, inMetres, workoutActivity } from "./activities";
 import type { LiftlogDB } from "./db";
 import { workoutDetail } from "./history";
 import { progressionOn, stepText, workoutSteps } from "./progression";
-import { partResult } from "./sessions";
+
 import { trainedMuscles } from "./muscles";
 import { weekStart, workoutFacts } from "./profile-stats";
 import type { FinishSummary, RewardSummary } from "./rewards";

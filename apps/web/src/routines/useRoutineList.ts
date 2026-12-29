@@ -25,7 +25,9 @@ export function useRoutineList(userId: string): { own: ListedRoutine[]; shared: 
     const shared = (await listSharedRoutines(db, userId)).map((s) => ({ full: s.full, sharedBy: s.share.ownerName }));
     const ids = [...new Set([...own, ...shared].flatMap((r) => r.full.exercises.map((e) => e.re.exerciseId)))];
     const names = new Map((await db.exercises.bulkGet(ids)).filter((e) => !!e).map((e) => [e.id, e.name]));
-    const nameOf = (id: string) => own.find((r) => r.full.routine.id === id)?.full.routine.name ?? "";
+    const linked = [...own, ...shared].flatMap((r) => r.full.routine.parts?.flatMap((p) => p.routineId ?? []) ?? []);
+    const routineNames = new Map((await db.routines.bulkGet(linked)).flatMap((r) => (r && !r.deletedAt ? [[r.id, r.name] as const] : [])));
+    const nameOf = (id: string) => routineNames.get(id) ?? "";
     const preview = ({ routine, exercises }: RoutineFull) => {
       if (isSession(routine)) return (routine.parts ?? []).map((p) => (p.routineId ? nameOf(p.routineId) : p.name)).filter(Boolean).join(" · ");
       return routine.parts?.[0] ? partLine(routine.parts[0], [], daily) : exercises.map((e) => names.get(e.re.exerciseId) ?? "").filter(Boolean).join(", ");

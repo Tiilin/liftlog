@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { VARIANTS } from "./enums";
-import { wodSchema } from "./wod";
+import { formatClock, formatElapsed, formatKg } from "./format";
+import { formatWodResult, wodSchema } from "./wod";
+import type { Workout } from "./workout";
 
 /**
  * A workout made of parts done in order (issue #217): warm-up, skill, strength, circuit, WOD, cool-down.
@@ -95,4 +97,31 @@ export function circuitSeconds(c: Circuit): number {
   if (c.clock) return circuitPhases(c).reduce((n, p) => n + p.seconds, 0);
   const round = c.moves.reduce((n, m) => n + (m.unit === "s" ? (m.amount ?? 30) : (m.amount ?? 10) * 3) + 10, 0);
   return c.rounds * round + (c.rounds - 1) * c.between;
+}
+
+/* ---- In words ---- */
+
+export const itemAmount = (i: PartItem): string => (i.amount === null ? "" : i.unit === "reps" ? String(i.amount) : `${i.amount} ${i.unit}`);
+
+const interval = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s > 60 ? `${formatClock(s)} min` : `${s} s`);
+/** "4 rounds · 5 exercises · 40 s on, 20 s off" */
+export function circuitLine(c: Circuit): string {
+  const n = c.moves.length;
+  return [`${c.rounds} ${c.rounds === 1 ? "round" : "rounds"}`, `${n} ${n === 1 ? "exercise" : "exercises"}`, c.clock ? `${interval(c.clock.work)} on, ${interval(c.clock.rest)} off` : "by reps"].join(" · ");
+}
+export const moveLine = (c: Circuit, i: number): string => {
+  const m = c.moves[i]!;
+  return [!c.clock && m.amount !== null && (m.unit === "s" ? `${m.amount} s` : `${m.amount} reps`), m.kg !== null && `${formatKg(m.kg)} kg`].filter(Boolean).join(" · ");
+};
+
+/** How a part went, for the finish page and the history. */
+export function partResult(p: SessionPart, workout: Pick<Workout, "wod">, sets: number): string {
+  const time = p.seconds ? formatElapsed(p.seconds * 1000) : "";
+  if (p.kind === "wod") return workout.wod?.result ? formatWodResult(workout.wod, workout.wod.result) : "";
+  if (p.kind === "strength") return `${sets} ${sets === 1 ? "set" : "sets"}`;
+  if (p.kind === "circuit") {
+    const rounds = Math.floor(sets / (p.circuit?.moves.length || 1));
+    return [`${rounds} ${rounds === 1 ? "round" : "rounds"}`, time].filter(Boolean).join(" in ");
+  }
+  return time;
 }

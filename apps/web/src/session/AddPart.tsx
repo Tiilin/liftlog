@@ -27,7 +27,7 @@ export function AddPartSheet({ around, kit, onAdd, onClose }: { around: Around; 
   const daily = useDailyWod();
   // A session has one WOD, so its result has one place to be.
   const hasWod = !!around.parts?.some((p) => p.kind === "wod");
-  const mine = [...kit.routines.values()].filter((r) => !isSession(r.draft) && !(hasWod && r.kind === "wod"));
+  const mine = [...kit.routines.values()].filter((r) => !r.friend && !isSession(r.draft) && !(hasWod && r.kind === "wod"));
   const row = "flex w-full items-center gap-3 px-3 py-3 text-left active:bg-border";
   return (
     <Sheet label="Add a part" title="Add a part" onClose={onClose}>

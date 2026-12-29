@@ -4,7 +4,7 @@ import { crossfitClass, dayIndex, EMPTY_SESSION, READY_CIRCUITS, readyCircuit, s
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
 import { deleteRoutine, getRoutineFull, saveRoutine, toDraft, type RoutineDraft } from "../data/routines";
-import { detach, expand, isSession } from "../data/routine-kind";
+import { detach, expand, isSession, ownParts } from "../data/routine-kind";
 import { startSession } from "../data/sessions";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
@@ -90,10 +90,10 @@ function Circuits() {
   );
 }
 
-/** A saved session, or a routine that isn't strength, opened from the routines. */
+/** A saved session, or a routine that isn't strength, opened from the routines. Also a copy of a friend's. */
 export function EditSession({ initial, userId }: { initial: RoutineDraft; userId: string }) {
   const kit = useKit(userId);
-  return kit ? <EditorFor initial={initial} kit={kit} userId={userId} /> : null;
+  return kit ? <EditorFor initial={ownParts(initial, kit.routines)} kit={kit} userId={userId} /> : null;
 }
 
 interface Removed { part: SessionPart; before: string | null; exercises: SessionDraft["exercises"] }

@@ -205,6 +205,38 @@ describe("mcp", () => {
     expect(text(await client.callTool({ name: "get_workout", arguments: { workoutId: row.id } }))).toMatchObject({ wod });
   });
 
+  it("tells what a session is made of and how each part went, and leaves changing it to the app", async () => {
+    const id = (n: number) => `eeeeeeee-1111-4000-8000-${String(n).padStart(12, "0")}`;
+    const ts = { userId: "x", createdAt: "2026-11-05T18:00:00.000Z", updatedAt: "2026-11-05T19:00:00.000Z", deletedAt: null };
+    const base = { notes: null, variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", ...ts };
+    const circuit = { rounds: 2, clock: null, between: 0, moves: [{ exerciseId: SQUAT_ID, name: "Squat", amount: 10, unit: "reps", kg: 20 }] };
+    const parts = [
+      { id: id(1), kind: "warmup", name: "Warm-up", minutes: 5, items: [{ slug: null, name: "Easy rowing", amount: 3, unit: "min" }] },
+      { id: id(2), kind: "strength", name: "Old name", minutes: null, routineId: id(10) },
+      { id: id(3), kind: "circuit", name: "Core", minutes: null, circuit },
+    ];
+    const changes = {
+      routines: [{ id: id(10), name: "Squat day", ...base }, { id: id(11), name: "Saturday", type: "session", parts, ...base }],
+      workouts: [{ id: id(20), routineId: id(11), variant: null, notes: null, startedAt: "2026-11-05T18:00:00.000Z", finishedAt: "2026-11-05T19:00:00.000Z", session: { name: "Saturday", parts: [{ ...parts[0], state: "skipped" }, { ...parts[1], state: "done" }, { ...parts[2], state: "done", seconds: 125 }] }, ...ts }],
+      workoutExercises: [2, 3].map((n) => ({ id: id(20 + n), workoutId: id(20), exerciseId: SQUAT_ID, position: n, notes: null, partId: id(n), ...ts })),
+      workoutSets: [[22, 0], [23, 0], [23, 1]].map(([we, position], i) => ({ id: id(30 + i), workoutExerciseId: id(we!), position, setType: "normal", weightKg: 20, reps: 10, durationSeconds: null, distanceM: null, rpe: null, completedAt: "2026-11-05T18:30:00.000Z", ...ts })),
+    };
+    expect((await ctx.app.request("/api/sync/push", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ changes }) })).status).toBe(200);
+    const client = await connect(await authorize("openid offline_access liftlog:read liftlog:write"));
+    const saved = (text(await client.callTool({ name: "list_routines", arguments: {} })) as { routineId: string }[]).find((r) => r.routineId === id(11));
+    expect(saved).toMatchObject({
+      type: "session",
+      parts: [{ kind: "warmup", items: ["Easy rowing, 3 min"] }, { kind: "strength", routineId: id(10), name: "Squat day" }, { kind: "circuit", circuit: "2 rounds · 1 exercise · by reps", moves: ["Squat, 10 reps · 20 kg"] }],
+    });
+    const [w] = text(await client.callTool({ name: "list_workouts", arguments: { from: "2026-11-05", to: "2026-11-05" } })) as unknown[];
+    expect(w).toMatchObject({
+      session: { name: "Saturday", parts: [{ name: "Warm-up", state: "skipped" }, { state: "done", result: "1 set" }, { name: "Core", result: "2 rounds in 2:05" }] },
+      exercises: [{ part: "Old name" }, { part: "Core", sets: [expect.any(String), expect.any(String)] }],
+    });
+    const refused = await client.callTool({ name: "update_routine", arguments: { routineId: id(11), name: "Mine", exercises: [{ exerciseId: SQUAT_ID, heavy: { sets: 3 } }] } });
+    expect(refused.isError).toBe(true);
+  });
+
   it("reads exercises the way the user logs them (their own Log as choice)", async () => {
     const PULL_UP = "33333333-3333-5333-8333-333333333333";
     await upsertLibraryExercises(ctx.db, [{ id: PULL_UP, slug: "Weighted_Pull_Up", name: "Weighted Pull Up", category: "strength", trackingType: "weight_reps" }]);

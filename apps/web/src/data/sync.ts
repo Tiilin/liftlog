@@ -128,6 +128,19 @@ export async function push(db: LiftlogDB, userId: string, fetchFn: FetchLike): P
   return sent;
 }
 
+/** Fields the API got with sessions (issue #217). */
+const NEW_FIELDS = ["parts", "type", "partId", "session"] as const;
+/**
+ * Right after a release the app can be newer than the API for a few minutes, and what the API doesn't know comes back
+ * without it (one that knows sends null). Then this phone's fields are kept, and sent again as a newer version.
+ */
+function withUnknownToServer(local: Row | undefined, remote: Row): Row | null {
+  const mine = local as (Row & Record<string, unknown>) | undefined;
+  const kept = NEW_FIELDS.filter((f) => mine?.[f] != null && !(f in remote));
+  if (!kept.length) return null;
+  return { ...remote, ...Object.fromEntries(kept.map((f) => [f, mine![f]])), updatedAt: new Date(Date.parse(remote.updatedAt) + 1).toISOString(), [DIRTY]: 1 };
+}
+
 /**
  * `userId` is needed to drop a friend's routine when the user's subscription to it ends; without
  * it (older callers) shares are still stored but nothing is removed.
@@ -146,7 +159,7 @@ export async function pull(db: LiftlogDB, fetchFn: FetchLike, userId?: string): 
         for (const remote of body.changes[name] as Row[]) {
           const local = await t[name].get(remote.id);
           if (local && local[DIRTY] === 1 && local.updatedAt >= remote.updatedAt) continue; // local edit wins
-          await t[name].put({ ...remote, [DIRTY]: 0 });
+          await t[name].put((remote.userId === userId ? withUnknownToServer(local, remote) : null) ?? { ...remote, [DIRTY]: 0 });
           received += 1;
         }
       }

@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import type { Exercise, LoggedWod, Routine, Wod, WodResult, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
+import type { Exercise, LoggedWod, Routine, SessionPart, Wod, WodResult, Workout, WorkoutExercise, WorkoutSet } from "@liftlog/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiftlogDB } from "../data/db";
 import { wodAt } from "../data/wod-levels";
@@ -132,7 +132,7 @@ describe("buildWorkoutsCsv", () => {
 
     const rows = parseCsv(await file.text());
     expect(rows[0]).toEqual([...EXPORT_COLUMNS]);
-    expect(rows[0]!.slice(-8)).toEqual(["routine_name", "variant", "tracking_type", "wod_name", "wod_format", "wod_level", "wod_moves", "wod_result"]);
+    expect(rows[0]!.slice(-9)).toEqual(["routine_name", "variant", "tracking_type", "wod_name", "wod_format", "wod_level", "wod_moves", "wod_result", "part"]);
     const body = rows.slice(1).map((r) => Object.fromEntries(EXPORT_COLUMNS.map((c, i) => [c, r[i]])));
     expect(body).toHaveLength(7);
     expect(body[0]).toEqual({
@@ -158,6 +158,7 @@ describe("buildWorkoutsCsv", () => {
       wod_level: "",
       wod_moves: "",
       wod_result: "",
+      part: "",
     });
     expect(body[1]).toMatchObject({ set_index: "1", weight_kg: "102.5", reps: "5", rpe: "8.5" });
     // Supersets are numbered from 0 per workout, like Hevy's.
@@ -262,6 +263,28 @@ describe("WODs", () => {
     expect(parsed.workouts).toHaveLength(2);
     expect(parsed.exerciseNames.every((name) => LIBRARY.some((e) => e.name === name))).toBe(true);
     expect(parseHevyCsv((await exported(false)).text)).toMatchObject({ wods: 4, workouts: [], exerciseNames: [], skippedRows: [] });
+  });
+});
+
+describe("sessions in the CSV", () => {
+  it("say which part a set was in, with a row for the WOD and for parts without sets", async () => {
+    const db = await seed();
+    const fran: LoggedWod = { ...KNOWN_WODS.find((w) => w.id === "fran")!, result: { seconds: 300, rounds: 0, reps: 0, parts: null, splits: [] } };
+    const part = (n: number, kind: SessionPart["kind"], name: string, more: Partial<SessionPart> = {}): SessionPart => ({ id: id(700 + n), kind, name, minutes: null, state: "done", ...more });
+    const session = { name: "Saturday", parts: [part(1, "warmup", "Warm-up", { seconds: 480 }), part(2, "strength", "Pull"), part(3, "wod", "Fran"), part(4, "cooldown", "Cool-down", { state: "skipped" })] };
+    await db.workouts.add(workout(60, at(19, 18), at(19, 19), { session, wod: fran }));
+    await db.workoutExercises.add({ ...block(60, 60, PULLUP.id, 0), partId: id(702) });
+    await db.workoutSets.add(set(60, 60, 0, { reps: 8 }));
+    const text = await (await buildExportFile(db, U)).file.text();
+    const rows = parseCsv(text).map((r) => Object.fromEntries(EXPORT_COLUMNS.map((c, i) => [c, r[i]!]))).filter((r) => r.title === "Saturday");
+    expect(rows.map((r) => [r.part, r.exercise_title, r.reps, r.duration_seconds, r.wod_result])).toEqual([
+      ["Warm-up", "", "", "480", ""],
+      ["Pull", "Pullups", "8", "", ""],
+      ["Fran", "", "", "300", "5:00"],
+    ]);
+    const parsed = parseHevyCsv(text);
+    expect(parsed).toMatchObject({ wods: 1, skippedRows: [] });
+    expect(parsed.workouts.find((w) => w.title === "Saturday")!.exercises).toMatchObject([{ name: "Pullups", sets: [{ reps: 8 }] }]);
   });
 });
 

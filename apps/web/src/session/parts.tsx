@@ -7,7 +7,7 @@ import { db } from "../data/db";
 import { inLibrary } from "../data/own-exercises";
 import { placeOr, usePlaces, type Place } from "../data/places";
 import { recentBests } from "../data/programs";
-import { listRoutines, suggestedVariant, toDraft, type RoutineDraft } from "../data/routines";
+import { getRoutineFull, listRoutines, suggestedVariant, toDraft, type RoutineDraft } from "../data/routines";
 import { blockKind, isSession, type KnownRoutine } from "../data/routine-kind";
 import { partLine } from "../data/sessions";
 import { useToday } from "../data/today";
@@ -40,15 +40,17 @@ export function PartIcon({ kind, done = false }: { kind: PartKind; done?: boolea
   return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{done ? <CheckIcon /> : ICON[kind]}</span>;
 }
 
-export interface Kit { bySlug: ReadonlyMap<string, Exercise>; byId: ReadonlyMap<string, Exercise>; bests: ReadonlyMap<string, number>; place: Place; /** Your own routines and sessions. */ routines: ReadonlyMap<string, KnownRoutine> }
+export interface Kit { bySlug: ReadonlyMap<string, Exercise>; byId: ReadonlyMap<string, Exercise>; bests: ReadonlyMap<string, number>; place: Place; /** Your own routines and sessions, and the ones friends share with you. */ routines: ReadonlyMap<string, KnownRoutine> }
 /** What a suggested session is made from. */
 export function useKit(userId: string): Kit | undefined {
   const places = usePlaces(userId);
   const profile = useTrainingProfile(userId);
   const data = useLiveQuery(async () => {
     const rows = await db.exercises.filter((e) => inLibrary(e, userId)).toArray();
-    const own = await Promise.all((await listRoutines(db, userId)).map(async (full): Promise<[string, KnownRoutine]> => [full.routine.id, { draft: toDraft(full), kind: blockKind(full.routine), day: await suggestedVariant(db, full.routine) }]));
-    return { routines: new Map(own), bySlug: new Map(rows.map((e) => [e.slug, e])), byId: new Map(rows.map((e) => [e.id, e])), bests: await recentBests(db, userId, rows.map((e) => e.id)) };
+    const theirs = await db.routines.filter((r) => r.userId !== userId && !r.deletedAt).toArray();
+    const all = [...(await listRoutines(db, userId)), ...(await Promise.all(theirs.map((r) => getRoutineFull(db, r.id)))).filter((r) => r !== null)];
+    const known = await Promise.all(all.map(async (full): Promise<[string, KnownRoutine]> => [full.routine.id, { draft: toDraft(full), kind: blockKind(full.routine), day: await suggestedVariant(db, full.routine), friend: full.routine.userId !== userId }]));
+    return { routines: new Map(known), bySlug: new Map(rows.map((e) => [e.slug, e])), byId: new Map(rows.map((e) => [e.id, e])), bests: await recentBests(db, userId, rows.map((e) => e.id)) };
   }, [userId]);
   return places && data && profile !== undefined ? { ...data, place: placeOr(places, profile?.placeId) } : undefined;
 }

@@ -1,4 +1,4 @@
-import { circuitPhases, expandTarget, formatClock, formatElapsed, formatKg, formatWodResult, newSetRow, newWorkoutExerciseRow, newWorkoutRow, wodFormatLine, type Circuit, type PartItem, type SessionPart, type Wod, type WodResult, type Workout } from "@liftlog/shared";
+import { circuitLine, circuitPhases, expandTarget, newSetRow, newWorkoutExerciseRow, newWorkoutRow, wodFormatLine, type Circuit, type SessionPart, type Wod, type WodResult, type Workout } from "@liftlog/shared";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
 import { planRest } from "./rest";
@@ -176,19 +176,6 @@ export async function endCircuit(db: LiftlogDB, run: CircuitRun, part: SessionPa
 
 /* ---- In words ---- */
 
-export const itemAmount = (i: PartItem): string => (i.amount === null ? "" : i.unit === "reps" ? String(i.amount) : `${i.amount} ${i.unit}`);
-
-const interval = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s > 60 ? `${formatClock(s)} min` : `${s} s`);
-/** "4 rounds · 5 exercises · 40 s on, 20 s off" */
-export function circuitLine(c: Circuit): string {
-  const n = c.moves.length;
-  return [`${c.rounds} ${c.rounds === 1 ? "round" : "rounds"}`, `${n} ${n === 1 ? "exercise" : "exercises"}`, c.clock ? `${interval(c.clock.work)} on, ${interval(c.clock.rest)} off` : "by reps"].join(" · ");
-}
-export const moveLine = (c: Circuit, i: number): string => {
-  const m = c.moves[i]!;
-  return [!c.clock && m.amount !== null && (m.unit === "s" ? `${m.amount} s` : `${m.amount} reps`), m.kg !== null && `${formatKg(m.kg)} kg`].filter(Boolean).join(" · ");
-};
-
 /** What a part holds, in one line. `names` are the exercises of a strength part. */
 export function partLine(p: SessionPart, names: readonly string[], daily: Wod): string {
   if (p.kind === "wod") {
@@ -198,16 +185,4 @@ export function partLine(p: SessionPart, names: readonly string[], daily: Wod): 
   if (p.kind === "circuit") return p.circuit?.moves.length ? circuitLine(p.circuit) : "No exercises yet";
   if (p.kind === "strength") return names.join(", ") || "No exercises yet";
   return p.items?.map((i) => i.name).join(", ") || "Nothing in it yet";
-}
-
-/** How a part went, for the finish page and the history. */
-export function partResult(p: SessionPart, workout: Pick<Workout, "wod">, sets: number): string {
-  const time = p.seconds ? formatElapsed(p.seconds * 1000) : "";
-  if (p.kind === "wod") return workout.wod?.result ? formatWodResult(workout.wod, workout.wod.result) : "";
-  if (p.kind === "strength") return `${sets} ${sets === 1 ? "set" : "sets"}`;
-  if (p.kind === "circuit") {
-    const rounds = Math.floor(sets / (p.circuit?.moves.length || 1));
-    return [`${rounds} ${rounds === 1 ? "round" : "rounds"}`, time].filter(Boolean).join(" in ");
-  }
-  return time;
 }

@@ -1,10 +1,10 @@
-import { isLinkedToNext, normalizeSupersets, suggestLight, supersetPositions, toggleSupersetLink, wodFormatLine, type Circuit, type CircuitMove, type Exercise, type PartItem, type SessionPart } from "@liftlog/shared";
+import { circuitLine, isLinkedToNext, normalizeSupersets, suggestLight, supersetPositions, toggleSupersetLink, wodFormatLine, type Circuit, type CircuitMove, type Exercise, type PartItem, type SessionPart } from "@liftlog/shared";
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { areasOf, cooldownItems, SKILLS, warmupItems } from "../data/class-plan";
 import { db } from "../data/db";
 import type { RoutineDraft } from "../data/routines";
-import { circuitLine } from "../data/sessions";
+
 import { defaultTarget, effectiveTracking, useTrackingOverrides } from "../data/tracking";
 import { wodLevel } from "../data/wod-levels";
 import { ChevronDown, ChevronRight, TrashIcon } from "../icons";

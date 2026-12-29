@@ -4,6 +4,7 @@ import { NO_EQUIPMENT, weightsAt, type Place } from "./places";
 import { repsToJump, weightStep } from "./progression";
 import type { RoutineDraft, RoutineFull } from "./routines";
 import { effectiveTracking } from "./tracking";
+import { inCircuit } from "./workouts";
 
 /**
  * Ready-made programs: goal, days per week and where you train give a week of routines. Everything is
@@ -275,7 +276,9 @@ export async function recentBests(db: LiftlogDB, userId: string, exerciseIds: st
   const since = new Date(now - 90 * 86_400_000).toISOString();
   const out = new Map<string, number>();
   const logged = await db.workoutExercises.where("exerciseId").anyOf(exerciseIds).filter((w) => !w.deletedAt && w.userId === userId).toArray();
-  const byId = new Map(logged.map((w) => [w.id, w.exerciseId]));
+  const sessions = new Map((await db.workouts.bulkGet([...new Set(logged.flatMap((w) => (w.partId ? w.workoutId : [])))])).flatMap((w) => (w ? [[w.id, w] as const] : [])));
+  // The weights of a circuit say little about how strong someone is.
+  const byId = new Map(logged.filter((x) => !inCircuit(sessions.get(x.workoutId) ?? {}, x)).map((w) => [w.id, w.exerciseId]));
   const sets = await db.workoutSets.where("workoutExerciseId").anyOf([...byId.keys()]).filter((s) => !s.deletedAt && !!s.completedAt && s.completedAt >= since && isWorkingSet(s)).toArray();
   for (const s of sets) {
     const kg = estimatedOneRepMax(s.weightKg, s.reps);

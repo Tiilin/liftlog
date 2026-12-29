@@ -43,6 +43,7 @@ export function RoutineEditor({ id, userId, fromWorkoutId = null, copyFromId = n
   if (loaded?.routine.parts) return <EditSession initial={toDraft(loaded)} userId={userId} />;
   if (fromWorkoutId && fromWorkout === undefined) return null;
   if (copyFromId && copyOf === undefined) return null;
+  if (copyOf?.routine.parts) return <EditSession initial={copyDraft(copyOf)} userId={userId} />;
   const initial: RoutineDraft = loaded
     ? toDraft(loaded)
     : copyOf

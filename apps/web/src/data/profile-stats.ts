@@ -1,4 +1,4 @@
-import { bodyPartSets, countsForMuscles, formatWodResult, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
+import { bodyPartSets, countsForMuscles, formatWodResult, isWorkingSet, setVolume, type BodyPart, type BodyPartSets, type Exercise, type LoggedWod, type Workout, type WorkoutExercise, type WorkoutSet } from "@liftlog/shared";
 import { activityOf, formatDistance, type Activity } from "./activities";
 import type { LiftlogDB } from "./db";
 import { exerciseGoals, reachesGoal } from "./goals";
@@ -6,6 +6,7 @@ import { loadFinishedHistory } from "./history";
 import { bestsFrom, exerciseRecord, raiseBests, type Bests, type ExerciseRecord } from "./records";
 import { beatsPrevious } from "./rewards";
 import { effectiveTracking, trackingOverrides } from "./tracking";
+import { partOf } from "./workouts";
 
 /** Aggregates for the profile page, all derived from finished local workouts. */
 
@@ -37,6 +38,9 @@ export interface WorkoutFacts {
 }
 
 /** Newest first. Records come from replaying the workouts in order, by each exercise's "Log as" type. */
+/** A WOD by its name and result. In a session it is the session, with the WOD beside it. */
+const wodLabel = (workout: Workout, wod: LoggedWod, result: string) => (workout.session ? { label: workout.session.name, distance: `${wod.name} ${result}` } : { label: wod.name, distance: result });
+
 export async function workoutFacts(db: LiftlogDB, userId: string): Promise<WorkoutFacts[]> {
   // Before the history: Dexie doesn't track reads made after its native `Promise.all`.
   const goals = await exerciseGoals(db, userId);
@@ -85,9 +89,11 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
       const record = exerciseRecord(id, sets, tracking, before);
       if (record) records.push(record);
       // Compared as during the workout: same routine and variant, or the last time anywhere. Working sets in order.
-      const from = workout.routineId ? `${workout.routineId}/${workout.variant ?? "heavy"}/${id}` : id;
+      const part = workout.session && partOf(workout, byWorkout.get(workout.id)!.find((we) => we.exerciseId === id)!);
+      const { routineId, variant } = part?.routineId ? part : workout;
+      const from = part?.circuit ? `circuit/${id}` : routineId ? `${routineId}/${variant ?? "heavy"}/${id}` : id;
       beaten += sets.filter((s, i) => beatsPrevious(s, lastSets.get(from)?.[i], tracking) !== null).length;
-      if (sets.length) for (const key of new Set([from, id])) lastSets.set(key, sets);
+      if (sets.length) for (const key of new Set(part?.circuit ? [from] : [from, id])) lastSets.set(key, sets);
       bests.set(id, raiseBests(before, bestsFrom([{ sets }], tracking)));
     }
     const blocks = byWorkout.get(workout.id)!.map((we) => ({ exercise: exercises.get(we.exerciseId), sets: setsByWorkoutExercise.get(we.id)! }));
@@ -97,7 +103,7 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
       ...Object.entries(bestKgByExercise).flatMap(([id, kg]) => (goals.has(id) && reachesGoal(goals.get(id)!, kg, workout.startedAt) ? [id] : [])),
       ...reachedBefore.flatMap((g) => (workout.finishedAt! >= g.reachedAt! ? [g.exerciseId] : [])),
     ];
-    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? { label: workout.wod.name, distance: formatWodResult(workout.wod, workout.wod.result) } : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, logged: activity, records, beaten, goalsReached });
+    out.push({ workout, durationMin, volumeKg, reps, muscleSets, exerciseSets, exerciseIds, bestKgByExercise, bestRepsByExercise, activity: workout.wod?.result ? wodLabel(workout, workout.wod, formatWodResult(workout.wod, workout.wod.result)) : activity && { label: activity.activity.label, distance: activity.set.distanceM ? formatDistance(activity.activity, activity.set.distanceM) : null }, logged: activity, records, beaten, goalsReached });
   }
   return out.reverse();
 }

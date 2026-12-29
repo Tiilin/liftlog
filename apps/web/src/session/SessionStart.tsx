@@ -1,17 +1,19 @@
+import { moveLine } from "@liftlog/shared";
 import { useState, type ReactNode } from "react";
 import { CLASS_MINUTES, partMinutes } from "../data/class-plan";
 import { db } from "../data/db";
 import type { RoutineDraft } from "../data/routines";
-import { expand } from "../data/routine-kind";
-import { classMinutes, moveLine, startSession } from "../data/sessions";
+import { expand, isSession } from "../data/routine-kind";
+import { classMinutes, startSession } from "../data/sessions";
 import { CheckIcon } from "../icons";
+import { ShareButton, ShareRoutineSheet } from "../routines/ShareRoutineSheet";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
 import { Segments } from "../wod/parts";
 import { PartIcon, PartSummary, useDailyWod, type Kit } from "./parts";
 
 /** A session before it starts: its parts, each of which can be left out today. */
-export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onEdit, editLabel = "Edit", extra, timed = false }: {
+export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onEdit, editLabel = "Edit", extra, sharedBy, timed = false }: {
   draft: RoutineDraft;
   kit: Kit;
   userId: string;
@@ -20,6 +22,8 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
   onEdit: () => void;
   editLabel?: string;
   extra?: ReactNode;
+  /** The friend whose session it is. Your own saved ones can be shared from here. */
+  sharedBy?: string;
   /** The suggested class comes in three lengths. */
   timed?: boolean;
 }) {
@@ -27,6 +31,7 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
   const daily = useDailyWod();
   const minutes = classMinutes.use();
   const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
+  const [sharing, setSharing] = useState(false);
   const parts = draft.parts ?? [];
   const total = parts.reduce((n, p) => n + (skip.has(p.id) ? 0 : partMinutes(p, draft.exercises, daily)), 0);
   const left = parts.filter((p) => !skip.has(p.id)).length;
@@ -35,8 +40,14 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
     <Sheet label={`Start ${draft.name}`} onClose={onClose}>
       <div className="px-1">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="min-w-0 text-2xl font-bold">{draft.name}</h2>
-          <button onClick={onEdit} className="shrink-0 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{editLabel}</button>
+          <div className="min-w-0">
+            <h2 className="text-2xl font-bold">{draft.name}</h2>
+            {sharedBy && <p className="text-sm font-medium text-accent">Shared by {sharedBy}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {plan.id && !sharedBy && <ShareButton onClick={() => setSharing(true)} />}
+            <button onClick={onEdit} className="rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-accent active:bg-border">{editLabel}</button>
+          </div>
         </div>
         <p aria-live="polite" className="mt-0.5 text-sm text-muted">{parts.length > 1 && `${left} ${left === 1 ? "part" : "parts"} · `}{parts.length > 1 ? "about" : "About"} {total} min</p>
         {extra}
@@ -72,6 +83,7 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
           {parts.length > 1 && <p className="pt-2 text-center text-sm text-muted">Untick what you don't have time for today.</p>}
         </div>
       </div>
+      {sharing && plan.id && <ShareRoutineSheet routineId={plan.id} routineName={plan.name} what={isSession(plan) ? "session" : "routine"} userId={userId} onClose={() => setSharing(false)} />}
     </Sheet>
   );
 }

@@ -241,15 +241,21 @@ async function touchWorkout(db: LiftlogDB, workoutId: string, now: string) {
   await db.workouts.update(workoutId, { updatedAt: now });
 }
 
+/** The part of the session an exercise belongs to. */
+export const partOf = (workout: Pick<Workout, "session">, we: Pick<WorkoutExercise, "partId">) => workout.session?.parts.find((p) => p.id === we.partId);
+/** Sets of a circuit are light and quick, so they never say what to lift in a strength part, nor the other way round. */
+export const inCircuit = (workout: Pick<Workout, "session">, we: Pick<WorkoutExercise, "partId">): boolean => !!partOf(workout, we)?.circuit;
+
 /**
  * Sets from the most recent finished workout containing this exercise
- * (completed sets only, in order). Later: filter by routine variant (SPEC step 5).
+ * (completed sets only, in order). `circuit`: from the last circuit it was in, else those don't count.
  */
 export async function getPreviousSets(
   db: LiftlogDB,
   userId: string,
   exerciseId: string,
   excludeWorkoutId?: string,
+  circuit = false,
 ): Promise<WorkoutSet[]> {
   const wes = await db.workoutExercises
     .where("exerciseId")
@@ -263,7 +269,7 @@ export async function getPreviousSets(
     workouts.filter((w): w is Workout => !!w && alive(w) && w.finishedAt !== null).map((w) => [w.id, w]),
   );
   const candidates = wes
-    .filter((we) => finished.has(we.workoutId))
+    .filter((we) => finished.has(we.workoutId) && inCircuit(finished.get(we.workoutId)!, we) === circuit)
     .sort((a, b) => finished.get(b.workoutId)!.startedAt.localeCompare(finished.get(a.workoutId)!.startedAt) || b.position - a.position);
   const latest = candidates[0];
   if (!latest) return [];

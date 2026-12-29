@@ -5,14 +5,21 @@ import { Avatar } from "../Avatar";
 import { db } from "../data/db";
 import { endShare, shareRoutine, sharesOf } from "../data/routine-shares";
 import { loadFriends, useFriendsState } from "../friends/store";
+import { ShareIcon } from "../icons";
 import { navigate } from "../router";
 import { Sheet } from "../sheet";
 
+export const ShareButton = ({ onClick }: { onClick: () => void }) => (
+  <button onClick={onClick} aria-label="Share with friends" className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-accent active:bg-border">
+    <ShareIcon />
+  </button>
+);
+
 /**
- * Share a routine with friends (issue #81). Each friend gets an invite; once they accept, the routine
+ * Share a routine or a session with friends (issue #81). Each friend gets an invite; once they accept, the routine
  * shows up in their app and follows your edits. Revoke any time. Needs a connection.
  */
-export function ShareRoutineSheet({ routineId, routineName, userId, onClose }: { routineId: string; routineName: string; userId: string; onClose: () => void }) {
+export function ShareRoutineSheet({ routineId, routineName, what = "routine", userId, onClose }: { routineId: string; routineName: string; what?: "routine" | "session"; userId: string; onClose: () => void }) {
   const { data } = useFriendsState(userId);
   const shares = useLiveQuery(() => sharesOf(db, routineId, userId), [routineId, userId]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -36,14 +43,14 @@ export function ShareRoutineSheet({ routineId, routineName, userId, onClose }: {
 
   const friends = data?.friends ?? [];
   return (
-    <Sheet label={`Share ${routineName}`} title="Share routine" onClose={onClose}>
+    <Sheet label={`Share ${routineName}`} title={`Share ${what}`} onClose={onClose}>
       <div className="flex flex-col gap-3 px-1 pb-1">
         <p className="text-sm text-muted">
-          Friends you share <strong className="text-fg">{routineName}</strong> with get it in their routines, with your targets. They see your changes, can't edit it, and can save their own copy.
+          Friends you share <strong className="text-fg">{routineName}</strong> with get it in their {what === "session" ? "sessions, with the routines in it" : "routines, with your targets"}. They see your changes, can't edit it, and can save their own copy.
         </p>
         {data && friends.length === 0 && (
           <div className="rounded-xl bg-surface-2 p-4 text-center text-sm">
-            <p>Add a friend first to share routines.</p>
+            <p>Add a friend first to share {what}s.</p>
             <button onClick={() => navigate("/friends")} className="mt-2 font-semibold text-accent">Go to Friends</button>
           </div>
         )}
@@ -56,7 +63,7 @@ export function ShareRoutineSheet({ routineId, routineName, userId, onClose }: {
                 <Avatar name={f.name} userId={f.userId} hash={f.avatarHash} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{f.name}</span>
-                  {state && <span className="block text-xs text-muted">{state === "accepted" ? "Following this routine" : "Invited, waiting for an answer"}</span>}
+                  {state && <span className="block text-xs text-muted">{state === "accepted" ? `Following this ${what}` : "Invited, waiting for an answer"}</span>}
                 </span>
                 {share ? (
                   <button

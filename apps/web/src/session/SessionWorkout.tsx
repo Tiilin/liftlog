@@ -1,4 +1,4 @@
-import { formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
+import { circuitLine, itemAmount, moveLine, partResult, formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { db } from "../data/db";
@@ -8,7 +8,7 @@ import { finishPageFacts } from "../data/finish-page";
 import { clearTimer } from "../data/rest";
 import { workoutSteps } from "../data/progression";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
-import { cancelSessionWod, circuitLine, circuitRun, itemAmount, moveLine, nextPart, openPart, partLine, partResult, patchPart, saveSessionWod, secondsSince, setUnfolded, showPart, startCircuit, startSessionWod } from "../data/sessions";
+import { cancelSessionWod, circuitRun, nextPart, openPart, partLine, patchPart, saveSessionWod, secondsSince, setUnfolded, showPart, startCircuit, startSessionWod } from "../data/sessions";
 import { useRewards, useShowRpe, useWeeklyGoal } from "../data/settings";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";

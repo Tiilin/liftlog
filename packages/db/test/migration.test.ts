@@ -338,13 +338,13 @@ describe("migrations", () => {
 
     // By hand: the schema has columns from later migrations.
     await db.execute(sql`insert into workouts (id, user_id, started_at, created_at, updated_at, synced_at) values (${workoutId}, 'u1', ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()})`);
-    await db.insert(schema.workoutExercises).values([
-      { id: moved, userId: "u1", workoutId, exerciseId: id("Seated_Dumbbell_Press"), position: 0, ...stamps },
-      { id: untouched, userId: "u1", workoutId, exerciseId: id("Barbell_Squat"), position: 1, ...stamps },
-    ]);
-    await db.insert(schema.routines).values({ id: routineId, userId: "u1", name: "Push", ...stamps });
-    await db.insert(schema.routineExercises).values({ id: crypto.randomUUID(), userId: "u1", routineId, exerciseId: id("Rope_Crunch"), position: 0, ...stamps });
-    // By hand, for the same reason.
+    const at = past.toISOString();
+    const didExercise = (rowId: string, slug: string, position: number) =>
+      db.execute(sql`insert into workout_exercises (id, user_id, workout_id, exercise_id, position, created_at, updated_at, synced_at) values (${rowId}, 'u1', ${workoutId}, ${id(slug)}, ${position}, ${at}, ${at}, ${at})`);
+    await didExercise(moved, "Seated_Dumbbell_Press", 0);
+    await didExercise(untouched, "Barbell_Squat", 1);
+    await db.execute(sql`insert into routines (id, user_id, name, created_at, updated_at, synced_at) values (${routineId}, 'u1', 'Push', ${at}, ${at}, ${at})`);
+    await db.execute(sql`insert into routine_exercises (id, user_id, routine_id, exercise_id, position, created_at, updated_at, synced_at) values (${crypto.randomUUID()}, 'u1', ${routineId}, ${id("Rope_Crunch")}, 0, ${at}, ${at}, ${at})`);
     const goal = (userId: string, slug: string, kg: number) =>
       db.execute(sql`insert into exercise_goals (id, user_id, exercise_id, pace, kg, start_kg, started_at, created_at, updated_at, synced_at) values (${crypto.randomUUID()}, ${userId}, ${id(slug)}, 'steady', ${kg}, 10, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()}, ${past.toISOString()})`);
     // u1 has a goal on both, u2 only on the one that goes.

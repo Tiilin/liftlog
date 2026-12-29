@@ -1,7 +1,7 @@
-import { circuitPhases, formatElapsed, type Circuit, type CircuitPhase, type SessionPart } from "@liftlog/shared";
+import { moveLine, circuitPhases, formatElapsed, type Circuit, type CircuitPhase, type SessionPart } from "@liftlog/shared";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../data/db";
-import { circuitRun, endCircuit, logCircuit, moveLine, phaseAt, type CircuitRun } from "../data/sessions";
+import { circuitRun, endCircuit, logCircuit, phaseAt, type CircuitRun } from "../data/sessions";
 import { confirmDialog } from "../dialog";
 import { Button } from "../ui";
 import { playChime, playWarning, unlockAudio } from "../workout/sound";

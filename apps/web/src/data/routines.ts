@@ -18,11 +18,12 @@ import {
   type Variant,
   type WeekParity,
   type Workout,
+  type WorkoutExercise,
   type WorkoutSet,
 } from "@liftlog/shared";
 import { usualPlace } from "./place-rows";
 import type { LiftlogDB } from "./db";
-import { getActiveWorkout, getPreviousSets, listSets, listWorkoutExercises } from "./workouts";
+import { getActiveWorkout, getPreviousSets, listSets, listWorkoutExercises, partOf } from "./workouts";
 
 type Clock = () => Date;
 const alive = <T extends { deletedAt: string | null }>(r: T) => r.deletedAt === null;
@@ -186,6 +187,12 @@ export async function finishedRoutineWorkouts(db: LiftlogDB, routineId: string):
   );
 }
 
+/** Whether an exercise in a workout was done as this routine's: not in a circuit, or in a part that is another routine. */
+export function doneFor(workout: Workout, we: Pick<WorkoutExercise, "partId">, routineId: string): boolean {
+  const part = partOf(workout, we);
+  return !part || (!part.circuit && (part.routineId ?? workout.routineId) === routineId);
+}
+
 export async function lastVariant(db: LiftlogDB, routineId: string): Promise<Variant | null> {
   return (await finishedRoutineWorkouts(db, routineId))[0]?.variant ?? null;
 }
@@ -228,22 +235,22 @@ function targetSets(t: RoutineExerciseTarget | undefined, userId: string): Worko
  * Routine workouts: the last session of the same routine AND variant, else the
  * routine's targets for that variant (never values from the other variant).
  * Free workouts: the last time the exercise was done anywhere.
+ * In a session it is the part (`partId`) that says which of these it is.
  */
-export async function previousForWorkout(db: LiftlogDB, workout: Workout, exerciseId: string): Promise<WorkoutSet[]> {
-  if (workout.session) {
-    const partId = (await db.workoutExercises.where("workoutId").equals(workout.id).filter((x) => alive(x) && x.exerciseId === exerciseId).first())?.partId;
-    const part = workout.session.parts.find((p) => p.id === partId);
-    if (part?.routineId && part.routineId !== workout.routineId) return previousForWorkout(db, { ...workout, session: null, routineId: part.routineId, variant: part.variant ?? null }, exerciseId);
-  }
+export async function previousForWorkout(db: LiftlogDB, workout: Workout, exerciseId: string, partId?: string | null): Promise<WorkoutSet[]> {
+  const part = partOf(workout, { partId });
+  if (part?.circuit) return getPreviousSets(db, workout.userId, exerciseId, workout.id, true);
+  if (part?.routineId && part.routineId !== workout.routineId) return previousForWorkout(db, { ...workout, session: null, routineId: part.routineId, variant: part.variant ?? null }, exerciseId);
   if (!workout.routineId) return getPreviousSets(db, workout.userId, exerciseId, workout.id);
+  const { routineId } = workout;
   const variant = workout.variant ?? "heavy";
-  const target = await routineTarget(db, workout.routineId, exerciseId, variant);
-  for (const w of await finishedRoutineWorkouts(db, workout.routineId)) {
+  const target = await routineTarget(db, routineId, exerciseId, variant);
+  for (const w of await finishedRoutineWorkouts(db, routineId)) {
     if (w.id === workout.id || (w.variant ?? "heavy") !== variant) continue;
     const we = await db.workoutExercises
       .where("workoutId")
       .equals(w.id)
-      .filter((x) => alive(x) && x.exerciseId === exerciseId)
+      .filter((x) => alive(x) && x.exerciseId === exerciseId && doneFor(w, x, routineId))
       .first();
     if (!we) continue;
     const sets = (await listSets(db, we.id)).filter((s) => s.completedAt);

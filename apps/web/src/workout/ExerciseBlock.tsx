@@ -52,7 +52,7 @@ export function ExerciseBlock({
   const sets = useLiveQuery(() => listSets(db, we.id), [we.id]);
   const previous = useLiveQuery(async () => {
     const w = await db.workouts.get(we.workoutId);
-    return w ? previousForWorkout(db, w, we.exerciseId) : [];
+    return w ? previousForWorkout(db, w, we.exerciseId, we.partId) : [];
   }, [we.id]);
   const rest = useLiveQuery(() => getWorkoutRest(db, we), [we.id, we.workoutId, we.exerciseId]);
   const overrides = useTrackingOverrides(db, we.userId);

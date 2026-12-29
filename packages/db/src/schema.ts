@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, PLACE_KINDS, type Gear, type LoggedWod, type TargetSet, type TrainingProfile, type Wod, type Workout, type WorkoutSet } from "@liftlog/shared";
+import { ALTERNATIONS, SET_TYPES, TRACKING_TYPES, VARIANTS, WEEK_PARITIES, GOAL_PACES, PLACE_KINDS, type Gear, type LoggedWod, type Routine, type SessionPart, type TargetSet, type TrainingProfile, type Wod, type Workout, type WorkoutSession, type WorkoutSet } from "@liftlog/shared";
 
 // ---------------------------------------------------------------------------
 // Auth tables (Better Auth core + passkey plugin). Keys are the field names
@@ -184,6 +184,10 @@ export const routines = pgTable(
     heavyWeekParity: weekParity("heavy_week_parity").notNull().default("even"),
     /** Where it is trained (issue #171). No foreign key, so a place that hasn't arrived yet can't fail a push. */
     placeId: uuid("place_id"),
+    /** What it is made of when it isn't just exercises with sets (issue #217): a session's parts, or the one block it is. */
+    parts: jsonb("parts").$type<SessionPart[]>(),
+    /** The kind of block, or "session". Null = strength. Text, so a new kind needs no migration. */
+    type: text("type").$type<NonNullable<Routine["type"]>>(),
     ...timestamps,
     ...synced,
   },
@@ -210,6 +214,8 @@ export const routineExercises = pgTable(
     supersetGroup: integer("superset_group"),
     /** Variant scope: null = used on both heavy and light days, otherwise only on that variant. */
     variant: variant("variant"),
+    /** The part of the session it belongs to: an id in the routine's `parts`. */
+    partId: uuid("part_id"),
     ...timestamps,
     ...synced,
   },
@@ -264,6 +270,8 @@ export const workouts = pgTable(
     climbM: integer("climb_m"),
     /** What was done and how it went, for a workout of the day (issue #203). It has no exercises or sets. */
     wod: jsonb("wod").$type<LoggedWod>(),
+    /** Its parts and how they went, for a workout made of several (issue #217). A WOD in it is in `wod`. */
+    session: jsonb("session").$type<WorkoutSession>(),
     /** Where it was done; `NOWHERE` when the user would rather not say, null counts as the routine's place. No foreign key, like on routines. */
     placeId: uuid("place_id"),
     ...timestamps,
@@ -289,6 +297,8 @@ export const workoutExercises = pgTable(
     notes: text("notes"),
     /** Consecutive exercises with the same group number form a superset. */
     supersetGroup: integer("superset_group"),
+    /** The part of the workout it belongs to: an id in its `session`. */
+    partId: uuid("part_id"),
     ...timestamps,
     ...synced,
   },

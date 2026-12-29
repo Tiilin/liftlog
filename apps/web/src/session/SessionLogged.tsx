@@ -1,6 +1,6 @@
-import { formatWodResult, wodFormatLine, type Workout, type WorkoutSession } from "@liftlog/shared";
+import { partResult, formatWodResult, wodFormatLine, type Workout, type WorkoutSession } from "@liftlog/shared";
 import type { ComponentProps } from "react";
-import { partResult } from "../data/sessions";
+
 import { versionLine } from "../data/wod-levels";
 import { ChevronRight } from "../icons";
 import { LoggedExercises } from "../history/LoggedExercises";

@@ -20,7 +20,7 @@ import type { AnyDb } from "./auth";
 import { toDbRow } from "./rows";
 import { askPartners, linkWorkouts } from "./partners";
 import { noPush, type Push } from "./push";
-import { displayName, loadShares, sharedExercises, sharedWith, toExercise } from "./routine-shares";
+import { displayName, loadShares, sharedExercises, sharedWith, stampPartsOfShared, toExercise } from "./routine-shares";
 import { fromDb } from "./rows";
 
 /**
@@ -74,8 +74,8 @@ function visibleTo(name: SyncTable, userId: string): SQL {
   }
 }
 
-/** Newer columns an older app doesn't send: a row without them leaves what is stored (issues #132, #171, #192, #203, #211). */
-const KEPT_WHEN_MISSING = new Set(["morePartners", "morePartnerSets", "placeId", "garminActivityId", "avgHeartRate", "climbM", "wod", "reachedAt"]);
+/** Newer columns an older app doesn't send: a row without them leaves what is stored (issues #132, #171, #192, #203, #211, #217). */
+const KEPT_WHEN_MISSING = new Set(["morePartners", "morePartnerSets", "placeId", "garminActivityId", "avgHeartRate", "climbM", "wod", "reachedAt", "parts", "type", "partId", "session"]);
 
 /** Child rows may only be added under the user's own routine or routine exercise, never under a shared one. */
 const PARENTS: Partial<Record<SyncTable, { key: string; table: typeof schema.routines | typeof schema.routineExercises }>> = {
@@ -145,8 +145,12 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
         const set: Record<string, SQL> = {};
         for (const [key, col] of Object.entries(cols)) {
           if (key === "id" || key === "userId" || key === "createdAt") continue;
-          set[key] = key === "syncedAt" ? sql`clock_timestamp()` : KEPT_WHEN_MISSING.has(key) ? sql`coalesce(${sql.raw(`excluded."${col.name}"`)}, ${col})` : sql.raw(`excluded."${col.name}"`);
+          const sent = sql.raw(`excluded."${col.name}"`);
+          const kept = KEPT_WHEN_MISSING.has(key) && sql`coalesce(${sent}, ${col})`;
+          set[key] = key === "syncedAt" ? sql`clock_timestamp()` : kept || sent;
         }
+        // An app that knows about sessions means it when it sends no WOD: the one in the session was called off.
+        if (name === "workouts") set.wod = sql`case when excluded."session" is null then ${set.wod} else excluded."wod" end`;
         const values = rows.map((r) => ({ ...toDb(table, r, userId), syncedAt: sql`clock_timestamp()` }));
         const written = await tx
           .insert(table)
@@ -164,6 +168,7 @@ export function createSyncRoutes(db: AnyDb, push: Push = noPush) {
         applied += written.length;
         skipped += rows.length - written.length;
       }
+      await stampPartsOfShared(tx, userId, body.data.changes.routines.filter((r) => r.type === "session").map((r) => r.id));
     });
     const me = { userId, name: displayName(c.get("name"), c.get("email")) };
     // Finished workouts with friends may now match the friends' own (issue #82). Never fails the push.

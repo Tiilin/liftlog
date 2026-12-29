@@ -3,6 +3,7 @@ import { SYNC_TABLES, type Exercise, type RoutineShare, type SyncChanges } from 
 import { beforeEach, describe, expect, it } from "vitest";
 import { LiftlogDB } from "./db";
 import { copyDraft, endShare, endSharesWithout, incomingShare, listSharedRoutines, routineNameFor, sharesOf } from "./routine-shares";
+import { knownFrom, ownParts } from "./routine-kind";
 import { getRoutineFull, saveRoutine } from "./routines";
 import { pendingCount, pull, push, type FetchLike } from "./sync";
 
@@ -125,6 +126,29 @@ describe("shared routines", () => {
     expect(copy.exercises.every((e) => e.re.id !== RE)).toBe(true);
     // The friend's original is unchanged.
     expect((await getRoutineFull(db, R))!.routine.userId).toBe(TIM);
+  });
+
+  it("a friend's session comes with its routines, can be copied whole, and takes them along when it ends", async () => {
+    const [S, C, A, B] = ["aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002", "aaaaaaaa-0000-4000-8000-000000000003", "aaaaaaaa-0000-4000-8000-000000000004"] as const;
+    const base = { userId: TIM, notes: null, variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", ...ts } as const;
+    const circuit = { rounds: 3, clock: null, between: 0, moves: [{ exerciseId: SQUAT, name: "Squat", amount: 10, unit: "reps" as const, kg: null }] };
+    const rows = routineRows();
+    rows.routines.push(
+      { id: C, name: "Core", type: "circuit", parts: [{ id: A, kind: "circuit", name: "Core", minutes: null, circuit }], ...base },
+      { id: S, name: "Saturday", type: "session", parts: [{ id: A, kind: "strength", name: "Push", minutes: null, routineId: R }, { id: B, kind: "circuit", name: "Core", minutes: null, routineId: C }], ...base },
+    );
+    // The strength routine is also shared on its own, so it stays when the session ends.
+    const own = share({ id: "dddddddd-0000-4000-8000-000000000009" });
+    await pull(db, server([{ changes: rows, shares: [share({ routineId: S, routineName: "Saturday" }), own] }]).fetchFn, ME);
+    expect((await listSharedRoutines(db, ME)).map((s) => s.full.routine.name)).toEqual(["Push day", "Saturday"]);
+
+    const known = knownFrom((await Promise.all([R, C].map((x) => getRoutineFull(db, x)))).map((f) => f!));
+    const copy = ownParts(copyDraft((await getRoutineFull(db, S))!), known);
+    expect(copy.parts!.map((p) => [p.kind, p.routineId, p.circuit?.rounds])).toEqual([["strength", null, undefined], ["circuit", null, 3]]);
+    expect(copy.exercises.map((e) => [e.exerciseId, e.partId])).toEqual([[SQUAT, A], [CUSTOM, A]]);
+
+    await pull(db, server([{ shares: [share({ routineId: S, routineName: "Saturday", endedAt: "2026-12-18T09:00:00.000Z", updatedAt: "2026-12-18T09:00:00.000Z" })] }]).fetchFn, ME);
+    expect((await db.routines.toArray()).map((r) => r.name)).toEqual(["Push day"]);
   });
 
   it("ends shares with someone who is no longer a friend, and only those", async () => {
