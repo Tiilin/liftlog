@@ -501,8 +501,6 @@ describe("migrations", () => {
       .filter((t) => is(t, PgTable))
       .map((t) => getTableConfig(t))
       .flatMap((t) => t.columns.map((c) => `${t.name}.${c.name}`));
-    // Unused since 0040 and dropped in the next migration (issue #144).
-    const leaving = ["workouts.partner_user_id", "workouts.partner_name", "workouts.log_for_partner", "workout_sets.partner_weight_kg", "workout_sets.partner_reps"];
-    expect(rows.map((r) => r.c).sort()).toEqual([...expected, ...leaving].sort());
+    expect(rows.map((r) => r.c).sort()).toEqual(expected.sort());
   }, 30_000);
 });
