@@ -145,7 +145,7 @@ describe("sync", () => {
     await push(phone, U, server.fetchFn);
     const stored = [...server.rows.values()][0]!;
     stored.row = { ...stored.row, profile: plan } as typeof stored.row;
-    await pull(phone, server.fetchFn);
+    await pull(phone, server.fetchFn, U);
     expect((await phone.trainingProfiles.toArray())[0]!.profile.placeId).toBe("none");
     expect(await pendingCount(phone, U)).toBe(1);
     await syncNow(phone, U, server.fetchFn);
