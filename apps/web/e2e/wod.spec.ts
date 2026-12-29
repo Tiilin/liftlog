@@ -117,6 +117,8 @@ test("an AMRAP counts rounds until the time is up, and the result can be correct
   await page.getByRole("button", { name: "Start now" }).click();
   await tap(page, /^Round 1 done/);
   await tap(page, /^Round 2 done/);
+  // The second round is saved and shown before the time is up.
+  await expect(page.getByRole("button", { name: /^Round 3 done/ })).toBeVisible();
   await page.clock.fastForward("20:00");
   const sheet = page.getByRole("dialog", { name: "Cindy done" });
   await sheet.getByRole("button", { name: "More pull-ups" }).click();
