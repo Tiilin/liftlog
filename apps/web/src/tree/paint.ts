@@ -26,35 +26,25 @@ const MARKS: Partial<Record<Wood, { dash: number[]; width: number; color: string
 
 export interface Knot { x: number; y: number; facts: WorkoutFacts }
 export type Icons = (f: WorkoutFacts) => CanvasImageSource | null;
-export interface Scene { years: JourneyYear[]; view: View; goal: number; bg: string; icons: Icons; trophy: CanvasImageSource | null; today: string }
+export interface Scene { year: JourneyYear; /** The very first year. */ first: boolean; view: View; goal: number; icons: Icons; trophy: CanvasImageSource | null; today: string }
 
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif';
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 /** Draws what is seen, and says where the workouts are. */
 export function paint(g: CanvasRenderingContext2D, scene: Scene, look: Look): Knot[] {
-  const { years, view } = scene;
+  const { view } = scene;
   g.clearRect(0, 0, view.w, view.h);
   const knots: Knot[] = [];
-  const y = years[look.year]!;
-  const cam = cameraFor(y, look, view);
-  const newer = years[look.year - 1];
-  if (newer) {
-    // This tree stands in the heart of the year after.
-    const s = cam.s / y.far;
-    const [hx, hy] = middleAt(newer, 0);
-    drawYear(g, scene, look.year - 1, { s, x: cam.x - hx * s, y: cam.y - hy * s }, null, look.close, knots);
-  }
-  drawYear(g, scene, look.year, cam, look.close >= 0.5 ? weekAt(y, look.r) : null, 0, knots);
+  drawYear(g, scene, cameraFor(scene.year, look, view), look.close >= 0.5 ? weekAt(scene.year, look.r) : null, knots);
   return knots;
 }
 
-function drawYear(g: CanvasRenderingContext2D, scene: Scene, index: number, cam: Camera, focus: number | null, fade: number, knots: Knot[]) {
-  const { years, view } = scene;
-  const y = years[index]!;
+function drawYear(g: CanvasRenderingContext2D, scene: Scene, cam: Camera, focus: number | null, knots: Knot[]) {
+  const { view, year: y } = scene;
   const { s } = cam;
   const detail = smooth((s - 0.3) / 0.5);
-  const words = smooth((s - 0.72) / 0.28) * (s > 1.6 ? 0 : 1);
+  const words = smooth((s - 0.72) / 0.28);
 
   /** Unevenness of the edge outside week `i`, close up only. */
   const uneven = (i: number, r: number, a: number) => {
@@ -182,25 +172,21 @@ function drawYear(g: CanvasRenderingContext2D, scene: Scene, index: number, cam:
     }
   }
 
-  // The heart: last year's tree, or where it all started.
-  const [hx, hy] = middleAt(y, 0);
+  // The heart, where the year began.
   if (nearest < y.heart) {
+    const [hx, hy] = middleAt(y, 0);
+    const [x, z] = [cam.x + hx * s, cam.y + hy * s];
     trace(y.heart, none, true); g.fillStyle = "#c98f55"; g.fill();
-    g.fillStyle = "#3b2415"; g.globalAlpha = 0.25 + 0.65 * detail; g.fill();
-    if (fade) { g.fillStyle = scene.bg; g.globalAlpha = fade; g.fill(); }
-    g.globalAlpha = 1;
-    const older = years[index + 1];
-    if (older && !fade && y.heart * s > 2.5) drawYear(g, scene, index + 1, { s: s * older.far, x: cam.x + hx * s, y: cam.y + hy * s }, null, 0, knots);
-    if (!older && detail) {
+    g.fillStyle = "#3b2415"; g.globalAlpha = 0.9 * detail; g.fill(); g.globalAlpha = 1;
+    if (!detail) { g.beginPath(); g.arc(x, z, Math.max(1.5, y.heart * s * 0.35), 0, Math.PI * 2); g.fillStyle = "#5f3a1c"; g.fill(); }
+    else {
+      g.strokeStyle = "#c98f55"; g.lineWidth = 2; g.globalAlpha = 0.2 * detail;
+      for (const f of [0.3, 0.55, 0.8]) { trace(y.heart * f, none, false); g.stroke(); }
       const start = y.weeks.flatMap((w) => w.days.flat())[0];
-      g.save();
       g.globalAlpha = detail; g.textAlign = "center"; g.fillStyle = "#fdf8f0";
-      const [x, z] = [cam.x + hx * s, cam.y + hy * s];
-      for (let k = 4; k > 0; k--) { trace(y.heart * k * 0.2, none, false); g.strokeStyle = "#c98f55"; g.globalAlpha = 0.18 * detail; g.lineWidth = 2; g.stroke(); }
-      g.globalAlpha = detail;
-      g.font = `700 19px ${FONT}`; g.fillText("It all started here", x, z - 4);
-      if (start) { g.font = `500 14px ${FONT}`; g.fillStyle = "#dcbf90"; g.fillText(new Date(start.workout.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), x, z + 19); }
-      g.restore();
+      g.font = `700 ${scene.first ? 16 : 24}px ${FONT}`; g.fillText(scene.first ? "It all started here" : String(y.tree.year), x, z);
+      if (start) { g.font = `500 13px ${FONT}`; g.fillStyle = "#dcbf90"; g.fillText(new Date(start.workout.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "long", ...(scene.first ? { year: "numeric" } : {}) }), x, z + 21); }
+      g.globalAlpha = 1; g.textAlign = "left";
     }
   }
 
@@ -209,7 +195,7 @@ function drawYear(g: CanvasRenderingContext2D, scene: Scene, index: number, cam:
     const R = y.wood * s;
     const light = g.createRadialGradient(cam.x - R * 0.16, cam.y - R * 0.24, 0, cam.x, cam.y, R * 1.05);
     light.addColorStop(0, "#ffffff22"); light.addColorStop(0.6, "#ffffff00"); light.addColorStop(1, "#3b1f0b44");
-    trace(y.wood, none, true); g.globalAlpha = (1 - detail) * (1 - fade); g.fillStyle = light; g.fill(); g.globalAlpha = 1;
+    trace(y.wood, none, true); g.globalAlpha = (1 - detail); g.fillStyle = light; g.fill(); g.globalAlpha = 1;
   }
 
   if (!words) return;
@@ -267,9 +253,16 @@ function labels(g: CanvasRenderingContext2D, scene: Scene, y: JourneyYear, cam: 
     g.fillText(text, 0, 0);
     g.restore();
   };
+  /** Letter by letter near the heart, where the rings turn too much for a straight line. */
+  const writeAlong = (text: string, r: number, font: string, a: number) => {
+    if (r > 900) return write(text, r, 14, font, a);
+    g.font = font;
+    let x = r < 260 ? (view.w - g.measureText(text).width) / 2 : 14;
+    for (const c of text) { write(c, r, x, font, a); g.font = font; x += g.measureText(c).width; }
+  };
   const rest = w.ring.workouts === 0;
   g.textAlign = "left";
-  write(`${datesOf(w)}${rest && !(y.tree.current && w === y.weeks.at(-1)) ? "  ·  rest" : ""}`, rest ? (w.inner + w.outer) / 2 : w.outer - 13, 14, `600 12px ${FONT}`, focused ? 1 : 0.8);
+  writeAlong(`${datesOf(w)}${rest && !(y.tree.current && w === y.weeks.at(-1)) ? "  ·  rest" : ""}`, rest ? (w.inner + w.outer) / 2 : w.outer - 13, `600 12px ${FONT}`, focused ? 1 : 0.8);
   if (rest) return;
   /** Middle of a layer, below the dates. */
   const middle = (b: { from: number; to: number }) => (b.from + (b.to === w.outer ? b.to - DATES : b.to)) / 2;
@@ -285,9 +278,10 @@ function labels(g: CanvasRenderingContext2D, scene: Scene, y: JourneyYear, cam: 
     }
     facts.forEach((f) => {
       const wood = woodOf(f);
-      // Several of a kind on the same day stand above each other in their layer, the first innermost.
-      const same = facts.filter((o) => woodOf(o) === wood);
-      const p = place(middle(bands.find((b) => b.wood === wood)!) + (same.indexOf(f) - (same.length - 1) / 2) * LAYER, dayX(d, view.w));
+      // The tree grows outwards, so a layer has its first workout innermost and the last one furthest out.
+      const layer = bands.find((b) => b.wood === wood)!;
+      const same = w.days.flat().filter((o) => woodOf(o) === wood);
+      const p = place(layer.from + (same.indexOf(f) + 0.5) * LAYER, dayX(d, view.w));
       g.save();
       g.translate(p.x, p.y); g.rotate(p.turn); g.globalAlpha = alpha * (focused ? 1 : 0.75);
       // The grain goes round the knot.
