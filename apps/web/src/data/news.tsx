@@ -18,6 +18,8 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "race-goals", date: "2026-12-30", icon: <TargetIcon />, title: "Train for a race", text: "Pick a distance and a day, and your plan builds up to it from what you have done so far. Find it under Your plan, or Goals on your Profile. Your main sport can change over the year too." },
+  { id: "plan-research", date: "2026-12-30", icon: <ClipboardIcon />, title: "A plan built on research", text: "Your week now follows what studies say about training. Long sessions grow from what you have done, and you can read why under What the plan is based on." },
   { id: "sessions", date: "2026-12-30", icon: <LayersIcon />, title: "Sessions and circuits", text: "Put a warm-up, your upper day and a circuit in one session, and go through it part by part. Circuits have a clock that beeps when it's time to go. Try a ready-made one: Start workout, then Sessions." },
   { id: "training-plan", date: "2026-12-30", icon: <SparklesIcon />, title: "One training plan", text: "Find a program and Your training are now one. Get a plan on the Workout page, swap exercises, choose where you train and start a day right away. Running, cycling and the rest are now called Cardio." },
   { id: "swipe-back", date: "2026-12-30", icon: <SwipeRightIcon />, title: "Swipe to go back", text: "On iPhone, swipe right anywhere on a page to go back, not only from the edge. You land where you were in the list." },

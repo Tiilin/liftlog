@@ -95,7 +95,7 @@ function needs(goal: Pick<RaceGoal, "sport" | "distanceM">) {
 /**
  * A run more than 10 % longer than the longest of the last 30 days came with more injuries in 5,200
  * runners (Frandsen et al. 2025, PMC12421110). Nobody has studied it for the others, so they get the same.
- * What every rule here builds on, and which are only judgement: goal-evidence.ts.
+ * What every rule here builds on, and which are only judgement: plan-evidence.ts.
  */
 const GROWTH = 1.1;
 /** Setting a goal early gives a slower build-up, up to this much longer than what is needed. */

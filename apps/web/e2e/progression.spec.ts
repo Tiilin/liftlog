@@ -32,7 +32,7 @@ test("set goals on the profile, follow one in a workout, repeat last time instea
   await signedIn(page);
   await page.goto("/");
   await openProfile(page);
-  await expect(goals(page)).toContainText("Do a routine with weights once");
+  await expect(goals(page)).toContainText("Something to train for");
 
   // One rep more than planned on every set: ready for more next time.
   await createRoutine(page);
@@ -52,6 +52,7 @@ test("set goals on the profile, follow one in a workout, repeat last time instea
   // Two goals in one go.
   await openProfile(page);
   await goals(page).getByRole("button", { name: "Set a goal" }).click();
+  await page.getByRole("dialog", { name: "New goal" }).getByRole("button", { name: /^A weight in an exercise/ }).click();
   const choose = page.getByRole("dialog", { name: "Set a goal" });
   await choose.getByRole("button", { name: /Barbell Squat/ }).click();
   await choose.getByRole("button", { name: /Barbell Bench Press/ }).click();
@@ -98,7 +99,9 @@ test("set goals on the profile, follow one in a workout, repeat last time instea
   await page.getByRole("button", { name: "Discard workout" }).click();
   await openProfile(page);
   await expect(page.getByRole("region", { name: "Dashboard" })).toBeVisible();
-  await expect(goals(page)).toHaveCount(0);
+  // Races and distances can still be set there.
+  await expect(goals(page)).toContainText("Something to train for");
+  await expect(goals(page).getByRole("listitem")).toHaveCount(0);
 });
 
 test("the suggestion box is left out when nothing changes, and stays in the menu", async ({ page }) => {

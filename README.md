@@ -86,11 +86,17 @@ Start a day right away. Swap any exercise for others that train the same muscles
 
 **Where you train** holds home and your gyms, each with its equipment, the dumbbells and kettlebells you really have, your bar and plates. Suggested weights, smart progression and the plate calculator stick to weights that exist there. When the next dumbbell is a big jump away, you build up reps first.
 
-Skiers get a whole year: snow in the season, then an easy month, roller skis, running and strength over the summer, and SkiErg intervals as winter gets closer. Any ski session can be moved between snow, roller skis and SkiErg.
+**Train for a race or a distance.** Pick 5 km, a half marathon, Vasaloppet or a distance of your own, and a day, with a time if you want one. The plan counts backwards from it: your longest session grows a little at a time from what you have logged, then you ease off before the day and get easy weeks after it. Miss a week and the rest is worked out again from where you are. If the day is too close, it suggests a shorter distance or a later one.
+
+**Built on research, and honest about it.** *What the plan is based on* lists the rules with links to the studies, such as at most 10 % longer than your longest run of the last month and at least ten sets a week to build muscle, and says which parts nobody has studied.
+
+Your main sport can also change over the year, such as skiing in winter and running in summer. Skiers get a whole year: snow in the season, then an easy month, roller skis, running and strength over the summer, and SkiErg intervals as winter gets closer. Any ski session can be moved between snow, roller skis and SkiErg.
 
 <p align="center">
   <img src="docs/screenshots/training-questions.png" width="250" alt="What do you train? Eight kinds of training to choose from, two of them picked">
   <img src="docs/screenshots/training.png" width="250" alt="Your plan is ready: running and strength sessions spread over four days, two of them done">
+  <img src="docs/screenshots/race-goal.png" width="250" alt="A half marathon in May: weeks left, and the longest run week by week up to the day">
+  <img src="docs/screenshots/plan-evidence.png" width="250" alt="What the plan is based on: each rule marked as studied or not, with links to the studies">
   <img src="docs/screenshots/training-year.png" width="250" alt="A skier's year in October: pre-season, with SkiErg intervals and roller skis in the week">
   <img src="docs/screenshots/program-day.png" width="250" alt="One day of the plan at home: each exercise with sets, reps and a button to swap it">
   <img src="docs/screenshots/program-swap.png" width="250" alt="Swapping an exercise: suggestions first, then the rest of the library for the same muscles that can be done at home">
