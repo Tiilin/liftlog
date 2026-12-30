@@ -13,6 +13,28 @@ export type Level = (typeof LEVELS)[number];
 
 const month = z.number().int().min(0).max(11);
 
+export const GOAL_SPORTS = ["running", "cycling", "swimming", "skiing"] as const;
+export type GoalSport = (typeof GOAL_SPORTS)[number];
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** A race or a distance to train for, on a date (issue #219). */
+export const raceGoalSchema = z.object({
+  id: z.uuid(),
+  sport: z.enum(GOAL_SPORTS),
+  distanceM: z.number().int().min(100).max(1_000_000),
+  /** What the user calls it; empty for just the distance. */
+  name: z.string().max(80),
+  date: day,
+  /** Null: getting to the finish is the goal. */
+  targetSeconds: z.number().int().positive().nullable(),
+  createdOn: day,
+  /** The longest session of the last month when the goal was set: what the plan starts from. */
+  startM: z.number().int().min(0),
+  /** Set once the day has been: a time, or null for a race that was finished without one. */
+  result: z.object({ seconds: z.number().int().positive().nullable() }).optional(),
+});
+export type RaceGoal = z.infer<typeof raceGoalSchema>;
+
 /** What the user trains and how (issue #216): the answers that the week is made from. */
 export const trainingProfileSchema = z.object({
   /** The main one first. */
@@ -32,6 +54,10 @@ export const trainingProfileSchema = z.object({
   elsewhere: z.record(z.string().max(200), z.string().max(64)).optional(),
   /** Exercises swapped by hand: a session's key, place and row to a slug. */
   swaps: z.record(z.string().max(300), z.string().max(200)).optional(),
+  /** The sport that matters most in each month, January first. Left out: the first of `sports`, all year. */
+  mainByMonth: z.array(z.enum(SPORTS)).length(12).optional(),
+  /** The one trained for is first among those that haven't been. */
+  goals: z.array(raceGoalSchema).max(50).optional(),
 });
 export type TrainingProfile = z.infer<typeof trainingProfileSchema>;
 

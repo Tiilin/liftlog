@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { seasonOf, useTrainingProfile } from "../data/training-profile";
 import { partOf } from "../data/season";
+import { askAbout, mondayOf, type GoalPlan } from "../data/goal-plan";
+import { goalName, km } from "../data/goal-week";
+import { workoutFacts } from "../data/profile-stats";
+import { useToday } from "../data/today";
+import { db } from "../data/db";
+import { HowDidItGo, leftText } from "../goals/GoalPage";
+import { PHASE_TEXT } from "../goals/GoalWay";
+import { useLiveQuery } from "dexie-react-hooks";
 import { sessionLine } from "../data/training-week";
 import { CheckIcon, ChevronRight, SparklesIcon } from "../icons";
 import { navigate } from "../router";
@@ -18,18 +26,38 @@ export function SessionIcon({ session }: { session: PlannedSession }) {
 export function NextSession({ userId }: { userId: string }) {
   const week = useMyWeek(userId);
   const [open, setOpen] = useState<string | null>(null);
+  const today = useToday();
+  const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
   if (!week) return null;
-  const { next, sessions, part, month } = week;
+  const { next, sessions, month, goal, main } = week;
+  const ask = askAbout(week.profile, today);
+  // The parts of the skier's year follow the goal instead, once there is one.
+  const part = goal?.week ? null : week.part;
+  const years = week.profile.mainByMonth;
+  const changed = !goal?.week && years !== undefined && years[(month + 11) % 12] !== main;
   // Never a new kind of week without a word about it.
   const isNew = part !== null && partOf(seasonOf(week.profile), (month + 11) % 12) !== part;
   const done = sessions.filter((s) => s.done).length;
   const shown = sessions.find((s) => s.key === open);
   return (
+    <>
+    {ask && facts && <HowDidItGo userId={userId} profile={week.profile} goal={ask} facts={facts} />}
     <section aria-label="Up next" className="rounded-2xl bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-accent">{next ? "Up next" : "This week is done"}</h2>
         <button onClick={() => navigate("/training")} className="-my-2 flex min-h-10 items-center text-sm font-semibold text-accent">Your plan<ChevronRight /></button>
       </div>
+      {goal && (
+        <button onClick={() => navigate(`/goals/${goal.plan.goal.id}`)} aria-label={`Goal: ${goalName(goal.plan.goal)}`} className="mt-2 block w-full text-left">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="truncate font-semibold">{goalName(goal.plan.goal)}</span>
+            <span className="shrink-0 text-sm text-muted">{goal.plan.goal.result ? "Done" : leftText(goal.plan.goal, today)}</span>
+          </span>
+          {goal.week && <WeekStrip plan={goal.plan} today={today} />}
+          <span className="mt-1.5 block text-sm text-muted">{goal.week ? <><span className="font-semibold text-fg">{goal.week.easy ? "Easier week" : PHASE_TEXT[goal.week.phase].label}.</span> {goal.week.phase === "race" || goal.week.phase === "after" ? PHASE_TEXT[goal.week.phase].about : `Longest this week: ${km(goal.week.longM)}`}</> : "It is a while off, so you train as usual for now."}</span>
+        </button>
+      )}
+      {changed && <p className="mt-1 text-sm text-muted"><span className="font-semibold text-fg">{SPORT_TEXT[main].label}</span> comes first from this month.</p>}
       {part && (
         <button onClick={() => navigate("/training")} className="mt-1 block text-left text-sm text-muted">
           <span className="font-semibold text-fg">{PART_TEXT[part].label}</span>{isNew ? ` started this month. ${PART_TEXT[part].about}` : ""}
@@ -54,7 +82,13 @@ export function NextSession({ userId }: { userId: string }) {
       )}
       {shown && <SessionSheet session={shown} week={week} userId={userId} onClose={() => setOpen(null)} />}
     </section>
+    </>
   );
+}
+/** A line per week to the day, those behind you filled in. */
+function WeekStrip({ plan, today }: { plan: GoalPlan; today: string }) {
+  const now = mondayOf(today);
+  return <span aria-hidden="true" className="mt-2 flex gap-0.5">{plan.weeks.filter((w) => w.phase !== "after").map((w) => <span key={w.monday} className={`h-1.5 flex-1 rounded-full ${w.monday < now ? "bg-good" : w.monday === now ? "bg-accent" : "bg-surface-2"}`} />)}</span>;
 }
 function Dots({ done, of }: { done: number; of: number }) {
   return (
@@ -75,7 +109,7 @@ export function PlanOffer({ userId }: { userId: string }) {
       <span className="flex shrink-0 text-accent"><SparklesIcon /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Get a training plan</span>
-        <span className="block text-sm text-muted">A week that fits what you train</span>
+        <span className="block text-sm text-muted">A week that fits what you train, or a day to train for</span>
       </span>
       <span className="shrink-0 text-muted"><ChevronRight /></span>
     </button>

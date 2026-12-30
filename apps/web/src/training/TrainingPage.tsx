@@ -5,14 +5,17 @@ import { requestSync } from "../data/sync";
 import { sessionLine } from "../data/training-week";
 import { trainedMuscles } from "../data/muscles";
 import { confirmDialog } from "../dialog";
-import { ChevronRight } from "../icons";
 import { BodyFigures } from "../MuscleMap";
 import { PageHeader } from "../profile/PageHeader";
 import { navigate } from "../router";
 import { Button } from "../ui";
 import { contentOf, saveSessions, SessionSheet } from "./SessionSheet";
 import { SetupPage, stepsFor, type StepId } from "./SetupPage";
-import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, YOGA_TEXT } from "./text";
+import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, yearText, YOGA_TEXT } from "./text";
+import { GoalRow } from "../goals/GoalPage";
+import { PHASE_TEXT } from "../goals/GoalWay";
+import { useToday } from "../data/today";
+import { ChevronRight, TargetIcon } from "../icons";
 import { YearCard } from "./YearCard";
 import { sessionTitle, useMyWeek } from "./useWeek";
 import { PlanOffer, SessionIcon } from "./WeekCards";
@@ -38,10 +41,11 @@ export function TrainingPage({ userId, path }: { userId: string; path: string })
 
 function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
   const week = useMyWeek(userId);
+  const today = useToday();
   const [open, setOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (!week) return null;
-  const { profile: p, sessions, leftOut, part, month, place, noBack } = week;
+  const { goal, main, profile: p, sessions, leftOut, part, month, place, noBack } = week;
   const suggested = sessions.filter((s) => !s.own && s.plan.kind === "routine");
   const toKeep = [...new Map(suggested.map((s) => [contentOf(s), s.name])).values()];
   const lifts = suggested.flatMap((s) => (s.plan.kind === "routine" && s.sport !== "yoga" ? s.plan.entries : []));
@@ -49,7 +53,7 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
   const shown = sessions.find((s) => s.key === open);
   const answers: [StepId, string, string][] = [
     ["sports", "You train", p.sports.map((s) => SPORT_TEXT[s].label).join(", ")],
-    ...(p.sports.length > 1 ? [["main", "Matters most", SPORT_TEXT[p.sports[0]!].label] as [StepId, string, string]] : []),
+    ...(p.sports.length > 1 ? [["main", "Matters most", p.mainByMonth ? `${SPORT_TEXT[main].label} now` : SPORT_TEXT[p.sports[0]!].label] as [StepId, string, string], ["year", "Through the year", p.mainByMonth ? yearText(p.mainByMonth) : "The same all year"] as [StepId, string, string]] : []),
     ...(p.sports.includes("strength") && p.focus ? [["focus", "Strength", FOCUS_TEXT[p.focus].label] as [StepId, string, string]] : []),
     ...(p.sports.some(isEndurance) && p.aim ? [["aim", p.sports.filter(isEndurance).length > 1 ? "Cardio" : SPORT_TEXT[p.sports.find(isEndurance)!].label, AIM_TEXT[p.aim].label] as [StepId, string, string]] : []),
     ...(p.sports.includes("yoga") && p.yogaAim ? [["yoga", "Yoga", YOGA_TEXT[p.yogaAim].label] as [StepId, string, string]] : []),
@@ -62,7 +66,18 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
     <main className={`mx-auto flex max-w-md flex-col gap-4 px-4 pt-4 ${fresh ? "pb-44" : "pb-28"}`}>
       <PageHeader title={fresh ? "Your plan is ready" : "Your plan"} />
       <p className="-mt-2 text-lg text-muted">{profileTitle(p)}, {p.days} days a week</p>
-      {part && <YearCard season={seasonOf(p)} month={month} part={part} />}
+      {goal ? (
+        <section aria-label="Your goal" className="overflow-hidden rounded-2xl bg-surface">
+          <GoalRow goal={goal.plan.goal} today={today} note={goal.week ? (goal.week.easy ? "Easier week" : PHASE_TEXT[goal.week.phase].label) : "The plan starts later"} />
+        </section>
+      ) : (
+        <button onClick={() => navigate("/goals/new/sport")} className="flex items-center gap-3 rounded-2xl bg-accent/15 px-4 py-4 text-left active:bg-accent/25">
+          <span className="flex shrink-0 text-accent"><TargetIcon /></span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Train for something</span><span className="block text-sm text-muted">A race or a distance, and the plan builds up to the day</span></span>
+          <span className="shrink-0 text-muted"><ChevronRight /></span>
+        </button>
+      )}
+      {part && !goal?.week && <YearCard season={seasonOf(p)} month={month} part={part} />}
       <section aria-label="Your week">
         <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
           {sessions.map((s) => (

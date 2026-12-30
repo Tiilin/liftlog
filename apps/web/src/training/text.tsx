@@ -48,3 +48,18 @@ export function profileTitle(p: TrainingProfile): string {
   const names = p.sports.map((s, i) => (i ? sportName(p, s).toLowerCase() : sportName(p, s)));
   return names.length < 2 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
+
+const SHORT = (m: number) => MONTH_NAMES[m]!.slice(0, 3);
+/** "Cross-country skiing Dec–Mar, Cycling Apr–Nov" */
+export function yearText(months: readonly Sport[]): string {
+  const start = months.findIndex((s, m) => s !== months[(m + 11) % 12]);
+  if (start < 0) return `${SPORT_TEXT[months[0]!].label} all year`;
+  const runs: { sport: Sport; from: number; to: number }[] = [];
+  for (let i = 0; i < 12; i++) {
+    const m = (start + i) % 12;
+    const last = runs.at(-1);
+    if (last && last.sport === months[m]) last.to = m;
+    else runs.push({ sport: months[m]!, from: m, to: m });
+  }
+  return runs.map((r) => `${SPORT_TEXT[r.sport].label} ${SHORT(r.from)}${r.from === r.to ? "" : `–${SHORT(r.to)}`}`).join(", ");
+}
