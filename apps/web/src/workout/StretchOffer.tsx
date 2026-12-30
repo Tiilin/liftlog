@@ -79,7 +79,7 @@ export function StretchOffer({ workoutId }: { workoutId: string }) {
       {run?.workoutId === workoutId && (
         <GuidedPlayer
           name="Stretching" steps={run.steps} calm={false} run={run} by={by} onGuide={(g) => void stretchGuide.set(g, db)}
-          words={{ lines: "stretch", ready: STRETCH_READY, done: STRETCH_DONE, line: stretchLine, spoken: stretchSpoken, stay: stretchStay, skip: "Skip this stretch", stop: "Stop stretching", saved: "What you have done is saved with your workout.", unsaved: "No stretch is done yet, so nothing is saved." }}
+          words={{ lines: "stretch", ready: STRETCH_READY, done: STRETCH_DONE, line: stretchLine, spoken: stretchSpoken, stay: stretchStay, skip: "Skip this stretch", stop: "Stop stretching", saved: "The stretches you finished are saved with your workout.", unsaved: "No stretch is done yet, so nothing is saved." }}
           onChange={(patch) => stretchRun.set({ ...run, ...patch }, db)} onStep={async () => {}}
           onEnd={async (seconds, steps) => { await endStretch(db, run, steps, seconds); requestSync(); }}
         />
