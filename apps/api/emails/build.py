@@ -39,9 +39,9 @@ def button(label, href):
 <td bgcolor="#a8551f" style="background-color:#a8551f;border-radius:12px;">
 <a href="{href}" target="_blank" style="display:inline-block;padding-top:15px;padding-bottom:15px;padding-left:28px;padding-right:28px;font-family:{FONT};font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">{label}</a>
 </td></tr></table>"""
-def code_box(t):
+def code_box(t, size=34, spacing=8):
     return f"""<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;"><tr>
-<td align="center" bgcolor="#f6efe4" style="background-color:#f6efe4;border-radius:12px;padding-top:18px;padding-bottom:18px;font-family:{FONT};font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:#2a1c12;">{t}</td>
+<td align="center" bgcolor="#f6efe4" style="background-color:#f6efe4;border-radius:12px;padding-top:18px;padding-bottom:18px;font-family:{FONT};font-size:{size}px;line-height:40px;font-weight:700;letter-spacing:{spacing}px;color:#2a1c12;">{t}</td>
 </tr></table>"""
 def fallback(href):
     return p(f'Button not working? Copy this link into your browser:<br><a href="{href}" style="color:#a8551f;text-decoration:underline;word-break:break-all;">{href}</a>', color="#6f5f4f", size=13, top=26)
@@ -79,8 +79,8 @@ invite = shell(
         "Add Crosscut to your Home Screen, like any other app.",
     ])
     + button("Get started", "{{{JOIN_URL}}}")
-    + p("Already have Crosscut open? Tap <em>I'm new here</em> and enter this code:", top=26)
-    + code_box("{{{CODE}}}")
+    + p("Already have Crosscut open? Tap <em>I have an invitation</em> and enter this code:", top=26)
+    + code_box("{{{CODE}}}", size=28, spacing=3)
     + p("The button and the code are only for <strong style=\"color:#2a1c12;\">{{{INVITEE_EMAIL}}}</strong>, so don't pass this email on.", color="#6f5f4f", size=13, top=20)
     + fallback("{{{JOIN_URL}}}")
     + p("Weren't expecting this? You can safely ignore this email.", color="#8a7866", size=13, top=20),
@@ -93,7 +93,7 @@ invite_text = """You're invited to Crosscut
 2. Say yes to Face ID or fingerprint. That's your account, no password and no code.
 3. Add Crosscut to your Home Screen, like any other app.
 
-Already have Crosscut open? Tap "I'm new here" and enter this code: {{{CODE}}}
+Already have Crosscut open? Tap "I have an invitation" and enter this code: {{{CODE}}}
 
 The link and the code are only for {{{INVITEE_EMAIL}}}, so don't pass this email on.
 

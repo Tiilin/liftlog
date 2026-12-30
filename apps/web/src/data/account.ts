@@ -60,7 +60,7 @@ export async function joinWithPasskey(token: string): Promise<{ error: string | 
   return { error: authErrorMessage(res.error, "That didn't work. Try again.") };
 }
 
-/** The same without Face ID: the link is proof enough, so nobody has to wait for a code. */
+/** The same without Face ID, with the link's token or the code from the same email. Either is proof enough. */
 export async function joinWithLink(token: string): Promise<void> {
   await api.send("POST", `/api/invitations/${encodeURIComponent(token)}/join`);
   authClient.$store.notify("$sessionSignal");

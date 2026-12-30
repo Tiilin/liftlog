@@ -97,7 +97,7 @@ export function Joined() {
           <ol className="flex flex-col gap-4">
             <Step icon={<ShareIcon />}>Tap <strong>Share</strong>. It may be behind the three dots.</Step>
             <Step icon={<SquarePlusIcon />}>Choose <strong>Add to Home Screen</strong>.</Step>
-            <Step icon={<UnlockIcon size={24} />}>Open Crosscut from there and {passkeys.data?.length ? <>tap <strong>Sign in with {unlockName()}</strong></> : "sign in with your email"}.</Step>
+            <Step icon={<UnlockIcon size={24} />}>Open Crosscut from there and {passkeys.data?.length ? <>tap <strong>Sign in with {unlockName()}</strong></> : "enter the code from your invitation"}.</Step>
           </ol>
         </Card>
       ) : (

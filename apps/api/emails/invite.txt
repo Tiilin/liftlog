@@ -6,7 +6,7 @@ You're invited to Crosscut
 2. Say yes to Face ID or fingerprint. That's your account, no password and no code.
 3. Add Crosscut to your Home Screen, like any other app.
 
-Already have Crosscut open? Tap "I'm new here" and enter this code: {{{CODE}}}
+Already have Crosscut open? Tap "I have an invitation" and enter this code: {{{CODE}}}
 
 The link and the code are only for {{{INVITEE_EMAIL}}}, so don't pass this email on.
 

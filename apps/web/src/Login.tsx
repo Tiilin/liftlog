@@ -1,12 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client";
 import { CodeForm } from "./CodeForm";
-import { CODE_LENGTH, accountWasDeleted, codeErrorMessage, codeSentTo, forgetCodeSent, forgetDeleted, offerPasskey, rememberCodeSent, sendCode, signInWithCode } from "./data/account";
+import { accountWasDeleted, codeErrorMessage, codeSentTo, forgetCodeSent, forgetDeleted, forgetPasskeyOffer, joinWithLink, offerPasskey, rememberCodeSent, sendCode, signInWithCode } from "./data/account";
+import { apiErrorText } from "./data/api";
 import { followRedirect } from "./oauth/flow";
 import { capitalized, unlockName } from "./device";
 import { authErrorMessage, usedBefore } from "./session";
 import { Button, Card } from "./ui";
 
+/** "k7qfm2xd" → "K7QF-M2XD". Long enough to stand on its own, without the email. */
+const INVITE_CODE_LENGTH = 9;
+const asInviteCode = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8).replace(/^(.{4})(?=.)/, "$1-");
 const FIELD = "rounded-xl border border-border bg-surface-2 px-4 py-3.5 text-base outline-none focus:border-accent";
 
 export function Brand({ line }: { line: string }) {
@@ -21,14 +25,14 @@ export function Brand({ line }: { line: string }) {
 
 /**
  * On a phone nobody has signed in on, Face ID can only open Crosscut if the account already has a passkey.
- * Without one the phone shows a QR code for another device, so being new here comes first.
+ * Without one the phone shows a QR code for another device, so the invitation comes first.
  */
 export function Login({ oauth = false, unreachable = false, notice }: { oauth?: boolean; unreachable?: boolean; notice?: string }) {
   const [email, setEmail] = useState(() => codeSentTo() ?? "");
   const [state, setState] = useState<"idle" | "sending" | "sent">(email ? "sent" : "idle");
   // The session check itself failed: say so up front instead of after a sign-in attempt.
   const [error, setError] = useState<string | null>(unreachable ? authErrorMessage(null, "") : null);
-  const [known] = useState(usedBefore);
+  const [known] = useState(() => oauth || usedBefore());
   const [page, setPage] = useState<"start" | "new" | "email">("start");
   const [inviteCode, setInviteCode] = useState("");
   /** Face ID was closed or found nothing: the browser doesn't say which. */
@@ -57,16 +61,20 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
     return null;
   }
 
-  async function startWithCode(e: FormEvent) {
-    e.preventDefault();
+  /** The code belongs to one invitation, so it says who this is. */
+  async function startWithCode(code: string) {
+    if (busy) return;
     setError(null);
     setBusy(true);
-    const problem = await enterCode(inviteCode);
-    setBusy(false);
-    if (problem) {
-      setError(problem);
+    try {
+      offerPasskey();
+      await joinWithLink(code);
+    } catch (e) {
+      forgetPasskeyOffer();
+      setError(apiErrorText(e, "That code isn't right. Try again.", "Can't reach Crosscut right now. Try again in a minute."));
       setInviteCode("");
     }
+    setBusy(false);
   }
 
   async function passkeySignIn() {
@@ -104,32 +112,30 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
           </>
         ) : page === "new" ? (
           <>
-            <h2 className="text-center text-lg font-semibold">Welcome</h2>
-            <p className="text-center text-sm text-muted">Your invitation email has a button that starts right away. You can also type the code from it here.</p>
-            <form onSubmit={(e) => void startWithCode(e)} className="flex flex-col gap-3">
-              <input
-                aria-label="Email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={FIELD}
-              />
+            <h2 className="text-center text-lg font-semibold">Enter the code from your invitation</h2>
+            <p className="text-center text-sm text-muted">It's in the email you got. Or tap the button there, and you don't need the code.</p>
+            <form onSubmit={(e) => { e.preventDefault(); void startWithCode(inviteCode); }} className="flex flex-col gap-3">
               <input
                 aria-label="Code from the invitation"
-                required
-                inputMode="numeric"
+                autoFocus
+                autoCapitalize="characters"
                 autoComplete="one-time-code"
-                placeholder="Code from the invitation"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="XXXX-XXXX"
                 value={inviteCode}
-                onChange={(e) => { setError(null); setInviteCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH)); }}
-                className={FIELD}
+                onChange={(e) => {
+                  const next = asInviteCode(e.target.value);
+                  setError(null);
+                  setInviteCode(next);
+                  if (next.length === INVITE_CODE_LENGTH && next !== inviteCode) void startWithCode(next);
+                }}
+                className={`${FIELD} text-center !text-2xl font-semibold tracking-[0.15em] placeholder:text-muted/40`}
               />
-              <Button type="submit" disabled={busy || !email.trim() || inviteCode.length !== CODE_LENGTH}>{busy ? "Starting…" : "Start"}</Button>
+              {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
+              <Button type="submit" disabled={busy || inviteCode.length !== INVITE_CODE_LENGTH}>{busy ? "Starting…" : "Start"}</Button>
             </form>
-            <button type="button" onClick={() => { setError(null); setPage("email"); }} className="py-1 text-sm font-semibold text-accent">I can't find the code</button>
+            <button type="button" onClick={() => { setError(null); setPage("email"); }} className="py-1 text-sm font-semibold text-accent">I can't find my invitation</button>
             <button type="button" onClick={() => { setError(null); setPage("start"); }} className="py-1 text-sm font-semibold text-muted">Back</button>
           </>
         ) : page === "start" ? (
@@ -141,7 +147,7 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
               </>
             ) : (
               <>
-                <Button onClick={() => { setNoPasskey(false); setPage("new"); }}>I'm new here</Button>
+                <Button onClick={() => { setNoPasskey(false); setPage("new"); }}>I have an invitation</Button>
                 <Button variant="secondary" onClick={passkeySignIn}>Sign in with {unlockName()}</Button>
                 {!noPasskey && <p className="text-center text-sm text-muted">{capitalized(unlockName())} works once you've set it up for Crosscut.</p>}
               </>
@@ -149,8 +155,8 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
             {noPasskey && (
               <div role="alert" className="flex flex-col gap-1 rounded-xl bg-surface-2 p-4 text-sm">
                 <p className="font-semibold">Did you get a QR code?</p>
-                <p className="text-muted">Then {unlockName()} isn't set up for Crosscut on this phone yet. Start with your email, and it works from then on.</p>
-                <button type="button" onClick={() => { setNoPasskey(false); setPage(known ? "email" : "new"); }} className="self-start py-1 font-semibold text-accent">Start with your email</button>
+                <p className="text-muted">Then {unlockName()} isn't set up for Crosscut on this phone yet. {known ? "Use a code by email" : "Start with your invitation"}, and it works from then on.</p>
+                <button type="button" onClick={() => { setNoPasskey(false); setPage(known ? "email" : "new"); }} className="self-start py-1 font-semibold text-accent">{known ? "Email me a code" : "I have an invitation"}</button>
               </div>
             )}
           </>
@@ -158,7 +164,7 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
           <>
             <h2 className="text-center text-lg font-semibold">What's your email?</h2>
             <p className="text-center text-sm text-muted">
-              {known ? "We send you a code to sign in with." : `Use the one you were invited with. We send you a code, and after that ${unlockName()} is all you need.`}
+              {known ? "We send you a code to sign in with." : `We need it to send you a new code. Use the one you were invited with, and after that ${unlockName()} is all you need.`}
             </p>
             <form onSubmit={requestCode} className="flex flex-col gap-3">
               <label htmlFor="email" className="sr-only">Email</label>
@@ -179,7 +185,7 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
             <button type="button" onClick={() => { setError(null); setNoPasskey(false); setPage("start"); }} className="py-1 text-sm font-semibold text-muted">Back</button>
           </>
         )}
-        {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
+        {error && page !== "new" && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
       </Card>
     </main>
   );
