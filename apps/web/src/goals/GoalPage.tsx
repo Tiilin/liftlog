@@ -17,7 +17,7 @@ import { Sheet } from "../sheet";
 import { SPORT_TEXT } from "../training/text";
 import { Button } from "../ui";
 import { GoalSetup } from "./GoalSetup";
-import { dayText, GoalWay, longDay, PHASE_TEXT, Phases } from "./GoalWay";
+import { dayText, GoalWay, longDay, PHASE_TEXT, phaseText, Phases } from "./GoalWay";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
 const ART: Record<RaceGoal["sport"], BadgeArtKey> = { running: "shoe", cycling: "bike", swimming: "goggles", skiing: "trophy" };
@@ -79,7 +79,7 @@ function GoalView({ userId, profile, goal }: { userId: string; profile: Training
       ) : (
         <section aria-label="Countdown" className="rounded-2xl bg-surface p-4">
           <p className="text-3xl font-bold">{leftText(goal, today)}</p>
-          <p className="mt-1 text-muted"><span className="font-semibold text-fg">{waits ? "Waiting for its turn" : week ? (week.easy ? "Easier week" : PHASE_TEXT[week.phase].label) : `The plan starts ${dayText(plan.startsOn, true)}`}.</span> {waits ? `Your plan is for ${goalName(current)} now.` : week ? (week.easy ? "Less than last week, so your body can catch up." : PHASE_TEXT[week.phase].about) : PHASE_TEXT.wait.about}</p>
+          <p className="mt-1 text-muted"><span className="font-semibold text-fg">{waits ? "Waiting for its turn" : week ? (week.easy ? "Easier week" : phaseText(plan, week.phase).label) : `The plan starts ${dayText(plan.startsOn, true)}`}.</span> {waits ? `Your plan is for ${goalName(current)} now.` : week ? (week.easy ? "Less than last week, so your body can catch up." : phaseText(plan, week.phase).about) : PHASE_TEXT.wait.about}</p>
           {waits && <Button variant="secondary" className="mt-3" onClick={() => void saveGoalList(userId, profile, withGoal(profile.goals, goal, true))}>Train for this one instead</Button>}
         </section>
       )}

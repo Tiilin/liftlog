@@ -12,6 +12,8 @@ export const PHASE_TEXT: Record<GoalPhase, { label: string; about: string }> = {
   race: { label: "The last week", about: "A little to keep the legs awake, then your day." },
   after: { label: "Recover", about: "Rest, and move when it feels good." },
 };
+const STEADY = { label: "Keep it up", about: "You already go far enough, so the long session stays about the same, with an easier week now and then." };
+export const phaseText = (plan: Pick<GoalPlan, "steady">, phase: GoalPhase) => (plan.steady && phase === "build" ? STEADY : PHASE_TEXT[phase]);
 export const dayText = (day: string, year = false) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
 export const longDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -41,7 +43,7 @@ export function GoalWay({ plan, facts, today }: { plan: GoalPlan; facts: readonl
         <p className="text-2xl font-bold tabular-nums">{past(w) && done[at] ? km(done[at]) : km(w.longM)}</p>
         <p className="text-right text-sm text-muted">{at === now ? "This week" : `${dayText(w.monday)} – ${dayText(addDays(w.monday, 6))}`}</p>
       </div>
-      <p className="mb-2 text-sm text-muted">{w.phase === "race" ? `The day, ${dayText(goal.date)}` : `${past(w) ? (done[at] ? "Longest you did" : "Was planned") : "Longest session"} · ${w.easy ? "Easier week" : PHASE_TEXT[w.phase].label}${!past(w) && done[at] ? ` · ${km(done[at])} done` : ""}`}</p>
+      <p className="mb-2 text-sm text-muted">{w.phase === "race" ? `The day, ${dayText(goal.date)}` : `${past(w) ? (done[at] ? "Longest you did" : "Was planned") : "Longest session"} · ${w.easy ? "Easier week" : phaseText(plan, w.phase).label}${!past(w) && done[at] ? ` · ${km(done[at])} done` : ""}`}</p>
       <svg viewBox={`0 0 320 ${H}`} role="img" aria-label={`The longest session week by week, up to ${km(plan.peakM)}, then ${km(goal.distanceM)} on ${longDay(goal.date)}`} className="block w-full">
         <line x1={0} x2={320} y1={BASE} y2={BASE} stroke="var(--color-border)" />
         {weeks.map((x, i) => (
@@ -81,10 +83,10 @@ export function Phases({ plan, today }: { plan: GoalPlan; today: string }) {
           <span aria-hidden="true" className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${p.phase === now ? "bg-accent" : addDays(p.from, 7 * p.weeks) <= today ? "bg-good" : "bg-surface-2 ring-1 ring-border"}`} />
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline justify-between gap-2">
-              <span className="font-semibold">{PHASE_TEXT[p.phase].label}</span>
+              <span className="font-semibold">{phaseText(plan, p.phase).label}</span>
               <span className="shrink-0 text-sm text-muted">{p.phase === "race" ? dayText(plan.goal.date) : `from ${dayText(p.from)} · ${p.weeks} ${p.weeks === 1 ? "week" : "weeks"}`}</span>
             </span>
-            <span className="block text-sm text-muted">{PHASE_TEXT[p.phase].about}</span>
+            <span className="block text-sm text-muted">{phaseText(plan, p.phase).about}</span>
           </span>
         </li>
       ))}

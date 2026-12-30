@@ -31,6 +31,8 @@ export interface GoalPlan {
   peakM: number;
   /** Whether that is long enough to finish well. */
   enough: boolean;
+  /** Already used to going far enough, so there is nothing to build up. */
+  steady: boolean;
 }
 
 const DAY = 86_400_000;
@@ -168,6 +170,7 @@ export function goalPlan(goal: RaceGoal, today: string, recentM = 0): GoalPlan {
     goal,
     startsOn,
     peakM: roundM(goal.sport, longest),
+    steady: goal.startM >= peakM,
     enough: top >= leastM * 0.98,
     weeks: [
       ...plan.map((w, i) => week(i, i < building - close ? "build" : "close", w.m, w.easy)),

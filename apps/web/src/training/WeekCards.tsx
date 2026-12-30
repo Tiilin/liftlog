@@ -7,7 +7,7 @@ import { workoutFacts } from "../data/profile-stats";
 import { useToday } from "../data/today";
 import { db } from "../data/db";
 import { HowDidItGo, leftText } from "../goals/GoalPage";
-import { PHASE_TEXT } from "../goals/GoalWay";
+import { phaseText } from "../goals/GoalWay";
 import { useLiveQuery } from "dexie-react-hooks";
 import { sessionLine } from "../data/training-week";
 import { CheckIcon, ChevronRight, SparklesIcon } from "../icons";
@@ -54,7 +54,7 @@ export function NextSession({ userId }: { userId: string }) {
             <span className="shrink-0 text-sm text-muted">{goal.plan.goal.result ? "Done" : leftText(goal.plan.goal, today)}</span>
           </span>
           {goal.week && <WeekStrip plan={goal.plan} today={today} />}
-          <span className="mt-1.5 block text-sm text-muted">{goal.week ? <><span className="font-semibold text-fg">{goal.week.easy ? "Easier week" : PHASE_TEXT[goal.week.phase].label}.</span> {goal.week.phase === "race" || goal.week.phase === "after" ? PHASE_TEXT[goal.week.phase].about : `Longest this week: ${km(goal.week.longM)}`}</> : "It is a while off, so you train as usual for now."}</span>
+          <span className="mt-1.5 block text-sm text-muted">{goal.week ? <><span className="font-semibold text-fg">{goal.week.easy ? "Easier week" : phaseText(goal.plan, goal.week.phase).label}.</span> {goal.week.phase === "race" || goal.week.phase === "after" ? phaseText(goal.plan, goal.week.phase).about : `Longest this week: ${km(goal.week.longM)}`}</> : "It is a while off, so you train as usual for now."}</span>
         </button>
       )}
       {changed && <p className="mt-1 text-sm text-muted"><span className="font-semibold text-fg">{SPORT_TEXT[main].label}</span> comes first from this month.</p>}

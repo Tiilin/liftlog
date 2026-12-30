@@ -1,7 +1,7 @@
 import { GEAR, LEVELS, type Exercise, type GoalSport, type RaceGoal, type TrainingProfile } from "@liftlog/shared";
 import { describe, expect, it } from "vitest";
 import { addDays, askAbout, currentGoal, DISTANCES, goalPlan, kinder, mondayOf, startFrom, weekOf } from "./goal-plan";
-import { goalPace } from "./goal-week";
+import { goalPace, goalSessions } from "./goal-week";
 import { NO_EQUIPMENT } from "./places";
 import { buildWeek, sportsNow } from "./training-week";
 
@@ -16,6 +16,17 @@ describe("goalPlan", () => {
     expect(p.peakM).toBe(18000);
     expect(p.weeks.map((w) => w.phase).filter((x, i, a) => x !== a[i - 1])).toEqual(["build", "close", "ease", "race", "after"]);
     expect(weekOf(p, "2027-05-22")).toMatchObject({ phase: "race", longM: 21098 });
+  });
+  it("knows when there is nothing to build up", () => {
+    expect(goalPlan(half, TODAY).steady).toBe(false);
+    expect(goalPlan({ ...half, startM: 24000 }, TODAY).steady).toBe(true);
+  });
+  it("has nothing longer in a week than the long session for someone who starts from a little", () => {
+    const p = goalPlan({ ...half, startM: 3000 }, TODAY);
+    for (const w of p.weeks.filter((x) => x.phase === "build" || x.phase === "close")) {
+      const all = goalSessions(half, w, "beginner", 3).map((x) => x.minutes!);
+      expect(Math.max(...all)).toBe(all.at(-1));
+    }
   });
   it("never lets a run grow more than 10 % past the longest before it", () => {
     for (const d of DISTANCES.running) for (const level of LEVELS) for (let w = 2; w < 40; w++) {

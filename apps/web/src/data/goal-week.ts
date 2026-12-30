@@ -66,8 +66,9 @@ export function goalSessions(goal: RaceGoal, week: GoalWeek, level: Level, n: nu
     const m = [15, 20, 30][l]!;
     return around(`Steady ${noun}`, "A pace you could hold for about an hour", `${m} min`, "Steady, a few words at a time", m);
   };
+  const longMin = five((week.longM / 1000) * EASY[sport][level]);
   const long = (): GoalSession => {
-    const m = five((week.longM / 1000) * EASY[sport][level]);
+    const m = longMin;
     const steps = [{ amount: km(week.longM), text: `${talk}, all the way` }];
     if (sport === "running" && level === "beginner") steps.push({ amount: "Now and then", text: "Walk a minute if you need to, it counts just as much" });
     if (m >= FUEL_MIN && sport !== "swimming") steps.push({ amount: "On the way", text: week.phase === "close" ? "Eat and drink what you plan to have on the day" : "Bring something to eat and drink" });
@@ -88,6 +89,8 @@ export function goalSessions(goal: RaceGoal, week: GoalWeek, level: Level, n: nu
     return [easy(0.7), wake].slice(0, Math.max(0, n - 1)).concat(race).slice(-Math.max(1, n));
   }
   if (n <= 1) return [long()];
-  if (n === 2) return [week.easy ? easy(0.8) : quality(), long()];
-  return [quality(), ...Array.from({ length: n - 2 }, () => easy(light ? 0.8 : 1)), long()];
+  // Whoever starts from a little has nothing longer than the long one, and nothing hard yet.
+  const within = (s: GoalSession): GoalSession => (s.minutes! <= longMin ? s : { ...easy(), minutes: longMin, steps: [{ amount: `${longMin} min`, text: talk }] });
+  if (n === 2) return [within(week.easy ? easy(0.8) : quality()), long()];
+  return [within(quality()), ...Array.from({ length: n - 2 }, () => within(easy(light ? 0.8 : 1))), long()];
 }

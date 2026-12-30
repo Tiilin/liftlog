@@ -13,7 +13,7 @@ import { contentOf, saveSessions, SessionSheet } from "./SessionSheet";
 import { SetupPage, stepsFor, type StepId } from "./SetupPage";
 import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, yearText, YOGA_TEXT } from "./text";
 import { GoalRow } from "../goals/GoalPage";
-import { PHASE_TEXT } from "../goals/GoalWay";
+import { phaseText } from "../goals/GoalWay";
 import { useToday } from "../data/today";
 import { ChevronRight, TargetIcon } from "../icons";
 import { YearCard } from "./YearCard";
@@ -68,7 +68,7 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
       <p className="-mt-2 text-lg text-muted">{profileTitle(p)}, {p.days} days a week</p>
       {goal ? (
         <section aria-label="Your goal" className="overflow-hidden rounded-2xl bg-surface">
-          <GoalRow goal={goal.plan.goal} today={today} note={goal.week ? (goal.week.easy ? "Easier week" : PHASE_TEXT[goal.week.phase].label) : "The plan starts later"} />
+          <GoalRow goal={goal.plan.goal} today={today} note={goal.week ? (goal.week.easy ? "Easier week" : phaseText(goal.plan, goal.week.phase).label) : "The plan starts later"} />
         </section>
       ) : (
         <button onClick={() => navigate("/goals/new/sport")} className="flex items-center gap-3 rounded-2xl bg-accent/15 px-4 py-4 text-left active:bg-accent/25">
