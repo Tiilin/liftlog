@@ -3,6 +3,7 @@ import { YOGA_STYLES, type Exercise } from "@liftlog/shared";
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { YOGA_POSES } from "../../../../packages/db/src/yoga-poses";
+import { stretchLines } from "../data/stretch-plan";
 import { DONE, focusesOf, READY, SAMPLE, spokenFor, stayLine, YOGA_MINUTES, yogaPlan } from "../data/yoga-plan";
 
 const clips = (name: string) => JSON.parse(readFileSync(new URL(`../../voice/${name}.json`, import.meta.url), "utf8")) as Record<string, string>;
@@ -17,4 +18,10 @@ it("has a recording of every line the guide can say", () => {
   const recorded = clips("voice");
   expect([...lines].filter((l) => !recorded[l])).toEqual([]);
   expect(Object.keys(clips("bell"))).toEqual(["1", "2"]);
+});
+
+it("has a recording of every line for stretching", () => {
+  if (process.env.STRETCH_LINES) writeFileSync(process.env.STRETCH_LINES, JSON.stringify(stretchLines(), null, 1));
+  const recorded = clips("stretch");
+  expect(stretchLines().filter((l) => !recorded[l])).toEqual([]);
 });

@@ -38,7 +38,9 @@ const STRENGTH = [
   { slug: "Front_Box_Jump", primaryMuscles: ["hamstrings"], secondaryMuscles: ["abductors", "adductors", "calves", "glutes", "quadriceps"] },
   { slug: "Frog_Hops", primaryMuscles: ["quadriceps"], secondaryMuscles: ["calves", "glutes", "hamstrings"] },
 ];
-const LIBRARY = [...CALISTHENICS_EXERCISES, ...YOGA_POSES, ...STRENGTH, ...PAUSED_LIFTS];
+/** Stretches from free-exercise-db. */
+const STRETCHES = ["Calf_Stretch_Hands_Against_Wall", "Kneeling_Hip_Flexor", "Standing_Biceps_Stretch", "Upper_Back_Stretch", "Kneeling_Forearm_Stretch", "Shoulder_Stretch", "Triceps_Stretch", "Side_Neck_Stretch"].map((slug) => ({ slug, primaryMuscles: [] as string[], secondaryMuscles: [] as string[] }));
+const LIBRARY = [...CALISTHENICS_EXERCISES, ...YOGA_POSES, ...STRETCHES, ...STRENGTH, ...PAUSED_LIFTS];
 const find = (name: string) => MOVES.find((m) => m.slug === `Calisthenics_${name}`)!;
 /** Every body in three dimensions, and its pose at a moment of the loop. */
 const BODIES: { slug: string; m: Drawn; at: (t: number) => Pose3 }[] = [

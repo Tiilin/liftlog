@@ -61,7 +61,7 @@ export function drawSide(ctx: CanvasRenderingContext2D, pose: Pose3, view: View,
     // A hand flat on the floor, a fist around a bar, or an open hand seen from its edge.
     let hand: Path2D[], lines: Pen[];
     if (a.kind === "flat") {
-      const go = unit(way(a.fingers ?? [0, 0, 1])), H = (x: number, y: number): P => [G[0] + go[0] * x, G[1] + go[1] * x + y];
+      const go = unit(way(a.fingers ?? [0, 0, 1])), wall = Math.abs(go[1]) > 0.7, H = (x: number, y: number): P => [G[0] + go[0] * x + (wall ? y : 0), G[1] + go[1] * x + (wall ? 0 : y)];
       // Seen a little from above: the heel under the wrist, a short palm, and four fingers fanned out on the floor.
       const fingers: [number, number, number, number][] = [[5.6, 0.9, 15.4, -0.9], [6.4, 0.9, 17.6, 0.3], [6, 1.5, 17, 1.7], [4.8, 2.1, 13.8, 2.6]];
       hand = [shape([add(H(-2.6, 0), dF, -4), add(H(2.6, 0), dF, -4), H(3.8, -1.6), H(6.4, -0.6), H(8, 0.8), H(7.6, 2.6), H(5.4, 3.3), H(2, 3.4), H(-1, 3.4), H(-2.6, 2.6), H(-3, 0.4)]),

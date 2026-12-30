@@ -1,4 +1,4 @@
-import { formatClock, yogaSeconds, type SessionPart, type Yoga, type YogaStep } from "@liftlog/shared";
+import { formatClock, yogaSeconds, type SessionPart, type YogaStep } from "@liftlog/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { db } from "../data/db";
@@ -9,7 +9,7 @@ import { YogaFigure } from "../exercise-animation/YogaFigure";
 import { ChevronDown } from "../icons";
 import { choices, SheetSelect } from "../sheet";
 import { useWakeLock } from "../workout/useWakeLock";
-import { hush, playBowl, primeGuide, speak, useGuideTrouble } from "../workout/voice";
+import { hush, playBowl, primeGuide, speak, useGuideTrouble, type Lines } from "../workout/voice";
 
 const IN = 4000, OUT = 6000, MOVE = 5500;
 /** Six calm breaths a minute, a little longer out than in. In a sun salutation each move is half a breath, and then there is a little pause. */
@@ -28,10 +28,25 @@ function breathOf(move: YogaStep["breath"], into: number, all: number, lead: num
   };
 }
 
-/** A guided yoga session: it moves on by itself, and says what comes next in time to get there. Nothing has to be tapped. */
+/** A guided yoga session, saved pose by pose. */
 export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: YogaRun; by: GuideBy; onEnd: (seconds: number) => Promise<void> }) {
+  const y = part.yoga!, calm = isCalmStyle(y.style);
+  return (
+    <GuidedPlayer
+      name={part.name} steps={y.steps} calm={calm} run={run} by={by} onEnd={onEnd} onGuide={(g) => void guideBy.set(g, db)}
+      words={{ lines: "voice", ready: READY[calm ? "calm" : "active"], done: DONE, line: lineFor, spoken: spokenFor, stay: stayLine, skip: "Skip this pose", stop: "Stop yoga", saved: "The poses you have done are saved.", unsaved: "No pose is done yet, so nothing is saved." }}
+      onChange={(patch) => yogaRun.set({ ...run, ...patch }, db)} onStep={(done) => logYoga(db, run, part, done)}
+    />
+  );
+}
+
+type Clock = Pick<YogaRun, "startedAt" | "startsAt" | "pausedAt" | "skipped">;
+interface Words { lines: Lines; ready: string; done: string; line: (s: YogaStep, before?: YogaStep) => string; spoken: (s: YogaStep, before?: YogaStep) => string; stay: (s: YogaStep) => string; skip: string; stop: string; saved: string; unsaved: string }
+
+/** Yoga or stretching that moves on by itself, and says what comes next in time to get there. Nothing has to be tapped. `onStep` is told how many steps are over. */
+export function GuidedPlayer({ name, steps, calm, run, by, words, onGuide, onChange, onStep, onEnd }: { name: string; steps: YogaStep[]; calm: boolean; run: Clock; by: GuideBy; words: Words; onGuide: (by: GuideBy) => void; onChange: (patch: Partial<Clock>) => Promise<void>; onStep: (done: number) => Promise<void>; onEnd: (seconds: number, done: number) => Promise<void> }) {
   useWakeLock();
-  const y = part.yoga!;
+  const y = useMemo(() => ({ steps }), [steps]);
   const voice = by === "voice";
   const [clock, setNow] = useState(() => Date.now());
   const paused = run.pausedAt !== null;
@@ -47,7 +62,6 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
   const waiting = ms < 0, over = at === null;
   const index = at?.index ?? y.steps.length;
   const step = y.steps[Math.min(index, y.steps.length - 1)]!, before = y.steps[index - 1], next = y.steps.slice(index + 1).find((s) => s.slug !== step.slug || !!s.other !== !!step.other || s.breath);
-  const calm = isCalmStyle(y.style);
   const move = step.breath, into = step.into * 1000, all = into + step.hold * 1000;
   // Held after a breath in: out on the way into it.
   const lead = !move && before?.breath === "in" ? into : 0;
@@ -64,12 +78,12 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
   const ended = useRef(false);
   useEffect(() => {
     void (async () => {
-      if (index > 0) await logYoga(db, run, part, index);
+      if (index > 0) await onStep(index);
       if (!over || ended.current) return;
       ended.current = true;
       if (by !== "off") playBowl(2);
-      if (voice) void speak(DONE, 2);
-      await onEnd(Math.max(1, Math.min(yogaSeconds(y), Math.round((Date.now() - run.startedAt) / 1000))));
+      if (voice) void speak(words.done, 2, words.lines);
+      await onEnd(Math.max(1, Math.min(yogaSeconds(y), Math.round((Date.now() - run.startedAt) / 1000))), index);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a pose ends
   }, [index, over]);
@@ -82,21 +96,22 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
     if (paused || over || said.current === key) return;
     said.current = key;
     if (by === "off") return;
-    if (waiting) { if (voice) void speak(READY[calm ? "calm" : "active"], 1); return; }
-    if (half) { if (voice) void speak(stayLine(step)); return; }
+    if (waiting) { if (voice) void speak(words.ready, 1, words.lines); return; }
+    if (half) { if (voice) void speak(words.stay(step), 0, words.lines); return; }
     const bowl = !step.breath || by === "bell";
     if (bowl) playBowl();
     // The bowl first, and then the voice.
-    if (voice) void speak(spokenFor(step, before), bowl ? 1.6 : 0);
-  }, [key, paused, over, waiting, half, by, voice, step, before, calm]);
+    if (voice) void speak(words.spoken(step, before), bowl ? 1.6 : 0, words.lines);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the words are the same all through a session
+  }, [key, paused, over, waiting, half, by, voice, step, before]);
   // The last words may still be said when this closes.
   useEffect(() => () => { if (!ended.current) hush(); }, []);
   const trouble = useGuideTrouble();
 
-  const set = (patch: Partial<YogaRun>) => yogaRun.set({ ...run, ...patch }, db);
+  const set = onChange;
   const pause = () => {
     if (!paused) { hush(); return void set({ pausedAt: Date.now() }); }
-    if (by !== "off") primeGuide(voice);
+    if (by !== "off") primeGuide(voice, words.lines);
     void set({ startsAt: run.startsAt + (Date.now() - run.pausedAt!), pausedAt: null });
   };
   const jump = (by: number, skipped = run.skipped) => { hush(); void set({ startsAt: run.startsAt - by, skipped }); };
@@ -110,10 +125,10 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
     const was = run.pausedAt, asked = Date.now();
     if (was === null) await set({ pausedAt: asked });
     hush();
-    if (await confirmDialog({ title: "Stop here?", message: index > 0 ? "The poses you have done are saved." : "No pose is done yet, so nothing is saved.", confirmLabel: "Stop yoga" })) {
+    if (await confirmDialog({ title: "Stop here?", message: index > 0 ? words.saved : words.unsaved, confirmLabel: words.stop })) {
       ended.current = true;
-      await logYoga(db, run, part, index);
-      return onEnd(index > 0 ? Math.max(1, Math.round(((was ?? asked) - run.startsAt) / 1000)) : 0);
+      await onStep(index);
+      return onEnd(index > 0 ? Math.max(1, Math.round(((was ?? asked) - run.startsAt) / 1000)) : 0, index);
     }
     if (was === null) await set({ startsAt: run.startsAt + (Date.now() - asked), pausedAt: null });
   }
@@ -123,12 +138,12 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
   const { up } = breath(at?.intoMs ?? 0);
   const small = "flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 active:bg-border disabled:opacity-30";
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={part.name} className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-bg">
+    <div role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-bg">
       <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <header className="flex items-center justify-between gap-3">
           <button onClick={() => void stop()} className="min-h-11 shrink-0 pr-3 font-semibold text-accent">Stop</button>
-          <span className="truncate text-sm text-muted">{waiting ? part.name : step.block}</span>
-          <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { hush(); if (g !== "off") primeGuide(g === "voice"); void guideBy.set(g, db); }} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-accent">{GUIDE_LABEL[by]}<ChevronDown /></SheetSelect>
+          <span className="truncate text-sm text-muted">{waiting || step.block === step.name ? name : step.block}</span>
+          <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { hush(); if (g !== "off") primeGuide(g === "voice", words.lines); onGuide(g); }} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-accent">{GUIDE_LABEL[by]}<ChevronDown /></SheetSelect>
         </header>
         <Progress y={y} gone={gone} />
         <p className="mt-1.5 text-center text-sm tabular-nums text-muted"><span role="timer" aria-label="Time left">{formatClock(Math.ceil(total - gone))}</span> left</p>
@@ -139,7 +154,7 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
         <section aria-label="Now" className="flex min-h-44 flex-col items-center pt-2 text-center">
           <h1 className="text-[1.7rem] font-bold leading-tight">{waiting ? "Get ready" : poseName(step)}</h1>
           <p className="mt-0.5 min-h-5 text-sm font-semibold text-accent">{waiting ? `First: ${poseName(step)}` : step.other ? (step.breath ? "Other foot" : "Other side") : ""}</p>
-          <p className="mt-1 line-clamp-3 min-h-12 max-w-80 text-muted">{waiting ? "Put the phone where you can see or hear it. You don't need to touch it." : half ? stayLine(step) : lineFor(step, before)}</p>
+          <p className="mt-1 line-clamp-3 min-h-12 max-w-80 text-muted">{waiting ? "Put the phone where you can see or hear it. You don't need to touch it." : half ? words.stay(step) : words.line(step, before)}</p>
           <p aria-hidden="true" className="mt-auto flex h-9 items-center gap-3 pt-1">
             {paused ? <span className="text-lg font-semibold">Paused</span> : waiting ? <span className="text-3xl font-bold tabular-nums">{Math.ceil(-ms / 1000)}</span> : (
               <>
@@ -153,7 +168,7 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
         <div className="mt-3 flex items-center justify-center gap-7">
           <button aria-label="Back" disabled={!at || waiting} onClick={back} className={small}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 5v14l-11-7zM5 5h2.5v14H5z" /></svg></button>
           <button aria-label={paused ? "Go on" : "Pause"} onClick={pause} className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-white active:bg-accent-strong"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{paused ? <path d="M8 5l11 7-11 7z" /> : <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />}</svg></button>
-          <button aria-label={waiting ? "Start now" : "Skip this pose"} onClick={skip} className={small}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l11-7zM16.5 5H19v14h-2.5z" /></svg></button>
+          <button aria-label={waiting ? "Start now" : words.skip} onClick={skip} className={small}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l11-7zM16.5 5H19v14h-2.5z" /></svg></button>
         </div>
         <p className="mt-3 min-h-5 truncate text-center text-sm text-muted">{next && !waiting ? <>Next: <span className="font-medium">{poseName(next)}{next.other && !next.breath ? ", other side" : ""}</span></> : ""}</p>
       </div>
@@ -163,7 +178,7 @@ export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: Y
 }
 
 /** The blocks of the session, each as long as it takes. */
-function Progress({ y, gone }: { y: Yoga; gone: number }) {
+function Progress({ y, gone }: { y: { steps: YogaStep[] }; gone: number }) {
   const blocks = useMemo(() => {
     const out: { name: string; from: number; seconds: number }[] = [];
     let n = 0;

@@ -16,12 +16,13 @@ import { Button } from "../ui";
 import { PartIcon } from "../session/parts";
 import { DayBoard } from "../wod/DayBoard";
 import { PartnerSession } from "./PartnerSession";
+import { StretchOffer } from "./StretchOffer";
 
 /** Full-screen "workout complete" page, shown once right after Finish (Rewards on) until Done. */
 export function FinishPage({ userId }: { userId: string }) {
   const summary = useLiveQuery(() => getFinishSummary(db), []);
   if (!summary || summary.ready === false) return null;
-  return <FinishPageView summary={summary} onDone={() => void done(summary)} partner={<>
+  return <FinishPageView summary={summary} onDone={() => void done(summary)} stretch={<StretchOffer workoutId={summary.workoutId} />} partner={<>
     <FinishTree userId={userId} />
     {summary.wod?.day && <div className="mt-3"><DayBoard userId={userId} day={summary.wod.day} /></div>}
     <PartnerSession workoutId={summary.workoutId} userId={userId} className="mt-3" onLeave={() => done(summary)} />
@@ -34,7 +35,7 @@ async function done(summary: FinishSummary) {
   await dismissFinishSummary(db);
 }
 
-export function FinishPageView({ summary, onDone, partner }: { summary: FinishSummary; onDone: () => void; partner?: ReactNode }) {
+export function FinishPageView({ summary, onDone, partner, stretch }: { summary: FinishSummary; onDone: () => void; partner?: ReactNode; stretch?: ReactNode }) {
   const volume = summary.volumeKg ?? 0;
   const tier = workoutVolumeTier(volume);
   const compare = summary.wod?.compare ?? comparisonLine(summary);
@@ -53,7 +54,7 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
   if (summary.sets != null && !summary.activity && !summary.wod) stats.push(["Sets", String(summary.sets)]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Workout complete" className="fixed inset-0 z-50 overflow-y-auto bg-bg">
+    <div role="dialog" aria-modal="true" aria-label="Workout complete" className="fixed inset-0 z-30 overflow-y-auto bg-bg">
       <div className="celebrate-card mx-auto flex min-h-full max-w-md flex-col px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+2rem)]">
         <div className="relative isolate flex flex-col items-center text-center">
           <div aria-hidden="true" className="celebrate-rays pointer-events-none absolute left-1/2 top-[4.5rem] -z-10 h-80 w-80" />
@@ -171,6 +172,8 @@ export function FinishPageView({ summary, onDone, partner }: { summary: FinishSu
             </ul>
           </section>
         )}
+
+        {stretch}
 
         <div className="mt-auto pt-6">
           <Button className="w-full" onClick={onDone}>Done</Button>

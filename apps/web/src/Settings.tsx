@@ -7,6 +7,7 @@ import { NotificationSettings } from "./NotificationSettings";
 import { ExportData } from "./export/ExportData";
 import { db } from "./data/db";
 import { getDefaultRest, REST_CHOICES, setDefaultRest } from "./data/rest";
+import { offerStretch } from "./data/stretch-run";
 import { setPlateCalculator, setRestWarning, setRewards, setShowRpe, usePlateCalculator, useRestWarning, useRewards, useShowRpe } from "./data/settings";
 import { setProgression, useProgression } from "./data/progression";
 import { PLATE_CHOICES_KG, setBarKg, setPlatesKg, usePlateSettings } from "./data/plates";
@@ -211,6 +212,7 @@ const restLabel = (sec: number) => (sec === 0 ? "Off" : formatDuration(sec));
 function WorkoutSettings({ userId }: { userId: string }) {
   const showRpe = useShowRpe();
   const rewards = useRewards();
+  const stretch = offerStretch.use();
   const progression = useProgression();
   const restWarning = useRestWarning();
   const sharing = useSharingSettings(db);
@@ -268,6 +270,10 @@ function WorkoutSettings({ userId }: { userId: string }) {
         <Row id="rewards" title="Rewards" text="Celebrate sets that beat last time and new personal records, with a sound.">
           <input id="rewards" type="checkbox" role="switch" checked={rewards} onChange={(e) => setRewards(e.target.checked)} className={SWITCH} />
         </Row>
+        {/* It is offered on the finish page, which comes with Rewards. */}
+        {rewards && <Row id="stretch" title="Offer stretching" text="About five minutes for what you trained, when you finish a workout.">
+          <input id="stretch" type="checkbox" role="switch" checked={stretch} onChange={(e) => void offerStretch.set(e.target.checked)} className={SWITCH} />
+        </Row>}
       </Card>
       <Card className="flex flex-col gap-3">
         <Row id="plate-calculator" title="Plate calculator" text="Tap the plate icon on a barbell set to see what to load.">

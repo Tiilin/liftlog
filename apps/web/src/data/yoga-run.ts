@@ -12,12 +12,12 @@ export const yogaRun = localSetting<YogaRun, null>("yoga.run", null, json(runSch
 
 export const GUIDES = ["voice", "bell", "off"] as const;
 export type GuideBy = (typeof GUIDES)[number];
-const oneOf = <T extends string>(all: readonly T[]): Codec<T> => ({ encode: (v) => v, decode: (raw) => all.find((a) => a === raw) });
+export const guideCodec: Codec<GuideBy> = { encode: (v) => v, decode: (raw) => GUIDES.find((g) => g === raw) };
 /** How the phone says that it is time for the next pose. Kept on the device. */
-export const guideBy = localSetting<GuideBy>("yoga.guide", "voice", oneOf(GUIDES));
+export const guideBy = localSetting<GuideBy>("yoga.guide", "voice", guideCodec);
 export const GUIDE_LABEL: Record<GuideBy, string> = { voice: "Voice", bell: "Only bells", off: "Silent" };
 
-const GET_READY_S = 10;
+export const GET_READY_S = 10;
 export const startYoga = (db: LiftlogDB, workoutId: string, partId: string, at = Date.now()) =>
   yogaRun.set({ workoutId, partId, startedAt: at, startsAt: at + GET_READY_S * 1000, pausedAt: null, skipped: [] }, db);
 

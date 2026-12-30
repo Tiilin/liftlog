@@ -1,10 +1,11 @@
-"""Records what the guide in guided yoga says: record.py <lines.json> <folder with the Kokoro model>. See README.md.
-Writes voice.json and bell.json beside this file, {line: MP3 in base64}."""
+"""Records what the guide in guided yoga says: record.py <lines.json> <folder with the Kokoro model> [voice|stretch]. See README.md.
+Writes voice.json (or stretch.json) and bell.json beside this file, {line: MP3 in base64}."""
 import base64, json, pathlib, subprocess, sys
 import numpy as np
 from kokoro_onnx import Kokoro
 lines = json.load(open(sys.argv[1]))
 model = sys.argv[2]
+name = sys.argv[3] if len(sys.argv) > 3 else "voice"
 out = pathlib.Path(__file__).parent
 k = Kokoro(f"{model}/kokoro-v1.0.onnx", f"{model}/voices-v1.0.bin")
 VOICE, SPEED = "af_nicole", 0.95
@@ -43,5 +44,5 @@ for t in lines:
     x = x * min(6, 0.13 / max(1e-4, float(np.sqrt((x[np.abs(x) > 0.01] ** 2).mean()))))
     n = int(0.04 * SR); x[:n] *= np.linspace(0, 1, n); x[-n:] *= np.linspace(1, 0, n)
     clips[t] = base64.b64encode(encode(x, "highpass=f=70,treble=g=-3:f=6000,alimiter=limit=0.9")).decode()
-(out / "voice.json").write_text(json.dumps(clips))
+(out / f"{name}.json").write_text(json.dumps(clips))
 print(len(lines), "lines")
