@@ -64,7 +64,7 @@ export const hardest = (m: Drawn) => m.phases[0]![1] + m.phases[1]![1] * 0.7;
 const springs = new Map<string, Float32Array>();
 const STEP = 8;
 function spring(m: Move, ms: number, hz: number, damping: number): number {
-  const key = `${m.slug} ${hz} ${damping}`;
+  const key = `${m.slug} ${hz} ${damping} ${m.phases.map(([, t]) => t).join()}`; // A guided session has its own times.
   const all = loop(m), one = duration(m), n = Math.round(all / STEP);
   let line = springs.get(key);
   if (!line) {

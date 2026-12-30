@@ -102,14 +102,15 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
     jump(-(at.intoMs + (first < index ? (y.steps[first]!.into + y.steps[first]!.hold) * 1000 : 0)), run.skipped.filter((i) => i < first));
   };
   async function stop() {
-    const was = run.pausedAt;
-    if (was === null) await set({ pausedAt: Date.now() });
+    const was = run.pausedAt, asked = Date.now();
+    if (was === null) await set({ pausedAt: asked });
     hush();
     if (await confirmDialog({ title: "Stop here?", message: index > 0 ? "The poses you have done are saved." : "No pose is done yet, so nothing is saved.", confirmLabel: "Stop yoga" })) {
       ended.current = true;
       await logYoga(db, run, part, index);
-      return onEnd(index > 0 ? Math.max(1, Math.round(((was ?? Date.now()) - run.startsAt) / 1000)) : 0);
+      return onEnd(index > 0 ? Math.max(1, Math.round(((was ?? asked) - run.startsAt) / 1000)) : 0);
     }
+    if (was === null) await set({ startsAt: run.startsAt + (Date.now() - asked), pausedAt: null });
   }
 
   const total = yogaSeconds(y), gone = Math.min(total, Math.max(0, ms / 1000));
