@@ -1,4 +1,4 @@
-import { circuitLine, itemAmount, moveLine, partResult, formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
+import { circuitLine, itemAmount, moveLine, partResult, formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, isWorkingSet, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { db } from "../data/db";
@@ -41,7 +41,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const done = useLiveQuery(async () => {
     const out: Record<string, number> = {};
-    for (const we of await listWorkoutExercises(db, workout.id)) if (we.partId) out[we.partId] = (out[we.partId] ?? 0) + (await listSets(db, we.id)).filter((s) => s.completedAt).length;
+    for (const we of await listWorkoutExercises(db, workout.id)) if (we.partId) out[we.partId] = (out[we.partId] ?? 0) + (await listSets(db, we.id)).filter(isWorkingSet).length;
     return out;
   }, [workout.id]);
   const names = useLiveQuery(async () => new Map((await db.exercises.bulkGet((exercises ?? []).map((e) => e.exerciseId))).flatMap((e) => (e ? [[e.id, e.name] as const] : []))), [exercises]);

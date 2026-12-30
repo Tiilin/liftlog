@@ -66,7 +66,7 @@ export function adjustment(plan: HeavyPlan, top: Lifted): number {
   const left = 10 - top.rpe, reps = top.reps ?? plan.reps;
   const diff = reps + left - (plan.reps + plan.left);
   const off = left === 0 && reps < plan.reps ? diff : Math.sign(diff) * Math.max(0, Math.abs(diff) - 1);
-  return Math.max(-12, Math.min(8, off * 4));
+  return off === 0 ? 0 : Math.max(-12, Math.min(8, off * 4));
 }
 
 /* ---- Weights ---- */
