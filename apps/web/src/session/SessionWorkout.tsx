@@ -31,7 +31,7 @@ import { usePartnerLastSets } from "../workout/usePartnerLastSets";
 import { playChime, playWarning, unlockAudio } from "../workout/sound";
 import { useWakeLock } from "../workout/useWakeLock";
 import { AddToWorkout } from "./AddToWorkout";
-import { startYoga, yogaRun } from "../data/yoga-run";
+import { guideBy, startYoga, voiceOf, yogaRun } from "../data/yoga-run";
 import { primeVoice } from "../workout/voice";
 import { YogaOutline } from "./YogaOptions";
 import { YogaPlayer } from "./YogaPlayer";
@@ -54,6 +54,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   const rewardsOn = useRewards();
   const weeklyGoal = useWeeklyGoal();
   const daily = useDailyWod();
+  const by = guideBy.use();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -217,7 +218,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
               ) : p.yoga ? (
                 p.state === "done" ? <><Held exercises={exercisesHere} names={names} />{after && <Button className="mt-3" onClick={() => void go(p.id)}>Next: {after.name}</Button>}</> : (
                   <>
-                    <Button className="mb-4" onClick={() => { unlockAudio(); primeVoice(); void startYoga(db, workout.id, p.id); }}>Start yoga</Button>
+                    <Button className="mb-4" onClick={() => { unlockAudio(); { const v = voiceOf(by); if (v) primeVoice(v); } void startYoga(db, workout.id, p.id); }}>Start yoga</Button>
                     <YogaOutline yoga={p.yoga} tone="bg-surface" onOpen={(id) => navigate(`/exercises/${id}`)} />
                     {!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}
                   </>

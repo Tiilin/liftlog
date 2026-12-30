@@ -2,12 +2,13 @@ import { formatClock, type Exercise, type Level, type Yoga } from "@liftlog/shar
 import { useState } from "react";
 import { AnimationThumb } from "../exercise-animation/ExerciseAnimation";
 import { animationFor } from "../exercise-animation/moves";
-import { FOCUS_TEXT, focusesOf, outlineOf, STYLE_TEXT, YOGA_MINUTES, yogaPlan, type YogaMinutes } from "../data/yoga-plan";
-import { GUIDE_LABEL, GUIDES, guideBy } from "../data/yoga-run";
+import { FOCUS_TEXT, focusesOf, outlineOf, SAMPLE, STYLE_TEXT, YOGA_MINUTES, yogaPlan, type YogaMinutes } from "../data/yoga-plan";
+import { GUIDE_LABEL, GUIDES, guideBy, voiceOf } from "../data/yoga-run";
 import { ChevronDown, SwapIcon } from "../icons";
 import { choices, SheetSelect } from "../sheet";
 import { Segments } from "../wod/parts";
-import { primeVoice, speak } from "../workout/voice";
+import { unlockAudio } from "../workout/sound";
+import { hush, primeVoice, speak } from "../workout/voice";
 
 const LEVELS: Record<Level, string> = { beginner: "Beginner", intermediate: "Used to it", advanced: "Experienced" };
 const ROW = "flex min-h-13 w-full items-center justify-between gap-3 px-4 text-left active:bg-border";
@@ -37,7 +38,7 @@ export function YogaOptions({ yoga, bySlug, onChange, tone = "bg-surface-2" }: {
         <SheetSelect label="Level" title="How used to yoga are you?" sections={[{ items: choices(["beginner", "intermediate", "advanced"] as const, yoga.level, (l) => LEVELS[l]) }]} onSelect={(level) => set({ level })} className={ROW}>
           <span className="text-sm text-muted">Level</span>{value(LEVELS[yoga.level])}
         </SheetSelect>
-        <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { void guideBy.set(g); if (g === "voice") { primeVoice(); speak("This is how I sound."); } }} className={ROW}>
+        <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { void guideBy.set(g); { const v = voiceOf(g); if (v) { unlockAudio(); primeVoice(v); void speak(v, SAMPLE); } else hush(); } }} className={ROW}>
           <span className="text-sm text-muted">Guide</span>{value(GUIDE_LABEL[by])}
         </SheetSelect>
       </div>

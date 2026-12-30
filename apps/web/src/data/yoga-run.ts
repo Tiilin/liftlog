@@ -2,6 +2,7 @@ import { type SessionPart, type Yoga, type YogaStep } from "@liftlog/shared";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
 import { json, localSetting, type Codec } from "./local-setting";
+import { VOICES, type Voice } from "../workout/voice";
 import { listSets, listWorkoutExercises, updateSet } from "./workouts";
 
 /** Doing a guided yoga session (issue #264). The clock is worked out from timestamps, so it stays right with the phone locked. */
@@ -10,14 +11,17 @@ const runSchema = z.object({ workoutId: z.string(), partId: z.string(), startedA
 export type YogaRun = z.infer<typeof runSchema>;
 export const yogaRun = localSetting<YogaRun, null>("yoga.run", null, json(runSchema));
 
-export const GUIDES = ["voice", "bell", "off"] as const;
+export const GUIDES = [...VOICES, "bell", "off"] as const;
 export type GuideBy = (typeof GUIDES)[number];
 const oneOf = <T extends string>(all: readonly T[]): Codec<T> => ({ encode: (v) => v, decode: (raw) => all.find((a) => a === raw) });
 /** How the phone says that it is time for the next pose. Kept on the device. */
-export const guideBy = localSetting<GuideBy>("yoga.guide", "voice", oneOf(GUIDES));
-export const GUIDE_LABEL: Record<GuideBy, string> = { voice: "Voice", bell: "Only bells", off: "Silent" };
+export const guideBy = localSetting<GuideBy>("yoga.guide", "soft", oneOf(GUIDES));
+export const GUIDE_LABEL: Record<GuideBy, string> = { soft: "Soft voice", warm: "Warm voice", clear: "Clear voice", bell: "Only bells", off: "Silent" };
 
-const GET_READY_S = 6;
+/** The voice to use, if it is a voice that guides. */
+export const voiceOf = (by: GuideBy): Voice | null => VOICES.find((v) => v === by) ?? null;
+
+const GET_READY_S = 10;
 export const startYoga = (db: LiftlogDB, workoutId: string, partId: string, at = Date.now()) =>
   yogaRun.set({ workoutId, partId, startedAt: at, startsAt: at + GET_READY_S * 1000, pausedAt: null, skipped: [] }, db);
 

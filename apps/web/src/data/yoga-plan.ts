@@ -23,56 +23,56 @@ export const isCalmStyle = (s: YogaStyle) => s === "yin" || s === "rest";
 /** What the guide says on the way in, and halfway through a long hold. Written after how the poses are drawn. */
 interface Guide { say: string; stay?: string; /** One side at a time. */ sides?: true; /** From which level it is used. */ from?: Exclude<Level, "beginner"> }
 export const GUIDE: Record<string, Guide> = {
-  Childs_Pose: { say: "Kneel, sit back on your heels and reach your arms forward. Forehead down.", stay: "Breathe into your back." },
+  Childs_Pose: { say: "Kneel, and sit back on your heels. Reach your arms forward, and let your forehead rest.", stay: "Breathe into your back." },
   Cat_Pose: { say: "Hands and knees. Round your back." },
   Cow_Pose: { say: "Open your chest and look ahead." },
-  Downward_Facing_Dog: { say: "Hands and feet down, hips up and back. Bend your knees as much as you like.", stay: "Press the floor away." },
-  Plank_Pose: { say: "Hands under your shoulders, one long line. Knees down if you want it easier.", stay: "Keep breathing." },
-  Upward_Facing_Dog: { say: "From your stomach, press up and open your chest. Shoulders down.", stay: "Lift through your chest." },
-  Chair_Pose: { say: "Feet together. Sit back as if on a chair, and lift your arms.", stay: "Weight in your heels." },
-  Warrior_I: { say: "Take a long step. Bend your front knee, hips forward, arms up.", stay: "Press the back foot down.", sides: true },
-  Warrior_II: { say: "Feet wide apart. Bend your front knee, arms out, and look over your front hand.", stay: "Let your shoulders drop.", sides: true },
-  Reverse_Warrior: { say: "Same legs. Slide one hand down your back leg and reach the other up and back.", stay: "Front knee stays bent.", sides: true },
-  Extended_Side_Angle_Pose: { say: "Same legs. Lean over your front leg and reach your top arm past your ear.", stay: "One long line from foot to hand.", sides: true, from: "intermediate" },
-  Triangle_Pose: { say: "Straight legs, wide apart. Reach out, then down along your front leg. Other arm up.", stay: "Open your chest.", sides: true },
-  Pyramid_Pose: { say: "A short step. Straight legs, and fold over the front one.", stay: "Soften the front knee if it pulls.", sides: true },
-  Warrior_III: { say: "Stand on one leg. Tip forward and lift the other leg behind you.", stay: "Look at one spot on the floor.", sides: true, from: "intermediate" },
-  Half_Moon_Pose: { say: "Lean over one leg, a hand towards the floor. Lift the other leg and arm.", stay: "Look at one spot.", sides: true, from: "advanced" },
-  Tree_Pose: { say: "Stand on one leg. The other foot against your thigh or calf, not the knee. Arms up.", stay: "Look at one spot ahead.", sides: true },
-  Eagle_Pose: { say: "Cross one leg over the other, and wrap your arms.", stay: "Sit a little deeper.", sides: true, from: "intermediate" },
-  Garland_Pose: { say: "Feet wide. Sink into a deep squat, palms together.", stay: "Elbows press your knees out." },
-  Low_Lunge: { say: "A long step, back knee on the mat. Sink forward and lift your arms.", stay: "Let your hips get heavy.", sides: true },
-  Crescent_Moon_Pose: { say: "Stand tall, hands together overhead. Lean to one side.", stay: "Both feet stay heavy.", sides: true },
-  Standing_Forward_Bend: { say: "Fold from your hips and let your head hang. Soft knees.", stay: "Let your neck go." },
-  Forward_Bend_with_Shoulder_Opener: { say: "Clasp your hands behind your back. Fold, and let your arms fall over.", stay: "Soft knees, long neck.", from: "intermediate" },
-  Dolphin_Pose: { say: "Forearms on the floor. Hips up and back.", stay: "Push the floor away.", from: "intermediate" },
-  Side_Plank_Pose: { say: "One hand down, turn to the side and lift your hips. Top arm up.", stay: "Hips high.", sides: true, from: "intermediate" },
-  Crow_Pose: { say: "Squat, hands down, knees on your upper arms. Lean until your feet get light.", stay: "Look ahead, not down.", from: "advanced" },
-  Half_Boat_Pose: { say: "Sit, lean back and lift your feet. Knees bent.", stay: "Long back." },
-  Boat_Pose: { say: "Sit, lean back and lift straight legs.", stay: "Bend your knees if your back rounds.", from: "intermediate" },
-  Bow_Pose: { say: "On your stomach. Take hold of your ankles and lift.", stay: "Kick your feet back.", from: "intermediate" },
-  Camel_Pose: { say: "Kneel tall. Open your chest and reach back for your heels.", stay: "Push your hips forward.", from: "intermediate" },
-  Sphinx_Pose: { say: "On your stomach, elbows under your shoulders. Lift your chest.", stay: "Let your legs and lower back relax." },
-  Butterfly_Pose: { say: "Sit with the soles of your feet together. Let your knees fall out.", stay: "Let your knees get heavy." },
-  Half_Lord_of_the_Fishes_Pose: { say: "Sit. One foot over the other leg, and turn towards the raised knee.", stay: "Grow taller, then turn a little more.", sides: true },
-  Seated_Wide_Angle_Forward_Bend: { say: "Sit with your legs wide. Walk your hands forward.", stay: "Only as far as it feels good.", from: "intermediate" },
-  Seated_Forward_Bend: { say: "Legs straight in front. Fold forward and rest your hands where they reach.", stay: "Let your head get heavy." },
-  Pigeon_Pose: { say: "Lie on your back. One ankle over the other knee, hands behind that thigh. Draw it in.", stay: "Shoulders stay on the floor.", sides: true },
-  Plow_Pose: { say: "On your back. Roll your legs over your head, slowly. Don't turn your head.", stay: "Hands support your back.", from: "advanced" },
-  Corpse_Pose: { say: "Lie on your back, arms by your sides. Nothing left to do.", stay: "Let the floor hold you." },
+  Downward_Facing_Dog: { say: "Hands and feet on the floor, hips up and back. Bend your knees as much as you like.", stay: "Press the floor away." },
+  Plank_Pose: { say: "Hands under your shoulders, and one long line. Put your knees down if you want it easier.", stay: "Keep breathing, slowly." },
+  Upward_Facing_Dog: { say: "From your stomach, press up and open your chest. Let your shoulders drop.", stay: "Lift through your chest." },
+  Chair_Pose: { say: "Feet together. Sit back, as if on a chair, and lift your arms.", stay: "Feel the weight in your heels." },
+  Warrior_I: { say: "Take a long step. Bend your front knee, and lift your arms.", stay: "Press the back foot down.", sides: true },
+  Warrior_II: { say: "Feet wide apart. Bend your front knee, open your arms, and look over your front hand.", stay: "Let your shoulders drop.", sides: true },
+  Reverse_Warrior: { say: "Keep your legs as they are. Slide one hand down your back leg, and reach the other one up.", stay: "Keep your front knee bent.", sides: true },
+  Extended_Side_Angle_Pose: { say: "Keep your legs as they are. Lean over your front leg, and reach your top arm past your ear.", stay: "Make one long line, from foot to hand.", sides: true, from: "intermediate" },
+  Triangle_Pose: { say: "Straighten your legs. Reach forward, then down along your front leg, and lift the other arm.", stay: "Open your chest.", sides: true },
+  Pyramid_Pose: { say: "Take a short step. Keep your legs straight, and fold over the front one.", stay: "Soften the front knee if it pulls.", sides: true },
+  Warrior_III: { say: "Stand on one leg. Tip forward, and let the other leg float up behind you.", stay: "Rest your eyes on one spot on the floor.", sides: true, from: "intermediate" },
+  Half_Moon_Pose: { say: "Lean over one leg, with a hand towards the floor. Lift the other leg, and the other arm.", stay: "Rest your eyes on one spot.", sides: true, from: "advanced" },
+  Tree_Pose: { say: "Stand on one leg. Rest the other foot on your calf or thigh, but not on your knee. Lift your arms.", stay: "Rest your eyes on one spot ahead.", sides: true },
+  Eagle_Pose: { say: "Cross one leg over the other, and wrap your arms around each other.", stay: "Sit a little deeper.", sides: true, from: "intermediate" },
+  Garland_Pose: { say: "Place your feet wide. Sink into a deep squat, and bring your palms together.", stay: "Let your elbows press your knees out." },
+  Low_Lunge: { say: "Take a long step, and rest your back knee on the mat. Sink forward, and lift your arms.", stay: "Let your hips get heavy.", sides: true },
+  Crescent_Moon_Pose: { say: "Stand tall, with your hands together overhead. Lean slowly to one side.", stay: "Both feet stay heavy.", sides: true },
+  Standing_Forward_Bend: { say: "Fold from your hips, with soft knees, and let your head hang.", stay: "Let your neck go." },
+  Forward_Bend_with_Shoulder_Opener: { say: "Clasp your hands behind your back. Fold forward, and let your arms fall over.", stay: "Soft knees, and a long neck.", from: "intermediate" },
+  Dolphin_Pose: { say: "Rest your forearms on the floor. Lift your hips up and back.", stay: "Push the floor away.", from: "intermediate" },
+  Side_Plank_Pose: { say: "With one hand on the floor, turn to the side and lift your hips. Reach your top arm up.", stay: "Keep your hips high.", sides: true, from: "intermediate" },
+  Crow_Pose: { say: "Squat, with your hands on the floor and your knees on your upper arms. Lean forward until your feet get light.", stay: "Look ahead, not down.", from: "advanced" },
+  Half_Boat_Pose: { say: "Sit down, lean back a little, and lift your feet. Keep your knees bent.", stay: "Keep your back long." },
+  Boat_Pose: { say: "Sit down, lean back a little, and lift your legs.", stay: "Bend your knees if your back rounds.", from: "intermediate" },
+  Bow_Pose: { say: "Lie on your stomach. Take hold of your ankles, and lift.", stay: "Kick your feet back.", from: "intermediate" },
+  Camel_Pose: { say: "Kneel tall. Open your chest, and reach back for your heels.", stay: "Push your hips forward.", from: "intermediate" },
+  Sphinx_Pose: { say: "Lie on your stomach, with your elbows under your shoulders. Lift your chest.", stay: "Let your legs and lower back relax." },
+  Butterfly_Pose: { say: "Sit with the soles of your feet together, and let your knees fall open.", stay: "Let your knees get heavy." },
+  Half_Lord_of_the_Fishes_Pose: { say: "Sit down, and place one foot over the other leg. Turn towards the raised knee.", stay: "Grow taller, then turn a little more.", sides: true },
+  Seated_Wide_Angle_Forward_Bend: { say: "Sit with your legs wide apart, and slowly walk your hands forward.", stay: "Only as far as it feels good.", from: "intermediate" },
+  Seated_Forward_Bend: { say: "Sit with your legs straight in front of you. Fold forward, and rest your hands where they reach.", stay: "Let your head get heavy." },
+  Pigeon_Pose: { say: "Lie on your back. Rest one ankle on the other knee, hold behind that thigh, and draw it in.", stay: "Let your shoulders rest on the floor.", sides: true },
+  Plow_Pose: { say: "Lie on your back. Slowly roll your legs over your head, and keep your head still.", stay: "Hands support your back.", from: "advanced" },
+  Corpse_Pose: { say: "Lie on your back, with your arms by your sides. There is nothing left to do.", stay: "Let the floor hold you." },
 };
 /** Moves of a sun salutation: said in one breath. The Mountain is how the forward bend starts. */
 const MOVE: Record<string, string> = {
-  "Standing_Forward_Bend/stand": "Stand tall.",
-  "Standing_Forward_Bend": "Breathe out, fold.",
-  "Low_Lunge": "In, step one foot back.",
-  "Plank_Pose": "Out, step back to plank.",
-  "Upward_Facing_Dog": "Lower down. In, lift your chest.",
-  "Downward_Facing_Dog": "Out, hips up and back.",
-  "Low_Lunge/step": "In, step one foot forward.",
-  "Standing_Forward_Bend/back": "Breathe in, rise all the way up.",
-  "Cow_Pose": "Breathe in, open your chest.",
-  "Cat_Pose": "Breathe out, round your back.",
+  "Standing_Forward_Bend/stand": "Stand tall, and breathe in.",
+  "Standing_Forward_Bend": "Breathe out, and fold forward.",
+  "Low_Lunge": "Breathe in, and step one foot back.",
+  "Plank_Pose": "Breathe out, and step back to plank.",
+  "Upward_Facing_Dog": "Lower down. Breathe in, and lift your chest.",
+  "Downward_Facing_Dog": "Breathe out, hips up and back.",
+  "Low_Lunge/step": "Breathe in, and step one foot forward.",
+  "Standing_Forward_Bend/back": "Breathe in, and rise all the way up.",
+  "Cow_Pose": "Breathe in, and open your chest.",
+  "Cat_Pose": "Breathe out, and round your back.",
 };
 const bare = (slug: string) => slug.replace(/^Yoga_/, "");
 /** The pose without its Sanskrit name, which a phone reads badly. */
@@ -82,10 +82,18 @@ export const poseName = (s: Pick<YogaStep, "name" | "play">) => (s.play ? "Mount
 export function lineFor(s: YogaStep, before?: YogaStep): string {
   const p = bare(s.slug);
   if (s.breath || s.play) return MOVE[`${p}/${s.play ?? (before && bare(before.slug) === "Downward_Facing_Dog" ? "step" : "")}`] ?? MOVE[p] ?? "";
-  if (before?.breath && MOVE[p] && p === "Downward_Facing_Dog") return "Out, hips up and back. Stay here and breathe.";
-  if (s.other && before?.slug === s.slug) return "And the other side.";
+  if (before?.breath && MOVE[p] && p === "Downward_Facing_Dog") return "Breathe out, hips up and back. Stay here, and breathe.";
+  if (s.other && before?.slug === s.slug) return "And now, slowly, the other side.";
   return GUIDE[p]?.say ?? "";
 }
+/** What the voice says for a step: the pose by name first, unless the line says it all. */
+export function spokenFor(s: YogaStep, before?: YogaStep): string {
+  const line = lineFor(s, before);
+  return s.breath || (s.other && before?.slug === s.slug) || (before?.breath && bare(s.slug) === "Downward_Facing_Dog") ? line : `${poseName(s)}. ${line}`;
+}
+export const READY = { calm: "Make yourself comfortable. We will begin in a moment.", active: "Find your mat, and take a slow breath. We will begin in a moment." };
+export const DONE = "That's it. Take your time getting up. Well done.";
+export const SAMPLE = "Take a slow breath in. And let it go.";
 export const stayLine = (s: YogaStep): string => GUIDE[bare(s.slug)]?.stay ?? "Stay with your breath.";
 
 /* ---- What goes in ---- */
@@ -120,8 +128,11 @@ const HOLD: Record<YogaStyle, Record<Level, number>> = {
   yin: { beginner: 120, intermediate: 180, advanced: 240 },
   rest: { beginner: 240, intermediate: 300, advanced: 300 },
 };
-const INTO: Record<YogaStyle, number> = { flow: 7, hatha: 9, yin: 14, rest: 18 };
-const BREATH = 5;
+const INTO: Record<YogaStyle, number> = { flow: 10, hatha: 14, yin: 20, rest: 25 };
+/** Time to hear what to do, and to do it slowly. */
+const into = (pose: string, style: YogaStyle) => Math.max(INTO[style], Math.ceil((GUIDE[pose]?.say.split(" ").length ?? 0) * 0.6) + 5);
+/** A move with the breath, and a little pause before the next. */
+const BREATH: Record<Level, number> = { beginner: 8, intermediate: 7, advanced: 6 };
 /** How much longer poses get to fill the time: by three quarters at most. */
 const LONGER = 0.75;
 /** Lying still at the end, by the length of the session: at least this much, and at most twice as much. */
@@ -134,24 +145,24 @@ export function yogaPlan({ style, focus: wanted, minutes, level, mix, bySlug }: 
   const focus = focusesOf(style).includes(wanted) ? wanted : "whole";
   const make = (pose: string, block: string, more: Partial<YogaStep> = {}): YogaStep[] => {
     const e = bySlug.get(`Yoga_${pose}`);
-    return e ? [{ exerciseId: e.id, slug: e.slug, name: e.name, block, into: INTO[style], hold: HOLD[style][level], ...more }] : [];
+    return e ? [{ exerciseId: e.id, slug: e.slug, name: e.name, block, into: into(pose, style), hold: HOLD[style][level], ...more }] : [];
   };
-  const breath = (pose: string, block: string, half: "in" | "out", more: Partial<YogaStep> = {}) => make(pose, block, { into: 0, hold: BREATH, breath: half, ...more });
-  const held = (pose: string, block: string, more: Partial<YogaStep> = {}) => (GUIDE[pose]?.sides ? [...make(pose, block, more), ...make(pose, block, { into: Math.min(INTO[style], 8), ...more, other: true })] : make(pose, block, more));
+  const breath = (pose: string, block: string, half: "in" | "out", more: Partial<YogaStep> = {}) => make(pose, block, { into: 0, hold: BREATH[level], breath: half, ...more });
+  const held = (pose: string, block: string, more: Partial<YogaStep> = {}) => (GUIDE[pose]?.sides ? [...make(pose, block, more), ...make(pose, block, { into: Math.min(INTO[style], 12), ...more, other: true })] : make(pose, block, more));
 
   const salute = (other: boolean): YogaStep[] => {
     const block = "Sun salutations", side = { other };
     return [
       ...breath("Standing_Forward_Bend", block, "in", { play: "stand" }), ...breath("Standing_Forward_Bend", block, "out"),
       ...breath("Low_Lunge", block, "in", side), ...breath("Plank_Pose", block, "out"), ...breath("Upward_Facing_Dog", block, "in"),
-      ...make("Downward_Facing_Dog", block, { into: 5, hold: 15 }),
+      ...make("Downward_Facing_Dog", block, { into: 8, hold: 15 }),
       ...breath("Low_Lunge", block, "in", side), ...breath("Standing_Forward_Bend", block, "out"), ...breath("Standing_Forward_Bend", block, "in", { play: "back" }),
     ];
   };
   const calm = isCalmStyle(style);
   const opening = calm ? [] : [
-    ...make("Childs_Pose", "Settle in", { into: 10, hold: minutes === 10 ? 20 : 40 }),
-    ...Array.from({ length: minutes === 10 ? 3 : 5 }, () => [...breath("Cow_Pose", "Settle in", "in"), ...breath("Cat_Pose", "Settle in", "out")]).flat(),
+    ...make("Childs_Pose", "Settle in", { into: 14, hold: minutes === 10 ? 20 : 40 }),
+    ...Array.from({ length: minutes === 10 ? 2 : 4 }, () => [...breath("Cow_Pose", "Settle in", "in"), ...breath("Cat_Pose", "Settle in", "out")]).flat(),
   ];
   const rounds = (n: number) => Array.from({ length: n }, () => [...salute(false), ...salute(true)]).flat();
   let before = [...opening, ...rounds(SALUTES[style]?.[minutes] ?? 0)];
@@ -169,12 +180,12 @@ export function yogaPlan({ style, focus: wanted, minutes, level, mix, bySlug }: 
       while (at < poses.length && GUIDE[poses[at]!]?.sides && run.length < 4) run.push(poses[at++]!);
       if (!run.length) { out.push(...held(poses[at++]!, blocks[0])); continue; }
       out.push(...run.flatMap((p) => make(p, blocks[0])));
-      if (run.length > 1) out.push(...make("Downward_Facing_Dog", blocks[0], { into: 6, hold: 15 }));
+      if (run.length > 1) out.push(...make("Downward_Facing_Dog", blocks[0], { into: 10, hold: 15 }));
       out.push(...run.flatMap((p) => make(p, blocks[0], { other: true })));
     }
     return out;
   });
-  const rest = (seconds: number) => make("Corpse_Pose", "Rest", { into: 12, hold: seconds });
+  const rest = (seconds: number) => make("Corpse_Pose", "Rest", { into: 16, hold: seconds });
   const target = minutes * 60, final = style === "rest" ? Math.max(FINAL[minutes], 180) : FINAL[minutes];
   let room = target - yogaSeconds({ steps: [...before, ...rest(final)] });
 

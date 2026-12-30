@@ -7,11 +7,16 @@ let ctx: AudioContext | null = null;
 
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
+/** While a voice guides, sound plays also with the phone on silent. */
+let playing = false;
+export const keepPlaying = (on: boolean) => { playing = on; const nav = navigator as AudioSessionNavigator; if (nav.audioSession) nav.audioSession.type = on ? "playback" : "transient"; };
+export const audioContext = () => ctx;
+
 export function unlockAudio() {
   try {
     const nav = navigator as AudioSessionNavigator;
     // Short sound that briefly ducks music instead of stopping it (Safari 16.4+).
-    if (nav.audioSession) nav.audioSession.type = "transient";
+    if (nav.audioSession) nav.audioSession.type = playing ? "playback" : "transient";
     ctx ??= new AudioContext();
     if (ctx.state === "suspended") void ctx.resume();
     // A silent buffer finishes the unlock on older iOS versions.

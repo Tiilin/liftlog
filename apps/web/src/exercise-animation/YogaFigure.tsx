@@ -13,14 +13,16 @@ const TAIL = 1500;
 function guided(step: YogaStep, breathe: (ms: number) => number): { move: Drawn; from: number; box: Box; mirrored: boolean } | null {
   const m = animationFor({ slug: step.slug });
   if (!m) return null;
-  const all = (step.into + step.hold) * 1000, move = step.breath || step.play ? all * 0.72 : Math.min(step.into * 1000, 6500), b = boundsOf(m);
+  const all = (step.into + step.hold) * 1000, moves = step.breath || step.play, b = boundsOf(m);
+  // Still for a moment while it is said, and then slowly into it.
+  const wait = moves ? 0 : Math.min(2500, step.into * 250), move = moves ? all * 0.78 : Math.min(step.into * 1000 - wait, 9000);
   // Four phases: in, stay, back, and the start position.
-  const phases: [string, number][] = step.play ? [["", 1000], ["", 1000], ["", move], ["", all + TAIL]] : [["", move], ["", all - move + TAIL], ["", 1000], ["", 1000]];
-  const start = step.play === "back" ? 2000 : step.play === "stand" ? 2000 + move + 10 : 0;
-  const drawn = { ...m, phases } as Drawn;
+  const phases: [string, number][] = step.play ? [["", 1000], ["", 1000], ["", move], ["", all + TAIL]] : [["", move], ["", all - wait - move + TAIL], ["", 1000], ["", Math.max(1000, wait)]];
+  const drawn = { ...m, phases } as Drawn, one = duration(drawn);
+  const start = step.play === "back" ? 2000 : step.play === "stand" ? 2000 + move + 10 : wait ? one - wait : 0;
   // Poses that can be drawn on both sides do so every other loop. The rest is turned around.
-  const both = isCalm(m) && !!m.alternate, from = start + (both && step.other ? duration(drawn) : 0);
-  drawn.breathe = (ms) => breathe((ms % duration(drawn)) - start);
+  const both = isCalm(m) && !!m.alternate, from = start + (both && !step.other === !!wait ? one : 0);
+  drawn.breathe = (ms) => breathe((((ms - start) % one) + one) % one);
   return { move: drawn, from, box: { x: b.x + b.w / 2 - STAGE.w / 2, y: STAGE.top, w: STAGE.w, h: STAGE.h }, mirrored: !both && !!step.other };
 }
 
@@ -42,8 +44,8 @@ export function YogaFigure({ step, at, now, breathe, paused, className = "" }: {
     o.style.transform = mirroredBefore.current ? "scaleX(-1)" : "";
     mirroredBefore.current = !!g?.mirrored;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { o.style.opacity = "0"; return; }
-    o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: "ease-in-out", fill: "forwards" });
-  }, [at, g]);
+    o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: step.breath ? 900 : 1600, easing: "ease-in-out", fill: "forwards" });
+  }, [at, g, step]);
 
   useLayoutEffect(() => {
     if (!g) return;
@@ -54,7 +56,7 @@ export function YogaFigure({ step, at, now, breathe, paused, className = "" }: {
       if (!w || !h) return;
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       const ms = Math.min(time.current(), (step.into + step.hold) * 1000);
-      render(c, g.move, g.from + (calm && !step.play ? Math.max(ms, g.move.phases[0]![1]) : ms), g.box, NONE);
+      render(c, g.move, g.from + (calm && !step.play ? Math.max(ms, (step.into || step.hold) * 1000 - 100) : ms), g.box, NONE);
     };
     draw();
     const size = new ResizeObserver(draw);

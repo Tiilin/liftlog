@@ -8,6 +8,7 @@ import { classMinutes, startSession } from "../data/sessions";
 import { CheckIcon } from "../icons";
 import { useExercisePeek } from "../library/ExercisePeek";
 import { unlockAudio } from "../workout/sound";
+import { guideBy, voiceOf } from "../data/yoga-run";
 import { primeVoice } from "../workout/voice";
 import { YogaOutline } from "./YogaOptions";
 import { ShareButton, ShareRoutineSheet } from "../routines/ShareRoutineSheet";
@@ -35,6 +36,7 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
   const daily = useDailyWod();
   const minutes = classMinutes.use();
   const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
+  const by = guideBy.use();
   const [sharing, setSharing] = useState(false);
   const { open, peek } = useExercisePeek(userId);
   const parts = draft.parts ?? [];
@@ -84,7 +86,7 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
           })}
         </ul>}
         <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
-          <Button disabled={!left} onClick={() => { unlockAudio(); if (parts.some((p) => p.yoga)) primeVoice(); void startSession(db, userId, draft, skip).then(onStarted); }}>{parts.length === 1 && parts[0]!.yoga ? "Start yoga" : "Start workout"}</Button>
+          <Button disabled={!left} onClick={() => { unlockAudio(); { const v = voiceOf(by); if (v && parts.some((p) => p.yoga)) primeVoice(v); } void startSession(db, userId, draft, skip).then(onStarted); }}>{parts.length === 1 && parts[0]!.yoga ? "Start yoga" : "Start workout"}</Button>
           {parts.length > 1 && <p className="pt-2 text-center text-sm text-muted">Untick what you don't have time for today.</p>}
         </div>
       </div>
