@@ -1,0 +1,173 @@
+import type { GoalSport, TrainingProfile } from "@liftlog/shared";
+
+/**
+ * What the rules in goal-plan.ts, goal-week.ts, training-week.ts and programs.ts build on, shown to the user as it is: some are
+ * studied, some are what coaches usually do, and some are only our own judgement. A rule that is
+ * changed or added there is changed or added here too.
+ */
+export const GRADES = { studied: "Studied", partly: "Partly studied", judgement: "Not studied" } as const;
+export interface Evidence {
+  grade: keyof typeof GRADES;
+  rule: string;
+  why: string;
+  links: { label: string; url: string }[];
+}
+const pmc = (label: string, id: string) => ({ label, url: `https://pmc.ncbi.nlm.nih.gov/articles/${id}/` });
+const FRANDSEN = pmc("Frandsen 2025", "PMC12421110"), FOKKEMA = pmc("Fokkema 2020", "PMC7496388"), WANG = pmc("Wang 2023", "PMC10171681"), SMYTH = pmc("Smyth 2021", "PMC8506252");
+
+export function evidenceFor(sport: GoalSport): Evidence[] {
+  const run = sport === "running";
+  return [
+    {
+      grade: run ? "studied" : "partly",
+      rule: "The long session grows by 10 % at most",
+      why: `Among 5,205 runners, a run more than 10 % longer than the longest of the last 30 days came with more injuries.${run ? "" : " It hasn't been studied for this sport, so we use the runners' limit."} It shows a link, not a guarantee.`,
+      links: [FRANDSEN],
+    },
+    run
+      ? {
+          grade: "studied", rule: "How long the longest run gets",
+          why: "With 441 marathon runners, those who stayed under 25 km in training finished about 13 minutes slower than those who reached 30 to 35 km. Before a half marathon most of 556 runners reached 15 to 21 km, and those who ran further were a little faster. For shorter races it is our own judgement.",
+          links: [FOKKEMA],
+        }
+      : {
+          grade: "judgement", rule: "How long the longest session gets",
+          why: `We found no good studies for this sport. ${sport === "skiing" ? "Training guides for Vasaloppet often say at least half of the race, and the plan aims for about two thirds." : "The distances are our own judgement."}`,
+          links: [],
+        },
+    {
+      grade: run ? "studied" : "partly",
+      rule: "Most of it is easy",
+      why: "In 119,452 marathon runners, the faster ones did more training, and nearly all of the extra was easy. One faster session a week is our choice.",
+      links: [{ label: "Muniz-Pumares 2024", url: "https://uhra.herts.ac.uk/id/eprint/11487/" }, pmc("Silva Oliveira 2024", "PMC11329428")],
+    },
+    {
+      grade: sport === "swimming" || sport === "skiing" ? "partly" : "studied",
+      rule: "Less before the day, but just as fast",
+      why: `Fourteen studies together: about half the training for up to three weeks, at the same speed and as often, gives better times. They were mostly on well-trained runners and cyclists.${run ? " In 158,000 marathon runners, a steady three-week taper went with times about 2.6 % better." : ""}`,
+      links: run ? [WANG, SMYTH] : [WANG],
+    },
+    ...(sport === "running" ? [{
+      grade: "partly" as const, rule: "Strength stays in the plan",
+      why: "Heavy lifting can make running take less energy. How much to do before a race is our own judgement.",
+      links: [{ label: "Llanos-Lagos 2024", url: "https://repository.essex.ac.uk/37272/" }],
+    }] : []),
+    {
+      grade: run ? "partly" : "judgement",
+      rule: "Easy weeks after the day",
+      why: `${run ? "In a trial with 64 marathon runners, easy running from two days after did no harm. " : ""}How many weeks to take it easy is our own judgement.`,
+      links: run ? [{ label: "Martínez-Navarro 2020", url: "https://pubmed.ncbi.nlm.nih.gov/33251988/" }] : [],
+    },
+    { grade: "judgement", rule: "An easier week every fourth", why: "Many coaches do this. We found no studies that show it is needed in endurance training, so skip it if you feel fresh.", links: [] },
+    { grade: "judgement", rule: "Half of before after a break", why: "Fitness drops within weeks without training, but no study says exactly where to start again. We start low to be on the safe side.", links: [pmc("About breaks: Zheng 2022", "PMC9398774")] },
+  ];
+}
+
+const pubmed = (label: string, id: string) => ({ label, url: `https://pubmed.ncbi.nlm.nih.gov/${id}/` });
+const ACSM = pubmed("ACSM 2026", "41843416");
+
+/** The usual week, without a race: only what has to do with what is trained. */
+export function weekEvidenceFor(p: TrainingProfile): Evidence[] {
+  const has = (...sports: TrainingProfile["sports"]) => sports.some((s) => p.sports.includes(s));
+  const lifts = has("strength"), cardio = has("running", "cycling", "swimming", "skiing");
+  const olympic = p.focus === "olympic", muscle = p.focus === "muscle";
+  const out: (Evidence | false)[] = [
+    lifts && !olympic && p.focus !== "powerlifting" && {
+      grade: "studied", rule: "Every big muscle group twice a week",
+      why: "The American College of Sports Medicine went through 137 research reviews in 2026 and recommends at least two days a week for each. With only one lifting day in your week, that isn't possible.",
+      links: [ACSM],
+    },
+    lifts && muscle && {
+      grade: "studied", rule: "Ten sets a week or more for chest, back and legs",
+      why: "Muscles grow more with ten sets a week and up, and the weight on the bar matters less as long as the sets are hard. Beginners start with a set less per exercise, which is our own judgement.",
+      links: [ACSM, pubmed("Lopez 2021", "33433148")],
+    },
+    lifts && p.focus === "powerlifting" && {
+      grade: "partly", rule: "Squat, bench and deadlift come first",
+      why: "Strength grows with practice of the lift itself, and a little more when it is spread over more days, from 67 studies. Which other exercises go with them is our own judgement.",
+      links: [{ label: "Pelland 2024", url: "https://doi.org/10.51224/SRXIV.460" }],
+    },
+    lifts && (p.focus ?? "general") === "general" && {
+      grade: "studied", rule: "Medium weights and fewer sets",
+      why: "It is enough to get stronger and build some muscle. Heavier weights give more strength and more sets give more muscle, so change what you train for if one of them matters most.",
+      links: [ACSM, pubmed("Lopez 2021", "33433148")],
+    },
+    lifts && (p.focus === "stronger" || p.focus === "powerlifting") && {
+      grade: "studied", rule: "Heavier weights for strength",
+      why: "Strength grows most with heavy weights, about 80 % of the most you can lift once, for two or three sets. Lighter sets work too, for muscle and general fitness.",
+      links: [ACSM, pubmed("Lopez 2021", "33433148")],
+    },
+    lifts && !olympic && {
+      grade: "studied", rule: "Stop with a couple of reps left",
+      why: "Going until you can't do one more rep gives no clear extra strength. For muscle, sets that end close to it seem a little better.",
+      links: [ACSM, { label: "Robinson 2024", url: "https://doi.org/10.1007/s40279-024-02069-2" }],
+    },
+    lifts && !olympic && {
+      grade: "partly", rule: "How long to rest",
+      why: "For strength, two minutes or more suits those used to lifting, and one to two is enough for beginners. For muscle, resting longer than a minute seems slightly better.",
+      links: [pubmed("Grgic 2018", "28933024"), pubmed("Singer 2024", "39205815")],
+    },
+    lifts && olympic && {
+      grade: "judgement", rule: "The Olympic lifts",
+      why: "Few sets of two or three reps with long rests is how lifters usually train. We found no good studies on how to plan it for beginners.",
+      links: [],
+    },
+    cardio && {
+      grade: has("running") ? "studied" : "partly", rule: "The long session goes on from what you have done",
+      why: `It is never more than 10 % longer than your longest in the last 30 days, since longer jumps came with more injuries among 5,205 runners.${has("running") ? "" : " It hasn't been studied for your sport."}${p.aim === "further" ? " It grows as you do them, up to a limit for each sport." : ""} With nothing logged, it follows how used to it you say you are.`,
+      links: [FRANDSEN],
+    },
+    cardio && {
+      grade: "partly", rule: "Mostly easy, with some of it fast",
+      why: "In 119,452 marathon runners, the faster ones did more training, and nearly all of the extra was easy. How to share it out over a week like yours is our own judgement.",
+      links: [{ label: "Muniz-Pumares 2024", url: "https://uhra.herts.ac.uk/id/eprint/11487/" }],
+    },
+    has("running", "cycling", "skiing") && p.aim === "faster" && {
+      grade: "studied", rule: "Intervals of two minutes or more",
+      why: "In 53 trials, intervals gave better fitness than steady training when they were at least two minutes long, with fifteen minutes or more of hard work. Beginners start with one minute, to get used to it.",
+      links: [pubmed("Wen 2019", "30733142")],
+    },
+    has("swimming") && {
+      grade: "judgement", rule: "The swims",
+      why: "How many lengths, how fast and how long to rest is how swimmers usually train, not something we found good studies on for people who swim for fun.",
+      links: [],
+    },
+    p.aim === "start" && has("running") && {
+      grade: "judgement", rule: "Running and walking in turns",
+      why: "Beginners start with one minute of running and two of walking. The idea is common, but the exact minutes are our own judgement, and they don't grow by themselves.",
+      links: [],
+    },
+    lifts && cardio && {
+      grade: "studied", rule: "Lifting and cardio in the same week",
+      why: "In 43 studies, cardio didn't get in the way of muscle or strength. Explosive strength can suffer when both are done in the same workout, so they get days of their own.",
+      links: [pubmed("Schumann 2022", "34757594")],
+    },
+    has("skiing") && {
+      grade: "partly", rule: "Strength for skiing, less of it in the season",
+      why: "Heavy lifting may help double poling, from a review of ten studies. One session a week can keep the strength you have built. Which months to do what is our own judgement.",
+      links: [pmc("Ski strength 2022", "PMC9179959"), pubmed("Spiering 2021", "33629972")],
+    },
+    has("calisthenics") && {
+      grade: "partly", rule: "Your own body as the weight",
+      why: "Push-ups gave the same strength and muscle as an equally heavy bench press, in a small trial with 18 men. The order of the skills is our own judgement.",
+      links: [pmc("Kikuchi 2017", "PMC5812864")],
+    },
+    has("yoga") && {
+      grade: "partly", rule: "Holding the poses",
+      why: "Stretching makes you more flexible, with the most to gain from about ten minutes a week for each muscle, from 189 studies. A short flow doesn't reach that for every muscle. Which poses, and in what order, is our own judgement.",
+      links: [pubmed("Ingram 2024", "39614059")],
+    },
+    has("crossfit") && {
+      grade: "judgement", rule: "Functional fitness",
+      why: "A review of 31 studies found only two strong ones, and no clear effect when they were put together. We found nothing on how many days a week is best, so take a rest day when you need one.",
+      links: [pmc("Claudino 2018", "PMC5826907")],
+    },
+    {
+      grade: "studied", rule: "How much is enough for your health",
+      why: "The World Health Organization suggests 150 to 300 minutes a week that make you a little out of breath, or half of that when it is hard, and strength on two days. Walks count too, and a little is always better than nothing.",
+      links: [pmc("WHO 2020", "PMC7719906")],
+    },
+    { grade: "judgement", rule: "Which day is which", why: "How the days are shared between what you train, and in what order, is our own judgement. Move them as you like.", links: [] },
+  ];
+  return out.filter((e) => e !== false);
+}

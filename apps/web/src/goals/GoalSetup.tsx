@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
 import { addDays, daysBetween, DISTANCES, goalPlan, kinder, likelySeconds, footing, longestBefore, MAX_GOAL_KM, startFrom, weekOf, weeksLeft, withGoal } from "../data/goal-plan";
 import { goalDistance, goalName, goalPace, km } from "../data/goal-week";
+import { evidenceFor } from "../data/plan-evidence";
 import { workoutFacts } from "../data/profile-stats";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
@@ -13,12 +14,12 @@ import { dayChoices, shareDays, sportsNow } from "../data/training-week";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
 import { goalForSetup, Row } from "../training/SetupPage";
+import { PlanEvidence } from "../training/PlanEvidence";
 import { SPORT_TEXT } from "../training/text";
 import { Button } from "../ui";
 import { Segments } from "../wod/parts";
 import { parseDecimal } from "../workout/format";
 import { dayText, GoalWay, longDay, Phases } from "./GoalWay";
-import { GoalEvidence } from "./GoalEvidence";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
 const STEPS = ["sport", "distance", "day", "time", "way"] as const;
@@ -193,7 +194,7 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
         <GoalWay key={`${goal.date}/${goal.distanceM}/${goal.startM}`} plan={plan} facts={[]} today={today} />
       </section>
       <section aria-label="The parts" className="rounded-2xl bg-surface p-4"><Phases plan={plan} today={today} /></section>
-      <GoalEvidence sport={sport} />
+      <PlanEvidence list={evidenceFor(sport)} />
       {profile && !inSetup && (
         <section aria-label="Your week" className="rounded-2xl bg-surface p-4">
           <h2 className="mb-3 font-semibold">Days a week</h2>

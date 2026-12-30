@@ -9,7 +9,7 @@ import { sportOf, useTrainingProfile } from "../data/training-profile";
 import type { YearPart } from "../data/season";
 import { useToday } from "../data/today";
 import { currentGoal, goalPlan, footing, isRace, mondayOf, weekOf, type GoalPlan, type GoalWeek } from "../data/goal-plan";
-import { buildWeek, sportsNow, type Session, type TrainingWeek } from "../data/training-week";
+import { buildWeek, latelyOf, sportsNow, type Session, type TrainingWeek } from "../data/training-week";
 import { useRoutineList, type ListedRoutine } from "../routines/useRoutineList";
 
 export interface PlannedSession extends Session {
@@ -58,7 +58,7 @@ export function useMyWeek(userId: string): MyWeek | null | undefined {
   const goal = currentGoal(profile, today);
   const plan = goal && goalPlan(goal, today, footing(data.every, goal.sport, mondayOf(today)));
   const goalWeek = plan && weekOf(plan, today);
-  const week: TrainingWeek = buildWeek({ profile, place, places, bySlug: data.bySlug, bests: data.bests, month, goal: goal && goalWeek && { goal, week: goalWeek } });
+  const week: TrainingWeek = buildWeek({ profile, place, places, bySlug: data.bySlug, bests: data.bests, lately: latelyOf(data.every, mondayOf(today)), month, goal: goal && goalWeek && { goal, week: goalWeek } });
   const left = new Map<Sport, number>();
   const wasRace = (f: (typeof data.facts)[number]) => goal !== null && isRace(goal, f);
   const raced = goalWeek?.phase === "race" && (!!goal!.result || data.facts.some(wasRace));

@@ -66,7 +66,7 @@ export function goalSessions(goal: RaceGoal, week: GoalWeek, level: Level, n: nu
       return around("Race pace", "Get to know the pace of the day", `${few(times)} × ${min} min`, `${pace ? `At ${pace}` : "As fast as you want to go on the day"}, then 2 min easy`, few(times) * (min + 2));
     }
     if (goal.targetSeconds) {
-      const [times, fast, rest] = ([[6, 1, 2], [6, 2, 2], [5, 4, 2]] as const)[l]!;
+      const [times, fast, rest] = ([[6, 1, 2], [8, 2, 2], [5, 4, 2]] as const)[l]!;
       return around("Intervals", "Short and fast, with easy minutes in between", `${times} ×`, `${fast} min fast, then ${rest} min easy`, times * (fast + rest));
     }
     const m = [15, 20, 30][l]!;

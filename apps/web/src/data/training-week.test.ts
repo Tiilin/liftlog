@@ -88,6 +88,50 @@ describe("buildWeek", () => {
     expect(week(profile(["running"]), 6).part).toBeNull();
   });
 
+  it("lets the long session grow from what was done, and never by more than 10 %", () => {
+    const long = (sport: Sport, aim: "further" | "faster", lately?: { minutes: number; meters: number }) =>
+      buildWeek({ profile: profile([sport], { aim, days: 3 }), place: gym, bySlug: everything, bests: new Map(), month: 0, lately: lately && new Map([[sport, lately]]) }).sessions;
+    const last = (...of: Parameters<typeof long>) => long(...of).at(-1)!.minutes!;
+    expect(last("running", "further")).toBe(60);
+    // Far less than the level says.
+    expect(last("running", "faster", { minutes: 30, meters: 5000 })).toBe(33);
+    expect(Math.max(...long("running", "further", { minutes: 20, meters: 3000 }).filter((s) => s.name.startsWith("Easy") || s.name.startsWith("Long")).map((s) => s.minutes!))).toBe(22);
+    expect(last("running", "faster", { minutes: 120, meters: 20000 })).toBe(60);
+    for (const sport of ["running", "cycling", "skiing"] as const) {
+      let m = 25;
+      for (let i = 0; i < 40; i++) {
+        const next = last(sport, "further", { minutes: m, meters: m * 170 });
+        expect(next).toBeLessThanOrEqual(m * 1.1);
+        expect(next).toBeGreaterThanOrEqual(Math.min(m, 150));
+        m = next;
+      }
+      expect(m).toBeGreaterThanOrEqual(140);
+    }
+    const swum = (meters: number) => {
+      const s = long("swimming", "further", { minutes: 30, meters }).at(-1)!.plan;
+      const [times, piece] = (s.kind === "activity" ? s.steps[1]!.amount : "").split(" × ").map((x) => parseInt(x));
+      return times! * piece! + 150;
+    };
+    for (let m = 700, i = 0; i < 40; i++) {
+      const next = swum(m);
+      expect(next).toBeLessThanOrEqual(m * 1.1);
+      if (m < 3500) expect(next).toBeGreaterThan(m);
+      m = next;
+    }
+  });
+
+  it("plans ten sets a week or more for the big muscles when the goal is muscle", () => {
+    for (const days of [2, 3, 4, 5]) {
+      const per = new Map<string, number>();
+      const of = { squat: ["Barbell_Squat", "Leg_Press", "Dumbbell_Lunges", "Split_Squat_with_Dumbbells"], chest: ["Barbell_Bench_Press_-_Medium_Grip", "Incline_Dumbbell_Press", "Dumbbell_Bench_Press"], back: ["Bent_Over_Barbell_Row", "Seated_Cable_Rows", "Wide-Grip_Lat_Pulldown", "Pullups"], hams: ["Romanian_Deadlift", "Barbell_Deadlift", "Lying_Leg_Curls", "Seated_Leg_Curl"] };
+      for (const s of week(profile(["strength"], { focus: "muscle", days })).sessions) if (s.plan.kind === "routine") for (const e of s.plan.entries) {
+        expect(e.list.length).toBeLessThanOrEqual(5);
+        for (const [name, slugs] of Object.entries(of)) if (slugs.includes(e.exercise.slug)) per.set(name, (per.get(name) ?? 0) + e.list.length);
+      }
+      expect([days, ...Object.keys(of).filter((k) => (per.get(k) ?? 0) < 10)]).toEqual([days]);
+    }
+  });
+
   it("only lifts for skiing when there are no strength days already", () => {
     const strong = week(profile(["skiing", "strength"], { days: 5 }), 6).sessions.filter((s) => s.sport === "skiing");
     expect(strong.map((s) => s.plan.kind)).not.toContain("routine");
@@ -97,6 +141,8 @@ describe("buildWeek", () => {
   it("plans the competition lifts where there is a rack, else what can be done", () => {
     const lifter = profile(["strength"], { focus: "powerlifting", days: 3 });
     expect(names(lifter)).toEqual(["Squat day", "Bench day", "Deadlift day"]);
+    // The bench on more than one day, however short the week.
+    for (const days of [2, 3, 4, 5]) expect(week(profile(["strength"], { focus: "powerlifting", days })).sessions.filter((s) => s.plan.kind === "routine" && s.plan.entries.some((e) => e.exercise.slug.startsWith("Barbell_Bench_Press"))).length).toBeGreaterThan(1);
     expect(names(lifter, 0, NO_EQUIPMENT)).not.toContain("Squat day");
   });
 });

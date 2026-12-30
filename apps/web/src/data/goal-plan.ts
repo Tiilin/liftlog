@@ -112,10 +112,10 @@ export const startFrom = (sport: GoalSport, recentM: number) => Math.max(recentM
 const step = (sport: GoalSport) => (sport === "running" ? 500 : sport === "swimming" ? 100 : 1000);
 export const roundM = (sport: GoalSport, m: number) => Math.max(step(sport), Math.floor(m / step(sport) + 0.05) * step(sport));
 
-/** The longest session in the sport in the `days` before `day`. */
-export function longestBefore(facts: readonly WorkoutFacts[], sport: GoalSport, day: string, days = 30): number {
+/** The longest session in the sport in the `days` before `day`, in metres or seconds. */
+export function longestBefore(facts: readonly WorkoutFacts[], sport: GoalSport, day: string, days = 30, what: "distanceM" | "durationSeconds" = "distanceM"): number {
   const end = at(day).getTime(), from = end - days * DAY;
-  return Math.max(0, ...facts.filter((f) => sportOf(f) === sport && Date.parse(f.workout.startedAt) >= from && Date.parse(f.workout.startedAt) <= end).map((f) => f.logged?.set.distanceM ?? 0));
+  return Math.max(0, ...facts.filter((f) => sportOf(f) === sport && Date.parse(f.workout.startedAt) >= from && Date.parse(f.workout.startedAt) <= end).map((f) => f.logged?.set[what] ?? 0));
 }
 
 /** What to go on from: the last month, or half of what was done the months before when there was a break. */

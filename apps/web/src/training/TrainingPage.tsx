@@ -13,6 +13,8 @@ import { contentOf, saveSessions, SessionSheet } from "./SessionSheet";
 import { SetupPage, stepsFor, type StepId } from "./SetupPage";
 import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, yearText, YOGA_TEXT } from "./text";
 import { GoalRow } from "../goals/GoalPage";
+import { weekEvidenceFor } from "../data/plan-evidence";
+import { PlanEvidence } from "./PlanEvidence";
 import { phaseText } from "../goals/GoalWay";
 import { useToday } from "../data/today";
 import { ChevronRight, TargetIcon } from "../icons";
@@ -113,6 +115,7 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
           <p className="sr-only">{[...muscles.primary, ...muscles.secondary].join(", ")}</p>
         </section>
       )}
+      <PlanEvidence list={weekEvidenceFor(p)} />
       <section aria-label="Your answers">
         <h2 className="mb-1.5 px-1 text-sm font-semibold text-muted">Your answers</h2>
         <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-surface">
