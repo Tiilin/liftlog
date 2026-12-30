@@ -63,7 +63,10 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
     setBusy(true);
     const problem = await enterCode(inviteCode);
     setBusy(false);
-    if (problem) setError(problem);
+    if (problem) {
+      setError(problem);
+      setInviteCode("");
+    }
   }
 
   async function passkeySignIn() {
@@ -121,7 +124,7 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
                 autoComplete="one-time-code"
                 placeholder="Code from the invitation"
                 value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
+                onChange={(e) => { setError(null); setInviteCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH)); }}
                 className={FIELD}
               />
               <Button type="submit" disabled={busy || !email.trim() || inviteCode.length !== CODE_LENGTH}>{busy ? "Starting…" : "Start"}</Button>
