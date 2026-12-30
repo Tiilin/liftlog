@@ -15,6 +15,10 @@ export interface CachedUser {
 }
 
 const KEY = "liftlog.user";
+const USED_KEY = "liftlog.usedBefore";
+
+/** Whether anyone has been signed in here. Kept after signing out, so the sign-in page knows if this phone is new. */
+export const usedBefore = () => localStorage.getItem(USED_KEY) !== null;
 
 export function readCachedUser(storage: Storage = localStorage): CachedUser | null {
   try {
@@ -26,8 +30,10 @@ export function readCachedUser(storage: Storage = localStorage): CachedUser | nu
 }
 
 export function writeCachedUser(user: CachedUser | null, storage: Storage = localStorage): void {
-  if (user) storage.setItem(KEY, JSON.stringify(user));
-  else storage.removeItem(KEY);
+  if (user) {
+    storage.setItem(KEY, JSON.stringify(user));
+    storage.setItem(USED_KEY, "1");
+  } else storage.removeItem(KEY);
 }
 
 export type SessionState =

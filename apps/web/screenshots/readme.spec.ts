@@ -808,9 +808,16 @@ test("signing in with a code, invites and the account", async ({ page }) => {
   await page.route("**/api/auth/get-session", (r) => r.fulfill({ status: 200, body: "null", contentType: "application/json" }));
   await page.route("**/api/auth/email-otp/send-verification-otp", (r) => r.fulfill({ json: { success: true } }));
   await page.goto("/");
+  await page.getByRole("button", { name: "Email me a code instead" }).click();
   await page.getByPlaceholder("you@example.com").fill("alex@example.com");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("Code from the email").fill("4829");
   await settle(page);
   await shot(page, "sign-in-code");
+
+  await page.route("**/api/auth/invitation?*", (r) => r.fulfill({ json: { email: "robin@example.com", inviterName: "Alex" } }));
+  await page.goto(`/join/${"a".repeat(43)}`);
+  await page.getByRole("heading", { name: "Alex invited you" }).waitFor();
+  await settle(page);
+  await shot(page, "join");
 });

@@ -145,7 +145,7 @@ export function createApp(db: AnyDb, auth: Auth, opts: AppOptions = {}) {
   app.route("/connected-apps", createConnectedAppsRoutes(db));
   app.route("/me", createAccountRoutes(db, auth));
   app.route("/me", createAccountSecurityRoutes(db, auth, mailer));
-  app.route("/invites", createInviteRoutes(db, access, mailer, appUrl));
+  app.route("/invites", createInviteRoutes(db, access, mailer, appUrl, String(auth.options.secret)));
   app.route("/admin", createAdminRoutes(db, access));
   app.route("/profile", createProfileRoutes(db));
   app.route("/friends", createFriendRoutes(db, push));
