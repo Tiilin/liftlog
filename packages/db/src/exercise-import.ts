@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { exercises } from "./schema";
 import { CALISTHENICS_EXERCISES, CALISTHENICS_SLUGS } from "./calisthenics";
 import { CROSSFIT_EXERCISES, CROSSFIT_SLUGS } from "./crossfit";
+import { PAUSED_LIFTS } from "./paused-lifts";
 import { isPregnancyFriendly } from "./pregnancy";
 import { isRemoved } from "./removed-exercises";
 import { uuidV5, YOGA_NAMESPACE } from "./uuid";
@@ -91,6 +92,26 @@ export function toCrossfitRows(): ExerciseInsert[] {
   }));
 }
 
+/** Paused squat and paused bench press (issue #263). No images. */
+export function toPausedRows(): ExerciseInsert[] {
+  return PAUSED_LIFTS.map((e) => ({
+    ...e,
+    id: uuidV5(e.slug),
+    equipment: "barbell",
+    category: "strength",
+    level: "intermediate",
+    force: "push",
+    mechanic: "compound",
+    imagePaths: [],
+    trackingType: "weight_reps",
+    pregnancyFriendly: false,
+    calisthenics: false,
+    crossfit: false,
+    isCustom: false,
+    ownerId: null,
+  }));
+}
+
 /** Outdoor running, walking and mountain biking (issue #164). No images. */
 export function toActivityRows(): ExerciseInsert[] {
   return ACTIVITY_EXERCISES.map((e) => ({ ...e, crossfit: CROSSFIT_SLUGS.has(e.slug) }));
@@ -98,6 +119,6 @@ export function toActivityRows(): ExerciseInsert[] {
 
 /** The whole library from free-exercise-db's JSON and our own additions, which win where both have an exercise. */
 export function toLibraryRows(raw: unknown): ExerciseInsert[] {
-  const rows = [...toExerciseRows(raw), ...toYogaRows(), ...toCalisthenicsRows(), ...toCrossfitRows(), ...toActivityRows()];
+  const rows = [...toExerciseRows(raw), ...toYogaRows(), ...toCalisthenicsRows(), ...toCrossfitRows(), ...toPausedRows(), ...toActivityRows()];
   return [...new Map(rows.filter((r) => !isRemoved(r.slug)).map((r) => [r.id, r])).values()];
 }

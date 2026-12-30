@@ -18,6 +18,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "powerlifting", date: "2026-12-30", icon: <DumbbellIcon />, title: "Powerlifting sessions", text: "Work up to one heavy squat, bench press or deadlift, and the lighter sets after it get their weight from how it went. Find them under Start workout, then Sessions. Tapping Done on a part now ticks the sets you have left." },
   { id: "race-goals", date: "2026-12-30", icon: <TargetIcon />, title: "Train for a race", text: "Pick a distance and a day, and your plan builds up to it from what you have done so far. Find it under Your plan, or Goals on your Profile. Your main sport can change over the year too." },
   { id: "plan-research", date: "2026-12-30", icon: <ClipboardIcon />, title: "A plan built on research", text: "Your week now follows what studies say about training. Long sessions grow from what you have done, and you can read why under What the plan is based on." },
   { id: "sessions", date: "2026-12-30", icon: <LayersIcon />, title: "Sessions and circuits", text: "Put a warm-up, your upper day and a circuit in one session, and go through it part by part. Circuits have a clock that beeps when it's time to go. Try a ready-made one: Start workout, then Sessions." },

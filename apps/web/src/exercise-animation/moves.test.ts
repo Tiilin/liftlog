@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALISTHENICS_EXERCISES } from "../../../../packages/db/src/calisthenics";
+import { PAUSED_LIFTS } from "../../../../packages/db/src/paused-lifts";
 import { YOGA_POSES } from "../../../../packages/db/src/yoga-poses";
 import { bodyAt, duration } from "./animations";
 import { bend, FORE, GRIP, hipOf, len, mirror, type Pose3, SHIN, shoulderOf, sub, THIGH, UPPER, type V } from "./body";
@@ -37,7 +38,7 @@ const STRENGTH = [
   { slug: "Front_Box_Jump", primaryMuscles: ["hamstrings"], secondaryMuscles: ["abductors", "adductors", "calves", "glutes", "quadriceps"] },
   { slug: "Frog_Hops", primaryMuscles: ["quadriceps"], secondaryMuscles: ["calves", "glutes", "hamstrings"] },
 ];
-const LIBRARY = [...CALISTHENICS_EXERCISES, ...YOGA_POSES, ...STRENGTH];
+const LIBRARY = [...CALISTHENICS_EXERCISES, ...YOGA_POSES, ...STRENGTH, ...PAUSED_LIFTS];
 const find = (name: string) => MOVES.find((m) => m.slug === `Calisthenics_${name}`)!;
 /** Every body in three dimensions, and its pose at a moment of the loop. */
 const BODIES: { slug: string; m: Drawn; at: (t: number) => Pose3 }[] = [
