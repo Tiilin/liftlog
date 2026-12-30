@@ -6,6 +6,8 @@ import { planRest } from "./rest";
 import { json, localSetting } from "./local-setting";
 import { usualPlace } from "./place-rows";
 import { draftFromWorkout, type RoutineDraft } from "./routines";
+import { startYoga, yogaLogRows } from "./yoga-run";
+import { yogaLine } from "./yoga-plan";
 import { movesLine, wodRun } from "./wods";
 import { getActiveWorkout, listSets, listWorkoutExercises, updateSet } from "./workouts";
 
@@ -49,6 +51,8 @@ export async function startSession(db: LiftlogDB, userId: string, draft: Routine
     let position = 0;
     for (const part of parts) position = await writePart(db, ctx, workout, part, draft.exercises, position);
   });
+  // On its own there is nothing to get ready for on the workout page: it goes right away.
+  if (parts.length === 1 && parts[0]!.yoga) await startYoga(db, workout.id, parts[0]!.id);
 }
 
 /** With the plan of its heavy sets, so the weights can follow them in the workout. */
@@ -67,6 +71,11 @@ async function writePart(db: LiftlogDB, ctx: { userId: string; now: string; newI
     if (!follows && e.restSeconds != null) await planRest(db, we.id, e.restSeconds);
     const heavy = isHeavyPlan(expandTarget(e.heavy));
     await db.workoutSets.bulkAdd(expandTarget(e.heavy).map((s, i) => newSetRow(ctx, we.id, i, follows || heavy ? { setType: s.setType } : { setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds, distanceM: s.distanceM })));
+  }
+  for (const { exerciseId, seconds } of yogaLogRows(part)) {
+    const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId, position: position++, partId: part.id });
+    await db.workoutExercises.add(we);
+    await db.workoutSets.add(newSetRow(ctx, we.id, 0, { durationSeconds: seconds }));
   }
   const c = part.circuit;
   for (const m of c?.moves ?? []) {
@@ -196,6 +205,7 @@ export function partLine(p: SessionPart, names: readonly string[], daily: Wod): 
     return `${p.wod ? "" : `Today ${w.name}, `}${wodFormatLine(w)}: ${movesLine(w).toLowerCase()}`;
   }
   if (p.kind === "circuit") return p.circuit?.moves.length ? circuitLine(p.circuit) : "No exercises yet";
+  if (p.kind === "yoga") return p.yoga ? yogaLine(p.yoga) : "No poses yet";
   if (p.kind === "strength") return names.join(", ") || "No exercises yet";
   return p.items?.map((i) => i.name).join(", ") || "Nothing in it yet";
 }

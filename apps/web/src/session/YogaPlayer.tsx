@@ -1,0 +1,180 @@
+import { formatClock, yogaSeconds, type SessionPart, type Yoga, type YogaStep } from "@liftlog/shared";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { db } from "../data/db";
+import { isCalmStyle, lineFor, poseName, stayLine } from "../data/yoga-plan";
+import { GUIDE_LABEL, GUIDES, guideBy, logYoga, yogaAt, yogaRun, type YogaRun } from "../data/yoga-run";
+import { confirmDialog } from "../dialog";
+import { YogaFigure } from "../exercise-animation/YogaFigure";
+import { ChevronDown } from "../icons";
+import { choices, SheetSelect } from "../sheet";
+import { playBowl, unlockAudio } from "../workout/sound";
+import { useWakeLock } from "../workout/useWakeLock";
+import { hush, primeVoice, speak } from "../workout/voice";
+
+const IN = 4000, OUT = 6000;
+/** Six calm breaths a minute, a little longer out than in. In a sun salutation each move is half a breath. */
+function breathOf(move: YogaStep["breath"], all: number, lead: number) {
+  const half = (t: number, up: boolean) => (up ? -1 : 1) * Math.cos(Math.PI * Math.max(0, Math.min(1, t)));
+  return (ms: number): { value: number; up: boolean } => {
+    if (move) return { value: half(ms / all, move === "in"), up: move === "in" };
+    if (ms < lead) return { value: half(ms / lead, false), up: false };
+    const t = Math.max(0, ms - lead) % (IN + OUT), up = t < IN;
+    return { value: up ? half(t / IN, true) : half((t - IN) / OUT, false), up };
+  };
+}
+
+/** A guided yoga session: it moves on by itself, and says what comes next in time to get there. Nothing has to be tapped. */
+export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaRun; onEnd: (seconds: number) => Promise<void> }) {
+  useWakeLock();
+  const y = part.yoga!;
+  const by = guideBy.use();
+  const [clock, setNow] = useState(() => Date.now());
+  const paused = run.pausedAt !== null;
+  useEffect(() => {
+    if (paused) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const t = setInterval(tick, 200);
+    return () => clearInterval(t);
+  }, [paused, run.startsAt]);
+  const ms = (run.pausedAt ?? clock) - run.startsAt;
+  const at = yogaAt(y, Math.max(0, ms));
+  const waiting = ms < 0, over = at === null;
+  const index = at?.index ?? y.steps.length;
+  const step = y.steps[Math.min(index, y.steps.length - 1)]!, before = y.steps[index - 1], next = y.steps.slice(index + 1).find((s) => s.slug !== step.slug || !!s.other !== !!step.other || s.breath);
+  const calm = isCalmStyle(y.style);
+  const move = step.breath, all = (step.into + step.hold) * 1000;
+  // Held after a breath in: out on the way into it.
+  const lead = !move && before?.breath === "in" ? step.into * 1000 : 0;
+  const breath = useMemo(() => breathOf(move, all, lead), [move, all, lead]);
+  const breathe = useCallback((t: number) => breath(t).value, [breath]);
+  const starts = run.startsAt + yogaSeconds({ steps: y.steps.slice(0, index) }) * 1000, { pausedAt } = run;
+  const now = useCallback(() => Math.max(0, (pausedAt ?? Date.now()) - starts), [pausedAt, starts]);
+
+  // Every pose is saved as it ends, so nothing is lost if the app is closed.
+  const ended = useRef(false);
+  useEffect(() => {
+    void (async () => {
+      if (index > 0) await logYoga(db, run, part, index);
+      if (!over || ended.current) return;
+      ended.current = true;
+      if (by !== "off") playBowl(2);
+      if (by === "voice") speak("That's it. Take your time getting up. Well done.", 0.82);
+      await onEnd(Math.max(1, Math.min(yogaSeconds(y), Math.round((Date.now() - run.startedAt) / 1000))));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a pose ends
+  }, [index, over]);
+
+  // The guide: a bell and the next pose when it is time to move, and a word halfway through a long hold.
+  const rate = calm ? 0.82 : 0.92;
+  const said = useRef("");
+  const half = !!at && !step.breath && step.hold >= 20 && at.intoMs > (step.into + step.hold * 0.4) * 1000;
+  const key = waiting ? "ready" : `${index}${half ? "+" : ""}`;
+  useEffect(() => {
+    if (paused || over || said.current === key) return;
+    said.current = key;
+    if (by === "off") return;
+    if (waiting) { if (by === "voice") speak(calm ? "Make yourself comfortable. We start soon." : "Find your mat. We start soon.", rate); return; }
+    if (half) { if (by === "voice") speak(stayLine(step), rate); return; }
+    if (!step.breath && !step.play) playBowl();
+    else if (by === "bell") playBowl();
+    if (by === "voice") {
+      const line = lineFor(step, before);
+      const name = step.breath || step.play || line.startsWith("And the other") || line.startsWith("Out,") ? "" : `${poseName(step)}. `;
+      speak(name + line, step.breath ? 1 : rate);
+    }
+  }, [key, paused, over, waiting, half, by, step, before, rate, calm]);
+  useEffect(() => hush, []);
+
+  const set = (patch: Partial<YogaRun>) => yogaRun.set({ ...run, ...patch }, db);
+  const pause = () => {
+    unlockAudio();
+    if (!paused) { hush(); return void set({ pausedAt: Date.now() }); }
+    primeVoice();
+    void set({ startsAt: run.startsAt + (Date.now() - run.pausedAt!), pausedAt: null });
+  };
+  const jump = (by: number, skipped = run.skipped) => { unlockAudio(); hush(); void set({ startsAt: run.startsAt - by, skipped }); };
+  const skip = () => { if (waiting) jump(-ms, run.skipped); else if (at) jump(at.leftMs, at.intoMs < (step.into + step.hold * 0.5) * 1000 ? [...new Set([...run.skipped, index])] : run.skipped); };
+  const back = () => {
+    if (!at) return;
+    const first = at.intoMs < 3000 && index > 0 ? index - 1 : index;
+    jump(-(at.intoMs + (first < index ? (y.steps[first]!.into + y.steps[first]!.hold) * 1000 : 0)), run.skipped.filter((i) => i < first));
+  };
+  async function stop() {
+    const was = run.pausedAt;
+    if (was === null) await set({ pausedAt: Date.now() });
+    hush();
+    if (await confirmDialog({ title: "Stop here?", message: index > 0 ? "The poses you have done are saved." : "No pose is done yet, so nothing is saved.", confirmLabel: "Stop yoga" })) {
+      ended.current = true;
+      await logYoga(db, run, part, index);
+      return onEnd(index > 0 ? Math.max(1, Math.round(((was ?? Date.now()) - run.startsAt) / 1000)) : 0);
+    }
+  }
+
+  const total = yogaSeconds(y), gone = Math.min(total, Math.max(0, ms / 1000));
+  const holding = at && at.intoMs >= step.into * 1000;
+  const { up } = breath(at?.intoMs ?? 0);
+  const small = "flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 active:bg-border disabled:opacity-30";
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={part.name} className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-bg">
+      <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+        <header className="flex items-center justify-between gap-3">
+          <button onClick={() => void stop()} className="min-h-11 shrink-0 pr-3 font-semibold text-accent">Stop</button>
+          <span className="truncate text-sm text-muted">{waiting ? part.name : step.block}</span>
+          <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { unlockAudio(); if (g === "voice") primeVoice(); else hush(); void guideBy.set(g, db); }} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-accent">{GUIDE_LABEL[by]}<ChevronDown /></SheetSelect>
+        </header>
+        <Progress y={y} gone={gone} />
+        <p className="mt-1.5 text-center text-sm tabular-nums text-muted"><span role="timer" aria-label="Time left">{formatClock(Math.ceil(total - gone))}</span> left</p>
+
+        <YogaFigure step={step} at={index} now={now} breathe={breathe} paused={paused || waiting} className="mt-1 min-h-40 flex-1" />
+
+        <section aria-label="Now" className="flex min-h-44 flex-col items-center pt-2 text-center">
+          <h1 className="text-[1.7rem] font-bold leading-tight">{waiting ? "Get ready" : poseName(step)}</h1>
+          <p className="mt-0.5 min-h-5 text-sm font-semibold text-accent">{waiting ? `First: ${poseName(step)}` : step.other ? (step.breath ? "Other foot" : "Other side") : ""}</p>
+          <p className="mt-1 line-clamp-3 min-h-12 max-w-80 text-muted">{waiting ? "Put the phone where you can see or hear it. You don't need to touch it." : half ? stayLine(step) : lineFor(step, before)}</p>
+          <p aria-hidden="true" className="mt-auto flex h-9 items-center gap-3 pt-1">
+            {paused ? <span className="text-lg font-semibold">Paused</span> : waiting ? <span className="text-3xl font-bold tabular-nums">{Math.ceil(-ms / 1000)}</span> : (
+              <>
+                <span className={`font-semibold ${step.breath ? "text-xl text-fg" : "text-muted"}`}>{up ? "Breathe in" : "Breathe out"}</span>
+                {!calm && !step.breath && <span className="text-2xl font-bold tabular-nums">{holding ? Math.ceil(at.leftMs / 1000) : step.hold}</span>}
+              </>
+            )}
+          </p>
+        </section>
+
+        <div className="mt-3 flex items-center justify-center gap-7">
+          <button aria-label="Back" disabled={!at || waiting} onClick={back} className={small}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 5v14l-11-7zM5 5h2.5v14H5z" /></svg></button>
+          <button aria-label={paused ? "Go on" : "Pause"} onClick={pause} className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-white active:bg-accent-strong"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{paused ? <path d="M8 5l11 7-11 7z" /> : <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />}</svg></button>
+          <button aria-label={waiting ? "Start now" : "Skip this pose"} onClick={skip} className={small}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l11-7zM16.5 5H19v14h-2.5z" /></svg></button>
+        </div>
+        <p className="mt-3 min-h-5 truncate text-center text-sm text-muted">{next && !waiting ? <>Next: <span className="font-medium">{poseName(next)}{next.other && !next.breath ? ", other side" : ""}</span></> : ""}</p>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** The blocks of the session, each as long as it takes. */
+function Progress({ y, gone }: { y: Yoga; gone: number }) {
+  const blocks = useMemo(() => {
+    const out: { name: string; from: number; seconds: number }[] = [];
+    let n = 0;
+    for (const s of y.steps) {
+      const b = out.at(-1), seconds = s.into + s.hold;
+      if (b?.name === s.block) b.seconds += seconds;
+      else out.push({ name: s.block, from: n, seconds });
+      n += seconds;
+    }
+    return out;
+  }, [y.steps]);
+  return (
+    <div aria-hidden="true" className="mt-1.5 flex gap-1">
+      {blocks.map((b) => (
+        <span key={b.from} className="h-1.5 overflow-hidden rounded-full bg-surface-2" style={{ flex: b.seconds }}>
+          <span className="block h-full rounded-full bg-good" style={{ width: `${Math.max(0, Math.min(1, (gone - b.from) / b.seconds)) * 100}%` }} />
+        </span>
+      ))}
+    </div>
+  );
+}

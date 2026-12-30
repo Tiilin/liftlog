@@ -2,6 +2,7 @@ import { expandTarget, itemAmount, moveLine, type Exercise, type SessionPart } f
 import type { RoutineDraft } from "../data/routines";
 import { heavyWords, isHeavyPlan } from "../data/heavy-plan";
 import { expand, type KnownRoutine } from "../data/routine-kind";
+import { outlineOf } from "../data/yoga-plan";
 import { MoveText } from "../wod/parts";
 import { PartIcon, useDailyWod, type Kit } from "./parts";
 
@@ -11,6 +12,7 @@ export function PartContents({ part, exercises, kit }: { part: SessionPart; exer
   const wod = part.wod ?? daily;
   const rows: [string, string][] = part.kind === "strength"
     ? exercises.filter((e) => e.partId === part.id).map((e) => { const list = expandTarget(e.heavy), n = list.length; if (isHeavyPlan(list)) return [kit.byId.get(e.exerciseId)?.name ?? "", heavyWords(list).slice(0, 2).map((w) => `${w.value} ${w.unit}`).join(", ")]; return [kit.byId.get(e.exerciseId)?.name ?? "", `${n} ${n === 1 ? "set" : "sets"}`]; })
+    : part.yoga ? outlineOf(part.yoga).flatMap((b): [string, string][] => (b.block === "Sun salutations" ? [["Sun salutations", `${Math.round(b.seconds / 60)} min`]] : b.poses.map((p): [string, string] => [p.name, `${p.seconds} s`])))
     : part.circuit ? part.circuit.moves.map((m, i) => [m.name, moveLine(part.circuit!, i)])
     : (part.items ?? []).map((i) => [i.name, itemAmount(i)]);
   return (

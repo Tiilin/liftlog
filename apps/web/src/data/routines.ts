@@ -190,7 +190,7 @@ export async function finishedRoutineWorkouts(db: LiftlogDB, routineId: string):
 /** Whether an exercise in a workout was done as this routine's: not in a circuit, or in a part that is another routine. */
 export function doneFor(workout: Workout, we: Pick<WorkoutExercise, "partId">, routineId: string): boolean {
   const part = partOf(workout, we);
-  return !part || (!part.circuit && (part.routineId ?? workout.routineId) === routineId);
+  return !part || (!part.circuit && !part.yoga && (part.routineId ?? workout.routineId) === routineId);
 }
 
 export async function lastVariant(db: LiftlogDB, routineId: string): Promise<Variant | null> {
@@ -239,7 +239,7 @@ function targetSets(t: RoutineExerciseTarget | undefined, userId: string): Worko
  */
 export async function previousForWorkout(db: LiftlogDB, workout: Workout, exerciseId: string, partId?: string | null): Promise<WorkoutSet[]> {
   const part = partOf(workout, { partId });
-  if (part?.circuit) return getPreviousSets(db, workout.userId, exerciseId, workout.id, true);
+  if (part?.circuit || part?.yoga) return getPreviousSets(db, workout.userId, exerciseId, workout.id, true);
   if (part?.routineId && part.routineId !== workout.routineId) return previousForWorkout(db, { ...workout, session: null, routineId: part.routineId, variant: part.variant ?? null }, exerciseId);
   if (!workout.routineId) return getPreviousSets(db, workout.userId, exerciseId, workout.id);
   const { routineId } = workout;

@@ -16,6 +16,7 @@ import { Button, StatusBarFill } from "../ui";
 import { FIELD, MoveText, Segments, Stepper } from "../wod/parts";
 import { ExercisePicker } from "../workout/ExercisePicker";
 import { parseDecimal, parseInteger } from "../workout/format";
+import { YogaOptions, YogaOutline } from "./YogaOptions";
 import { KIND_TEXT, LIST_TEXT, useDailyWod, WodPicker, type Kit } from "./parts";
 
 export type Entry = RoutineDraft["exercises"][number] & { key: string };
@@ -57,7 +58,7 @@ export function PartFields(props: Props) {
   const { open, peek } = useExercisePeek(userId);
   return (
     <>
-      {part.kind === "strength" ? <Strength {...props} onOpen={open} /> : part.kind === "circuit" ? <CircuitEditor {...props} onOpen={open} /> : part.kind === "wod" ? <WodEditor {...props} onOpen={open} /> : <ListEditor {...props} onOpen={open} />}
+      {part.kind === "strength" ? <Strength {...props} onOpen={open} /> : part.kind === "circuit" ? <CircuitEditor {...props} onOpen={open} /> : part.yoga ? <YogaEditor {...props} onOpen={open} /> : part.kind === "wod" ? <WodEditor {...props} onOpen={open} /> : <ListEditor {...props} onOpen={open} />}
       {peek}
     </>
   );
@@ -123,6 +124,13 @@ function Strength({ part, draft, kit, userId, onExercises, onOpen }: EditorProps
     </>
   );
 }
+
+const YogaEditor = ({ part, kit, onPart, onOpen }: EditorProps) => (
+  <>
+    <YogaOptions yoga={part.yoga!} bySlug={kit.bySlug} tone="bg-surface" onChange={(yoga) => onPart({ yoga })} />
+    <YogaOutline yoga={part.yoga!} tone="bg-surface" onOpen={onOpen} />
+  </>
+);
 
 const inSeconds = (e: Exercise) => e.trackingType === "duration";
 

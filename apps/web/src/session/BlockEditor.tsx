@@ -18,7 +18,7 @@ export function BlockEditor({ initial, kit, userId }: { initial: RoutineDraft; k
   const [name, setName] = useState(initial.name);
   const [part, setPart] = useState<SessionPart>(() => initial.parts?.[0] ?? newPart(kind, ""));
   const back = () => (history.length > 1 ? history.back() : navigate("/routines", { replace: true }));
-  const ok = kind === "wod" || !!(part.circuit?.moves.length || part.items?.length);
+  const ok = kind === "wod" || !!(part.circuit?.moves.length || part.items?.length || part.yoga);
   const draft = (): RoutineDraft => ({ ...initial, name: name.trim() || KIND_TEXT[kind].label, parts: [{ ...part, name: name.trim() || KIND_TEXT[kind].label }], exercises: [] });
   const save = async () => {
     const id = await saveRoutine(db, userId, draft());

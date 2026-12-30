@@ -91,9 +91,10 @@ export async function workoutFacts(db: LiftlogDB, userId: string): Promise<Worko
       // Compared as during the workout: same routine and variant, or the last time anywhere. Working sets in order.
       const part = workout.session && partOf(workout, byWorkout.get(workout.id)!.find((we) => we.exerciseId === id)!);
       const { routineId, variant } = part?.routineId ? part : workout;
-      const from = part?.circuit ? `circuit/${id}` : routineId ? `${routineId}/${variant ?? "heavy"}/${id}` : id;
+      const apart = !!(part?.circuit ?? part?.yoga);
+      const from = apart ? `circuit/${id}` : routineId ? `${routineId}/${variant ?? "heavy"}/${id}` : id;
       beaten += sets.filter((s, i) => beatsPrevious(s, lastSets.get(from)?.[i], tracking) !== null).length;
-      if (sets.length) for (const key of new Set(part?.circuit ? [from] : [from, id])) lastSets.set(key, sets);
+      if (sets.length) for (const key of new Set(apart ? [from] : [from, id])) lastSets.set(key, sets);
       bests.set(id, raiseBests(before, bestsFrom([{ sets }], tracking)));
     }
     const blocks = byWorkout.get(workout.id)!.map((we) => ({ exercise: exercises.get(we.exerciseId), sets: setsByWorkoutExercise.get(we.id)! }));

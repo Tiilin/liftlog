@@ -48,9 +48,9 @@ export function boundsOf(m: Drawn, pad = 8, times?: number[]): Box {
 }
 
 const EDGE = "#12141c";
-/** Behind a yoga pose: a calm disc that swells with the breath, and the mat. */
-function mat(ctx: CanvasRenderingContext2D, box: Box, k: number, light: boolean) {
-  const x = box.x + box.w / 2, y = box.y + box.h * 0.47, r = box.h * 0.37 * (1.05 - 0.09 * k);
+/** Behind a yoga pose: a calm disc that swells with the breath, and the mat. `breath` (0 to 1) when a guided session sets the pace. */
+function mat(ctx: CanvasRenderingContext2D, box: Box, k: number, light: boolean, breath?: number) {
+  const x = box.x + box.w / 2, y = box.y + box.h * 0.47, r = box.h * 0.37 * (breath === undefined ? 1.05 - 0.09 * k : 0.86 + 0.2 * breath);
   for (const [size, colour] of [[1.13, light ? "#f6ebe0" : "#2b2a30"], [1, light ? "#f1dfcf" : "#35323a"]] as const) { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, r * size, 0, 7); ctx.fill(); }
   ctx.fillStyle = light ? "#c9a99a" : "#8d7168"; ctx.strokeStyle = EDGE; ctx.lineWidth = 0.9;
   ctx.beginPath(); ctx.roundRect(x - box.w * 0.47, 0, box.w * 0.94, 3.6, 1.8); ctx.fill(); ctx.stroke();
@@ -58,7 +58,7 @@ function mat(ctx: CanvasRenderingContext2D, box: Box, k: number, light: boolean)
 /** One moment of a yoga pose. */
 function renderYoga(ctx: CanvasRenderingContext2D, m: Move | Calm, ms: number, box: Box, scale: number, origin: [number, number], light: boolean, { primaryMuscles: main, secondaryMuscles: also }: Muscles) {
   const one = duration(m), t = ms % one, { k } = moment(m, t);
-  mat(ctx, box, k, light);
+  mat(ctx, box, k, light, m.breathe && (m.breathe(ms) + 1) / 2);
   if (isCalm(m)) { drawCalm(ctx, m.pose(bodyAt(m, t)), 0.2 + 0.8 * k, scale, origin, { main, also }, YOGA_WEAR, !!m.alternate && ms % (2 * one) >= one); return; }
   const { pose, effort } = frame(m, ms);
   drawSide(ctx, pose, m.view, effort, scale, origin, { main, also, floor: true, wear: YOGA_WEAR, armUnder: m.yoga?.armUnder });

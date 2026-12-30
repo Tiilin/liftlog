@@ -1,4 +1,4 @@
-import { circuitSeconds, expandTarget, suggestLight, targetFromSets, wodSteps, type CircuitMove, type Exercise, type PartItem, type PartKind, type SessionPart, type Wod, type WodLevel } from "@liftlog/shared";
+import { yogaSeconds, circuitSeconds, expandTarget, suggestLight, targetFromSets, wodSteps, type CircuitMove, type Exercise, type PartItem, type PartKind, type SessionPart, type Wod, type WodLevel } from "@liftlog/shared";
 import type { Place } from "./places";
 import { secondsFor, setsFor, type Dose } from "./programs";
 import { DEFAULT_REST_SECONDS } from "./rest";
@@ -230,6 +230,7 @@ export function readySession(id: string, bySlug: ReadonlyMap<string, Exercise>):
 export function partMinutes(part: SessionPart, exercises: RoutineDraft["exercises"], daily: Wod): number {
   if (part.kind === "wod") return wodMinutes(part.wod ?? daily);
   if (part.kind === "circuit") return part.circuit?.moves.length ? Math.max(1, Math.round(circuitSeconds(part.circuit) / 60)) : 0;
+  if (part.yoga) return Math.max(1, Math.round(yogaSeconds(part.yoga) / 60));
   if (part.kind !== "strength") return part.minutes ?? 5;
   const mine = exercises.filter((e) => e.partId === part.id);
   return mine.length ? Math.max(5, Math.round(secondsFor(mine.map((e) => ({ list: expandTarget(e.heavy), rest: e.restSeconds ?? DEFAULT_REST_SECONDS }))) / 60)) : 0;

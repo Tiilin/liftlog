@@ -10,7 +10,7 @@ import type { Workout } from "./workout";
  * A routine holds the plan and a workout a copy of it with how it went. Exercises with sets are ordinary
  * rows that point at their part with `partId`, so they count like any others.
  */
-export const PART_KINDS = ["warmup", "skill", "strength", "circuit", "wod", "cooldown"] as const;
+export const PART_KINDS = ["warmup", "skill", "strength", "circuit", "yoga", "wod", "cooldown"] as const;
 export type PartKind = (typeof PART_KINDS)[number];
 
 /** One line of a warm-up, a skill part or a cool-down: ticked off, never logged as sets. */
@@ -42,6 +42,40 @@ export const circuitSchema = z.object({
 });
 export type Circuit = z.infer<typeof circuitSchema>;
 
+export const YOGA_STYLES = ["flow", "hatha", "yin", "rest"] as const;
+export type YogaStyle = (typeof YOGA_STYLES)[number];
+export const YOGA_FOCUS = ["whole", "hips", "back", "strength"] as const;
+export type YogaFocus = (typeof YOGA_FOCUS)[number];
+/** One pose of a guided yoga session, on one side, in the order they are done (issue #264). */
+export const yogaStepSchema = z.object({
+  exerciseId: z.uuid(),
+  slug: z.string().max(200),
+  name: z.string().max(200),
+  /** Which stretch of the session it belongs to, such as "Standing". */
+  block: z.string().max(40),
+  /** Seconds to get into it, and to stay in it. */
+  into: z.number().int().nonnegative(),
+  hold: z.number().int().positive(),
+  /** The same pose on the other side. */
+  other: z.boolean().nullish(),
+  /** Moved into on this half of a breath. Without one it is held while the breath goes on. */
+  breath: z.enum(["in", "out"]).nullish(),
+  /** Standing tall before the pose, or on the way back up out of it, instead of in it. */
+  play: z.enum(["stand", "back"]).nullish(),
+});
+export type YogaStep = z.infer<typeof yogaStepSchema>;
+export const yogaSchema = z.object({
+  style: z.enum(YOGA_STYLES),
+  focus: z.enum(YOGA_FOCUS),
+  minutes: z.number().int().positive(),
+  level: z.enum(["beginner", "intermediate", "advanced"]),
+  /** Another mix of poses for the same choices. */
+  mix: z.number().int().nonnegative(),
+  steps: z.array(yogaStepSchema).max(400),
+});
+export type Yoga = z.infer<typeof yogaSchema>;
+export const yogaSeconds = (y: Pick<Yoga, "steps">): number => y.steps.reduce((n, s) => n + s.into + s.hold, 0);
+
 export const sessionPartSchema = z.object({
   id: z.uuid(),
   kind: z.enum(PART_KINDS),
@@ -50,6 +84,7 @@ export const sessionPartSchema = z.object({
   minutes: z.number().int().positive().nullable(),
   items: z.array(partItemSchema).max(50).nullish(),
   circuit: circuitSchema.nullish(),
+  yoga: yogaSchema.nullish(),
   /** One of the user's routines, whose content it has. The plan points at it and a workout remembers it. */
   routineId: z.uuid().nullish(),
   /** Which day of that routine it was, in a workout. */
@@ -122,6 +157,7 @@ export function partResult(p: SessionPart, workout: Pick<Workout, "wod">, sets: 
   const time = p.seconds ? formatElapsed(p.seconds * 1000) : "";
   if (p.kind === "wod") return workout.wod?.result ? formatWodResult(workout.wod, workout.wod.result) : "";
   if (p.kind === "strength") return `${sets} ${sets === 1 ? "set" : "sets"}`;
+  if (p.kind === "yoga") return [`${sets} ${sets === 1 ? "pose" : "poses"}`, time].filter(Boolean).join(" in ");
   if (p.kind === "circuit") {
     const rounds = Math.floor(sets / (p.circuit?.moves.length || 1));
     return [`${rounds} ${rounds === 1 ? "round" : "rounds"}`, time].filter(Boolean).join(" in ");

@@ -189,6 +189,10 @@ export const RollerSkiIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
 export const SkiErgIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="12" cy="6" r="3.5" /><path d="M12 9.5V21M8 21h8M6 6v7M18 6v7M4.5 13h3M16.5 13h3" /></svg>
 );
+/** Lucide "leaf". */
+export const LeafIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
+  <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></svg>
+);
 /** Tabler "yoga". */
 export const YogaIcon = ({ size = 24, strokeWidth = 2 }: Sized) => (
   <svg {...base} width={size} height={size} strokeWidth={strokeWidth} aria-hidden="true"><circle cx="12" cy="4" r="1" /><path d="M4 20h4l1.5-3M17 20l-1-5h-5l1-7M4 10l4-1 4-1 4 1.5 4 1.5" /></svg>

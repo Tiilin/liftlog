@@ -122,3 +122,27 @@ export function playReward(kind: "beat" | "pr") {
     // No audio – the visual reward still shows.
   }
 }
+
+/** A singing bowl, for the next pose in yoga: a few pure tones that ring out slowly. Nobody should be startled by it. */
+export function playBowl(times = 1) {
+  try {
+    if (!ctx) return;
+    if (ctx.state === "suspended") void ctx.resume();
+    const c = ctx;
+    for (let n = 0; n < times; n++) {
+      const at = c.currentTime + n * 2.6;
+      for (const [freq, level, len] of [[261.6, 0.34, 4.5], [263.4, 0.2, 4.5], [710, 0.16, 2.8], [1340, 0.06, 1.4]] as const) {
+        const osc = c.createOscillator(), gain = c.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(level, at + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        osc.connect(gain).connect(c.destination);
+        osc.start(at);
+        osc.stop(at + len + 0.05);
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
