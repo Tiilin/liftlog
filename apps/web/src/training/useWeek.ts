@@ -8,7 +8,7 @@ import { recentBests } from "../data/programs";
 import { sportOf, useTrainingProfile } from "../data/training-profile";
 import type { YearPart } from "../data/season";
 import { useToday } from "../data/today";
-import { currentGoal, goalPlan, longestBefore, isRace, mondayOf, weekOf, type GoalPlan, type GoalWeek } from "../data/goal-plan";
+import { currentGoal, goalPlan, footing, isRace, mondayOf, weekOf, type GoalPlan, type GoalWeek } from "../data/goal-plan";
 import { buildWeek, sportsNow, type Session, type TrainingWeek } from "../data/training-week";
 import { useRoutineList, type ListedRoutine } from "../routines/useRoutineList";
 
@@ -56,7 +56,7 @@ export function useMyWeek(userId: string): MyWeek | null | undefined {
 
   const place = placeOr(places, profile.placeId);
   const goal = currentGoal(profile, today);
-  const plan = goal && goalPlan(goal, today, longestBefore(data.every, goal.sport, mondayOf(today)));
+  const plan = goal && goalPlan(goal, today, footing(data.every, goal.sport, mondayOf(today)));
   const goalWeek = plan && weekOf(plan, today);
   const week: TrainingWeek = buildWeek({ profile, place, places, bySlug: data.bySlug, bests: data.bests, month, goal: goal && goalWeek && { goal, week: goalWeek } });
   const left = new Map<Sport, number>();
@@ -69,6 +69,8 @@ export function useMyWeek(userId: string): MyWeek | null | undefined {
     left.set(s.as ?? s.sport, n - 1);
     return { ...s, done: n > 0, own: routines.own.find((r) => r.full.routine.id === profile.routines[s.key]) ?? null };
   });
-  return { profile, goal: plan && { plan, week: goalWeek ?? null }, main: sportsNow(profile, month, goal && goalWeek && { goal, week: goalWeek })[0]!, leftOut: week.leftOut, part: week.part, month, sessions, next: sessions.find((s) => !s.done) ?? null, place, places, noBack: week.noBack, library: data.all, routines: routines.own };
+  // What was planned before the day is no longer of use on it.
+  const onTheDay = goalWeek?.phase === "race" && today >= goal!.date;
+  return { profile, goal: plan && { plan, week: goalWeek ?? null }, main: sportsNow(profile, month, goal && goalWeek && { goal, week: goalWeek })[0]!, leftOut: goalWeek?.phase === "race" ? [] : week.leftOut, part: week.part, month, sessions, next: (onTheDay ? sessions.find((s) => s.race && !s.done) : sessions.find((s) => !s.done)) ?? null, place, places, noBack: week.noBack, library: data.all, routines: routines.own };
 }
 export const sessionTitle = (s: PlannedSession) => s.own?.full.routine.name ?? s.name;

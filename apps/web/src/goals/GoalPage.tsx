@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
 import { BadgeMedal, type BadgeArtKey } from "../badge-art";
 import { db } from "../data/db";
-import { currentGoal, dayKey, daysBetween, goalPlan, isRace, longestBefore, mondayOf, weekOf, weeksLeft, withGoal } from "../data/goal-plan";
+import { currentGoal, dayKey, daysBetween, goalPlan, isRace, footing, mondayOf, weekOf, weeksLeft, withGoal } from "../data/goal-plan";
 import { goalDistance, goalName, goalPace, km } from "../data/goal-week";
 import { workoutFacts, type WorkoutFacts } from "../data/profile-stats";
 import { requestSync } from "../data/sync";
@@ -53,7 +53,7 @@ function GoalView({ userId, profile, goal }: { userId: string; profile: Training
   const today = useToday();
   const facts = useLiveQuery(() => workoutFacts(db, userId), [userId]);
   if (!facts) return null;
-  const plan = goalPlan(goal, today, longestBefore(facts, goal.sport, mondayOf(today)));
+  const plan = goalPlan(goal, today, footing(facts, goal.sport, mondayOf(today)));
   const week = weekOf(plan, today);
   const current = currentGoal(profile, today);
   const waits = !goal.result && goal.date > today && current !== null && current.id !== goal.id;

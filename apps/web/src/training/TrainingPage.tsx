@@ -77,7 +77,7 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
           <span className="shrink-0 text-muted"><ChevronRight /></span>
         </button>
       )}
-      {part && !goal?.week && <YearCard season={seasonOf(p)} month={month} part={part} />}
+      {part && !goal?.week && (!p.mainByMonth || main === "skiing") && <YearCard season={seasonOf(p)} month={month} part={part} />}
       <section aria-label="Your week">
         <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
           {sessions.map((s) => (

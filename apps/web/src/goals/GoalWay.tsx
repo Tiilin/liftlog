@@ -9,8 +9,8 @@ export const PHASE_TEXT: Record<GoalPhase, { label: string; about: string }> = {
   build: { label: "Build up", about: "The long session grows a little at a time, with an easier week now and then." },
   close: { label: "Closer to the day", about: "Longest sessions, and some at the pace you want on the day." },
   ease: { label: "Ease off", about: "Shorter sessions, so you are rested when it counts." },
-  race: { label: "The week", about: "A little to keep the legs awake, then your day." },
-  after: { label: "Easy weeks", about: "Rest, and move when it feels good." },
+  race: { label: "The last week", about: "A little to keep the legs awake, then your day." },
+  after: { label: "Recover", about: "Rest, and move when it feels good." },
 };
 export const dayText = (day: string, year = false) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
 export const longDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });

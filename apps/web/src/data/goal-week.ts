@@ -71,7 +71,7 @@ export function goalSessions(goal: RaceGoal, week: GoalWeek, level: Level, n: nu
     const steps = [{ amount: km(week.longM), text: `${talk}, all the way` }];
     if (sport === "running" && level === "beginner") steps.push({ amount: "Now and then", text: "Walk a minute if you need to, it counts just as much" });
     if (m >= FUEL_MIN && sport !== "swimming") steps.push({ amount: "On the way", text: week.phase === "close" ? "Eat and drink what you plan to have on the day" : "Bring something to eat and drink" });
-    return { name: `Long ${noun}`, about: light ? "Shorter than usual, so you get your strength back" : "The most important one of the week", minutes: m, steps };
+    return { name: `Long ${noun}`, about: `${km(week.longM)}. ${light ? "Shorter than usual, to get your strength back" : "The most important one of the week"}`, minutes: m, steps };
   };
 
   if (week.phase === "after") return Array.from({ length: n }, () => ({ ...easy(0.7), about: "Only if it feels good. Rest is just as right" }));

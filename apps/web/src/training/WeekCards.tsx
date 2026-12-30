@@ -32,9 +32,9 @@ export function NextSession({ userId }: { userId: string }) {
   const { next, sessions, month, goal, main } = week;
   const ask = askAbout(week.profile, today);
   // The parts of the skier's year follow the goal instead, once there is one.
-  const part = goal?.week ? null : week.part;
+  const part = goal?.week || (week.profile.mainByMonth && main !== "skiing") ? null : week.part;
   const years = week.profile.mainByMonth;
-  const changed = !goal?.week && years !== undefined && years[(month + 11) % 12] !== main;
+  const changed = !goal?.week && !part && years !== undefined && years[(month + 11) % 12] !== main;
   // Never a new kind of week without a word about it.
   const isNew = part !== null && partOf(seasonOf(week.profile), (month + 11) % 12) !== part;
   const done = sessions.filter((s) => s.done).length;
@@ -78,7 +78,7 @@ export function NextSession({ userId }: { userId: string }) {
           </div>
         </>
       ) : (
-        <p className="mt-2 text-lg font-bold">All {sessions.length} sessions done. Nice work.</p>
+        <p className="mt-2 text-lg font-bold">{goal?.week?.phase === "race" ? "You did it. Now rest." : `All ${sessions.length} sessions done. Nice work.`}</p>
       )}
       {shown && <SessionSheet session={shown} week={week} userId={userId} onClose={() => setOpen(null)} />}
     </section>

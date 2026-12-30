@@ -95,6 +95,8 @@ function needs(goal: Pick<RaceGoal, "sport" | "distanceM">) {
  * runners (Frandsen et al. 2025, PMC12421110). The others are gentler on the legs.
  */
 const GROWTH: Record<GoalSport, number> = { running: 1.1, cycling: 1.15, swimming: 1.15, skiing: 1.15 };
+/** Setting a goal early gives a slower build-up, up to this much longer than what is needed. */
+const EARLY = 1.6;
 const EASY_EVERY = 4;
 const EASY_SHARE = 0.7;
 /** The last weeks before easing off are spent on what the day will be like. */
@@ -112,11 +114,14 @@ export const startFrom = (sport: GoalSport, level: Level, recentM: number) => Ma
 const step = (sport: GoalSport) => (sport === "running" ? 500 : sport === "swimming" ? 100 : 1000);
 export const roundM = (sport: GoalSport, m: number) => Math.max(step(sport), Math.floor(m / step(sport) + 0.05) * step(sport));
 
-/** The longest session in the sport in the 30 days before `day`. */
-export function longestBefore(facts: readonly WorkoutFacts[], sport: GoalSport, day: string): number {
-  const end = at(day).getTime(), from = end - 30 * DAY;
+/** The longest session in the sport in the `days` before `day`. */
+export function longestBefore(facts: readonly WorkoutFacts[], sport: GoalSport, day: string, days = 30): number {
+  const end = at(day).getTime(), from = end - days * DAY;
   return Math.max(0, ...facts.filter((f) => sportOf(f) === sport && Date.parse(f.workout.startedAt) >= from && Date.parse(f.workout.startedAt) <= end).map((f) => f.logged?.set.distanceM ?? 0));
 }
+
+/** What to go on from: the last month, or half of what was done the months before when there was a break. */
+export const footing = (facts: readonly WorkoutFacts[], sport: GoalSport, day: string) => Math.max(longestBefore(facts, sport, day), longestBefore(facts, sport, day, 100) / 2);
 
 /** The long session of `n` weeks in a row that lead up to `peakM`, never growing faster than is kind to the body. */
 function growth(sport: GoalSport, fromM: number, peakM: number, n: number): { m: number; easy: boolean }[] {
@@ -139,7 +144,7 @@ export function goalPlan(goal: RaceGoal, today: string, recentM = 0): GoalPlan {
   const setMonday = mondayOf(goal.createdOn);
   // A far-off day doesn't need a plan yet, unless there is a long way to go.
   const slow = Math.ceil((Math.log(peakM / Math.max(goal.startM, 1)) / Math.log(GROWTH[goal.sport])) * (EASY_EVERY / (EASY_EVERY - 1))) + ease;
-  const from = addDays(raceMonday, -7 * Math.max(weeks, slow));
+  const from = addDays(raceMonday, -7 * Math.max(Math.round(weeks * EARLY), slow));
   const startsOn = from > setMonday ? from : setMonday;
   const before = Math.max(0, weeksBetween(startsOn, raceMonday));
   const eased = Math.min(ease, Math.max(0, before - 1));
@@ -177,11 +182,13 @@ export const weekOf = (plan: GoalPlan, today: string): GoalWeek | null => plan.w
 export const weeksLeft = (goal: RaceGoal, today: string) => Math.max(0, weeksBetween(mondayOf(today), mondayOf(goal.date)));
 
 /** What to do about a day that is too close: a distance that can be done by then, and when this one could be. */
-export function kinder(goal: RaceGoal, today: string): { shorter: { m: number; label: string } | null; later: string | null } {
+export function kinder(goal: RaceGoal, today: string, fits: (date: string) => boolean = () => true): { shorter: { m: number; label: string } | null; later: string | null } {
   const ok = (g: RaceGoal) => goalPlan({ ...g, createdOn: today }, today).enough;
   const shorter = DISTANCES[goal.sport].filter((d) => d.m < goal.distanceM && ok({ ...goal, distanceM: d.m })).at(-1) ?? null;
   let later: string | null = null;
-  for (let w = 1; w <= 104 && !later; w++) if (ok({ ...goal, date: addDays(goal.date, 7 * w) })) later = addDays(goal.date, 7 * w);
+  for (let w = 1; w <= 104 && !later; w++) if (fits(addDays(goal.date, 7 * w)) && ok({ ...goal, date: addDays(goal.date, 7 * w) })) later = addDays(goal.date, 7 * w);
+  // Out of season until next winter: then the same weekend a year later, when the race is on again.
+  if (later && daysBetween(goal.date, later) > 120 && fits(addDays(goal.date, 364))) later = addDays(goal.date, 364);
   return { shorter, later };
 }
 

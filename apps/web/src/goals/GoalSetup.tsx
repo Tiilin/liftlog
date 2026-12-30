@@ -2,13 +2,13 @@ import { GOAL_SPORTS, formatElapsed, type GoalSport, type RaceGoal, type Trainin
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState, type ReactNode } from "react";
 import { db } from "../data/db";
-import { addDays, daysBetween, DISTANCES, goalPlan, kinder, likelySeconds, longestBefore, MAX_GOAL_KM, startFrom, weekOf, weeksLeft, withGoal } from "../data/goal-plan";
+import { addDays, daysBetween, DISTANCES, goalPlan, kinder, likelySeconds, footing, longestBefore, MAX_GOAL_KM, startFrom, weekOf, weeksLeft, withGoal } from "../data/goal-plan";
 import { goalDistance, goalName, goalPace, km } from "../data/goal-week";
 import { workoutFacts } from "../data/profile-stats";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
 import { saveTrainingProfile, seasonOf } from "../data/training-profile";
-import { partOf } from "../data/season";
+import { partOf, SKI_SEASON } from "../data/season";
 import { dayChoices, shareDays, sportsNow } from "../data/training-week";
 import { ChevronLeft } from "../icons";
 import { navigate } from "../router";
@@ -138,9 +138,10 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   // The way there.
   const level = profile?.levels[sport] ?? "beginner";
   const recent = longestBefore(facts, sport, addDays(today, 1));
-  const goal: RaceGoal = { ...base, targetSeconds: draft.targetSeconds, id: editing?.id ?? "00000000-0000-4000-8000-000000000000", createdOn: today, startM: startFrom(sport, level, recent) };
+  const goal: RaceGoal = { ...base, targetSeconds: draft.targetSeconds, id: editing?.id ?? "00000000-0000-4000-8000-000000000000", createdOn: today, startM: startFrom(sport, level, footing(facts, sport, addDays(today, 1))) };
   const plan = goalPlan(goal, today, recent);
-  const better = plan.enough ? null : kinder(goal, today);
+  const snow = (date: string) => sport !== "skiing" || partOf(profile ? seasonOf(profile) : SKI_SEASON, Number(date.slice(5, 7)) - 1) === "season";
+  const better = plan.enough ? null : kinder(goal, today, snow);
   const other = profile && (profile.goals ?? []).find((g) => g.id !== goal.id && !g.result && g.date >= today);
   const inSetup = goalForSetup.waiting();
   const useDays = Math.max(days ?? profile?.days ?? 4, 2);
@@ -148,8 +149,7 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   const sports = profile ? sportsNow(profile, Number(today.slice(5, 7)) - 1, { goal, week: nowWeek ?? plan.weeks[0]! }) : [sport];
   const share = shareDays(sports, useDays);
   const others = [...share.keys()].filter((s) => s !== sport);
-  const month = Number(goal.date.slice(5, 7)) - 1;
-  const noSnow = sport === "skiing" && partOf(profile ? seasonOf(profile) : { from: 11, to: 2 }, month) !== "season";
+  const noSnow = !snow(goal.date);
 
   const of: GoalSport = sport;
   async function save() {
