@@ -445,6 +445,28 @@ test("a strength plan at home", async ({ page }) => {
   await shot(page, "program-swap");
 });
 
+test("guided yoga", async ({ page }) => {
+  await open(page);
+  await page.route("https://cdn.jsdelivr.net/gh/Tiilin/liftlog@*/apps/web/voice/*", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: readFileSync(new URL(`../voice/${r.request().url().split("/").at(-1)}`, import.meta.url)) }));
+  await openRoutines(page);
+  await page.getByRole("button", { name: /^Guided yoga/ }).click();
+  await page.getByRole("button", { name: "Start yoga" }).waitFor();
+  await settle(page);
+  await page.waitForTimeout(500);
+  await shot(page, "yoga-options");
+  await page.getByRole("button", { name: "Start yoga" }).click();
+  await page.getByRole("button", { name: "Start now" }).click();
+  const pose = page.getByRole("heading", { level: 1, name: "Triangle Pose" });
+  for (let i = 0; i < 40 && !(await pose.isVisible()); i++) {
+    await page.getByRole("button", { name: "Skip this pose" }).click();
+    await page.waitForTimeout(100);
+  }
+  await pose.waitFor();
+  // Past the way in, and settled in the pose.
+  await page.clock.runFor(30_000);
+  await shot(page, "guided-yoga");
+});
+
 test("a powerlifting session", async ({ page }) => {
   await open(page);
   await page.getByRole("main").getByRole("button", { name: "Sessions", exact: true }).click();

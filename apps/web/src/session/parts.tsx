@@ -14,7 +14,7 @@ import { useToday } from "../data/today";
 import { useTrainingProfile } from "../data/training-profile";
 import { wodAt, wodLevel } from "../data/wod-levels";
 import { KNOWN_WODS, useOwnWods } from "../data/wods";
-import { CheckIcon, DumbbellIcon, FlameIcon, HeartPulseIcon, RepeatIcon, TargetIcon, YogaIcon } from "../icons";
+import { CheckIcon, DumbbellIcon, FlameIcon, HeartPulseIcon, LeafIcon, RepeatIcon, TargetIcon, YogaIcon } from "../icons";
 import { VariantBadge } from "../routines/VariantBadge";
 import { MenuSheet } from "../sheet";
 import { wodFormatLine } from "@liftlog/shared";
@@ -24,6 +24,7 @@ export const KIND_TEXT: Record<PartKind, { label: string; about: string }> = {
   skill: { label: "Skill practice", about: "One hard move while you are fresh" },
   strength: { label: "Strength", about: "Exercises with sets and weights" },
   circuit: { label: "Circuit", about: "Rounds, by the clock or by reps" },
+  yoga: { label: "Guided yoga", about: "Moves on by itself, with a voice" },
   wod: { label: "WOD", about: "Today's, a classic or your own" },
   cooldown: { label: "Cool-down", about: "Stretches to tick off" },
 };
@@ -34,7 +35,7 @@ export const LIST_TEXT: Partial<Record<PartKind, string>> = {
   cooldown: "Calm down and stretch what you have trained. Tick off as you go.",
 };
 const ICON: Record<PartKind, ReactNode> = {
-  warmup: <HeartPulseIcon size={22} />, skill: <TargetIcon size={22} />, strength: <DumbbellIcon />, circuit: <RepeatIcon size={22} />, wod: <FlameIcon size={22} />, cooldown: <YogaIcon size={22} />,
+  warmup: <HeartPulseIcon size={22} />, skill: <TargetIcon size={22} />, strength: <DumbbellIcon />, circuit: <RepeatIcon size={22} />, yoga: <YogaIcon size={22} />, wod: <FlameIcon size={22} />, cooldown: <LeafIcon size={22} />,
 };
 export function PartIcon({ kind, done = false }: { kind: PartKind; done?: boolean }) {
   return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{done ? <CheckIcon /> : ICON[kind]}</span>;

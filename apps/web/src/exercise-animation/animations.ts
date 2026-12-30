@@ -2,7 +2,7 @@ import { balanced, legTo, LENGTH as L, lerp, limb, pike, plank, plankToes, type 
 
 export type Prop = "bar" | "low-bar" | "parallel-bars" | "floor" | "wall" | "wall-behind" | "bench" | "step" | "rings" | "low-rings";
 /** Into the hard position, staying there, back out, and the start position. Label and milliseconds. */
-export interface Timed { phases: [string, number][] }
+export interface Timed { phases: [string, number][]; /** The breath at a moment, -1 (out) to 1 (in), when something else than the loop sets its pace. */ breathe?: (ms: number) => number }
 export interface Animation extends Timed {
   /** The library exercise it shows. */
   slug: string;
@@ -305,7 +305,7 @@ export function bodyAt(a: Timed, ms: number): Body {
   const from = ((ms - (all - rest / 2 - width / 2)) % all + all) % all;
   return {
     k: late(0), head: late(-110), legs: late(130), farLegs: late(185), feet: late(240),
-    breath: wave(3400, 0.1),
+    breath: a.breathe ? a.breathe(ms) : wave(3400, 0.1),
     sway: 0.6 * wave(1150, 0) + 0.4 * wave(610, 0.3),
     sway2: 0.6 * wave(930, 0.4) + 0.4 * wave(520, 0.7),
     swing: from < width ? Math.sin((Math.PI * from) / width) ** 2 : 0,

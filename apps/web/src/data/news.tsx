@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, LayersIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, SwipeRightIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon } from "../icons";
+import { ChartIcon, CircleCheckIcon, ClipboardIcon, DumbbellIcon, FlameIcon, HandIcon, HouseIcon, LayersIcon, MegaphoneIcon, RunIcon, SparklesIcon, SwimIcon, SwipeRightIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, WatchIcon, YogaIcon } from "../icons";
 import { RingMark } from "../tree/Rings";
 import { json, localSetting } from "./local-setting";
 
@@ -18,6 +18,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: "guided-yoga", date: "2026-12-30", icon: <YogaIcon />, title: "Guided yoga", text: "A calm voice takes you from pose to pose, so you can leave the phone on the floor. Pick a style, 10 to 45 minutes and what to focus on. Find it under Start workout, then Routines." },
   { id: "powerlifting", date: "2026-12-30", icon: <DumbbellIcon />, title: "Powerlifting sessions", text: "Work up to one heavy squat, bench press or deadlift, and the lighter sets after it get their weight from how it went. Find them under Start workout, then Sessions. Tapping Done on a part now ticks the sets you have left." },
   { id: "race-goals", date: "2026-12-30", icon: <TargetIcon />, title: "Train for a race", text: "Pick a distance and a day, and your plan builds up to it from what you have done so far. Find it under Your plan, or Goals on your Profile. Your main sport can change over the year too." },
   { id: "plan-research", date: "2026-12-30", icon: <ClipboardIcon />, title: "A plan built on research", text: "Your week now follows what studies say about training. Long sessions grow from what you have done, and you can read why under What the plan is based on." },

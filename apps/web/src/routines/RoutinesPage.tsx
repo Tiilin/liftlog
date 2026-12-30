@@ -47,6 +47,7 @@ export function RoutinesPage({ userId, of }: { userId: string; of: "routine" | "
                 : (
                   <>
                     <ReadyRow kind="wod" title="Today's WOD" about={`${daily.name}, ${wodFormatLine(daily)}`} onClick={() => navigate("/wods")} />
+                    <ReadyRow kind="yoga" title="Guided yoga" about="Moves on by itself, 10 to 45 minutes" onClick={() => setReady("yoga")} />
                     {READY_CIRCUITS.map((c) => <ReadyRow key={c.id} kind="circuit" title={c.name} about={c.about} onClick={() => setReady(c.id)} />)}
                   </>
                 )}

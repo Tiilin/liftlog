@@ -9,12 +9,14 @@ import { wodAt, wodLevel } from "../data/wod-levels";
 import { useKit, type Kit } from "./parts";
 import { PowerliftingSession } from "./PowerliftingSession";
 import { changeFirst } from "./SessionBuilder";
+import { YogaSession } from "./YogaSession";
 import { SessionStart } from "./SessionStart";
 
 /** A made one to start right away: today's whole functional fitness session, or another session or a circuit by its id. Nothing is saved as a routine. */
 export function ReadySession({ what, userId, onClose, onStarted }: { what: string; userId: string; onClose: () => void; onStarted: () => void }) {
   const kit = useKit(userId);
   if (kit && what === "powerlifting") return <PowerliftingSession kit={kit} userId={userId} onClose={onClose} onStarted={onStarted} />;
+  if (kit && what === "yoga") return <YogaSession kit={kit} userId={userId} onClose={onClose} onStarted={onStarted} />;
   return kit ? <Ready what={what} kit={kit} userId={userId} onClose={onClose} onStarted={onStarted} /> : null;
 }
 

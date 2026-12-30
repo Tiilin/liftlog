@@ -1,4 +1,4 @@
-import type { Exercise, SessionPart } from "@liftlog/shared";
+import type { Exercise, SessionPart, YogaAim, YogaFocus, YogaStyle } from "@liftlog/shared";
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
@@ -23,6 +23,7 @@ import { ExerciseSummary } from "../library/ExerciseSummary";
 import { navigate } from "../router";
 import { useKit } from "../session/parts";
 import { changeFirst } from "../session/SessionBuilder";
+import { nearestMinutes, YogaSession } from "../session/YogaSession";
 import { SessionStart } from "../session/SessionStart";
 import { StartRoutineSheet } from "../routines/StartRoutineSheet";
 import { choices, Sheet, SheetSelect } from "../sheet";
@@ -36,6 +37,12 @@ const WAY_NAME: Record<string, string> = { Cross_Country_Skiing: "Skiing on snow
 
 /** The same for days that hold the same, such as a yoga flow done twice a week: they share a routine. */
 export const contentOf = ({ plan, name }: PlannedSession) => (plan.kind === "routine" ? [name, plan.place.id, ...plan.entries.map((e) => e.exercise.id)].join("/") : name);
+
+/** The guided session for a day of the plan. */
+const yogaFor = (aim: YogaAim | null, name: string): { style: YogaStyle; focus: YogaFocus } =>
+  aim === "strength" ? { style: "flow", focus: "strength" }
+  : aim === "calm" ? (name === "Slow morning" ? { style: "hatha", focus: "whole" } : { style: "yin", focus: "whole" })
+  : { style: "hatha", focus: name === "Back and shoulders" ? "back" : "hips" };
 
 /** One part, or for powerlifting a warm-up, a part for each lift with a heavy set, and the rest. */
 function liftParts(name: string, entries: PlannedExercise[]): { parts: SessionPart[]; partOf: string[] } {
@@ -138,6 +145,9 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
       <SessionStart draft={suggested} kit={kit} userId={userId} onClose={onClose} onStarted={started} timed editLabel="Change" onEdit={() => { onClose(); changeFirst(suggested); }} extra={swap} />
     ) : null;
 
+  if (session.sport === "yoga")
+    return kit ? <YogaSession kit={kit} userId={userId} preset={{ ...yogaFor(week.profile.yogaAim, session.name), minutes: nearestMinutes(session.minutes ?? 20) }} title={session.name} extra={swap} onClose={onClose} onStarted={started} /> : null;
+
   /** As one strength part, so it needs no routine. */
   const start = () => {
     const { parts, partOf } = liftParts(session.name, plan.entries);
@@ -176,7 +186,7 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
     <Sheet label={session.name} onClose={onClose}>
       <div className="px-1">
         <h2 className="text-2xl font-bold">{session.name}</h2>
-        <p className="mt-0.5 text-sm text-muted">{plan.entries.length} {session.sport === "yoga" ? "poses" : "exercises"} · about {session.minutes} min{session.sport === "yoga" ? " · 2 sets is one per side" : ""}</p>
+        <p className="mt-0.5 text-sm text-muted">{plan.entries.length} exercises · about {session.minutes} min</p>
         <div className="flex flex-wrap gap-x-2">{where}{swap}</div>
         <ul aria-label="Exercises" className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface-2">
           {plan.entries.map((e) => (

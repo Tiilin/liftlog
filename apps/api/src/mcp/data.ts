@@ -423,6 +423,7 @@ const partInfo = (p: SessionPart, names: ReadonlyMap<string, string>) =>
         kind: p.kind,
         name: p.name,
         ...(p.circuit ? { circuit: circuitLine(p.circuit), moves: p.circuit.moves.map((m, i) => [m.name, moveLine(p.circuit!, i)].filter(Boolean).join(", ")) } : {}),
+        ...(p.yoga ? { yoga: `${p.yoga.style}, ${p.yoga.minutes} min`, poses: [...new Set(p.yoga.steps.map((s) => s.name))] } : {}),
         ...(p.items?.length ? { items: p.items.map((i) => [i.name, itemAmount(i)].filter(Boolean).join(", ")) } : {}),
         ...(p.kind === "wod" ? { wod: p.wod ? [`${p.wod.name}, ${wodFormatLine(p.wod)}`, ...p.wod.moves.map((m) => wodMoveLine(p.wod!, m))] : "The WOD of the day" } : {}),
       };
@@ -575,7 +576,7 @@ export async function saveRoutine(db: AnyDb, userId: string, input: z.infer<type
         const owner = (await sharedRoutineOwners(tx, userId)).get(routineId);
         throw new Error(owner ? `This routine is shared by ${owner} and only they can change it. Use create_routine to make your own version.` : "Routine not found");
       }
-      if (existing.type) throw new Error("This one is made of parts (a session, a circuit, a WOD, a warm-up, a skill or a cool-down) and can only be changed in the app. Use create_routine for a new list of exercises.");
+      if (existing.type) throw new Error("This one is made of parts (a session, a circuit, guided yoga, a WOD, a warm-up, a skill or a cool-down) and can only be changed in the app. Use create_routine for a new list of exercises.");
       createdAt = existing.createdAt.toISOString();
       // Replace the exercise list: soft-delete the old rows so devices drop them.
       const old = await tx.select({ id: routineExercises.id }).from(routineExercises).where(and(eq(routineExercises.routineId, routineId), isNull(routineExercises.deletedAt)));

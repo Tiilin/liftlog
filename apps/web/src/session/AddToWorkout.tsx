@@ -20,11 +20,11 @@ export function AddToWorkout({ workout, exerciseIds }: { workout: Workout; exerc
     if (p.routineId) {
       const { parts, exercises } = expand({ parts: [p], exercises: [] }, kit!.routines);
       if (parts?.[0]) void addPart(db, workout.id, parts[0], exercises);
-    } else if (p.kind === "circuit" || p.kind === "skill") setFresh({ name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", parts: [p], exercises: [] });
+    } else if (p.kind === "circuit" || p.kind === "skill" || p.kind === "yoga") setFresh({ name: "", notes: "", variantsEnabled: false, alternation: "weekly", heavyWeekParity: "even", parts: [p], exercises: [] });
     else void addPart(db, workout.id, p, []);
   };
   function close() {
-    if (part && (part.circuit?.moves.length || part.items?.length)) void addPart(db, workout.id, part, []);
+    if (part && (part.circuit?.moves.length || part.items?.length || part.yoga)) void addPart(db, workout.id, part, []);
     setFresh(null);
   }
   return (

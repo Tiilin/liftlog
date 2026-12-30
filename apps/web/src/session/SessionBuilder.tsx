@@ -67,7 +67,7 @@ function Kinds() {
       <PageHeader title="New routine" parent="/routines" />
       <p className="mb-0.5 px-1 text-sm text-muted">One kind of training. Do it on its own, or use it in your sessions.</p>
       <ul aria-label="Routine" className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
-        {(["strength", "circuit", "wod", "warmup", "skill", "cooldown"] as const).map((k) => (
+        {(["strength", "circuit", "yoga", "wod", "warmup", "skill", "cooldown"] as const).map((k) => (
           <li key={k}>
             <button onClick={() => navigate(k === "strength" ? "/routines/new" : `/sessions/new/${k}`, { replace: true })} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-surface-2">
               <PartIcon kind={k} />
@@ -141,7 +141,7 @@ function SessionBuilder({ initial, kit, userId }: { initial: RoutineDraft; kit: 
       return { ...d, parts: [...d.parts.slice(0, at), part, ...d.parts.slice(at)] };
     });
     setAdding(false);
-    if (!part.routineId && (kind === "strength" || kind === "circuit" || kind === "skill")) setEditing(part.id);
+    if (!part.routineId && (kind === "strength" || kind === "circuit" || kind === "skill" || kind === "yoga")) setEditing(part.id);
   }
   const remove = (id: string) => {
     const at = draft.parts.findIndex((p) => p.id === id);

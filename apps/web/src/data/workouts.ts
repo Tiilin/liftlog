@@ -196,7 +196,7 @@ export async function countIncompleteSets(db: LiftlogDB, workoutId: string): Pro
   const begun = new Set(rows.filter((r) => r.sets.some((s) => s.completedAt)).map((r) => r.partId));
   return rows.reduce((n, { partId, sets }) => {
     const part = partId && parts?.find((p) => p.id === partId);
-    if (part && (part.circuit || part.state === "skipped" || (!part.state && !begun.has(partId)))) return n;
+    if (part && (part.circuit || part.yoga || part.state === "skipped" || (!part.state && !begun.has(partId)))) return n;
     return n + sets.filter((s) => !s.completedAt).length;
   }, 0);
 }
@@ -244,7 +244,7 @@ async function touchWorkout(db: LiftlogDB, workoutId: string, now: string) {
 /** The part of the session an exercise belongs to. */
 export const partOf = (workout: Pick<Workout, "session">, we: Pick<WorkoutExercise, "partId">) => workout.session?.parts.find((p) => p.id === we.partId);
 /** Sets of a circuit are light and quick, so they never say what to lift in a strength part, nor the other way round. */
-export const inCircuit = (workout: Pick<Workout, "session">, we: Pick<WorkoutExercise, "partId">): boolean => !!partOf(workout, we)?.circuit;
+export const inCircuit = (workout: Pick<Workout, "session">, we: Pick<WorkoutExercise, "partId">): boolean => ((p) => !!(p?.circuit ?? p?.yoga))(partOf(workout, we));
 
 /**
  * Sets from the most recent finished workout containing this exercise

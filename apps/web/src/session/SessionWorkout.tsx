@@ -31,6 +31,10 @@ import { usePartnerLastSets } from "../workout/usePartnerLastSets";
 import { playChime, playWarning, unlockAudio } from "../workout/sound";
 import { useWakeLock } from "../workout/useWakeLock";
 import { AddToWorkout } from "./AddToWorkout";
+import { guideBy, startYoga, yogaRun } from "../data/yoga-run";
+import { primeGuide } from "../workout/voice";
+import { YogaOutline } from "./YogaOptions";
+import { YogaPlayer } from "./YogaPlayer";
 import { CircuitClock } from "./CircuitClock";
 import { LIST_TEXT, PartIcon, useDailyWod, WodPicker } from "./parts";
 
@@ -38,6 +42,7 @@ import { LIST_TEXT, PartIcon, useDailyWod, WodPicker } from "./parts";
 export function SessionWorkout({ workout, session }: { workout: Workout; session: WorkoutSession }) {
   useWakeLock();
   const run = useLiveQuery(() => circuitRun.get(db), []);
+  const yogaNow = useLiveQuery(() => yogaRun.get(db), []);
   const open = useLiveQuery(() => openPart.get(db), []);
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const done = useLiveQuery(async () => {
@@ -49,6 +54,8 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   const rewardsOn = useRewards();
   const weeklyGoal = useWeeklyGoal();
   const daily = useDailyWod();
+  // Known before the player opens, or someone who chose silence would hear the voice start.
+  const by = useLiveQuery(() => guideBy.get(db), []);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -75,13 +82,21 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
     document.getElementById(`part-${coming.current}`)?.scrollIntoView({ block: "start" });
     coming.current = null;
   }, [mine]);
-  if (run === undefined || !known || !exercises || !done || !names) return null;
+  if (run === undefined || yogaNow === undefined || by === undefined || !known || !exercises || !done || !names) return null;
 
   const wodPart = parts.find((p) => p.kind === "wod" && !p.state);
   if (workout.wod && !workout.wod.result && wodPart)
     return <ActiveWod workout={workout} wod={workout.wod} within={{ onSave: async (w, r, notes) => { await saveSessionWod(db, workout, wodPart.id, w, r, notes); await go(wodPart.id); }, onCancel: () => cancelSessionWod(db, workout.id) }} />;
   const circuit = run?.workoutId === workout.id ? parts.find((p) => p.id === run.partId) : undefined;
   if (run && circuit?.circuit) return <CircuitClock part={circuit} run={run} />;
+
+  const yoga = yogaNow?.workoutId === workout.id ? parts.find((p) => p.id === yogaNow.partId) : undefined;
+  if (yogaNow && yoga?.yoga && !yoga.state)
+    return <YogaPlayer part={yoga} run={yogaNow} by={by} onEnd={async (seconds) => {
+      if (seconds) await patchPart(db, workout.id, yoga.id, { state: "done", seconds });
+      await yogaRun.clear(db);
+      if (seconds) await go(yoga.id);
+    }} />;
 
   const unfolded = new Set(mine?.unfolded);
   const allOpen = parts.every((p) => unfolded.has(p.id));
@@ -134,6 +149,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
     await clearTimer(db);
     await openPart.clear(db);
     await circuitRun.clear(db);
+    await yogaRun.clear(db);
     await discardWorkout(db, workout.id);
     requestSync();
   }
@@ -200,6 +216,14 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
                 <><Sets workout={workout} exercises={exercisesHere} partId={p.id} friends={friends} />{onward()}</>
               ) : p.kind === "circuit" ? (
                 p.state === "done" ? <><p className="mb-2 px-1 text-sm text-muted">{p.circuit?.clock ? "Add your reps if you counted them." : "Change a number if it went differently."}</p><Sets workout={workout} exercises={exercisesHere} partId={null} />{after && <Button className="mt-3" onClick={() => void go(p.id)}>Next: {after.name}</Button>}</> : <CircuitReady part={p} workout={workout}>{!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}</CircuitReady>
+              ) : p.yoga ? (
+                p.state === "done" ? <><Held exercises={exercisesHere} names={names} />{after && <Button className="mt-3" onClick={() => void go(p.id)}>Next: {after.name}</Button>}</> : (
+                  <>
+                    <Button className="mb-4" onClick={() => { if (by !== "off") primeGuide(by === "voice"); void startYoga(db, workout.id, p.id); }}>Start yoga</Button>
+                    <YogaOutline yoga={p.yoga} tone="bg-surface" onOpen={(id) => navigate(`/exercises/${id}`)} />
+                    {!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}
+                  </>
+                )
               ) : p.kind === "wod" ? (
                 workout.wod?.result ? <WodDone workout={workout} next={after ? () => void go(p.id) : null} nextName={after?.name} /> : <WodReady workout={workout} part={p}>{!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}</WodReady>
               ) : (
@@ -233,6 +257,16 @@ function Sets({ workout, exercises, partId, friends = [] }: { workout: Workout; 
         <ExercisePicker userId={workout.userId} onCancel={() => setPicking(false)} onAdd={(ids) => { setPicking(false); void addExercises(db, workout, ids, undefined, partId); }} />
       )}
     </div>
+  );
+}
+
+/** The poses that were done, with the time in each. */
+function Held({ exercises, names }: { exercises: WorkoutExercise[]; names: ReadonlyMap<string, string> }) {
+  const rows = useLiveQuery(() => Promise.all(exercises.map(async (we) => ({ id: we.id, name: names.get(we.exerciseId) ?? "", set: (await listSets(db, we.id))[0] }))), [exercises, names]);
+  return (
+    <ul aria-label="Poses" className="divide-y divide-border overflow-hidden rounded-2xl bg-surface">
+      {rows?.filter((r) => r.set?.completedAt).map((r) => <li key={r.id} className="flex justify-between gap-3 px-4 py-2.5"><span>{r.name}</span><span className="shrink-0 tabular-nums text-muted">{formatElapsed((r.set!.durationSeconds ?? 0) * 1000)}</span></li>)}
+    </ul>
   );
 }
 

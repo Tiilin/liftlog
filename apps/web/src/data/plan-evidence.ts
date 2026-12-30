@@ -66,6 +66,23 @@ export function evidenceFor(sport: GoalSport): Evidence[] {
 const pubmed = (label: string, id: string) => ({ label, url: `https://pubmed.ncbi.nlm.nih.gov/${id}/` });
 const ACSM = pubmed("ACSM 2026", "41843416");
 
+/** Guided yoga (yoga-plan.ts). */
+export function yogaEvidence(): Evidence[] {
+  return [
+    {
+      grade: "studied", rule: "Six slow breaths a minute",
+      why: "In 31 studies, breathing slowly gave a calmer heart rhythm and a lower pulse and blood pressure while it was done. What it does for stress was less clear, and so was how long it lasts. A little longer out than in is our own choice.",
+      links: [{ label: "Shao 2024", url: "https://link.springer.com/article/10.1007/s12671-023-02294-2" }],
+    },
+    {
+      grade: "partly", rule: "How long to hold a pose",
+      why: "Stretching makes you more flexible, with the most to gain from about four minutes in a session, from 189 studies. They tested ordinary stretching and not yoga. The times for each style are what teachers usually use.",
+      links: [pubmed("Ingram 2024", "39614059")],
+    },
+    { grade: "judgement", rule: "Which poses, and in what order", why: "Settle in, get warm, stand, sit and lie down is how a class usually goes. The poses for each focus and level are our own choice, not from a yoga school.", links: [] },
+  ];
+}
+
 /** A session with a heavy set and back-off sets (heavy-plan.ts, powerlifting.ts). */
 export function powerliftingEvidence(): Evidence[] {
   return [

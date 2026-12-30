@@ -35,7 +35,7 @@ export function WorkoutCard({ summary: { workout, exerciseCount, setCount, volum
           workout.wod?.result && (workout.session ? `${workout.wod.name} ` : "") + formatWodResult(workout.wod, workout.wod.result),
           logged?.set.distanceM && formatDistance(logged.activity, logged.set.distanceM),
           formatWorkoutDuration(Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt)),
-          ...(workout.session ? [`${workout.session.parts.filter((p) => p.state === "done").length} parts`] : workout.wod ? [] : logged
+          ...(workout.session && workout.session.parts.length > 1 ? [`${workout.session.parts.filter((p) => p.state === "done").length} parts`] : workout.wod ? [] : logged
             ? [formatRate(logged.activity, logged.set.distanceM, logged.set.durationSeconds)]
             : [`${exerciseCount} ${exerciseCount === 1 ? "exercise" : "exercises"}`, `${setCount} ${setCount === 1 ? "set" : "sets"}`]),
         ].filter(Boolean).join(" · ")}

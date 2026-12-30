@@ -6,6 +6,11 @@ import type { RoutineDraft } from "../data/routines";
 import { expand, isSession } from "../data/routine-kind";
 import { classMinutes, startSession } from "../data/sessions";
 import { CheckIcon } from "../icons";
+import { useExercisePeek } from "../library/ExercisePeek";
+import { unlockAudio } from "../workout/sound";
+import { guideBy } from "../data/yoga-run";
+import { primeGuide } from "../workout/voice";
+import { YogaOutline } from "./YogaOptions";
 import { ShareButton, ShareRoutineSheet } from "../routines/ShareRoutineSheet";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
@@ -31,7 +36,9 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
   const daily = useDailyWod();
   const minutes = classMinutes.use();
   const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
+  const by = guideBy.use();
   const [sharing, setSharing] = useState(false);
+  const { open, peek } = useExercisePeek(userId);
   const parts = draft.parts ?? [];
   const total = parts.reduce((n, p) => n + (skip.has(p.id) ? 0 : partMinutes(p, draft.exercises, daily)), 0);
   const left = parts.filter((p) => !skip.has(p.id)).length;
@@ -57,7 +64,7 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
             <Segments label="Time you have" options={CLASS_MINUTES.map((m) => [String(m), `${m} min`] as const)} value={String(minutes)} onPick={(m) => void classMinutes.set(Number(m) as (typeof CLASS_MINUTES)[number])} />
           </div>
         )}
-        {parts.length === 1 ? (
+        {parts.length === 1 && parts[0]!.yoga ? <div className="mt-5"><YogaOutline yoga={parts[0]!.yoga} onOpen={open} /></div> : parts.length === 1 ? (
           <div className="mt-4 rounded-2xl bg-surface-2 px-3 py-3">
             <div className="flex items-center gap-3"><PartIcon kind={parts[0]!.kind} /><PartSummary part={parts[0]!} draft={draft} kit={kit} daily={daily} /></div>
             {!!parts[0]!.circuit?.moves.length && <ol className="mt-2 border-t border-border pt-2">{parts[0]!.circuit.moves.map((m, i) => <li key={i} className="flex justify-between gap-3 py-1"><span>{m.name}</span><span className="shrink-0 tabular-nums text-muted">{moveLine(parts[0]!.circuit!, i)}</span></li>)}</ol>}
@@ -79,10 +86,11 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
           })}
         </ul>}
         <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
-          <Button disabled={!left} onClick={() => void startSession(db, userId, draft, skip).then(onStarted)}>Start workout</Button>
+          <Button disabled={!left} onClick={() => { if (!parts.every((p) => p.yoga)) unlockAudio(); if (by !== "off" && parts.some((p) => p.yoga)) primeGuide(by === "voice"); void startSession(db, userId, draft, skip).then(onStarted); }}>{parts.length === 1 && parts[0]!.yoga ? "Start yoga" : "Start workout"}</Button>
           {parts.length > 1 && <p className="pt-2 text-center text-sm text-muted">Untick what you don't have time for today.</p>}
         </div>
       </div>
+      {peek}
       {sharing && plan.id && <ShareRoutineSheet routineId={plan.id} routineName={plan.name} what={isSession(plan) ? "session" : "routine"} userId={userId} onClose={() => setSharing(false)} />}
     </Sheet>
   );

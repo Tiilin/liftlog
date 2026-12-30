@@ -2,6 +2,7 @@ import { PART_KINDS, type PartKind, type SessionPart } from "@liftlog/shared";
 import { isSession } from "../data/routine-kind";
 import { areasOf, cooldownItems, newPart, warmupItems } from "../data/class-plan";
 import type { RoutineDraft } from "../data/routines";
+import { yogaPlan } from "../data/yoga-plan";
 import { Sheet } from "../sheet";
 import { KIND_TEXT, PartIcon, routineLine, useDailyWod, type Kit } from "./parts";
 
@@ -16,6 +17,7 @@ export function startPart(kind: PartKind, around: Around, kit: Kit, daily: { mov
   ]);
   return newPart(kind, kind === "wod" ? "WOD of the day" : KIND_TEXT[kind].label,
     kind === "circuit" ? { circuit: { rounds: 3, clock: { work: 40, rest: 20 }, between: 60, moves: [] } }
+    : kind === "yoga" ? { yoga: yogaPlan({ style: "hatha", focus: "whole", minutes: 10, level: "beginner", mix: 0, bySlug: kit.bySlug }) }
     : kind === "warmup" ? { minutes: 8, items: warmupItems(areas()) }
     : kind === "cooldown" ? { minutes: 5, items: cooldownItems(areas()) }
     : kind === "skill" ? { minutes: 8, items: [] }
