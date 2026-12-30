@@ -9,7 +9,7 @@ import { CheckIcon } from "../icons";
 import { useExercisePeek } from "../library/ExercisePeek";
 import { unlockAudio } from "../workout/sound";
 import { guideBy, voiceOf } from "../data/yoga-run";
-import { primeVoice } from "../workout/voice";
+import { primeGuide } from "../workout/voice";
 import { YogaOutline } from "./YogaOptions";
 import { ShareButton, ShareRoutineSheet } from "../routines/ShareRoutineSheet";
 import { Sheet } from "../sheet";
@@ -86,7 +86,7 @@ export function SessionStart({ draft: plan, kit, userId, onClose, onStarted, onE
           })}
         </ul>}
         <div className="sticky bottom-0 -mx-1 mt-4 bg-surface px-1 pt-3">
-          <Button disabled={!left} onClick={() => { unlockAudio(); { const v = voiceOf(by); if (v && parts.some((p) => p.yoga)) primeVoice(v); } void startSession(db, userId, draft, skip).then(onStarted); }}>{parts.length === 1 && parts[0]!.yoga ? "Start yoga" : "Start workout"}</Button>
+          <Button disabled={!left} onClick={() => { if (!parts.every((p) => p.yoga)) unlockAudio(); if (by !== "off" && parts.some((p) => p.yoga)) primeGuide(voiceOf(by)); void startSession(db, userId, draft, skip).then(onStarted); }}>{parts.length === 1 && parts[0]!.yoga ? "Start yoga" : "Start workout"}</Button>
           {parts.length > 1 && <p className="pt-2 text-center text-sm text-muted">Untick what you don't have time for today.</p>}
         </div>
       </div>

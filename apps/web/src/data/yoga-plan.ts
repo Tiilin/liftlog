@@ -128,16 +128,18 @@ const HOLD: Record<YogaStyle, Record<Level, number>> = {
   yin: { beginner: 120, intermediate: 180, advanced: 240 },
   rest: { beginner: 240, intermediate: 300, advanced: 300 },
 };
-const INTO: Record<YogaStyle, number> = { flow: 10, hatha: 14, yin: 20, rest: 25 };
+const INTO: Record<YogaStyle, number> = { flow: 12, hatha: 16, yin: 22, rest: 26 };
 /** Time to hear what to do, and to do it slowly. */
-const into = (pose: string, style: YogaStyle) => Math.max(INTO[style], Math.ceil((GUIDE[pose]?.say.split(" ").length ?? 0) * 0.6) + 5);
+const into = (pose: string, style: YogaStyle) => Math.max(INTO[style], Math.ceil((GUIDE[pose]?.say.split(" ").length ?? 0) * 0.6) + 8);
+/** The next move is said first, with everything still. Then comes the time to do it, with a slow breath. */
+export const LISTEN = 4;
 /** A move with the breath, and a little pause before the next. */
 const BREATH: Record<Level, number> = { beginner: 8, intermediate: 7, advanced: 6 };
 /** How much longer poses get to fill the time: by three quarters at most. */
 const LONGER = 0.75;
 /** Lying still at the end, by the length of the session: at least this much, and at most twice as much. */
 const FINAL: Record<YogaMinutes, number> = { 10: 60, 20: 120, 30: 180, 45: 240 };
-const SALUTES: Partial<Record<YogaStyle, Record<YogaMinutes, number>>> = { flow: { 10: 1, 20: 2, 30: 3, 45: 4 }, hatha: { 10: 0, 20: 1, 30: 1, 45: 2 } };
+const SALUTES: Partial<Record<YogaStyle, Record<YogaMinutes, number>>> = { flow: { 10: 1, 20: 1, 30: 2, 45: 3 }, hatha: { 10: 0, 20: 1, 30: 1, 45: 2 } };
 
 export interface YogaInput { style: YogaStyle; focus: YogaFocus; minutes: YogaMinutes; level: Level; mix: number; bySlug: ReadonlyMap<string, Exercise> }
 
@@ -147,7 +149,7 @@ export function yogaPlan({ style, focus: wanted, minutes, level, mix, bySlug }: 
     const e = bySlug.get(`Yoga_${pose}`);
     return e ? [{ exerciseId: e.id, slug: e.slug, name: e.name, block, into: into(pose, style), hold: HOLD[style][level], ...more }] : [];
   };
-  const breath = (pose: string, block: string, half: "in" | "out", more: Partial<YogaStep> = {}) => make(pose, block, { into: 0, hold: BREATH[level], breath: half, ...more });
+  const breath = (pose: string, block: string, half: "in" | "out", more: Partial<YogaStep> = {}) => make(pose, block, { into: LISTEN, hold: BREATH[level], breath: half, ...more });
   const held = (pose: string, block: string, more: Partial<YogaStep> = {}) => (GUIDE[pose]?.sides ? [...make(pose, block, more), ...make(pose, block, { into: Math.min(INTO[style], 12), ...more, other: true })] : make(pose, block, more));
 
   const salute = (other: boolean): YogaStep[] => {
@@ -155,14 +157,14 @@ export function yogaPlan({ style, focus: wanted, minutes, level, mix, bySlug }: 
     return [
       ...breath("Standing_Forward_Bend", block, "in", { play: "stand" }), ...breath("Standing_Forward_Bend", block, "out"),
       ...breath("Low_Lunge", block, "in", side), ...breath("Plank_Pose", block, "out"), ...breath("Upward_Facing_Dog", block, "in"),
-      ...make("Downward_Facing_Dog", block, { into: 8, hold: 15 }),
+      ...make("Downward_Facing_Dog", block, { into: LISTEN + 8, hold: 15 }),
       ...breath("Low_Lunge", block, "in", side), ...breath("Standing_Forward_Bend", block, "out"), ...breath("Standing_Forward_Bend", block, "in", { play: "back" }),
     ];
   };
   const calm = isCalmStyle(style);
   const opening = calm ? [] : [
     ...make("Childs_Pose", "Settle in", { into: 14, hold: minutes === 10 ? 20 : 40 }),
-    ...Array.from({ length: minutes === 10 ? 2 : 4 }, () => [...breath("Cow_Pose", "Settle in", "in"), ...breath("Cat_Pose", "Settle in", "out")]).flat(),
+    ...Array.from({ length: minutes === 10 ? 2 : 4 }, (_, i) => { const more = i ? { into: 0 } : {}; return [...breath("Cow_Pose", "Settle in", "in", more), ...breath("Cat_Pose", "Settle in", "out", more)]; }).flat(),
   ];
   const rounds = (n: number) => Array.from({ length: n }, () => [...salute(false), ...salute(true)]).flat();
   let before = [...opening, ...rounds(SALUTES[style]?.[minutes] ?? 0)];

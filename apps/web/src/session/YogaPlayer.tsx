@@ -2,22 +2,26 @@ import { formatClock, yogaSeconds, type SessionPart, type Yoga, type YogaStep } 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { db } from "../data/db";
-import { DONE, isCalmStyle, lineFor, poseName, READY, spokenFor, stayLine } from "../data/yoga-plan";
+import { DONE, isCalmStyle, lineFor, LISTEN, poseName, READY, spokenFor, stayLine } from "../data/yoga-plan";
 import { GUIDE_LABEL, GUIDES, guideBy, logYoga, voiceOf, yogaAt, yogaRun, type YogaRun } from "../data/yoga-run";
 import { confirmDialog } from "../dialog";
 import { YogaFigure } from "../exercise-animation/YogaFigure";
 import { ChevronDown } from "../icons";
 import { choices, SheetSelect } from "../sheet";
-import { keepPlaying, playBowl, unlockAudio } from "../workout/sound";
 import { useWakeLock } from "../workout/useWakeLock";
-import { hush, primeVoice, speak } from "../workout/voice";
+import { hush, playBowl, primeGuide, speak, useGuideTrouble } from "../workout/voice";
 
 const IN = 4000, OUT = 6000, MOVE = 5500;
 /** Six calm breaths a minute, a little longer out than in. In a sun salutation each move is half a breath, and then there is a little pause. */
-function breathOf(move: YogaStep["breath"], all: number, lead: number) {
+function breathOf(move: YogaStep["breath"], into: number, all: number, lead: number) {
   const half = (t: number, up: boolean) => (up ? -1 : 1) * Math.cos(Math.PI * Math.max(0, Math.min(1, t)));
   return (ms: number): { value: number; up: boolean } => {
-    if (move) return { value: half(ms / Math.min(all, MOVE), move === "in"), up: move === "in" };
+    if (move) {
+      const up = move === "in", from = up ? -1 : 1;
+      // A small breath of one's own while the next move is said.
+      if (ms < into) return { value: from * (0.7 + 0.3 * Math.cos((2 * Math.PI * ms) / into)), up };
+      return { value: half((ms - into) / Math.min(all - into, MOVE), up), up };
+    }
     if (ms < lead) return { value: half(ms / lead, false), up: false };
     const t = Math.max(0, ms - lead) % (IN + OUT), up = t < IN;
     return { value: up ? half(t / IN, true) : half((t - IN) / OUT, false), up };
@@ -44,13 +48,17 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
   const index = at?.index ?? y.steps.length;
   const step = y.steps[Math.min(index, y.steps.length - 1)]!, before = y.steps[index - 1], next = y.steps.slice(index + 1).find((s) => s.slug !== step.slug || !!s.other !== !!step.other || s.breath);
   const calm = isCalmStyle(y.style);
-  const move = step.breath, all = (step.into + step.hold) * 1000;
+  const move = step.breath, into = step.into * 1000, all = into + step.hold * 1000;
   // Held after a breath in: out on the way into it.
-  const lead = !move && before?.breath === "in" ? step.into * 1000 : 0;
-  const breath = useMemo(() => breathOf(move, all, lead), [move, all, lead]);
-  const breathe = useCallback((t: number) => breath(t).value, [breath]);
+  const lead = !move && before?.breath === "in" ? into : 0;
+  const breath = useMemo(() => breathOf(move, into, all, lead), [move, into, all, lead]);
   const starts = run.startsAt + yogaSeconds({ steps: y.steps.slice(0, index) }) * 1000, { pausedAt } = run;
-  const now = useCallback(() => Math.max(0, (pausedAt ?? Date.now()) - starts), [pausedAt, starts]);
+  const elapsed = useCallback(() => Math.max(0, (pausedAt ?? Date.now()) - starts), [pausedAt, starts]);
+  const breathe = useCallback(() => breath(elapsed()).value, [breath, elapsed]);
+  // The figure stays in the pose before while the next one is said, and goes into it after that.
+  const listen = before ? Math.min(LISTEN * 1000, into) : 0;
+  const listening = !!before && !waiting && !!at && at.intoMs < listen;
+  const now = useCallback(() => (listening ? Infinity : Math.max(0, elapsed() - listen)), [listening, elapsed, listen]);
 
   // Every pose is saved as it ends, so nothing is lost if the app is closed.
   const ended = useRef(false);
@@ -81,17 +89,17 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
     // The bowl first, and then the voice.
     if (voice) void speak(voice, spokenFor(step, before), bowl ? 1.6 : 0);
   }, [key, paused, over, waiting, half, by, voice, step, before, calm]);
-  // The last words are still being said when this closes.
-  useEffect(() => () => { if (!ended.current) hush(); setTimeout(() => keepPlaying(false), 9000); }, []);
+  // The last words may still be said when this closes.
+  useEffect(() => () => { if (!ended.current) hush(); }, []);
+  const trouble = useGuideTrouble();
 
   const set = (patch: Partial<YogaRun>) => yogaRun.set({ ...run, ...patch }, db);
   const pause = () => {
-    unlockAudio();
     if (!paused) { hush(); return void set({ pausedAt: Date.now() }); }
-    if (voice) primeVoice(voice);
+    if (by !== "off") primeGuide(voice);
     void set({ startsAt: run.startsAt + (Date.now() - run.pausedAt!), pausedAt: null });
   };
-  const jump = (by: number, skipped = run.skipped) => { unlockAudio(); hush(); void set({ startsAt: run.startsAt - by, skipped }); };
+  const jump = (by: number, skipped = run.skipped) => { hush(); void set({ startsAt: run.startsAt - by, skipped }); };
   const skip = () => { if (waiting) jump(-ms, run.skipped); else if (at) jump(at.leftMs, at.intoMs < (step.into + step.hold * 0.5) * 1000 ? [...new Set([...run.skipped, index])] : run.skipped); };
   const back = () => {
     if (!at) return;
@@ -111,7 +119,7 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
   }
 
   const total = yogaSeconds(y), gone = Math.min(total, Math.max(0, ms / 1000));
-  const holding = at && at.intoMs >= step.into * 1000;
+  const holding = !!at && at.intoMs >= into;
   const { up } = breath(at?.intoMs ?? 0);
   const small = "flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 active:bg-border disabled:opacity-30";
   return createPortal(
@@ -120,12 +128,13 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
         <header className="flex items-center justify-between gap-3">
           <button onClick={() => void stop()} className="min-h-11 shrink-0 pr-3 font-semibold text-accent">Stop</button>
           <span className="truncate text-sm text-muted">{waiting ? part.name : step.block}</span>
-          <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { unlockAudio(); { const v = voiceOf(g); hush(); if (v) primeVoice(v); else keepPlaying(false); } void guideBy.set(g, db); }} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-accent">{GUIDE_LABEL[by]}<ChevronDown /></SheetSelect>
+          <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { hush(); if (g !== "off") primeGuide(voiceOf(g)); void guideBy.set(g, db); }} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-accent">{GUIDE_LABEL[by]}<ChevronDown /></SheetSelect>
         </header>
         <Progress y={y} gone={gone} />
         <p className="mt-1.5 text-center text-sm tabular-nums text-muted"><span role="timer" aria-label="Time left">{formatClock(Math.ceil(total - gone))}</span> left</p>
+        {trouble && by !== "off" && <p role="status" className="mt-1 text-center text-sm font-semibold text-accent">The sound didn't start. Tap pause and then play to try again.</p>}
 
-        <YogaFigure step={step} at={index} now={now} breathe={breathe} paused={paused || waiting} className="mt-1 min-h-40 flex-1" />
+        <YogaFigure step={listening ? before : step} wait={listening ? 0 : listen / 1000} at={listening ? index - 1 : index} now={now} breathe={breathe} paused={paused || waiting} className="mt-1 min-h-40 flex-1" />
 
         <section aria-label="Now" className="flex min-h-44 flex-col items-center pt-2 text-center">
           <h1 className="text-[1.7rem] font-bold leading-tight">{waiting ? "Get ready" : poseName(step)}</h1>
@@ -134,7 +143,7 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
           <p aria-hidden="true" className="mt-auto flex h-9 items-center gap-3 pt-1">
             {paused ? <span className="text-lg font-semibold">Paused</span> : waiting ? <span className="text-3xl font-bold tabular-nums">{Math.ceil(-ms / 1000)}</span> : (
               <>
-                <span className={`font-semibold ${step.breath ? "text-xl text-fg" : "text-muted"}`}>{!step.breath && !holding ? "Take your time" : up ? "Breathe in" : "Breathe out"}</span>
+                <span className={`font-semibold ${step.breath ? "text-xl text-fg" : "text-muted"}`}>{listening ? "Listen" : !holding ? "Take your time" : up ? "Breathe in" : "Breathe out"}</span>
                 {!calm && !step.breath && holding && <span className="text-2xl font-bold tabular-nums">{Math.ceil(at.leftMs / 1000)}</span>}
               </>
             )}
