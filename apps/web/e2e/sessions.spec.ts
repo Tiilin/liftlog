@@ -130,6 +130,7 @@ test("a circuit on the clock beeps through its rounds and is saved as sets", { t
   await expect(now).toContainText("Plank");
   // A reload in the middle keeps the place.
   await button(page, "Pause").click();
+  await expect(button(page, "Go on")).toBeVisible(); // saved, so a reload can't be ahead of it
   await page.reload();
   await expect(now).toContainText("Plank");
   await button(page, "Go on").click();
