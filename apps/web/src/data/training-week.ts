@@ -4,6 +4,8 @@ import type { WorkoutFacts } from "./profile-stats";
 import { addDays, daysBetween, longestBefore, type GoalWeek } from "./goal-plan";
 import { goalSessions } from "./goal-week";
 import { CLASS_NAME } from "./class-plan";
+import { heavySets, isHeavyPlan } from "./heavy-plan";
+import { HEAVY_FOR, heavyFor, heavyRest } from "./powerlifting";
 import { NO_EQUIPMENT, placeOr, type Place } from "./places";
 import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type Move, type ProgramDays } from "./programs";
 import { partOf, type YearPart } from "./season";
@@ -85,7 +87,7 @@ function mix(shares: Map<Sport, number>): Sport[] {
 
 type Pick = [slug: string, ...needs: Gear[]];
 /** One slot: the first exercise that can be done at the place. */
-type Slot = { of: Pick[]; dose: Dose };
+type Slot = { of: Pick[]; dose: Dose; /** One heavy set, then back-off sets that follow it. */ heavy?: true };
 type Plan = { name: string; slots: Slot[] };
 const slot = (sets: number, reps: [number, number], rest: number, ...of: Pick[]): Slot => ({ of, dose: { sets, reps, rest } });
 
@@ -93,10 +95,10 @@ const SQUAT: Pick = ["Barbell_Squat", "barbell", "rack"], BENCH: Pick = ["Barbel
 const ROW: Pick = ["Bent_Over_Barbell_Row", "barbell"], FRONT: Pick = ["Front_Squat_Clean_Grip", "barbell", "rack"], PLANK: Pick = ["Plank"];
 const PULLDOWN: Pick[] = [["Wide-Grip_Lat_Pulldown", "cables"], ["Pullups", "pullupBar"], ROW];
 
-const heavy = (p: Pick) => slot(5, [3, 5], 240, p);
+const heavy = (p: Pick): Slot => ({ ...slot(4, [3, 5], 240, p), heavy: true });
 const volume = (p: Pick) => slot(4, [6, 8], 180, p);
 const PL: Record<"all" | "squat" | "bench" | "deadlift" | "bench2" | "squat2" | "sb" | "db", Plan> = {
-  all: { name: "Squat, bench, deadlift", slots: [slot(4, [3, 5], 240, SQUAT), slot(4, [3, 5], 240, BENCH), slot(3, [3, 5], 240, DEADLIFT), slot(3, [30, 45], 60, PLANK)] },
+  all: { name: "Squat, bench, deadlift", slots: [heavy(SQUAT), heavy(BENCH), heavy(DEADLIFT), slot(3, [30, 45], 60, PLANK)] },
   sb: { name: "Squat and bench", slots: [heavy(SQUAT), heavy(BENCH), slot(3, [6, 8], 120, ROW), slot(3, [30, 45], 60, PLANK)] },
   db: { name: "Deadlift and bench", slots: [heavy(DEADLIFT), volume(BENCH), slot(3, [6, 8], 150, FRONT), slot(3, [8, 10], 90, ...PULLDOWN)] },
   squat: { name: "Squat day", slots: [heavy(SQUAT), slot(3, [6, 8], 180, ["Romanian_Deadlift", "barbell"]), slot(3, [8, 10], 120, ["Leg_Press", "machines"], ["Barbell_Lunge", "barbell", "rack"]), slot(3, [30, 45], 60, PLANK)] },
@@ -367,7 +369,7 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
     const goal = goalOf(focus);
     const keyOf = (i: number) => ["strength", focus, n, i].join("/");
     const program = buildProgram({ goal, days: Math.max(2, n) as ProgramDays }, (i) => placeAt(keyOf(i)));
-    const lifts: Plan[] | null = focus === "powerlifting" ? PL_WEEKS[n - 1]!.map((p) => (level === "beginner" ? { ...p, slots: p.slots.map((x) => (x.dose.reps[0] === 3 && x.dose.rest === 240 ? { ...x, dose: { ...x.dose, reps: [5, 6], rest: 180 } } : x)) } : p)) : focus === "olympic" ? olympic(n, level) : null;
+    const lifts: Plan[] | null = focus === "powerlifting" ? PL_WEEKS[n - 1]! : focus === "olympic" ? olympic(n, level) : null;
     const rack = (at: Place) => at.gear.includes("barbell") && at.gear.includes("rack") && at.gear.includes("bench");
     noBack = program.noBack;
     return program.days.slice(0, n).map((day, i) => {
@@ -386,13 +388,14 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
   function fromPlan(plan: Plan, level: Level, key?: string) {
     const at = key ? placeAt(key) : place;
     const used = new Set<string>();
-    const entries = plan.slots.flatMap(({ of, dose }, row): PlannedExercise[] => {
+    const entries = plan.slots.flatMap(({ of, dose, heavy }, row): PlannedExercise[] => {
       const options = of.filter(([s, ...needs]) => bySlug.has(s) && needs.every((g) => at.gear.includes(g as Gear))).map(([s]) => s);
       const slug = options.find((s) => !used.has(s));
       if (!slug) return [];
       used.add(slug);
       const swap = key ? { key: [key, at.id, row].join("/"), options } : undefined;
       const exercise = swap ? picked(swap.key, slug)! : bySlug.get(slug)!;
+      if (heavy) return [{ exercise, swap, note: null, rest: heavyRest(level), list: heavySets(heavyFor(HEAVY_FOR[level], level)) }];
       return [{ exercise, swap, ...setsFor(dose, exercise, bests.get(exercise.id), at, "exact") }];
     });
     return routine(plan.name, lighter(entries, level), at);
@@ -414,7 +417,7 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
 
   function routine(name: string, all: PlannedExercise[], at: Place) {
     // Strength keeps what it has built close to the day, with fewer sets.
-    const entries = phase === "ease" || phase === "after" ? all.map((e) => ({ ...e, list: e.list.slice(-2) })) : all;
+    const entries = phase === "ease" || phase === "after" ? all.map((e) => ({ ...e, list: isHeavyPlan(e.list) ? e.list.filter((s) => s.share == null || s.setType === "warmup") : e.list.slice(-2) })) : all;
     return { name, minutes: minutesFor(entries), plan: { kind: "routine" as const, entries, place: at } };
   }
 }
@@ -422,7 +425,7 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
 const withMore = <T extends { list: TargetSet[] }>(dose: T, more = 0): T => ({ ...dose, list: [...dose.list, ...Array.from({ length: more }, () => ({ ...dose.list.at(-1)! }))] });
 
 /** A beginner gets a set less of everything that has more than two. */
-const lighter = (entries: PlannedExercise[], level: Level): PlannedExercise[] => (level === "beginner" ? entries.map((e) => ({ ...e, list: e.list.length > 2 ? e.list.slice(1) : e.list })) : entries);
+const lighter = (entries: PlannedExercise[], level: Level): PlannedExercise[] => (level === "beginner" ? entries.map((e) => ({ ...e, list: e.list.length > 2 && !isHeavyPlan(e.list) ? e.list.slice(1) : e.list })) : entries);
 
 /** "Barbell Squat, Romanian Deadlift, …", "10 min easy…" or what a WOD is: what the session is about, in one line. */
 export function sessionLine(s: Session): string {

@@ -69,7 +69,7 @@ const HOP_FROM = 540, HOP_TO = 900;
 /** How far the picture has followed a hop, 0 to 1. */
 export const travel = (ms: number) => part(ms, 1120, 2080);
 
-export const LIFTS: readonly Lift[] = [
+const BARE_LIFTS: readonly Lift[] = [
   { slug: "Barbell_Squat", box: { x: -82, y: -188, w: 164, h: 206 }, mat: MAT, view: { yaw: 50, pitch: 8 }, legsFirst: true, hips: true, phases: [["Sit down", 1700], ["Bottom", 250], ["Stand up", 1250], ["Stand tall", 800]],
     pose(b) {
       const [x, y, lean] = through(b.k, [[0, -1, -96.6, 3], [0.35, -11, -85, 20], [0.7, -20, -65, 32], [1, -24, -48, 36]]) as [number, number, number];
@@ -234,3 +234,10 @@ export const LIFTS: readonly Lift[] = [
       return { pose: { ...t, legs: pair((s) => foot(s, here + HOP * part(a, 0, 1), 16, { y: -34 * midway(a), pitch, turn: 16 })), arms: pair((s) => swing(t, s, u, f, 23 + 9 * part(-u, 20, 100), "open")) }, load: { kind: "none" } };
     } },
 ];
+
+/** The same lift, held still at the bottom. */
+const paused = (slug: string, of: string, ms: number): Lift => {
+  const lift = BARE_LIFTS.find((l) => l.slug === of)!;
+  return { ...lift, slug, phases: lift.phases.map(([name, time], i) => (i === 1 ? ["Hold still", ms] : [name, time])) };
+};
+export const LIFTS: readonly Lift[] = [...BARE_LIFTS, paused("Paused_Squat", "Barbell_Squat", 2000), paused("Paused_Bench_Press", "Barbell_Bench_Press_-_Medium_Grip", 1500)];

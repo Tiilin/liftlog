@@ -1,3 +1,4 @@
+import { heavyWords, isHeavyPlan } from "./heavy-plan";
 import { effectiveTracking, formatClock, formatKg, type ExercisePref, type TargetSet, type TrackingType } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { LiftlogDB } from "./db";
@@ -78,6 +79,7 @@ function span(values: (number | null)[], format: (v: number) => string): string 
 
 /** A plan in words, as number and unit: 3 sets, 8–12 reps, 60 kg. Warm-ups are counted apart. */
 export function describeSets(list: readonly TargetSet[], tracking: TrackingType): { value: string; unit: string }[] {
+  if (isHeavyPlan(list)) return heavyWords(list);
   const working = list.filter((s) => s.setType !== "warmup");
   const warmups = list.length - working.length;
   const used = working.length ? working : list;

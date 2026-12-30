@@ -27,4 +27,5 @@ export * from "./partner";
 export * from "./garmin";
 export * from "./wod";
 export * from "./session";
+export * from "./target-set";
 export * from "./tree";

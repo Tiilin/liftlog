@@ -1,11 +1,13 @@
 import { expandTarget, suggestLight, targetFromSets, TRACKING_TYPES, type Exercise, type SupersetPosition, type TrackingType, type Variant } from "@liftlog/shared";
 import { useState } from "react";
 import type { RoutineDraft, TargetDraft } from "../data/routines";
+import { DEFAULT_HEAVY, heavySets, isHeavyPlan } from "../data/heavy-plan";
 import { TRACKING_LABEL } from "../data/tracking";
-import { LinkIcon, ReorderIcon, TrashIcon, UnlinkIcon } from "../icons";
+import { LinkIcon, ReorderIcon, TargetIcon, TrashIcon, UnlinkIcon } from "../icons";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { SheetSelect } from "../sheet";
 import { ExerciseControls, RestChip } from "../workout/ExerciseControls";
+import { HeavyEditor } from "./HeavyEditor";
 import { SetTable } from "./SetTable";
 
 type Entry = RoutineDraft["exercises"][number];
@@ -48,6 +50,7 @@ export function EditorExercise({
   const name = exercise?.name ?? "Exercise";
   const [range, setRange] = useState(() => [entry.heavy, entry.light].some((t) => t.list?.some((s) => s.repsMax != null)));
   const scope = variants ? (entry.variant ?? null) : null;
+  const heavy = day === "heavy" && isHeavyPlan(expandTarget(entry.heavy));
   const skipped = scope !== null && scope !== day;
 
   const changeRange = (on: boolean) => {
@@ -66,6 +69,7 @@ export function EditorExercise({
           items: [
             { value: "reorder", label: "Reorder exercises", icon: <ReorderIcon /> },
             ...(hasNext ? [{ value: "superset", label: linkedToNext ? "Unlink superset with next" : "Superset with next", icon: linkedToNext ? <UnlinkIcon /> : <LinkIcon size={20} strokeWidth={2} /> }] : []),
+            ...(tracking === "weight_reps" && day === "heavy" ? [{ value: "plan", label: heavy ? "Plan as ordinary sets" : "Heavy set and back-off sets", icon: <TargetIcon size={20} /> }] : []),
             { value: "remove", label: "Remove exercise", icon: <TrashIcon />, destructive: true },
           ],
         },
@@ -76,6 +80,7 @@ export function EditorExercise({
         if (v === "reorder") onReorder();
         else if (v === "superset") onToggleSuperset();
         else if (v === "remove") onRemove();
+        else if (v === "plan") onChange({ heavy: targetFromSets(heavy ? expandTarget({ sets: 3, reps: 5 }) : heavySets(DEFAULT_HEAVY[3])) });
         else if (v.startsWith("track:")) onLogAs(v.slice(6) as TrackingType);
         else onChange({ variant: v === "scope:both" ? null : (v.slice(6) as Variant) });
       }}
@@ -114,7 +119,7 @@ export function EditorExercise({
       <ExerciseControls name={name} notes={entry.notes} onNotesChange={(notes) => onChange({ notes })} className="mb-3">
         <RestChip name={name} seconds={entry.restSeconds ?? null} defaultLabel="Default" onChange={(restSeconds) => onChange({ restSeconds })} />
       </ExerciseControls>
-      <SetTable
+      {heavy ? <HeavyEditor name={name} sets={expandTarget(entry.heavy)} onChange={(sets) => onChange({ heavy: targetFromSets(sets) })} /> : <SetTable
         key={day}
         name={name}
         tracking={tracking}
@@ -122,7 +127,7 @@ export function EditorExercise({
         onChange={(sets) => onChange(day === "heavy" ? { heavy: targetFromSets(sets) } : { light: targetFromSets(sets), lightAuto: false })}
         range={range}
         onRangeChange={changeRange}
-      />
+      />}
       {variants && day === "light" && scope === null && (
         entry.lightAuto ? (
           <p className="mt-2.5 text-center text-xs text-muted">Suggested from the heavy day. Change anything you like.</p>

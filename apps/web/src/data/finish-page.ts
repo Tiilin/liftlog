@@ -54,7 +54,7 @@ export async function finishPageFacts(db: LiftlogDB, workoutId: string, rewards:
     previousVolumeKg: previous ? await loggedVolume(db, previous.id) : null,
     wod: workout.wod?.result ? await wodFinish(db, workout, workout.wod, workout.wod.result) : undefined,
     session: workout.session
-      ? { name: workout.session.name, parts: workout.session.parts.filter((p) => p.state === "done").map((p) => ({ kind: p.kind, name: p.name, result: partResult(p, workout, exercises.filter((e) => e.we.partId === p.id).reduce((n, e) => n + e.sets.length, 0)) })) }
+      ? { name: workout.session.name, parts: workout.session.parts.filter((p) => p.state === "done").map((p) => ({ kind: p.kind, name: p.name, result: partResult(p, workout, exercises.filter((e) => e.we.partId === p.id).reduce((n, e) => n + e.sets.filter(isWorkingSet).length, 0)) })) }
       : undefined,
     muscles: logged || !exercises.length ? undefined : trainedMuscles(exercises),
     activity: logged

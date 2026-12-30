@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { choose, openActivity, openRoutines, openWods, setMeta } from "../e2e/helpers";
 import { GEAR, type SharedTree, type TrainingProfile, type WodLevel } from "@liftlog/shared";
 import { dailyWod } from "../src/data/daily-wod";
@@ -443,6 +443,34 @@ test("a strength plan at home", async ({ page }) => {
   await settle(page);
   await page.waitForTimeout(500);
   await shot(page, "program-swap");
+});
+
+test("a powerlifting session", async ({ page }) => {
+  await open(page);
+  await page.getByRole("main").getByRole("button", { name: "Sessions", exact: true }).click();
+  await page.getByRole("button", { name: /^Powerlifting/ }).click();
+  const start = page.getByRole("dialog").first();
+  await start.getByRole("radio", { name: "Squat" }).click();
+  await start.getByRole("radio", { name: "3 reps" }).click();
+  await start.getByRole("region", { name: "Today" }).getByText(/kg × 3/).waitFor();
+  await settle(page);
+  await page.waitForTimeout(500);
+  await shot(page, "powerlifting");
+  await start.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Done, next: Squat" }).click();
+  const sets = page.getByRole("table", { name: "Barbell Squat sets" });
+  for (let left = 4; left > 0; left--) {
+    await sets.getByRole("button", { name: "Complete set W" }).first().click();
+    await expect(sets.getByRole("button", { name: "Complete set W" })).toHaveCount(left - 1);
+  }
+  await sets.getByRole("button", { name: "Complete set 1", exact: true }).click();
+  const effort = page.getByRole("radiogroup", { name: "How many more could you have done?" });
+  await effort.getByRole("radio", { name: "2" }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await effort.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await settle(page);
+  await page.waitForTimeout(500);
+  await shot(page, "back-off-sets");
 });
 
 test("a session around the WOD, and a circuit", async ({ page }) => {

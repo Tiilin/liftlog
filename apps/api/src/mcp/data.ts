@@ -12,6 +12,7 @@ import {
   formatNames,
   formatSet,
   formatWodResult,
+  isWorkingSet,
   itemAmount,
   moveLine,
   partResult,
@@ -23,6 +24,7 @@ import {
   WEEK_PARITIES,
   type LoggedWod,
   type SessionPart,
+  type SetLike,
   type TargetValues,
   type TrackingType,
   type WorkoutSet,
@@ -215,13 +217,13 @@ const wodInfo = (w: LoggedWod | null) =>
     : {};
 
 /** A session is made of parts: the exercises say which one they were in, and here is how each went. */
-const sessionInfo = (w: Pick<typeof workouts.$inferSelect, "session" | "wod">, done: { we: Pick<typeof workoutExercises.$inferSelect, "partId">; sets: unknown[] }[]) =>
+const sessionInfo = (w: Pick<typeof workouts.$inferSelect, "session" | "wod">, done: { we: Pick<typeof workoutExercises.$inferSelect, "partId">; sets: SetLike[] }[]) =>
   w.session
     ? {
         session: {
           name: w.session.name,
           parts: w.session.parts.map((p) => {
-            const result = p.state === "done" && partResult(p, w, done.filter((e) => e.we.partId === p.id).reduce((n, e) => n + e.sets.length, 0));
+            const result = p.state === "done" && partResult(p, w, done.filter((e) => e.we.partId === p.id).reduce((n, e) => n + e.sets.filter(isWorkingSet).length, 0));
             return { name: p.name, kind: p.kind, state: p.state ?? "not done", ...(result ? { result } : {}) };
           }),
         },

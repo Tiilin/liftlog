@@ -1,4 +1,4 @@
-import { circuitLine, itemAmount, moveLine, partResult, formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
+import { circuitLine, itemAmount, moveLine, partResult, formatElapsed, formatWodResult, isLinkedToNext, isTaggedFriend, isWorkingSet, supersetPositions, wodFormatLine, workoutPartners, type PartnerSet, type SessionPart, type Wod, type WodLevel, type Workout, type WorkoutExercise, type WorkoutSession } from "@liftlog/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { db } from "../data/db";
@@ -6,6 +6,7 @@ import { dailyWod } from "../data/daily-wod";
 import { setWorkoutPartners } from "../data/partners";
 import { finishPageFacts } from "../data/finish-page";
 import { clearTimer } from "../data/rest";
+import { completePart } from "../data/prefill";
 import { workoutSteps } from "../data/progression";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
 import { cancelSessionWod, circuitRun, nextPart, openPart, partLine, patchPart, saveSessionWod, secondsSince, setUnfolded, showPart, startCircuit, startSessionWod } from "../data/sessions";
@@ -41,7 +42,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   const exercises = useLiveQuery(() => listWorkoutExercises(db, workout.id), [workout.id]);
   const done = useLiveQuery(async () => {
     const out: Record<string, number> = {};
-    for (const we of await listWorkoutExercises(db, workout.id)) if (we.partId) out[we.partId] = (out[we.partId] ?? 0) + (await listSets(db, we.id)).filter((s) => s.completedAt).length;
+    for (const we of await listWorkoutExercises(db, workout.id)) if (we.partId) out[we.partId] = (out[we.partId] ?? 0) + (await listSets(db, we.id)).filter(isWorkingSet).length;
     return out;
   }, [workout.id]);
   const names = useLiveQuery(async () => new Map((await db.exercises.bulkGet((exercises ?? []).map((e) => e.exerciseId))).flatMap((e) => (e ? [[e.id, e.name] as const] : []))), [exercises]);
@@ -99,9 +100,11 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   }
   async function end(part: SessionPart, state: "done" | "skipped") {
     const seconds = state === "done" && mine?.partId === part.id && part.kind !== "strength" ? secondsSince(mine.since) : null;
+    // Done means all of it was done: what isn't ticked yet is taken as planned.
+    if (state === "done" && part.kind === "strength") await completePart(db, workout, part.id);
     // A rest from the last set has no place in the next part.
     await clearTimer(db);
-    await patchPart(db, workout.id, part.id, { state, ...(seconds ? { seconds } : {}) });
+    await patchPart(db, workout.id, part.id, { state, ...(seconds ? { seconds } : {}), ...(state === "done" && part.items ? { ticked: part.items.map((_, i) => i) } : {}) });
     await go(part.id);
   }
 
@@ -206,7 +209,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
             </section>
           );
         })}
-        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} exercisesToo={!parts.some((p) => p.kind === "strength" && unfolded.has(p.id))} />
+        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} />
         <Button variant="ghost" onClick={() => void discard()} className="mt-4 text-danger">Discard workout</Button>
       </div>
     </main>

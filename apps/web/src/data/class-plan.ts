@@ -213,6 +213,7 @@ export function readyCircuit(id: string, bySlug: ReadonlyMap<string, Exercise>):
 /** Ready sessions: the one around the day's WOD, and circuits with a warm-up before and stretches after. */
 export const READY_SESSIONS: readonly { id: string; name: string; about: string; circuits?: readonly string[] }[] = [
   { id: "crossfit", name: CLASS_NAME, about: "Warm-up, strength, WOD and more" },
+  { id: "powerlifting", name: "Powerlifting", about: "A heavy set, back-off sets and support" },
   { id: "home-session", name: "Full body at home", about: "Two circuits without equipment", circuits: ["body", "core"] },
   { id: "dumbbell-session", name: "Dumbbells and core", about: "A pair of dumbbells and a mat", circuits: ["dumbbells", "core"] },
 ];

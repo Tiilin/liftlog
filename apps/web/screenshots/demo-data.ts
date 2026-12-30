@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { inferTrackingType, type Exercise } from "@liftlog/shared";
-import { toActivityRows, toCalisthenicsRows, toCrossfitRows, toYogaRows } from "../../../packages/db/src/exercise-import";
+import { toActivityRows, toCalisthenicsRows, toCrossfitRows, toPausedRows, toYogaRows } from "../../../packages/db/src/exercise-import";
 import { CALISTHENICS_SLUGS } from "../../../packages/db/src/calisthenics";
 import { CROSSFIT_SLUGS } from "../../../packages/db/src/crossfit";
 import { isPregnancyFriendly } from "../../../packages/db/src/pregnancy";
@@ -34,7 +34,7 @@ type RawExercise = {
 /** The real library (free-exercise-db plus yoga poses and calisthenics), mapped like the seed script does. */
 export async function loadLibrary(): Promise<Exercise[]> {
   const raw = (await (await fetch(`${FREE_EXERCISE_DB}/dist/exercises.json`)).json()) as RawExercise[];
-  const added = [...toYogaRows(), ...toCalisthenicsRows(), ...toCrossfitRows(), ...toActivityRows()].map((r) => ({ ...r, updatedAt: "2026-12-01T00:00:00.000Z", deletedAt: null })) as Exercise[];
+  const added = [...toYogaRows(), ...toCalisthenicsRows(), ...toCrossfitRows(), ...toPausedRows(), ...toActivityRows()].map((r) => ({ ...r, updatedAt: "2026-12-01T00:00:00.000Z", deletedAt: null })) as Exercise[];
   const library = raw.map((r) => ({
     id: uuidV5(r.id),
     slug: r.id,

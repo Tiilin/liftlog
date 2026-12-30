@@ -1,6 +1,7 @@
 import { formatKg, formatTime, isWorkingSet, type Exercise, type TargetSet, type TrackingType, type Variant, type Workout, type WorkoutSet } from "@liftlog/shared";
 import type { LiftlogDB } from "./db";
 import { exerciseGoals, followGoal, WINDOW, type Goal } from "./goals";
+import { isHeavyPlan } from "./heavy-plan";
 import { bool, localSetting } from "./local-setting";
 import { placeOfRoutine, weightsAt } from "./places";
 import { doneFor, exercisesForVariant, finishedRoutineWorkouts, getRoutineFull, plannedSets, type RoutineFull } from "./routines";
@@ -84,6 +85,8 @@ const total = (s: Session) => s.sets.reduce((n, x) => n + (x.reps ?? 0), 0);
 /** The working sets of a plan with one weight, or null for pyramids and drop sets. */
 function evenPlan(plan: TargetSet[]): TargetSet[] | null {
   const working = plan.filter((s) => s.setType !== "warmup");
+  // The weight of a heavy set is found on the day, see heavy-set.ts.
+  if (isHeavyPlan(plan)) return null;
   const weights = new Set(working.map((s) => s.weightKg));
   return working.length && weights.size === 1 && working.every((s) => s.setType !== "dropset") ? working : null;
 }

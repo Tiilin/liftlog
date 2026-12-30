@@ -1,4 +1,4 @@
-import { partResult, formatWodResult, wodFormatLine, type Workout, type WorkoutSession } from "@liftlog/shared";
+import { partResult, isWorkingSet, formatWodResult, wodFormatLine, type Workout, type WorkoutSession } from "@liftlog/shared";
 import type { ComponentProps } from "react";
 
 import { versionLine } from "../data/wod-levels";
@@ -17,7 +17,7 @@ export function SessionLogged({ workout, session, exercises, ...rest }: { workou
     <div className="mt-6 flex flex-col gap-5">
       {session.parts.filter((p) => p.state === "done").map((p) => {
         const mine = exercises.filter((e) => e.we.partId === p.id);
-        const result = partResult(p, workout, mine.reduce((n, e) => n + e.sets.length, 0));
+        const result = partResult(p, workout, mine.reduce((n, e) => n + e.sets.filter(isWorkingSet).length, 0));
         return (
           <section key={p.id} aria-label={p.name}>
             <header className="flex items-center gap-3 px-1">

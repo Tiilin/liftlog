@@ -66,6 +66,47 @@ export function evidenceFor(sport: GoalSport): Evidence[] {
 const pubmed = (label: string, id: string) => ({ label, url: `https://pubmed.ncbi.nlm.nih.gov/${id}/` });
 const ACSM = pubmed("ACSM 2026", "41843416");
 
+/** A session with a heavy set and back-off sets (heavy-plan.ts, powerlifting.ts). */
+export function powerliftingEvidence(): Evidence[] {
+  return [
+    {
+      grade: "partly", rule: "One heavy set, then back-off sets",
+      why: "In two six-week trials with 25 powerlifters in all, one heavy single per session was enough to get stronger, and those who also did two lighter sets of three at 80 % gained more. They were all men who already competed. The third back-off set, and 90 % after three or five reps, are our own judgement.",
+      links: [pmc("Androulakis-Korakakis 2021", "PMC8435792")],
+    },
+    {
+      grade: "studied", rule: "The weight follows how hard it feels",
+      why: "Choosing the weight by effort made people about as strong as fixed percentages of their max, from 15 studies together. So you never need to test your max to use this.",
+      links: [pmc("Zhang 2022", "PMC8762534"), pmc("Helms 2018", "PMC5877330")],
+    },
+    {
+      grade: "partly", rule: "Back-off sets change when you were off by two reps or more",
+      why: "People guess about one rep wrong on average, and better with heavy weights, so one rep off changes nothing. After that it is 4 % a rep, the same step as in a trial with 21 trained men.",
+      links: [pubmed("Halperin 2022", "34542869"), pmc("Helms 2018", "PMC5877330")],
+    },
+    {
+      grade: "judgement", rule: "Five reps for beginners, one for the most experienced",
+      why: "The trials with heavy singles were done on competing lifters. We found none on beginners, so they start with more reps and fewer sets.",
+      links: [],
+    },
+    {
+      grade: "partly", rule: "Two to three supporting exercises",
+      why: "Powerlifters and their coaches usually do one to three for each lift, with six to ten reps. That is what they do, not a test of whether it works better.",
+      links: [pmc("Androulakis-Korakakis 2021", "PMC8435792")],
+    },
+    {
+      grade: "judgement", rule: "A variation for where it gets hard",
+      why: "Pauses, pins and boxes are common among lifters. We found no trials that show they fix a weak point, so do the lift you like best, or skip this part.",
+      links: [],
+    },
+    {
+      grade: "partly", rule: "Lighter sets on the way up",
+      why: "Eleven studies on warming up disagree, but warm-up sets that get close to the day's weight may help. The exact steps are our own judgement.",
+      links: [{ label: "Ribeiro 2021", url: "https://revistas.rcaap.pt/motricidade/article/view/21143" }],
+    },
+  ];
+}
+
 /** The usual week, without a race: only what has to do with what is trained. */
 export function weekEvidenceFor(p: TrainingProfile): Evidence[] {
   const has = (...sports: TrainingProfile["sports"]) => sports.some((s) => p.sports.includes(s));
@@ -92,6 +133,7 @@ export function weekEvidenceFor(p: TrainingProfile): Evidence[] {
       why: "It is enough to get stronger and build some muscle. Heavier weights give more strength and more sets give more muscle, so change what you train for if one of them matters most.",
       links: [ACSM, pubmed("Lopez 2021", "33433148")],
     },
+    ...(lifts && p.focus === "powerlifting" ? powerliftingEvidence().slice(0, 4) : []),
     lifts && (p.focus === "stronger" || p.focus === "powerlifting") && {
       grade: "studied", rule: "Heavier weights for strength",
       why: "Strength grows most with heavy weights, about 80 % of the most you can lift once, for two or three sets. Lighter sets work too, for muscle and general fitness.",

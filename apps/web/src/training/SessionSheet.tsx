@@ -1,11 +1,13 @@
-import type { Exercise } from "@liftlog/shared";
+import type { Exercise, SessionPart } from "@liftlog/shared";
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
 import { activityExercises } from "../data/activities";
-import { crossfitClass, newPart } from "../data/class-plan";
+import { areasOf, crossfitClass, newPart, warmupItems } from "../data/class-plan";
 import { dailyWod } from "../data/daily-wod";
 import { db } from "../data/db";
+import { isHeavyPlan } from "../data/heavy-plan";
+import type { PlannedExercise } from "../data/training-week";
 import { NO_EQUIPMENT } from "../data/places";
 import { dayDraft, freeName, moreFor } from "../data/programs";
 import { getRoutineFull, saveRoutine, type RoutineFull } from "../data/routines";
@@ -34,6 +36,22 @@ const WAY_NAME: Record<string, string> = { Cross_Country_Skiing: "Skiing on snow
 
 /** The same for days that hold the same, such as a yoga flow done twice a week: they share a routine. */
 export const contentOf = ({ plan, name }: PlannedSession) => (plan.kind === "routine" ? [name, plan.place.id, ...plan.entries.map((e) => e.exercise.id)].join("/") : name);
+
+/** One part, or for powerlifting a warm-up, a part for each lift with a heavy set, and the rest. */
+function liftParts(name: string, entries: PlannedExercise[]): { parts: SessionPart[]; partOf: string[] } {
+  const isHeavy = entries.map((e) => isHeavyPlan(e.list));
+  if (!isHeavy.includes(true)) {
+    const part = newPart("strength", name);
+    return { parts: [part], partOf: entries.map(() => part.id) };
+  }
+  const lifts = entries.filter((_, i) => isHeavy[i]).map((e) => e.exercise);
+  const support = newPart("strength", "Supporting exercises");
+  const heavy = new Map(lifts.map((e) => [e.id, newPart("strength", e.name.replace(/^Barbell | - .*$/g, ""))]));
+  return {
+    parts: [newPart("warmup", "Warm-up", { minutes: 6, items: warmupItems(areasOf(lifts), true).slice(0, -1) }), ...heavy.values(), ...(isHeavy.includes(false) ? [support] : [])],
+    partOf: entries.map((e) => (heavy.get(e.exercise.id) ?? support).id),
+  };
+}
 
 /** Keep sessions as ordinary routines, that the plan then uses for those days. */
 export async function saveSessions(userId: string, week: MyWeek, sessions: PlannedSession[]): Promise<RoutineFull[]> {
@@ -122,9 +140,9 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
 
   /** As one strength part, so it needs no routine. */
   const start = () => {
-    const part = newPart("strength", session.name);
+    const { parts, partOf } = liftParts(session.name, plan.entries);
     const draft = dayDraft(session.name, plan.place, plan.entries);
-    return startSession(db, userId, { ...draft, placeId: plan.place.id === "any" ? null : draft.placeId, parts: [part], exercises: draft.exercises.map((e) => ({ ...e, partId: part.id })) }).then(started);
+    return startSession(db, userId, { ...draft, placeId: plan.place.id === "any" ? null : draft.placeId, parts, exercises: draft.exercises.map((e, i) => ({ ...e, partId: partOf[i]! })) }).then(started);
   };
   const { profile, places } = week;
   const taken = new Set(plan.entries.map((e) => e.exercise.id));
