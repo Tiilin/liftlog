@@ -16,6 +16,7 @@ import { navigate } from "../router";
 import { Sheet } from "../sheet";
 import { SPORT_TEXT } from "../training/text";
 import { Button } from "../ui";
+import { GoalEvidence } from "./GoalEvidence";
 import { GoalSetup } from "./GoalSetup";
 import { dayText, GoalWay, longDay, PHASE_TEXT, phaseText, Phases } from "./GoalWay";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
@@ -96,6 +97,7 @@ function GoalView({ userId, profile, goal }: { userId: string; profile: Training
         {!goal.result && <p className="mt-3 text-sm text-muted">Missed a week or did more than planned? The rest is worked out again from where you are.</p>}
       </section>
       {!goal.result && <section aria-label="The parts" className="rounded-2xl bg-surface p-4"><Phases plan={plan} today={today} /></section>}
+      {!goal.result && <GoalEvidence sport={goal.sport} />}
       {!goal.result && goal.date > today && (
         <ul aria-label="Your answers" className="divide-y divide-border overflow-hidden rounded-2xl bg-surface">
           {rows.map(([step, label, value]) => (

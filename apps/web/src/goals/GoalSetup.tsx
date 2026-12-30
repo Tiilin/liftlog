@@ -18,6 +18,7 @@ import { Button } from "../ui";
 import { Segments } from "../wod/parts";
 import { parseDecimal } from "../workout/format";
 import { dayText, GoalWay, longDay, Phases } from "./GoalWay";
+import { GoalEvidence } from "./GoalEvidence";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
 const STEPS = ["sport", "distance", "day", "time", "way"] as const;
@@ -46,6 +47,7 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   const [timed, setTimed] = useState(draft.targetSeconds !== null);
   const [time, setTime] = useState(() => typed(draft.targetSeconds));
   const [first, setFirst] = useState(true);
+  const [lately, setLately] = useState("");
   const [days, setDays] = useState<number | null>(null);
   if (!facts) return null;
   const at = STEPS.indexOf(step);
@@ -138,8 +140,11 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   // The way there.
   const level = profile?.levels[sport] ?? "beginner";
   const recent = longestBefore(facts, sport, addDays(today, 1));
-  const goal: RaceGoal = { ...base, targetSeconds: draft.targetSeconds, id: editing?.id ?? "00000000-0000-4000-8000-000000000000", createdOn: today, startM: startFrom(sport, level, footing(facts, sport, addDays(today, 1))) };
-  const plan = goalPlan(goal, today, recent);
+  const logged = footing(facts, sport, addDays(today, 1));
+  const told = parseDecimal(lately);
+  const toldOk = told !== null && told > 0 && told <= MAX_GOAL_KM[sport];
+  const goal: RaceGoal = { ...base, targetSeconds: draft.targetSeconds, id: editing?.id ?? "00000000-0000-4000-8000-000000000000", createdOn: today, startM: startFrom(sport, Math.max(logged, toldOk ? told * 1000 : 0)) };
+  const plan = goalPlan(goal, today, logged);
   const snow = (date: string) => sport !== "skiing" || partOf(profile ? seasonOf(profile) : SKI_SEASON, Number(date.slice(5, 7)) - 1) === "season";
   const better = plan.enough ? null : kinder(goal, today, snow);
   const other = profile && (profile.goals ?? []).find((g) => g.id !== goal.id && !g.result && g.date >= today);
@@ -177,10 +182,18 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
       )}
       <section aria-label="Week by week" className="rounded-2xl bg-surface p-4">
         <h2 className="text-lg font-bold">Your way there</h2>
-        <p className="mb-3 text-sm text-muted">{recent ? `Starts from your longest in the last month, ${km(recent)}.` : `Starts gently, since there is no ${SPORT_TEXT[sport].label.toLowerCase()} here from the last month.`}{plan.startsOn > today ? ` The plan starts on ${dayText(plan.startsOn, true)}, until then you train as usual.` : ""}</p>
-        <GoalWay key={`${goal.date}/${goal.distanceM}`} plan={plan} facts={[]} today={today} />
+        <p className="mb-3 text-sm text-muted">{recent || toldOk ? `Starts from your longest in the last month, ${km(goal.startM)}.` : `Starts gently, since there is no ${SPORT_TEXT[sport].label.toLowerCase()} here from the last month.`}{plan.startsOn > today ? ` The plan starts on ${dayText(plan.startsOn, true)}, until then you train as usual.` : ""}</p>
+        {!recent && (
+          <label className="mb-4 block text-sm font-semibold text-muted">
+            Longest in the last month, if it isn't logged here (km)
+            <input inputMode="decimal" autoComplete="off" value={lately} placeholder="e.g. 8" onChange={(e) => setLately(e.target.value)} className="mt-1.5 w-full rounded-xl bg-surface-2 px-4 py-3 text-base font-semibold text-fg outline-none placeholder:text-muted focus:ring-2 focus:ring-accent" />
+            {lately && !toldOk && <span role="alert" className="mt-1 block text-danger">Enter a distance up to {MAX_GOAL_KM[sport]} km.</span>}
+          </label>
+        )}
+        <GoalWay key={`${goal.date}/${goal.distanceM}/${goal.startM}`} plan={plan} facts={[]} today={today} />
       </section>
       <section aria-label="The parts" className="rounded-2xl bg-surface p-4"><Phases plan={plan} today={today} /></section>
+      <GoalEvidence sport={sport} />
       {profile && !inSetup && (
         <section aria-label="Your week" className="rounded-2xl bg-surface p-4">
           <h2 className="mb-3 font-semibold">Days a week</h2>

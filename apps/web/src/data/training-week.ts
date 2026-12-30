@@ -249,14 +249,14 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
   const rested = phase === "after" || (!phase && part === "recovery" && profile.sports[0] === "skiing");
   const total = rested ? Math.max(2, profile.days - 1) : profile.days;
   // Nothing but the day and a few short ones before it, that week.
-  const shares: Map<Sport, number> = raceDay === null ? shareDays(profile.sports, total) : new Map([[aimed!.goal.sport, 1 + Math.min(2, Math.floor(raceDay / 2))]]);
+  const shares: Map<Sport, number> = raceDay === null ? shareDays(profile.sports, total) : new Map([[aimed!.goal.sport, 1 + Math.min(total >= 5 ? 3 : 2, Math.floor(raceDay / 1.6))]]);
   const order = mix(shares);
   if (aimed && order.at(-1) !== aimed.goal.sport) {
     // The long one last, on the weekend.
     order.splice(order.lastIndexOf(aimed.goal.sport), 1);
     order.push(aimed.goal.sport);
   }
-  const days = raceDay === null ? (WEEKDAYS[order.length] ?? WEEKDAYS[6]!) : [...[raceDay - 5, raceDay - 2].map((d) => Math.max(0, d)).slice(-(order.length - 1) || 2, order.length === 1 ? 0 : undefined), raceDay];
+  const days = raceDay === null ? (WEEKDAYS[order.length] ?? WEEKDAYS[6]!) : [...([[], [2], [5, 2], [5, 3, 1]][order.length - 1]!).map((d) => Math.max(0, raceDay - d)), raceDay];
   let noBack = false;
   const placeAt = (key: string) => (profile.elsewhere?.[key] ? placeOr([...places, place], profile.elsewhere[key]) : place);
   /** The exercise picked by hand for a row, else the suggested one. */

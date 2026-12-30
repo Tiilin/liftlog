@@ -1,4 +1,4 @@
-import type { GoalSport, Level, RaceGoal, TrainingProfile } from "@liftlog/shared";
+import type { GoalSport, RaceGoal, TrainingProfile } from "@liftlog/shared";
 import type { WorkoutFacts } from "./profile-stats";
 import { weekStart } from "./profile-stats";
 import { sportOf } from "./training-profile";
@@ -77,7 +77,7 @@ export const MAX_GOAL_KM: Record<GoalSport, number> = { running: 100, cycling: 6
 /** Race length in km: longest session before it, the least that will do, weeks of ease before the race week, and weeks the plan is worth starting. */
 type Anchor = [km: number, peak: number, least: number, ease: number, weeks: number];
 const ANCHORS: Record<GoalSport, Anchor[]> = {
-  running: [[0, 1, 0.5, 0, 6], [5, 7, 4, 0, 8], [10, 13, 7.5, 1, 10], [21.1, 18, 14, 1, 14], [42.2, 31, 26, 2, 20], [100, 48, 38, 2, 26]],
+  running: [[0, 1, 0.5, 0, 6], [5, 7, 4, 0, 8], [10, 13, 7.5, 1, 10], [21.1, 18, 15, 1, 14], [42.2, 31, 26, 2, 20], [100, 48, 38, 2, 26]],
   cycling: [[0, 5, 3, 0, 6], [50, 45, 30, 0, 8], [100, 80, 60, 1, 12], [150, 110, 85, 2, 16], [315, 190, 140, 2, 24], [600, 260, 190, 2, 28]],
   swimming: [[0, 0.3, 0.2, 0, 6], [1, 1.2, 0.7, 0, 8], [2, 2.2, 1.4, 1, 10], [3, 3, 2.1, 1, 12], [10, 8, 6, 2, 20], [25, 16, 12, 2, 26]],
   skiing: [[0, 3, 2, 0, 6], [30, 28, 18, 1, 10], [45, 38, 27, 1, 14], [90, 60, 42, 2, 22], [220, 95, 70, 2, 28]],
@@ -94,9 +94,10 @@ function needs(goal: Pick<RaceGoal, "sport" | "distanceM">) {
 
 /**
  * A run more than 10 % longer than the longest of the last 30 days came with more injuries in 5,200
- * runners (Frandsen et al. 2025, PMC12421110). The others are gentler on the legs.
+ * runners (Frandsen et al. 2025, PMC12421110). Nobody has studied it for the others, so they get the same.
+ * What every rule here builds on, and which are only judgement: goal-evidence.ts.
  */
-const GROWTH: Record<GoalSport, number> = { running: 1.1, cycling: 1.15, swimming: 1.15, skiing: 1.15 };
+const GROWTH = 1.1;
 /** Setting a goal early gives a slower build-up, up to this much longer than what is needed. */
 const EARLY = 1.6;
 const EASY_EVERY = 4;
@@ -105,13 +106,8 @@ const EASY_SHARE = 0.7;
 const MOST_CLOSE = 5;
 
 /** What to start from without anything done lately. */
-const FROM: Record<GoalSport, Record<Level, number>> = {
-  running: { beginner: 3_000, intermediate: 6_000, advanced: 10_000 },
-  cycling: { beginner: 15_000, intermediate: 25_000, advanced: 45_000 },
-  swimming: { beginner: 400, intermediate: 1_000, advanced: 1_800 },
-  skiing: { beginner: 6_000, intermediate: 12_000, advanced: 22_000 },
-};
-export const startFrom = (sport: GoalSport, level: Level, recentM: number) => Math.max(recentM, FROM[sport][level]);
+const FROM: Record<GoalSport, number> = { running: 3_000, cycling: 15_000, swimming: 400, skiing: 6_000 };
+export const startFrom = (sport: GoalSport, recentM: number) => Math.max(recentM, FROM[sport]);
 
 const step = (sport: GoalSport) => (sport === "running" ? 500 : sport === "swimming" ? 100 : 1000);
 export const roundM = (sport: GoalSport, m: number) => Math.max(step(sport), Math.floor(m / step(sport) + 0.05) * step(sport));
@@ -130,7 +126,7 @@ function growth(sport: GoalSport, fromM: number, peakM: number, n: number): { m:
   // Counted from the end, so the last week before easing off is never an easy one.
   const easyAt = (i: number) => n - 1 - i > 0 && (n - 1 - i) % EASY_EVERY === EASY_EVERY - 1 && i > 0;
   const grows = Array.from({ length: n }, (_, i) => i).filter((i) => !easyAt(i)).length;
-  const by = Math.min(GROWTH[sport], Math.max(1, (peakM / fromM) ** (1 / Math.max(1, grows))));
+  const by = Math.min(GROWTH, Math.max(1, (peakM / fromM) ** (1 / Math.max(1, grows))));
   let best = Math.min(fromM, peakM * 1.15);
   return Array.from({ length: n }, (_, i) => {
     if (easyAt(i)) return { m: best * EASY_SHARE, easy: true };
@@ -139,13 +135,15 @@ function growth(sport: GoalSport, fromM: number, peakM: number, n: number): { m:
   });
 }
 
-/** `recentM`: the longest of the last 30 days, so what was missed or done extra moves the rest of the plan. */
-export function goalPlan(goal: RaceGoal, today: string, recentM = 0): GoalPlan {
+/** `loggedM`: the longest of the last 30 days, so what was missed or done extra moves the rest of the plan. */
+export function goalPlan(goal: RaceGoal, today: string, loggedM = 0): GoalPlan {
+  // What it started from may have been told instead of logged, and still counts for its 30 days.
+  const recentM = daysBetween(goal.createdOn, today) <= 30 ? Math.max(loggedM, goal.startM) : loggedM;
   const { peakM, leastM, ease, weeks, after } = needs(goal);
   const raceMonday = mondayOf(goal.date);
   const setMonday = mondayOf(goal.createdOn);
   // A far-off day doesn't need a plan yet, unless there is a long way to go.
-  const slow = Math.ceil((Math.log(peakM / Math.max(goal.startM, 1)) / Math.log(GROWTH[goal.sport])) * (EASY_EVERY / (EASY_EVERY - 1))) + ease;
+  const slow = Math.ceil((Math.log(peakM / Math.max(goal.startM, 1)) / Math.log(GROWTH)) * (EASY_EVERY / (EASY_EVERY - 1))) + ease;
   const from = addDays(raceMonday, -7 * Math.max(Math.round(weeks * EARLY), slow));
   const startsOn = from > setMonday ? from : setMonday;
   const before = Math.max(0, weeksBetween(startsOn, raceMonday));
@@ -159,7 +157,7 @@ export function goalPlan(goal: RaceGoal, today: string, recentM = 0): GoalPlan {
   if (now > 0 && now < building) {
     const planned = Math.max(...plan.slice(0, now).map((w) => w.m));
     if (Math.abs(recentM - planned) > planned * 0.08) {
-      const rest = growth(goal.sport, Math.max(recentM, FROM[goal.sport].beginner), peakM, building - now);
+      const rest = growth(goal.sport, Math.max(recentM, FROM[goal.sport]), peakM, building - now);
       plan.splice(now, building - now, ...rest);
     }
   }
@@ -174,7 +172,7 @@ export function goalPlan(goal: RaceGoal, today: string, recentM = 0): GoalPlan {
     enough: top >= leastM * 0.98,
     weeks: [
       ...plan.map((w, i) => week(i, i < building - close ? "build" : "close", w.m, w.easy)),
-      ...Array.from({ length: eased }, (_, i) => week(building + i, "ease", longest * (eased - i === 2 ? 0.6 : 0.45))),
+      ...Array.from({ length: eased }, (_, i) => week(building + i, "ease", longest * (eased - i === 2 ? 0.55 : 0.45))),
       week(before, "race", 0),
       ...Array.from({ length: after }, (_, i) => week(before + 1 + i, "after", longest * (i ? 0.4 : 0.25))),
     ],
@@ -195,9 +193,13 @@ export function kinder(goal: RaceGoal, today: string, fits: (date: string) => bo
   return { shorter, later };
 }
 
-/** Finishing time from a run lately, with Riegel's formula. Only for running, where the course matters least. */
+/**
+ * Finishing time from a run lately, with Riegel's formula. Only for running, where the course matters least, and
+ * only up to a half marathon: for a marathon it was 10 minutes or more too fast for half of the runners
+ * (Vickers & Vertosick 2016, PMC5000509).
+ */
 export function likelySeconds(facts: readonly WorkoutFacts[], goal: Pick<RaceGoal, "sport" | "distanceM">, today: string): number | null {
-  if (goal.sport !== "running") return null;
+  if (goal.sport !== "running" || goal.distanceM > 21_100) return null;
   const since = at(today).getTime() - 60 * DAY;
   const all = facts.flatMap((f) => {
     const { distanceM: m, durationSeconds: s } = f.logged?.set ?? {};

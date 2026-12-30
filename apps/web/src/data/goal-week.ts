@@ -43,21 +43,27 @@ export function goalSessions(goal: RaceGoal, week: GoalWeek, level: Level, n: nu
   const noun = NOUN[sport];
   const l = level === "beginner" ? 0 : level === "intermediate" ? 1 : 2;
   const pace = goalPace(goal);
+  /** Less, but as fast as before: that is what works in the last weeks. */
+  const easing = week.phase === "ease";
+  const few = (n: number) => (easing ? Math.ceil(n / 2) : n);
   const light = week.easy || week.phase === "ease" || week.phase === "race" || week.phase === "after";
   const talk = "Easy enough to talk in whole sentences";
 
+  const slower = sport === "cycling" ? 1.6 : sport === "skiing" ? 1.25 : 1;
+  const longMin = five((week.longM / 1000) * EASY[sport][level]);
   const easy = (share = 1): GoalSession => {
-    const m = five([25, 35, 45][l]! * share * (sport === "cycling" ? 1.6 : sport === "skiing" ? 1.25 : 1));
+    // They grow with the long one: the distance of the whole week matters as much as the longest.
+    const m = five(Math.min(75 * slower, Math.max([25, 35, 45][l]! * share * slower, week.phase === "race" ? 0 : longMin * 0.4)));
     return { name: `Easy ${noun}`, about: "Builds your base without wearing you out", minutes: m, steps: [{ amount: `${m} min`, text: talk }] };
   };
   const around = (name: string, about: string, amount: string, text: string, minutes: number): GoalSession => ({
     name, about, minutes: five(15 + minutes), steps: [{ amount: "10 min", text: "Warm up, easy" }, { amount, text }, { amount: "5 min", text: "Cool down, easy" }],
   });
   const quality = (): GoalSession => {
-    if (light) return around("Short and brisk", "Keeps the speed without tiring you", "4 ×", "1 min brisk, then 2 min easy", 12);
-    if (week.phase === "close") {
+    if (light && !easing) return around("Short and brisk", "Keeps the speed without tiring you", "4 ×", "1 min brisk, then 2 min easy", 12);
+    if (week.phase === "close" || easing) {
       const [times, min] = ([[3, 6], [3, 10], [4, 10]] as const)[l]!;
-      return around("Race pace", "Get to know the pace of the day", `${times} × ${min} min`, `${pace ? `At ${pace}` : "As fast as you want to go on the day"}, then 2 min easy`, times * (min + 2));
+      return around("Race pace", "Get to know the pace of the day", `${few(times)} × ${min} min`, `${pace ? `At ${pace}` : "As fast as you want to go on the day"}, then 2 min easy`, few(times) * (min + 2));
     }
     if (goal.targetSeconds) {
       const [times, fast, rest] = ([[6, 1, 2], [6, 2, 2], [5, 4, 2]] as const)[l]!;
@@ -66,7 +72,6 @@ export function goalSessions(goal: RaceGoal, week: GoalWeek, level: Level, n: nu
     const m = [15, 20, 30][l]!;
     return around(`Steady ${noun}`, "A pace you could hold for about an hour", `${m} min`, "Steady, a few words at a time", m);
   };
-  const longMin = five((week.longM / 1000) * EASY[sport][level]);
   const long = (): GoalSession => {
     const m = longMin;
     const steps = [{ amount: km(week.longM), text: `${talk}, all the way` }];
@@ -86,11 +91,11 @@ export function goalSessions(goal: RaceGoal, week: GoalWeek, level: Level, n: nu
         { amount: "The end", text: "Give what is left, and enjoy the finish" },
       ],
     };
-    return [easy(0.7), wake].slice(0, Math.max(0, n - 1)).concat(race).slice(-Math.max(1, n));
+    return [...Array.from({ length: Math.max(0, n - 2) }, () => easy(0.6)), ...(n > 1 ? [wake] : []), race];
   }
   if (n <= 1) return [long()];
   // Whoever starts from a little has nothing longer than the long one, and nothing hard yet.
   const within = (s: GoalSession): GoalSession => (s.minutes! <= longMin ? s : { ...easy(), minutes: longMin, steps: [{ amount: `${longMin} min`, text: talk }] });
   if (n === 2) return [within(week.easy ? easy(0.8) : quality()), long()];
-  return [within(quality()), ...Array.from({ length: n - 2 }, () => within(easy(light ? 0.8 : 1))), long()];
+  return [within(quality()), ...Array.from({ length: n - 2 }, () => within(easy(easing ? 0.5 : light ? 0.8 : 1))), long()];
 }

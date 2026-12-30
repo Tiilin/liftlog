@@ -28,9 +28,26 @@ describe("goalPlan", () => {
       expect(Math.max(...all)).toBe(all.at(-1));
     }
   });
+  it("cuts the training about in half before the day, with the fast parts left", () => {
+    for (const [m, startM] of [[21098, 12000], [42195, 20000]] as const) for (const level of LEVELS) for (const n of [3, 4, 5]) {
+      const g = goal("running", m, "2027-08-21", { startM, targetSeconds: 7200 });
+      const minutes = (w: ReturnType<typeof goalPlan>["weeks"][number]) => goalSessions(g, w, level, n).reduce((x, s) => x + s.minutes!, 0);
+      const p = goalPlan(g, TODAY);
+      const top = Math.max(...p.weeks.filter((w) => w.phase === "close").map(minutes));
+      const last = minutes(p.weeks.filter((w) => w.phase === "ease").at(-1)!);
+      expect(last / top).toBeGreaterThan(0.38);
+      expect(last / top).toBeLessThan(0.62);
+      expect(goalSessions(g, p.weeks.find((w) => w.phase === "ease")!, level, n)[0]!.name).toBe("Race pace");
+    }
+  });
+  it("counts what was told as the start for a month", () => {
+    const g = { ...half, startM: 12000 };
+    expect(weekOf(goalPlan(g, "2027-01-12", 0), "2027-01-12")!.longM).toBeGreaterThan(11000);
+    expect(weekOf(goalPlan(g, "2027-02-16", 0), "2027-02-16")!.longM).toBeLessThan(4000);
+  });
   it("never lets a run grow more than 10 % past the longest before it", () => {
-    for (const d of DISTANCES.running) for (const level of LEVELS) for (let w = 2; w < 40; w++) {
-      const startM = startFrom("running", level, 0);
+    for (const d of DISTANCES.running) for (let w = 2; w < 40; w++) {
+      const startM = startFrom("running", 0);
       const p = goalPlan(goal("running", d.m, addDays(TODAY, w * 7), { startM }), TODAY);
       let best = startM;
       for (const x of p.weeks.filter((x) => x.phase === "build" || x.phase === "close")) {
@@ -41,8 +58,8 @@ describe("goalPlan", () => {
     }
   });
   it("makes a plan for every distance, sport and date, race week and all", () => {
-    for (const sport of Object.keys(DISTANCES) as GoalSport[]) for (const d of DISTANCES[sport]) for (const level of LEVELS) for (let days = 0; days < 420; days += 5) {
-      const g = goal(sport, d.m, addDays(TODAY, days), { startM: startFrom(sport, level, 0) });
+    for (const sport of Object.keys(DISTANCES) as GoalSport[]) for (const d of DISTANCES[sport]) for (let days = 0; days < 420; days += 5) {
+      const g = goal(sport, d.m, addDays(TODAY, days), { startM: startFrom(sport, 0) });
       const p = goalPlan(g, TODAY);
       expect(p.weeks.filter((w) => w.phase === "race")).toHaveLength(1);
       expect(p.weeks.every((w) => w.longM > 0 && Number.isFinite(w.longM))).toBe(true);
@@ -50,7 +67,7 @@ describe("goalPlan", () => {
     }
   });
   it("says when a day is too close, and what would work", () => {
-    const vasa = goal("skiing", 90000, "2027-03-07", { startM: startFrom("skiing", "beginner", 0) });
+    const vasa = goal("skiing", 90000, "2027-03-07", { startM: startFrom("skiing", 0) });
     expect(goalPlan(vasa, TODAY).enough).toBe(false);
     const k = kinder(vasa, TODAY);
     expect(k.later! > vasa.date).toBe(true);
@@ -89,7 +106,7 @@ describe("the week on the way to a goal", () => {
   });
   it("has the day itself on its weekday, with little before it", () => {
     const s = at("2027-05-18");
-    expect(s.map((x) => [x.weekday, !!x.race])).toEqual([[0, false], [3, false], [5, true]]);
+    expect(s.map((x) => [x.weekday, !!x.race])).toEqual([[0, false], [2, false], [4, false], [5, true]]);
   });
   it("uses the month's sport when nothing is trained for", () => {
     const mainByMonth = Array.from({ length: 12 }, (_, m) => (m < 3 ? "skiing" as const : "running" as const));
