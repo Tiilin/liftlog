@@ -140,6 +140,8 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
   if (own)
     return <StartRoutineSheet full={own} suggested={session.own?.suggested ?? "heavy"} userId={userId} onClose={onClose} onStarted={started} onEdit={() => edit(own.routine.id)} extra={!made && swap} />;
 
+  if (plan.kind === "meet") return null;
+
   if (plan.kind === "wod")
     return kit && suggested ? (
       <SessionStart draft={suggested} kit={kit} userId={userId} onClose={onClose} onStarted={started} timed editLabel="Change" onEdit={() => { onClose(); changeFirst(suggested); }} extra={swap} />

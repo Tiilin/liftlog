@@ -9,6 +9,7 @@ import { sportOf, useTrainingProfile } from "../data/training-profile";
 import type { YearPart } from "../data/season";
 import { useToday } from "../data/today";
 import { currentGoal, goalPlan, footing, isRace, mondayOf, weekOf, type GoalPlan, type GoalWeek } from "../data/goal-plan";
+import { forMeet, liftPlanNow, liftWeekOf, type LiftPlan } from "../data/block-plan";
 import { buildWeek, latelyOf, sportsNow, type Session, type TrainingWeek } from "../data/training-week";
 import { useRoutineList, type ListedRoutine } from "../routines/useRoutineList";
 
@@ -21,6 +22,8 @@ export interface MyWeek {
   profile: TrainingProfile;
   /** What is trained for, and how the way there looks. `week` is null before the plan starts. */
   goal: { plan: GoalPlan; week: GoalWeek | null } | null;
+  /** The block of heavy sets, or the way to a meet. */
+  lift: LiftPlan | null;
   /** What comes first right now. */
   main: Sport;
   leftOut: Sport[];
@@ -55,15 +58,19 @@ export function useMyWeek(userId: string): MyWeek | null | undefined {
   if (!profile || !places || !routines || !data) return undefined;
 
   const place = placeOr(places, profile.placeId);
-  const goal = currentGoal(profile, today);
+  const lift = liftPlanNow(profile, today);
+  // One day to train for at a time.
+  const goal = lift?.meet ? null : currentGoal(profile, today);
+  const answers = lift?.meet && lift.week && liftWeekOf(lift.weeks, today) ? forMeet(profile) : profile;
   const plan = goal && goalPlan(goal, today, footing(data.every, goal.sport, mondayOf(today)));
   const goalWeek = plan && weekOf(plan, today);
-  const week: TrainingWeek = buildWeek({ profile, place, places, bySlug: data.bySlug, bests: data.bests, lately: latelyOf(data.every, mondayOf(today)), month, goal: goal && goalWeek && { goal, week: goalWeek } });
+  const week: TrainingWeek = buildWeek({ profile: answers, lift: lift?.week ? { week: lift.week, meet: lift.meet } : null, place, places, bySlug: data.bySlug, bests: data.bests, lately: latelyOf(data.every, mondayOf(today)), month, goal: goal && goalWeek && { goal, week: goalWeek } });
   const left = new Map<Sport, number>();
   const wasRace = (f: (typeof data.facts)[number]) => goal !== null && isRace(goal, f);
   const raced = goalWeek?.phase === "race" && (!!goal!.result || data.facts.some(wasRace));
   for (const s of data.facts.filter((f) => goalWeek?.phase !== "race" || !wasRace(f)).map(sportOf)) if (s) left.set(s, (left.get(s) ?? 0) + 1);
   const sessions = week.sessions.map((s): PlannedSession => {
+    if (s.plan.kind === "meet") return { ...s, done: !!s.plan.meet.done, own: null };
     if (s.race) return { ...s, done: raced, own: null };
     const n = left.get(s.as ?? s.sport) ?? 0;
     left.set(s.as ?? s.sport, n - 1);
@@ -71,6 +78,7 @@ export function useMyWeek(userId: string): MyWeek | null | undefined {
   });
   // What was planned before the day is no longer of use on it.
   const onTheDay = goalWeek?.phase === "race" && today >= goal!.date;
-  return { profile, goal: plan && { plan, week: goalWeek ?? null }, main: sportsNow(profile, month, goal && goalWeek && { goal, week: goalWeek })[0]!, leftOut: goalWeek?.phase === "race" ? [] : week.leftOut, part: week.part, month, sessions, next: (onTheDay ? sessions.find((s) => s.race && !s.done) : sessions.find((s) => !s.done)) ?? null, place, places, noBack: week.noBack, library: data.all, routines: routines.own };
+  const meetDay = lift?.week?.phase === "meet" && today >= lift.meet!.date;
+  return { profile, lift, goal: plan && { plan, week: goalWeek ?? null }, main: sportsNow(answers, month, goal && goalWeek && { goal, week: goalWeek })[0]!, leftOut: goalWeek?.phase === "race" ? [] : week.leftOut, part: week.part, month, sessions, next: (meetDay ? sessions.find((s) => s.plan.kind === "meet" && !s.done) : onTheDay ? sessions.find((s) => s.race && !s.done) : sessions.find((s) => !s.done)) ?? null, place, places, noBack: week.noBack, library: data.all, routines: routines.own };
 }
 export const sessionTitle = (s: PlannedSession) => s.own?.full.routine.name ?? s.name;

@@ -7,6 +7,8 @@ import { heavyBasis } from "../data/heavy-set";
 import { exerciseHistory } from "../data/history";
 import { powerliftingEvidence } from "../data/plan-evidence";
 import { HEAVY_FOR, HEAVY_REPS, heavyFor, LIFT_NAME, LIFT_SLUG, LIFTS, powerliftingSession, SPOTS, type HeavyReps, type Lift } from "../data/powerlifting";
+import { useToday } from "../data/today";
+import { liftPlanNow, repsOf } from "../data/block-plan";
 import { useTrainingProfile } from "../data/training-profile";
 import { ChevronDown } from "../icons";
 import { choices, SheetSelect } from "../sheet";
@@ -19,6 +21,7 @@ import { SessionStart } from "./SessionStart";
 /** The ready-made powerlifting session: which lift, how heavy, and where it gets hard. */
 export function PowerliftingSession({ kit, userId, onClose, onStarted }: { kit: Kit; userId: string; onClose: () => void; onStarted: () => void }) {
   const profile = useTrainingProfile(userId);
+  const today = useToday();
   // The one that has waited the longest comes first.
   const turn = useLiveQuery(async () => {
     const last = await Promise.all(LIFTS.map(async (lift) => ({ lift, at: (await exerciseHistory(db, userId, kit.bySlug.get(LIFT_SLUG[lift])?.id ?? "")).at(-1)?.workout.startedAt ?? "" })));
@@ -30,7 +33,8 @@ export function PowerliftingSession({ kit, userId, onClose, onStarted }: { kit: 
   const [spots, setSpots] = useState<Partial<Record<Lift, string>>>({});
   const lift = picked ?? turn ?? "squat";
   const level = profile?.levels.strength ?? "intermediate";
-  const reps = pickedReps ?? HEAVY_FOR[level];
+  const now = profile && liftPlanNow(profile, today)?.week;
+  const reps = pickedReps ?? (now ? repsOf(now) : HEAVY_FOR[level]);
   const spot = SPOTS[lift].find((s) => s.id === spots[lift]) ?? SPOTS[lift][0]!;
   const draft = useMemo(() => powerliftingSession({ lift, reps, spot, level, place: kit.place, bySlug: kit.bySlug, bests: kit.bests, ids }), [lift, reps, spot, level, kit, ids]);
   if (profile === undefined || turn === undefined) return null;

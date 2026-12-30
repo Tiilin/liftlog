@@ -11,7 +11,7 @@ import { useToday } from "../data/today";
 import { saveTrainingProfile, seasonOf } from "../data/training-profile";
 import { partOf, SKI_SEASON } from "../data/season";
 import { dayChoices, shareDays, sportsNow } from "../data/training-week";
-import { ChevronLeft } from "../icons";
+import { ChevronLeft, DumbbellIcon } from "../icons";
 import { navigate } from "../router";
 import { goalForSetup, Row } from "../training/SetupPage";
 import { PlanEvidence } from "../training/PlanEvidence";
@@ -81,9 +81,9 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   const { sport } = draft;
   const missing = (step !== "sport" && !sport) || (at > 1 && !draft.distanceM) || (at > 2 && !draft.date);
   if (step === "sport" || missing || !sport)
-    return frame("What do you want to train for?", "A race, or a distance of your own on a day you choose.", GOAL_SPORTS.map((s) => (
+    return frame("What do you want to train for?", editing || goalForSetup.waiting() ? "A race, or a distance of your own on a day you choose." : "A race, a meet, or a distance of your own on a day you choose.", GOAL_SPORTS.map((s) => (
       <Row key={s} label={SPORT_TEXT[s].label} about={{ running: "From 5 km to a marathon", cycling: "A long ride or a race", swimming: "In the pool or open water", skiing: "Classic, skating or double poling" }[s]} icon={SPORT_TEXT[s].icon} on={sport === s} onClick={() => { set({ sport: s, ...(s === sport ? {} : { distanceM: undefined, name: "" }) }); go("distance"); }} />
-    )));
+    )).concat(editing || goalForSetup.waiting() ? [] : [<Row key="meet" label="Powerlifting meet" about="Squat, bench press and deadlift, or only the bench" icon={<DumbbellIcon />} on={false} onClick={() => navigate("/goals/meet/new/lifts")} />]));
 
   if (step === "distance") {
     const typedKm = parseDecimal(own);

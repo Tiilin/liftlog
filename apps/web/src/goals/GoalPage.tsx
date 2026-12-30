@@ -20,6 +20,7 @@ import { SPORT_TEXT } from "../training/text";
 import { Button } from "../ui";
 import { GoalSetup } from "./GoalSetup";
 import { dayText, GoalWay, longDay, PHASE_TEXT, phaseText, Phases } from "./GoalWay";
+import { MeetPages } from "./MeetPage";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
 const ART: Record<RaceGoal["sport"], BadgeArtKey> = { running: "shoe", cycling: "bike", swimming: "goggles", skiing: "trophy" };
@@ -31,7 +32,7 @@ export const saveGoalList = async (userId: string, profile: TrainingProfile, goa
 const put = (userId: string, profile: TrainingProfile, goal: RaceGoal) => saveGoalList(userId, profile, (profile.goals ?? []).map((g) => (g.id === goal.id ? goal : g)));
 
 /** "20 weeks left", "4 days left", "Today" */
-export function leftText(goal: RaceGoal, today: string): string {
+export function leftText(goal: Pick<RaceGoal, "date">, today: string): string {
   const days = daysBetween(today, goal.date);
   if (days < 0) return dayText(goal.date);
   if (days === 0) return "Today";
@@ -44,6 +45,7 @@ export function GoalsPage({ userId, path }: { userId: string; path: string }) {
   const profile = useTrainingProfile(userId);
   const [, , id, step, edit] = path.split("/");
   if (profile === undefined) return null;
+  if (id === "meet") return <MeetPages userId={userId} profile={profile} path={path} />;
   if (id === "new") return <GoalSetup key={path} userId={userId} profile={profile} step={(step ?? "sport") as "sport"} editing={null} />;
   const goal = profile?.goals?.find((g) => g.id === id);
   if (!profile || !goal) return <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4"><PageHeader title="Goal" /><p className="text-muted">This goal isn't here any more.</p></main>;
