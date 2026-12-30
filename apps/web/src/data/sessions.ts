@@ -1,6 +1,7 @@
-import { circuitLine, circuitPhases, expandTarget, newSetRow, newWorkoutExerciseRow, newWorkoutRow, wodFormatLine, type Circuit, type SessionPart, type Wod, type WodResult, type Workout } from "@liftlog/shared";
+import { circuitLine, circuitPhases, expandTarget, newSetRow, newWorkoutExerciseRow, newWorkoutRow, suggestLight, targetFromSets, wodFormatLine, type Circuit, type SessionPart, type Wod, type WodResult, type Workout } from "@liftlog/shared";
 import { z } from "zod";
 import type { LiftlogDB } from "./db";
+import { isHeavyPlan } from "./heavy-plan";
 import { planRest } from "./rest";
 import { json, localSetting } from "./local-setting";
 import { usualPlace } from "./place-rows";
@@ -40,7 +41,7 @@ export async function startSession(db: LiftlogDB, userId: string, draft: Routine
   if (await getActiveWorkout(db, userId)) return;
   const now = stamp();
   const ctx = { userId, now, newId: uuid };
-  const parts = (draft.parts ?? []).filter((p) => !skip.has(p.id));
+  const parts = (draft.parts ?? []).filter((p) => !skip.has(p.id)).map((p) => withLifts(p, draft.exercises));
   const routineId = draft.id ?? null;
   const workout: Workout = { ...newWorkoutRow(ctx, { routineId, startedAt: now }), placeId: draft.placeId ?? (await usualPlace(db, userId, routineId)), session: { name: draft.name.trim() || "Session", parts } };
   await db.transaction("rw", [db.workouts, db.workoutExercises, db.workoutSets, db.meta], async () => {
@@ -48,6 +49,12 @@ export async function startSession(db: LiftlogDB, userId: string, draft: Routine
     let position = 0;
     for (const part of parts) position = await writePart(db, ctx, workout, part, draft.exercises, position);
   });
+}
+
+/** With the plan of its heavy sets, so the weights can follow them in the workout. */
+function withLifts(part: SessionPart, exercises: RoutineDraft["exercises"]): SessionPart {
+  const lifts = exercises.flatMap((e) => (e.partId === part.id && isHeavyPlan(expandTarget(e.heavy)) ? [{ exerciseId: e.exerciseId, sets: expandTarget(e.heavy) }] : []));
+  return lifts.length ? { ...part, lifts } : part;
 }
 
 /** The rows of one part. What follows a routine is left empty, as last time shows beside it. Returns the next position. */
@@ -58,7 +65,8 @@ async function writePart(db: LiftlogDB, ctx: { userId: string; now: string; newI
     const we = newWorkoutExerciseRow(ctx, { workoutId: workout.id, exerciseId: e.exerciseId, position: position++, notes: e.notes, supersetGroup: e.supersetGroup, partId: part.id });
     await db.workoutExercises.add(we);
     if (!follows && e.restSeconds != null) await planRest(db, we.id, e.restSeconds);
-    await db.workoutSets.bulkAdd(expandTarget(e.heavy).map((s, i) => newSetRow(ctx, we.id, i, follows ? { setType: s.setType } : { setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds, distanceM: s.distanceM })));
+    const heavy = isHeavyPlan(expandTarget(e.heavy));
+    await db.workoutSets.bulkAdd(expandTarget(e.heavy).map((s, i) => newSetRow(ctx, we.id, i, follows || heavy ? { setType: s.setType } : { setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds, distanceM: s.distanceM })));
   }
   const c = part.circuit;
   for (const m of c?.moves ?? []) {
@@ -89,7 +97,7 @@ export async function addPart(db: LiftlogDB, workoutId: string, part: SessionPar
       session = { name: rows.length ? `${first.name} + ${part.name}` : part.name, parts: rows.length ? [first] : [] };
       for (const we of rows) await db.workoutExercises.update(we.id, { partId: first.id, updatedAt: now });
     }
-    await db.workouts.update(workoutId, { session: { ...session, parts: [...session.parts, part] }, updatedAt: now });
+    await db.workouts.update(workoutId, { session: { ...session, parts: [...session.parts, withLifts(part, exercises)] }, updatedAt: now });
     await writePart(db, { userId: w.userId, now, newId: uuid }, w, part, exercises, rows.length);
   });
   const parts = (await db.workouts.get(workoutId))?.session?.parts ?? [];
@@ -101,9 +109,14 @@ export async function sessionFromWorkout(db: LiftlogDB, workout: Workout): Promi
   const done = await draftFromWorkout(db, workout.id);
   if (!done || !workout.session) return null;
   const still = new Set((await db.routines.bulkGet(workout.session.parts.flatMap((p) => p.routineId ?? []))).flatMap((r) => (r && !r.deletedAt ? r.id : [])));
-  const parts = workout.session.parts.filter((p) => p.state === "done").map(({ state: _s, seconds: _t, ticked: _i, variant: _v, ...p }) => ({ ...p, routineId: p.routineId && still.has(p.routineId) ? p.routineId : null }));
+  const parts = workout.session.parts.filter((p) => p.state === "done").map(({ state: _s, seconds: _t, ticked: _i, variant: _v, lifts: _l, ...p }) => ({ ...p, routineId: p.routineId && still.has(p.routineId) ? p.routineId : null }));
   const own = new Set(parts.filter((p) => p.kind === "strength" && !p.routineId).map((p) => p.id));
-  return { ...done, type: "session", name: workout.session.name, parts, exercises: done.exercises.filter((e) => own.has(e.partId ?? "")) };
+  // A heavy set and what follows it stay a plan, not the weights of the day.
+  const planned = (e: RoutineDraft["exercises"][number]) => {
+    const sets = workout.session!.parts.find((p) => p.id === e.partId)?.lifts?.find((l) => l.exerciseId === e.exerciseId)?.sets;
+    return sets ? { ...e, heavy: targetFromSets(sets), light: suggestLight(targetFromSets(sets)) } : e;
+  };
+  return { ...done, type: "session", name: workout.session.name, parts, exercises: done.exercises.filter((e) => own.has(e.partId ?? "")).map(planned) };
 }
 
 export async function patchPart(db: LiftlogDB, workoutId: string, partId: string, patch: Partial<SessionPart>): Promise<void> {

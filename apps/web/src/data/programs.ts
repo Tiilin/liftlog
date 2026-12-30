@@ -311,7 +311,7 @@ export async function recentBests(db: LiftlogDB, userId: string, exerciseIds: st
 }
 
 /** Seconds of lifting: about 40 s a set and its rest, and a minute to change exercise. */
-export const secondsFor = (entries: { list: TargetSet[]; rest: number }[]): number => entries.reduce((n, e) => n + e.list.length * (40 + e.rest) + 60, 0);
+export const secondsFor = (entries: { list: TargetSet[]; rest: number }[]): number => entries.reduce((n, e) => n + e.list.reduce((m, s) => m + (s.setType === "warmup" ? 75 : 40 + e.rest), 0) + 60, 0);
 /** Minutes a day takes, with five to warm up. */
 export function minutesFor(entries: { list: TargetSet[]; rest: number }[]): number {
   return Math.round((secondsFor(entries) + 300) / 300) * 5;

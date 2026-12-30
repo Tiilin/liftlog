@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { ALTERNATIONS, SET_TYPES, VARIANTS, WEEK_PARITIES, type Alternation, type Variant, type WeekParity } from "./enums";
+import { ALTERNATIONS, VARIANTS, WEEK_PARITIES, type Alternation, type Variant, type WeekParity } from "./enums";
 import { PART_KINDS, partsSchema } from "./session";
+import { targetSetSchema, type TargetSet } from "./target-set";
 
 const syncFields = {
   userId: z.string(),
@@ -44,17 +45,6 @@ export const routineExerciseSchema = z.object({
 export type RoutineExercise = z.infer<typeof routineExerciseSchema>;
 
 export const MAX_PLANNED_SETS = 50;
-
-/** One planned set. `repsMax` makes `reps` the low end of a rep range. */
-export const targetSetSchema = z.object({
-  setType: z.enum(SET_TYPES),
-  reps: z.number().int().positive().nullable(),
-  repsMax: z.number().int().positive().nullable(),
-  weightKg: z.number().nonnegative().nullable(),
-  durationSeconds: z.number().int().positive().nullable(),
-  distanceM: z.number().nonnegative().nullable(),
-});
-export type TargetSet = z.infer<typeof targetSetSchema>;
 
 export const routineExerciseTargetSchema = z.object({
   id: z.uuid(),

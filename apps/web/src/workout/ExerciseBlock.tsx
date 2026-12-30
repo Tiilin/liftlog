@@ -6,6 +6,8 @@ import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
 import { fillFrom, skipStep, useProgression, type NextStep } from "../data/progression";
+import { heavyFill, heavyPlanOf, suggestHeavy } from "../data/heavy-plan";
+import { heavyBasis, heavyListFor } from "../data/heavy-set";
 import { usePlateCalculator, useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
 import { addSet, deleteSet, listSets, removeExercise, restoreSet, toggleWorkoutSuperset, updateExerciseNotes } from "../data/workouts";
@@ -15,8 +17,11 @@ import { hasNews, LastTimeLine, NextStepLine, NextStepSheets } from "./NextStep"
 import { navigate } from "../router";
 import { SheetSelect } from "../sheet";
 import { HandshakeIcon, LinkIcon, TargetIcon, TrashIcon, UnlinkIcon } from "../icons";
+import { BackOffHeading, EffortAsk, HeavyHeading } from "./HeavySet";
 import { DeletedSet } from "./DeletedSet";
 import { gridCols, SetRow } from "./SetRow";
+
+const heaviestOf = (sets: WorkoutSet[]) => sets.filter((s) => s.setType !== "warmup").sort((a, b) => (b.weightKg ?? 0) - (a.weightKg ?? 0))[0];
 
 export interface ExerciseFriend {
   userId: string;
@@ -69,11 +74,22 @@ export function ExerciseBlock({
     () => (rewardsOn && exercise ? exerciseBests(db, we.userId, we.exerciseId, tracking) : undefined),
     [rewardsOn, !!exercise, we.userId, we.exerciseId, tracking],
   );
+  const heavyList = useLiveQuery(() => heavyListFor(db, we), [we.id]);
+  const plan = heavyList && tracking === "weight_reps" ? heavyPlanOf(heavyList) : null;
+  const basis = useLiveQuery(async () => {
+    const list = await heavyListFor(db, we);
+    if (!list) return null;
+    const w = await db.workouts.get(we.workoutId);
+    return heavyBasis(db, we.userId, we.exerciseId, heavyPlanOf(list)!, w?.routineId ?? null);
+  }, [we.id]);
   // Not before the numbers are known: ✓ on an empty set logs what its fields stand for.
-  if (!sets || !previous || skipped === undefined) return null;
-  const rewards = rewardsOn && bests ? rewardsFor(sets, previous, tracking, bests) : undefined;
-  const goal = progressionOn ? step : null;
-  const fill = goal && !skipped ? fillFrom(goal, sets, previous) : previous;
+  if (!sets || !previous || skipped === undefined || heavyList === undefined || basis === undefined) return null;
+  const suggestion = plan && basis ? suggestHeavy(plan, basis) : null;
+  const top = plan ? sets.find((s) => s.setType !== "warmup") : undefined;
+  const backOff = plan ? sets.filter((s) => s.setType !== "warmup")[1] : undefined;
+  const rewards = rewardsOn && bests ? rewardsFor(sets, plan ? sets.map((s) => (s === top ? heaviestOf(previous) : undefined)) : previous, tracking, bests) : undefined;
+  const goal = progressionOn && !plan ? step : null;
+  const fill: (WorkoutSet | undefined)[] = plan ? heavyFill(heavyList!, sets, suggestion?.kg ?? null, basis!.weights) : goal && !skipped ? fillFrom(goal, sets, previous) : previous;
   const heads = [
     (tracking === "weight_reps" || tracking === "weight_distance") && "kg",
     tracking === "distance_duration" && "km",
@@ -174,7 +190,10 @@ export function ExerciseBlock({
         {[
           ...sets.flatMap((s, i) => [
             ...deletedBetween(sets[i - 1]?.position ?? -Infinity, s.position),
-            <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={!superset?.group || superset.last} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} onDelete={() => removeSet(s, labels[i]!)} />,
+            ...(plan && s === top ? [<HeavyHeading key="heavy" plan={plan} suggestion={suggestion} done={!!s.completedAt} />] : []),
+            ...(plan && s === backOff ? [<BackOffHeading key="back-off" plan={plan} top={top} />] : []),
+            <SetRow key={s.id} set={s} workoutId={we.workoutId} exerciseId={we.exerciseId} label={labels[i]!} previous={progressionOn ? null : previous?.[i]} fill={fill?.[i]} tracking={tracking} showRpe={showRpe} restAfter={(!superset?.group || superset.last) && !(plan && s.setType === "warmup")} barbell={platesOn && exercise?.equipment === "barbell" && (!progressionOn || i === 0 || weightAt(i) !== weightAt(i - 1))} reward={rewards?.get(s.id)} partners={theirs.map((t) => ({ userId: t.userId, name: t.name, entered: t.own[i]!, prefill: t.prefill.get(s.id)! }))} onDelete={() => removeSet(s, labels[i]!)} />,
+            ...(plan && s === top && s.completedAt ? [<EffortAsk key="effort" set={s} />] : []),
           ]),
           ...deletedBetween(sets.at(-1)?.position ?? -Infinity, Infinity),
         ]}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { VARIANTS } from "./enums";
 import { formatClock, formatElapsed, formatKg } from "./format";
+import { targetSetSchema } from "./target-set";
 import { formatWodResult, wodSchema } from "./wod";
 import type { Workout } from "./workout";
 
@@ -55,6 +56,8 @@ export const sessionPartSchema = z.object({
   variant: z.enum(VARIANTS).nullish(),
   /** Null = the WOD of the day it is done. */
   wod: wodSchema.nullish(),
+  /** In a workout: the plan of its exercises with a heavy set, which the weights of the other sets follow. */
+  lifts: z.array(z.object({ exerciseId: z.uuid(), sets: z.array(targetSetSchema).max(50) })).max(50).nullish(),
   /** How it went, in a workout. */
   state: z.enum(["done", "skipped"]).nullish(),
   seconds: z.number().int().nonnegative().nullish(),

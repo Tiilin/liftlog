@@ -6,19 +6,19 @@ import { Sheet } from "../sheet";
 const LOOK: Record<Evidence["grade"], string> = { studied: "bg-good/15 text-good", partly: "bg-accent/15 text-accent", judgement: "bg-surface-2 text-muted" };
 
 /** What the plan builds on, and what is only judgement. */
-export function PlanEvidence({ list }: { list: Evidence[] }) {
+export function PlanEvidence({ list, title = "What the plan is based on", className = "bg-surface active:bg-surface-2" }: { list: Evidence[]; title?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left active:bg-surface-2">
+      <button onClick={() => setOpen(true)} className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left ${className}`}>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">What the plan is based on</span>
+          <span className="block font-semibold">{title}</span>
           <span className="block text-sm text-muted">Which parts are studied, and which are not</span>
         </span>
         <span className="shrink-0 text-muted"><ChevronRight /></span>
       </button>
       {open && (
-        <Sheet label="What the plan is based on" title="What the plan is based on" onClose={() => setOpen(false)}>
+        <Sheet label={title} title={title} onClose={() => setOpen(false)}>
           <ul className="flex flex-col divide-y divide-border">
             {list.map((e) => (
               <li key={e.rule} className="py-4 first:pt-0">
