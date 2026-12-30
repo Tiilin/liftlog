@@ -105,6 +105,16 @@ export async function signedIn(page: Page, syncStore = createSyncStore(), social
 
 const openTab = (page: Page, name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("button", { name }).click();
 
+/** From the sign-in page to the email field: straight there, or past the invitation on a phone that is new to Crosscut. */
+export async function askByEmail(page: Page) {
+  const invited = page.getByRole("button", { name: "I have an invitation" });
+  const direct = page.getByRole("button", { name: "Email me a code instead" });
+  await invited.or(direct).waitFor();
+  if (await direct.isVisible()) return direct.click();
+  await invited.click();
+  await page.getByRole("button", { name: "I can't find my invitation" }).click();
+}
+
 /** The Workout page's own button: there when no workout is in progress. */
 export const startButton = (page: Page) => page.getByRole("button", { name: "Start workout", exact: true });
 

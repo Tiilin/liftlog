@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signedIn } from "./helpers";
+import { askByEmail, signedIn } from "./helpers";
 
 const squatId = "00000000-0000-5000-8000-000000000003";
 
@@ -74,8 +74,10 @@ test("a shared link opened while signed out asks to sign in and returns to the e
     session = true;
     await r.fulfill({ json: { token: "t", user: { id: "u1", email: "tim@example.com", name: "Tim" } } });
   });
+  await askByEmail(page);
   await page.getByPlaceholder("you@example.com").fill("tim@example.com");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("Code from the email").fill("482913");
+  await page.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("heading", { name: "Barbell Squat" })).toBeVisible();
 });

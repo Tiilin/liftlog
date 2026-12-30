@@ -10,6 +10,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { jwt } from "better-auth/plugins/jwt";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { createAccess } from "./access";
+import { invitation } from "./invitations";
 import { createLimiter } from "./limit";
 import { CODE_MINUTES, type Mailer } from "./mailer";
 
@@ -112,6 +113,8 @@ export function createAuth(db: AnyDb, config: AuthConfig, mailer: Mailer) {
           await mailer.sendCode(email, otp);
         },
       }),
+      // The link and the code in an invitation email.
+      invitation(db, config.secret),
       passkey({
         rpID: config.rpID,
         rpName: "Crosscut",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signedIn, startButton } from "./helpers";
+import { askByEmail, signedIn, startButton } from "./helpers";
 
 test("shows the sign-in screen when signed out", async ({ page }) => {
   // No API in this test: the session request fails, so the app shows the login screen.
@@ -7,7 +7,7 @@ test("shows the sign-in screen when signed out", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Crosscut" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in with Face ID" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Email me a code" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "I have an invitation" })).toBeVisible();
 });
 
 test("on Android, passkey sign-in is offered as fingerprint", { tag: "@android-only" }, async ({ page }) => {
@@ -33,6 +33,7 @@ test("signs in with a code from the email, after a wrong one", { tag: "@android"
     await r.fulfill({ json: { token: "t", user: { id: "u1", email: "tim@example.com", name: "Tim" } } });
   });
   await page.goto("/");
+  await askByEmail(page);
   await page.getByPlaceholder("you@example.com").fill("tim@example.com");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
@@ -44,6 +45,11 @@ test("signs in with a code from the email, after a wrong one", { tag: "@android"
   await page.getByRole("button", { name: "Send a new code" }).click();
   await expect(page.getByRole("status")).toHaveText("A new code is on its way.");
   await page.getByLabel("Code from the email").fill("482913");
+  // Face ID is offered once, while no new code is needed for it.
+  await expect(page.getByRole("heading", { name: /from now on$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(startButton(page)).toBeVisible();
+  await page.reload();
   await expect(startButton(page)).toBeVisible();
 });
 
@@ -57,6 +63,7 @@ test("the code field is still there after reading the email in another app", asy
   await page.route("**/api/auth/email-otp/send-verification-otp", (r) => r.fulfill({ json: { success: true } }));
   for (const path of ["/", "/oauth/login"]) {
     await page.goto(path);
+    await askByEmail(page);
     await page.getByPlaceholder("you@example.com").fill("tim@example.com");
     await page.getByRole("button", { name: "Email me a code" }).click();
     const code = page.getByLabel("Code from the email");
@@ -76,6 +83,6 @@ test("the code field is still there after reading the email in another app", asy
     await expect(page.getByText("tim@example.com")).toBeVisible();
     await page.getByRole("button", { name: "Use another email" }).click();
     await page.reload();
-    await expect(page.getByRole("button", { name: "Email me a code" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Sign in with/ })).toBeVisible();
   }
 });

@@ -5,7 +5,7 @@ Branded emails are stored as **Resend templates** and sent by alias from `src/ma
 | Alias | File | Variables |
 |---|---|---|
 | `liftlog-code` | `code.html` / `.txt` | `CODE` (required), `USER_EMAIL_ADDRESS`, `EXPIRES_MINUTES` |
-| `liftlog-invite` | `invite.html` / `.txt` | `APP_URL`, `INVITEE_EMAIL` (required), `INVITER_NAME` |
+| `liftlog-invitation` | `invite.html` / `.txt` | `JOIN_URL`, `CODE`, `INVITEE_EMAIL` (required), `INVITER_NAME` |
 
 These files are the source of truth. To change an email: edit `build.py`, run `python3 build.py` (writes the HTML/text and `*-preview.html` with sample values), then update the template in Resend (dashboard or API) and **publish** it. Variables use triple braces: `{{{NAME}}}`.
 

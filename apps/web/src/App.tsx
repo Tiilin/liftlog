@@ -11,7 +11,10 @@ import { MyExercises } from "./profile/MyExercises";
 import { WorkoutDetail } from "./history/WorkoutDetail";
 import { ExerciseDetail } from "./library/ExerciseDetail";
 import { Library } from "./library/Library";
+import { Join, Joined } from "./Join";
 import { Login } from "./Login";
+import { PasskeyOffer } from "./PasskeyOffer";
+import { passkeyOffered } from "./data/account";
 import { useAppSession } from "./session";
 import { OAuthConsent } from "./oauth/OAuthConsent";
 import { OAuthLogin } from "./oauth/OAuthLogin";
@@ -54,9 +57,13 @@ export function App() {
 
 function MainApp() {
   const session = useAppSession();
+  const invitation = usePath().match(/^\/join\/([\w.-]+)$/)?.[1];
+  const [, rerender] = useState(0);
   if (session.status === "pending") return <div role="status" aria-label="Loading" className="flex h-full items-center justify-center text-accent"><RingMark growing className="h-16 w-16" /></div>;
-  if (session.status === "signedOut") return <Login unreachable={session.unreachable} />;
+  if (session.status === "signedOut") return invitation ? <Join token={invitation} /> : <Login unreachable={session.unreachable} />;
   const { user, offline } = session;
+  if (passkeyOffered()) return <PasskeyOffer onDone={() => rerender((n) => n + 1)} />;
+  if (invitation) return <Joined />;
   return (
     <>
       {offline && (

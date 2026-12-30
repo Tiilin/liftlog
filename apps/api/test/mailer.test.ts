@@ -13,6 +13,8 @@ function fakeClient(failTemplates = false) {
   return { client, calls };
 }
 
+const INVITATION = { joinUrl: "https://liftlog.lindb.se/join/abc", code: "K7QF-M2XD" };
+
 describe("mailer", () => {
   it("sends the code template, and the code in plain text when that fails", async () => {
     const ok = fakeClient();
@@ -29,7 +31,7 @@ describe("mailer", () => {
     expect(nameForEmail("x".repeat(200))).toHaveLength(40);
     expect(nameForEmail("<>")).toBe("A friend");
     const { client, calls } = fakeClient();
-    await createMailer(undefined, "x@y.se", client).sendInvite!("anna@example.com", "<b>Tim</b>", "https://liftlog.lindb.se");
+    await createMailer(undefined, "x@y.se", client).sendInvite!("anna@example.com", "<b>Tim</b>", INVITATION);
     expect(JSON.stringify(calls)).not.toContain("<b>");
   });
 
@@ -41,7 +43,7 @@ describe("mailer", () => {
 
   it("sends the invite template", async () => {
     const { client, calls } = fakeClient();
-    expect(await createMailer(undefined, "x@y.se", client).sendInvite!("anna@example.com", "Timothy", "https://liftlog.lindb.se")).toBe(true);
-    expect(calls[0]).toMatchObject({ template: { id: TEMPLATES.invite, variables: { INVITER_NAME: "Timothy", APP_URL: "https://liftlog.lindb.se", INVITEE_EMAIL: "anna@example.com" } } });
+    expect(await createMailer(undefined, "x@y.se", client).sendInvite!("anna@example.com", "Timothy", INVITATION)).toBe(true);
+    expect(calls[0]).toMatchObject({ template: { id: TEMPLATES.invite, variables: { INVITER_NAME: "Timothy", JOIN_URL: INVITATION.joinUrl, CODE: INVITATION.code, INVITEE_EMAIL: "anna@example.com" } } });
   });
 });

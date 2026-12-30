@@ -1,6 +1,7 @@
 import { authClient } from "../auth-client";
 import { deviceName } from "../device";
 import { authErrorMessage } from "../session";
+import { invitationSchema, type Invitation } from "@liftlog/shared";
 import { api } from "./api";
 import type { LiftlogDB } from "./db";
 
@@ -48,6 +49,39 @@ export async function addPasskey(): Promise<PasskeyResult> {
   if ("code" in res.error && res.error.code === "SESSION_NOT_FRESH") return { status: "confirm" };
   return { status: "failed", message: res.error.message ?? null };
 }
+
+/** Who an invitation is from and for, or null when it has been used or removed. */
+export const fetchInvitation = (token: string): Promise<Invitation | null> => api.get(`/api/auth/invitation?token=${encodeURIComponent(token)}`, invitationSchema.nullable());
+
+/** Signs in with an invitation, by its link's token or the code in the same email, and creates the account the first time. */
+const acceptInvitation = (key: string) => authClient.$fetch("/invitation/join", { method: "POST", body: { key } });
+/** The app shows itself once it knows about the new session. */
+const showSignedIn = () => authClient.$store.notify("$sessionSignal");
+
+/** Why it didn't work, or null. The app then offers Face ID, except when the user has just said no to it. */
+export async function joinWithInvitation(key: string, offer: boolean): Promise<string | null> {
+  const { error } = await acceptInvitation(key);
+  if (error) return authErrorMessage(error, "That didn't work. Try again.");
+  if (offer) offerPasskey();
+  showSignedIn();
+  return null;
+}
+
+/** The same with Face ID in one go. If only Face ID fails the account is there, and the app offers it once more. */
+export async function joinWithPasskey(token: string): Promise<string | null> {
+  const { error } = await acceptInvitation(token);
+  if (error) return authErrorMessage(error, "That didn't work. Try again.");
+  offerPasskey();
+  if ((await addPasskey()).status === "added") forgetPasskeyOffer();
+  showSignedIn();
+  return null;
+}
+
+const OFFER_KEY = "liftlog.offerPasskey";
+/** After signing in with a code, the app offers Face ID once before anything else. */
+export const offerPasskey = () => sessionStorage.setItem(OFFER_KEY, "1");
+export const passkeyOffered = () => sessionStorage.getItem(OFFER_KEY) !== null;
+export const forgetPasskeyOffer = () => sessionStorage.removeItem(OFFER_KEY);
 
 /** Deletes the account for good, then everything about it on this device. */
 export async function deleteAccount(db: LiftlogDB, code: string): Promise<void> {
