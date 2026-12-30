@@ -31,7 +31,7 @@ import { usePartnerLastSets } from "../workout/usePartnerLastSets";
 import { playChime, playWarning, unlockAudio } from "../workout/sound";
 import { useWakeLock } from "../workout/useWakeLock";
 import { AddToWorkout } from "./AddToWorkout";
-import { guideBy, startYoga, voiceOf, yogaRun } from "../data/yoga-run";
+import { guideBy, startYoga, yogaRun } from "../data/yoga-run";
 import { primeGuide } from "../workout/voice";
 import { YogaOutline } from "./YogaOptions";
 import { YogaPlayer } from "./YogaPlayer";
@@ -54,7 +54,8 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   const rewardsOn = useRewards();
   const weeklyGoal = useWeeklyGoal();
   const daily = useDailyWod();
-  const by = guideBy.use();
+  // Known before the player opens, or someone who chose silence would hear the voice start.
+  const by = useLiveQuery(() => guideBy.get(db), []);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -81,7 +82,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
     document.getElementById(`part-${coming.current}`)?.scrollIntoView({ block: "start" });
     coming.current = null;
   }, [mine]);
-  if (run === undefined || yogaNow === undefined || !known || !exercises || !done || !names) return null;
+  if (run === undefined || yogaNow === undefined || by === undefined || !known || !exercises || !done || !names) return null;
 
   const wodPart = parts.find((p) => p.kind === "wod" && !p.state);
   if (workout.wod && !workout.wod.result && wodPart)
@@ -91,7 +92,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
 
   const yoga = yogaNow?.workoutId === workout.id ? parts.find((p) => p.id === yogaNow.partId) : undefined;
   if (yogaNow && yoga?.yoga && !yoga.state)
-    return <YogaPlayer part={yoga} run={yogaNow} onEnd={async (seconds) => {
+    return <YogaPlayer part={yoga} run={yogaNow} by={by} onEnd={async (seconds) => {
       if (seconds) await patchPart(db, workout.id, yoga.id, { state: "done", seconds });
       await yogaRun.clear(db);
       if (seconds) await go(yoga.id);
@@ -218,7 +219,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
               ) : p.yoga ? (
                 p.state === "done" ? <><Held exercises={exercisesHere} names={names} />{after && <Button className="mt-3" onClick={() => void go(p.id)}>Next: {after.name}</Button>}</> : (
                   <>
-                    <Button className="mb-4" onClick={() => { if (by !== "off") primeGuide(voiceOf(by)); void startYoga(db, workout.id, p.id); }}>Start yoga</Button>
+                    <Button className="mb-4" onClick={() => { if (by !== "off") primeGuide(by === "voice"); void startYoga(db, workout.id, p.id); }}>Start yoga</Button>
                     <YogaOutline yoga={p.yoga} tone="bg-surface" onOpen={(id) => navigate(`/exercises/${id}`)} />
                     {!p.state && <button onClick={() => void end(p, "skipped")} className="w-full py-3 text-sm font-semibold text-muted">Skip this part</button>}
                   </>

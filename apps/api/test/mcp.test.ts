@@ -214,6 +214,7 @@ describe("mcp", () => {
       { id: id(1), kind: "warmup", name: "Warm-up", minutes: 5, items: [{ slug: null, name: "Easy rowing", amount: 3, unit: "min" }] },
       { id: id(2), kind: "strength", name: "Old name", minutes: null, routineId: id(10) },
       { id: id(3), kind: "circuit", name: "Core", minutes: null, circuit },
+      { id: id(4), kind: "yoga", name: "Yoga", minutes: null, yoga: { style: "yin", focus: "hips", minutes: 10, level: "beginner", mix: 0, steps: [false, true].map((other) => ({ exerciseId: SQUAT_ID, slug: "Yoga_Low_Lunge", name: "Low Lunge", block: "On the floor", into: 20, hold: 60, other })) } },
     ];
     const changes = {
       routines: [{ id: id(10), name: "Squat day", ...base }, { id: id(11), name: "Saturday", type: "session", parts, ...base }],
@@ -226,7 +227,7 @@ describe("mcp", () => {
     const saved = (text(await client.callTool({ name: "list_routines", arguments: {} })) as { routineId: string }[]).find((r) => r.routineId === id(11));
     expect(saved).toMatchObject({
       type: "session",
-      parts: [{ kind: "warmup", items: ["Easy rowing, 3 min"] }, { kind: "strength", routineId: id(10), name: "Squat day" }, { kind: "circuit", circuit: "2 rounds · 1 exercise · by reps", moves: ["Squat, 10 reps · 20 kg"] }],
+      parts: [{ kind: "warmup", items: ["Easy rowing, 3 min"] }, { kind: "strength", routineId: id(10), name: "Squat day" }, { kind: "circuit", circuit: "2 rounds · 1 exercise · by reps", moves: ["Squat, 10 reps · 20 kg"] }, { kind: "yoga", yoga: "yin, 10 min", poses: ["Low Lunge"] }],
     });
     const [w] = text(await client.callTool({ name: "list_workouts", arguments: { from: "2026-11-05", to: "2026-11-05" } })) as unknown[];
     expect(w).toMatchObject({

@@ -66,7 +66,7 @@ A big clock and one large button keep count while you work, with beeps when it's
 
 ### Sessions and circuits
 
-A routine is one kind of training: strength, a circuit, a WOD, a warm-up, skill practice or a cool-down. A **session** puts several of them in a row, such as a warm-up, your upper day and a kettlebell circuit. Change a routine and every session with it follows. Under way, each part opens and closes on its own, and you can add another part whenever you like, also to an empty workout.
+A routine is one kind of training: strength, a circuit, guided yoga, a WOD, a warm-up, skill practice or a cool-down. A **session** puts several of them in a row, such as a warm-up, your upper day and a kettlebell circuit. Change a routine and every session with it follows. Under way, each part opens and closes on its own, and you can add another part whenever you like, also to an empty workout.
 
 **Circuits** run on a clock with work and rest, or by reps in your own time. Beeps tell you when to go, and every round is saved as sets.
 
@@ -74,12 +74,16 @@ Short on ideas? *Functional fitness* is a new session every day, around the WOD,
 
 **Powerlifting** has a session of its own: pick squat, bench press or deadlift and where it gets hard. Work up to one heavy set, say how many more reps you had in you, and the lighter back-off sets get their weight from it. Then a variation for your weak point and some supporting exercises. Routines can use the same heavy set and back-off sets. As with the training plan, you can read which parts are studied and which are not.
 
+**Guided yoga** moves on by itself, so the phone can stay on the floor. Pick flow, hatha, yin or rest, 10 to 45 minutes and what to focus on, and a calm recorded voice says each pose in good time while a drawn figure shows it. Prefer quiet? Use only bells, or no sound at all. The poses you do are saved, so they count for your week, your muscles and the yoga badges.
+
 <p align="center">
   <img src="docs/screenshots/session-start.png" width="250" alt="Starting Functional fitness: choose 30, 45 or 60 minutes and untick parts you don't have time for">
   <img src="docs/screenshots/session.png" width="250" alt="A session under way: the warm-up is done, strength is open and the rest are folded">
   <img src="docs/screenshots/powerlifting.png" width="250" alt="Starting a squat session: the lift, reps in the heavy set, where it gets hard and today's weights">
   <img src="docs/screenshots/back-off-sets.png" width="250" alt="A heavy set of squats done, asked how many more reps were possible, and the back-off sets with their weight">
   <img src="docs/screenshots/circuit.png" width="250" alt="A circuit on the clock: seconds left of the exercise and what comes next">
+  <img src="docs/screenshots/yoga-options.png" width="250" alt="Starting guided yoga: style, length, focus, level and guide">
+  <img src="docs/screenshots/guided-yoga.png" width="250" alt="Guided yoga under way: a drawn figure in Triangle Pose, what to do and the time left">
 </p>
 
 ### A training plan that fits you
@@ -291,3 +295,4 @@ They are written to `docs/screenshots/`.
 - Exercises and photos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense)
 - Interface icons partly from [Lucide](https://lucide.dev) (ISC)
 - Yoga poses: [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (MIT)
+- The voice in guided yoga: made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0)

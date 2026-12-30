@@ -49,6 +49,12 @@ export default defineConfig({
             },
           },
           {
+            // The voice in guided yoga, a few MB: kept apart, so that many pictures can't push it out.
+            urlPattern: ({ url }) => url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/apps/web/voice/"),
+            handler: "CacheFirst",
+            options: { cacheName: "voice", expiration: { maxEntries: 2 }, cacheableResponse: { statuses: [200] } },
+          },
+          {
             urlPattern: ({ url }) => url.hostname === "cdn.jsdelivr.net",
             handler: "CacheFirst",
             options: {

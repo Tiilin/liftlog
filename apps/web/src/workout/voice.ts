@@ -3,20 +3,19 @@ import { useSyncExternalStore } from "react";
 /**
  * The guide in yoga: a voice recorded beforehand with Kokoro (an open speech model, Apache 2.0), so it is the same calm
  * voice on every phone, and a singing bowl. Played by ordinary media elements and not Web Audio, because an iPhone
- * plays those also when it is on silent. Each file holds MP3 clips in base64 by the line they say.
+ * plays those also when it is on silent. The files (apps/web/voice) hold MP3 clips in base64 by the line they say, and
+ * come from jsDelivr at a fixed commit. New recordings need a new commit here, see apps/web/voice/README.md.
  */
-export const VOICES = ["soft", "warm", "clear"] as const;
-export type Voice = (typeof VOICES)[number];
+type Sounds = "voice" | "bell";
 type Clips = Record<string, string>;
 
-let base = "/voice/";
-export const setVoiceBase = (url: string) => { base = url; };
+const BASE = "https://cdn.jsdelivr.net/gh/Tiilin/liftlog@ff5a64b9296bed745f7ed455b3fe6df5e1f7578d/apps/web/voice/";
 
 const loaded = new Map<string, Promise<Clips>>();
-export function loadClips(name: Voice | "bell"): Promise<Clips> {
+export function loadClips(name: Sounds): Promise<Clips> {
   let clips = loaded.get(name);
   if (!clips) {
-    clips = fetch(`${base}${name}.json`).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() as Promise<Clips>; });
+    clips = fetch(`${BASE}${name}.json`).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() as Promise<Clips>; });
     // Tried again the next time it is needed.
     clips.catch(() => loaded.delete(name));
     loaded.set(name, clips);
@@ -40,9 +39,9 @@ const SILENCE = (() => {
 })();
 
 /** One element for each kind of sound. An element that has played once from a tap may play again later without one. */
-const players: { voice?: HTMLAudioElement; bell?: HTMLAudioElement } = {};
-const player = (kind: "voice" | "bell") => (players[kind] ??= new Audio());
-async function start(kind: "voice" | "bell", src: string): Promise<void> {
+const players: Partial<Record<Sounds, HTMLAudioElement>> = {};
+const player = (kind: Sounds) => (players[kind] ??= new Audio());
+async function start(kind: Sounds, src: string): Promise<void> {
   const el = player(kind);
   el.src = src;
   try {
@@ -61,21 +60,21 @@ function urlOf(clip: string): string {
 }
 
 /** From a tap, because iOS plays nothing before one. Starts to fetch the sounds, too. */
-export function primeGuide(voice: Voice | null) {
+export function primeGuide(voice: boolean) {
   // The timer's sounds ask for a kind of audio that is quiet when the phone is on silent.
   const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
   try { if (audioSession) audioSession.type = "auto"; } catch { /* older iOS */ }
   void start("voice", SILENCE);
   void start("bell", SILENCE);
-  for (const name of voice ? ([voice, "bell"] as const) : (["bell"] as const)) loadClips(name).catch(() => setTrouble(true));
+  for (const name of voice ? (["voice", "bell"] as const) : (["bell"] as const)) loadClips(name).catch(() => setTrouble(true));
 }
 
 let turn = 0;
 /** Says it `after` some seconds, in place of what it was saying. */
-export async function speak(voice: Voice, text: string, after = 0): Promise<void> {
+export async function speak(text: string, after = 0): Promise<void> {
   hush();
   const mine = turn, due = performance.now() + after * 1000;
-  const clip = (await loadClips(voice).catch(() => null))?.[text];
+  const clip = (await loadClips("voice").catch(() => null))?.[text];
   if (!clip) return;
   await new Promise((done) => setTimeout(done, Math.max(0, due - performance.now())));
   if (mine === turn) await start("voice", urlOf(clip));

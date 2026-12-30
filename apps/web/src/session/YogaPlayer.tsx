@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { db } from "../data/db";
 import { DONE, isCalmStyle, lineFor, LISTEN, poseName, READY, spokenFor, stayLine } from "../data/yoga-plan";
-import { GUIDE_LABEL, GUIDES, guideBy, logYoga, voiceOf, yogaAt, yogaRun, type YogaRun } from "../data/yoga-run";
+import { GUIDE_LABEL, GUIDES, guideBy, logYoga, yogaAt, yogaRun, type GuideBy, type YogaRun } from "../data/yoga-run";
 import { confirmDialog } from "../dialog";
 import { YogaFigure } from "../exercise-animation/YogaFigure";
 import { ChevronDown } from "../icons";
@@ -29,10 +29,10 @@ function breathOf(move: YogaStep["breath"], into: number, all: number, lead: num
 }
 
 /** A guided yoga session: it moves on by itself, and says what comes next in time to get there. Nothing has to be tapped. */
-export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaRun; onEnd: (seconds: number) => Promise<void> }) {
+export function YogaPlayer({ part, run, by, onEnd }: { part: SessionPart; run: YogaRun; by: GuideBy; onEnd: (seconds: number) => Promise<void> }) {
   useWakeLock();
   const y = part.yoga!;
-  const by = guideBy.use(), voice = voiceOf(by);
+  const voice = by === "voice";
   const [clock, setNow] = useState(() => Date.now());
   const paused = run.pausedAt !== null;
   useEffect(() => {
@@ -68,7 +68,7 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
       if (!over || ended.current) return;
       ended.current = true;
       if (by !== "off") playBowl(2);
-      if (voice) void speak(voice, DONE, 2);
+      if (voice) void speak(DONE, 2);
       await onEnd(Math.max(1, Math.min(yogaSeconds(y), Math.round((Date.now() - run.startedAt) / 1000))));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a pose ends
@@ -82,12 +82,12 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
     if (paused || over || said.current === key) return;
     said.current = key;
     if (by === "off") return;
-    if (waiting) { if (voice) void speak(voice, READY[calm ? "calm" : "active"], 1); return; }
-    if (half) { if (voice) void speak(voice, stayLine(step)); return; }
+    if (waiting) { if (voice) void speak(READY[calm ? "calm" : "active"], 1); return; }
+    if (half) { if (voice) void speak(stayLine(step)); return; }
     const bowl = !step.breath || by === "bell";
     if (bowl) playBowl();
     // The bowl first, and then the voice.
-    if (voice) void speak(voice, spokenFor(step, before), bowl ? 1.6 : 0);
+    if (voice) void speak(spokenFor(step, before), bowl ? 1.6 : 0);
   }, [key, paused, over, waiting, half, by, voice, step, before, calm]);
   // The last words may still be said when this closes.
   useEffect(() => () => { if (!ended.current) hush(); }, []);
@@ -128,7 +128,7 @@ export function YogaPlayer({ part, run, onEnd }: { part: SessionPart; run: YogaR
         <header className="flex items-center justify-between gap-3">
           <button onClick={() => void stop()} className="min-h-11 shrink-0 pr-3 font-semibold text-accent">Stop</button>
           <span className="truncate text-sm text-muted">{waiting ? part.name : step.block}</span>
-          <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { hush(); if (g !== "off") primeGuide(voiceOf(g)); void guideBy.set(g, db); }} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-accent">{GUIDE_LABEL[by]}<ChevronDown /></SheetSelect>
+          <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { hush(); if (g !== "off") primeGuide(g === "voice"); void guideBy.set(g, db); }} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-accent">{GUIDE_LABEL[by]}<ChevronDown /></SheetSelect>
         </header>
         <Progress y={y} gone={gone} />
         <p className="mt-1.5 text-center text-sm tabular-nums text-muted"><span role="timer" aria-label="Time left">{formatClock(Math.ceil(total - gone))}</span> left</p>

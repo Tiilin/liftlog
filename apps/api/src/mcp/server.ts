@@ -76,7 +76,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
     "list_workouts",
     {
       title: "List workouts",
-      description: "Finished workouts, newest first, with exercises and sets (kg × reps). A session is made of parts (warm-up, skill, strength, circuit, WOD, cool-down) and says how each went. Filter by date range.",
+      description: "Finished workouts, newest first, with exercises and sets (kg × reps). A session is made of parts (warm-up, skill, strength, circuit, guided yoga, WOD, cool-down) and says how each went. Filter by date range.",
       inputSchema: listWorkoutsInput,
       annotations: read,
     },
@@ -139,7 +139,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
     "list_routines",
     {
       title: "List routines",
-      description: "The user's saved routines with exercises and heavy/light targets (sets × reps @ kg). Some have a type: a circuit, WOD, warm-up, skill or cool-down, or a session made of several parts, which are often other routines (routineId). Those are made and changed in the app. Routines friends share with the user come last, marked sharedBy and readOnly: they can be used for workouts but not changed with update_routine.",
+      description: "The user's saved routines with exercises and heavy/light targets (sets × reps @ kg). Some have a type: a circuit, guided yoga, WOD, warm-up, skill or cool-down, or a session made of several parts, which are often other routines (routineId). Those are made and changed in the app. Routines friends share with the user come last, marked sharedBy and readOnly: they can be used for workouts but not changed with update_routine.",
       inputSchema: z.object({}),
       annotations: read,
     },
@@ -189,7 +189,7 @@ export function buildMcpServer(db: AnyDb, userId: string, scopes: readonly strin
       "update_routine",
       {
         title: "Update routine",
-        description: "Replace an existing routine's name, settings and full exercise list (send the complete new list). Not for sessions, circuits and others with a type.",
+        description: "Replace an existing routine's name, settings and full exercise list (send the complete new list). Not for sessions, circuits, guided yoga and others with a type.",
         inputSchema: routineInput.extend({ routineId: z.uuid() }),
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
       },

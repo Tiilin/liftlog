@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AnimationThumb } from "../exercise-animation/ExerciseAnimation";
 import { animationFor } from "../exercise-animation/moves";
 import { FOCUS_TEXT, focusesOf, mainPoses, outlineOf, SAMPLE, STYLE_TEXT, YOGA_MINUTES, yogaPlan, type YogaMinutes } from "../data/yoga-plan";
-import { GUIDE_LABEL, GUIDES, guideBy, voiceOf } from "../data/yoga-run";
+import { GUIDE_LABEL, GUIDES, guideBy, type GuideBy } from "../data/yoga-run";
 import { ChevronDown, SwapIcon } from "../icons";
 import { choices, SheetSelect } from "../sheet";
 import { Segments } from "../wod/parts";
@@ -18,6 +18,15 @@ export function YogaOptions({ yoga, bySlug, onChange, tone = "bg-surface-2" }: {
   const set = (patch: Partial<Pick<Yoga, "style" | "focus" | "level" | "mix">> & { minutes?: YogaMinutes }) => {
     const style = patch.style ?? yoga.style, focus = patch.focus ?? yoga.focus;
     onChange(yogaPlan({ style, focus, minutes: (patch.minutes ?? yoga.minutes) as YogaMinutes, level: patch.level ?? yoga.level, mix: patch.mix ?? 0, bySlug }));
+  };
+  /** Lets it be heard at once. */
+  const pickGuide = (g: GuideBy) => {
+    void guideBy.set(g);
+    hush();
+    if (g === "off") return;
+    primeGuide(g === "voice");
+    if (g === "voice") void speak(SAMPLE);
+    else playBowl();
   };
   const focuses = focusesOf(yoga.style);
   const value = (text: string) => <span className="flex items-center gap-1 font-semibold">{text}<ChevronDown /></span>;
@@ -37,7 +46,7 @@ export function YogaOptions({ yoga, bySlug, onChange, tone = "bg-surface-2" }: {
         <SheetSelect label="Level" title="How used to yoga are you?" sections={[{ items: choices(["beginner", "intermediate", "advanced"] as const, yoga.level, (l) => LEVELS[l]) }]} onSelect={(level) => set({ level })} className={ROW}>
           <span className="text-sm text-muted">Level</span>{value(LEVELS[yoga.level])}
         </SheetSelect>
-        <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={(g) => { void guideBy.set(g); { const v = voiceOf(g); hush(); if (g !== "off") primeGuide(v); if (v) void speak(v, SAMPLE); else if (g === "bell") playBowl(); } }} className={ROW}>
+        <SheetSelect label="Guide" title="What guides you" sections={[{ items: choices(GUIDES, by, (g) => GUIDE_LABEL[g]) }]} onSelect={pickGuide} className={ROW}>
           <span className="text-sm text-muted">Guide</span>{value(GUIDE_LABEL[by])}
         </SheetSelect>
       </div>
