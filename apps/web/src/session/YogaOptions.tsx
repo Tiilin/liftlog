@@ -2,7 +2,7 @@ import { formatClock, type Exercise, type Level, type Yoga } from "@liftlog/shar
 import { useState } from "react";
 import { AnimationThumb } from "../exercise-animation/ExerciseAnimation";
 import { animationFor } from "../exercise-animation/moves";
-import { FOCUS_TEXT, focusesOf, outlineOf, SAMPLE, STYLE_TEXT, YOGA_MINUTES, yogaPlan, type YogaMinutes } from "../data/yoga-plan";
+import { FOCUS_TEXT, focusesOf, mainPoses, outlineOf, SAMPLE, STYLE_TEXT, YOGA_MINUTES, yogaPlan, type YogaMinutes } from "../data/yoga-plan";
 import { GUIDE_LABEL, GUIDES, guideBy, voiceOf } from "../data/yoga-run";
 import { ChevronDown, SwapIcon } from "../icons";
 import { choices, SheetSelect } from "../sheet";
@@ -41,9 +41,10 @@ export function YogaOptions({ yoga, bySlug, onChange, tone = "bg-surface-2" }: {
           <span className="text-sm text-muted">Guide</span>{value(GUIDE_LABEL[by])}
         </SheetSelect>
       </div>
-      {yoga.style !== "rest" && (
-        <button onClick={() => set({ mix: (yoga.mix + 1) % 6 })} className="inline-flex min-h-11 items-center gap-2 self-start px-1 text-sm font-semibold text-accent"><SwapIcon />Another mix of poses</button>
-      )}
+      <div>
+        <button onClick={() => set({ mix: (yoga.mix + 1) % 6 })} className="inline-flex min-h-11 items-center gap-2 px-1 text-sm font-semibold text-accent"><SwapIcon />Another mix of poses</button>
+        <p aria-live="polite" className="px-1 text-sm text-muted">{mainPoses(yoga).join(", ")}</p>
+      </div>
     </div>
   );
 }

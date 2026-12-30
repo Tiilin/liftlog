@@ -137,8 +137,14 @@ export const LISTEN = 4;
 const BREATH: Record<Level, number> = { beginner: 8, intermediate: 7, advanced: 6 };
 /** How much longer poses get to fill the time: by three quarters at most. */
 const LONGER = 0.75;
+/** No more poses go in once holding the ones there are this much longer fills the time. Leaves some for another mix, also in the longest session. */
+const SPARE: Record<YogaMinutes, number> = { 10: 0.4, 20: 0.4, 30: 0.5, 45: 0.72 };
+/** Starts in the legs of another pose, so it only comes with that one. */
+const AFTER: Record<string, string> = { Reverse_Warrior: "Warrior_II", Extended_Side_Angle_Pose: "Warrior_II" };
 /** Lying still at the end, by the length of the session: at least this much, and at most twice as much. */
 const FINAL: Record<YogaMinutes, number> = { 10: 60, 20: 120, 30: 180, 45: 240 };
+/** How a session begins, by the mix. */
+const OPENERS = ["Childs_Pose", "Butterfly_Pose", "Sphinx_Pose"] as const;
 const SALUTES: Partial<Record<YogaStyle, Record<YogaMinutes, number>>> = { flow: { 10: 1, 20: 1, 30: 2, 45: 3 }, hatha: { 10: 0, 20: 1, 30: 1, 45: 2 } };
 
 export interface YogaInput { style: YogaStyle; focus: YogaFocus; minutes: YogaMinutes; level: Level; mix: number; bySlug: ReadonlyMap<string, Exercise> }
@@ -162,14 +168,18 @@ export function yogaPlan({ style, focus: wanted, minutes, level, mix, bySlug }: 
     ];
   };
   const calm = isCalmStyle(style);
+  const opener = calm ? "" : OPENERS[mix % OPENERS.length]!;
   const opening = calm ? [] : [
-    ...make("Childs_Pose", "Settle in", { into: 14, hold: minutes === 10 ? 20 : 40 }),
+    ...make(opener, "Settle in", { into: 14, hold: minutes === 10 ? 20 : 40 }),
     ...Array.from({ length: minutes === 10 ? 2 : 4 }, (_, i) => { const more = i ? { into: 0 } : {}; return [...breath("Cow_Pose", "Settle in", "in", more), ...breath("Cat_Pose", "Settle in", "out", more)]; }).flat(),
   ];
   const rounds = (n: number) => Array.from({ length: n }, () => [...salute(false), ...salute(true)]).flat();
   let before = [...opening, ...rounds(SALUTES[style]?.[minutes] ?? 0)];
   const fits = ([pose]: Ranked) => bySlug.has(`Yoga_${pose}`) && RANK[GUIDE[pose]?.from ?? "beginner"] <= RANK[level];
-  const arc: (readonly Ranked[])[] = calm ? [[], style === "rest" ? REST : ranked(YIN, YIN_FIRST[focus])] : [ranked(STANDING, ACTIVE_FIRST[focus]), ranked(FLOOR, ACTIVE_FIRST[focus])];
+  const turn = <T,>(list: readonly T[], at: number) => (list.length ? [...list.slice(at % list.length), ...list.slice(0, at % list.length)] : []);
+  // On the floor the order is free, so another mix has another one. Standing poses build on each other.
+  const floor = (list: readonly Ranked[]) => turn(list, mix * 3);
+  const arc: (readonly Ranked[])[] = calm ? [[], floor(style === "rest" ? REST : ranked(YIN, YIN_FIRST[focus]))] : [ranked(STANDING, ACTIVE_FIRST[focus]), floor(ranked(FLOOR, ACTIVE_FIRST[focus]))];
   const blocks = ["Standing", "On the floor"] as const;
 
   const body = (chosen: ReadonlySet<string>): YogaStep[] => arc.flatMap((list, i) => {
@@ -191,16 +201,36 @@ export function yogaPlan({ style, focus: wanted, minutes, level, mix, bySlug }: 
   const target = minutes * 60, final = style === "rest" ? Math.max(FINAL[minutes], 180) : FINAL[minutes];
   let room = target - yogaSeconds({ steps: [...before, ...rest(final)] });
 
-  // The most important ones first, for as long as they fit. Another mix changes who comes next.
-  const jitter = (pose: string) => (mix ? (([...pose].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, mix * 131) % 100) / 100) * 3 : 0);
-  const queue = arc.flatMap((list, i) => list.filter(fits).map((x, n) => ({ key: `${i}/${x[0]}`, other: x[1] === LAST, at: x[1] === LAST ? LAST + 9 + n / 100 : x[1] + jitter(x[0]) + n / 100 }))).sort((a, b) => a.at - b.at);
-  const chosen = new Set<string>();
   const heldIn = (all: readonly YogaStep[]) => all.reduce((n, s) => n + s.hold, 0);
-  for (const { key, other } of queue) {
-    // Longer in the poses it is about, before any others are let in.
-    if (other) { const now = body(chosen); if (room - yogaSeconds({ steps: now }) <= LONGER * heldIn(now)) break; }
-    chosen.add(key);
-    if (yogaSeconds({ steps: body(chosen) }) > room) chosen.delete(key);
+  /** Poses in this order, until those that are in can be held a little longer to fill the time. */
+  const choose = (queue: readonly string[]) => {
+    const chosen = new Set<string>();
+    for (const key of queue) {
+      const now = body(chosen), after = AFTER[key.slice(2)];
+      if (room - yogaSeconds({ steps: now }) <= SPARE[minutes] * heldIn(now)) break;
+      if (after && !chosen.has(`0/${after}`)) continue;
+      chosen.add(key);
+      if (yogaSeconds({ steps: body(chosen) }) > room) chosen.delete(key);
+    }
+    return chosen;
+  };
+  // The most important ones first.
+  const pools = arc.map((list, i) => list.filter((x) => fits(x) && x[0] !== opener).map(([p, rank]) => ({ key: `${i}/${p}`, rank })).sort((a, b) => a.rank - b.rank));
+  const byRank = (all: typeof pools) => all.flat().sort((a, b) => a.rank - b.rank).map((x) => x.key);
+  let chosen = choose(byRank(pools));
+  if (mix) {
+    // Another mix goes on from where the one before stopped, among the standing poses and on the floor alike.
+    const count = pools.map((p) => p.filter((x) => chosen.has(x.key)).length);
+    const turned = pools.map((p, i) => {
+      const n = Math.max(1, count[i]!), about = p.filter((x) => x.rank < LAST), others = p.filter((x) => x.rank === LAST);
+      if (focus === "whole") return turn(p, mix * n);
+      if (about.length >= n * 1.6) return [...turn(about, mix * n), ...others];
+      // Few poses are about this: two of them for each other one.
+      const a = turn(about, mix * Math.ceil((n * 2) / 3)), o = turn(others, (mix - 1) * Math.ceil(n / 3));
+      return Array.from({ length: Math.max(Math.ceil(a.length / 2), o.length) }, (_, k) => [...a.slice(2 * k, 2 * k + 2), ...o.slice(k, k + 1)]).flat();
+    });
+    const share = (i: number, k: number) => (k + 0.5) / Math.max(0.5, count[i]!);
+    chosen = choose(turned.flatMap((p, i) => p.map((x, k) => ({ key: x.key, at: share(i, k) }))).sort((a, b) => a.at - b.at).map((x) => x.key));
   }
   let steps = body(chosen);
   // Every pose is in and there is time left: more sun salutations.
@@ -235,6 +265,8 @@ export function outlineOf(y: Pick<Yoga, "steps">): Outline[] {
   }
   return out;
 }
+/** The poses it is about, without the way in and the rest at the end. */
+export const mainPoses = (y: Pick<Yoga, "steps">): string[] => [...new Set(y.steps.filter((s) => s.block === "Standing" || s.block === "On the floor").map((s) => poseName({ name: s.name })))];
 export const poseCount = (y: Pick<Yoga, "steps">) => new Set(y.steps.map((s) => s.slug)).size;
 /** "Hatha · Hips and legs · 14 poses" */
 export const yogaLine = (y: Yoga): string => [STYLE_TEXT[y.style].label, ...(y.style === "rest" ? [] : [FOCUS_TEXT[y.focus]]), `${poseCount(y)} poses`].join(" · ");
