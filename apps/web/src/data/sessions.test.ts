@@ -4,13 +4,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { makeExercise } from "../test-fixtures";
 import { LiftlogDB } from "./db";
 import { workoutFacts } from "./profile-stats";
+import { DEFAULT_HEAVY, heavySets } from "./heavy-plan";
+import { completePart } from "./prefill";
 import { workoutSteps } from "./progression";
 import { getWorkoutRest } from "./rest";
 import { detach, expand, type KnownRoutine } from "./routine-kind";
 import { finishedRoutineWorkouts, getRoutineFull, previousForWorkout, saveRoutine, startRoutineWorkout, toDraft, type RoutineDraft } from "./routines";
 import { addPart, endCircuit, circuitRun, nextPart, patchPart, phaseAt, sessionFromWorkout, startCircuit, startSession } from "./sessions";
 import { buildSummary } from "./social";
-import { countIncompleteSets, finishWorkout, getActiveWorkout, getPreviousSets, listSets, listWorkoutExercises, toggleSetComplete, updateSet } from "./workouts";
+import { addExercises, countIncompleteSets, finishWorkout, getActiveWorkout, getPreviousSets, listSets, listWorkoutExercises, toggleSetComplete, updateSet } from "./workouts";
 
 const U = "u1";
 const SQUAT = "00000000-0000-5000-8000-000000000001";
@@ -86,6 +88,31 @@ describe("a session", () => {
     await toggleSetComplete(db, (await inPart(w, id(2)))[0]!.sets[0]!, undefined);
     await patchPart(db, w.id, id(1), { state: "done" });
     expect(await finishWorkout(db, w.id)).toBe(true);
+  });
+
+  it("ticks the sets left in a part with the numbers shown, once, and only there", async () => {
+    await startSession(db, U, { ...base, name: "S", parts: [part(1, "strength"), part(2, "strength")], exercises: [planned(SQUAT, 3, 5, 100, id(1)), planned(PRESS, 2, 5, 40, id(2))] });
+    const w = await active();
+    const [first, second] = (await inPart(w, id(1)))[0]!.sets;
+    await updateSet(db, first!.id, { weightKg: 90, reps: 4 });
+    await toggleSetComplete(db, first!, undefined);
+    await updateSet(db, second!.id, { reps: 6 });
+    await Promise.all([completePart(db, w, id(1)), completePart(db, w, id(1))]);
+    expect((await inPart(w, id(1)))[0]!.sets.map((s) => [s.weightKg, s.reps, !!s.completedAt])).toEqual([[90, 4, true], [100, 6, true], [100, 5, true]]);
+    expect((await inPart(w, id(2)))[0]!.sets.every((s) => !s.completedAt)).toBe(true);
+  });
+
+  it("takes the weights of a heavy set and its back-off sets, and leaves a set without numbers", async () => {
+    const heavy = { sets: 3, reps: 3, weightKg: null, list: heavySets({ ...DEFAULT_HEAVY[3], back: { sets: 2, reps: 3, share: 0.9 } }) };
+    await startSession(db, U, { ...base, name: "S", parts: [part(1, "strength")], exercises: [{ ...planned(SQUAT, 3, 3, null, id(1)), heavy, light: heavy }] });
+    const w = await active();
+    const { we, sets } = (await inPart(w, id(1)))[0]!;
+    const top = sets.find((s) => s.setType !== "warmup")!;
+    await updateSet(db, top.id, { weightKg: 100 });
+    await addExercises(db, w, [PRESS], undefined, id(1));
+    await completePart(db, w, id(1));
+    expect((await listSets(db, we.id)).filter((s) => s.setType !== "warmup").map((s) => [s.weightKg, s.reps, !!s.completedAt])).toEqual([[100, 3, true], [90, 3, true], [90, 3, true]]);
+    expect((await inPart(w, id(1)))[1]!.sets.some((s) => s.completedAt)).toBe(false);
   });
 
   it("an ordinary workout becomes one when a part is added, and can be saved to do again", async () => {

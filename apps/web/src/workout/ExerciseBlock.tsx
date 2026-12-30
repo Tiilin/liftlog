@@ -5,8 +5,9 @@ import { db } from "../data/db";
 import { getWorkoutRest, setWorkoutRest } from "../data/rest";
 import { exerciseBests, rewardsFor } from "../data/rewards";
 import { previousForWorkout } from "../data/routines";
-import { fillFrom, skipStep, useProgression, type NextStep } from "../data/progression";
-import { heavyFill, heavyPlanOf, suggestHeavy } from "../data/heavy-plan";
+import { prefill } from "../data/prefill";
+import { skipStep, useProgression, type NextStep } from "../data/progression";
+import { heavyPlanOf, suggestHeavy } from "../data/heavy-plan";
 import { heavyBasis, heavyListFor } from "../data/heavy-set";
 import { usePlateCalculator, useRewards } from "../data/settings";
 import { effectiveTracking, setTracking, TRACKING_LABEL, useTrackingOverrides } from "../data/tracking";
@@ -89,7 +90,7 @@ export function ExerciseBlock({
   const backOff = plan ? sets.filter((s) => s.setType !== "warmup")[1] : undefined;
   const rewards = rewardsOn && bests ? rewardsFor(sets, plan ? sets.map((s) => (s === top ? heaviestOf(previous) : undefined)) : previous, tracking, bests) : undefined;
   const goal = progressionOn && !plan ? step : null;
-  const fill: (WorkoutSet | undefined)[] = plan ? heavyFill(heavyList!, sets, suggestion?.kg ?? null, basis!.weights) : goal && !skipped ? fillFrom(goal, sets, previous) : previous;
+  const fill = prefill({ sets, previous, goal: skipped ? null : goal, heavy: plan ? { list: heavyList!, kg: suggestion?.kg ?? null, weights: basis!.weights } : null });
   const heads = [
     (tracking === "weight_reps" || tracking === "weight_distance") && "kg",
     tracking === "distance_duration" && "km",

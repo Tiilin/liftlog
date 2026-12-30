@@ -6,6 +6,7 @@ import { dailyWod } from "../data/daily-wod";
 import { setWorkoutPartners } from "../data/partners";
 import { finishPageFacts } from "../data/finish-page";
 import { clearTimer } from "../data/rest";
+import { completePart } from "../data/prefill";
 import { workoutSteps } from "../data/progression";
 import { dismissFinishSummary, saveFinishSummary, workoutRewards } from "../data/rewards";
 import { cancelSessionWod, circuitRun, nextPart, openPart, partLine, patchPart, saveSessionWod, secondsSince, setUnfolded, showPart, startCircuit, startSessionWod } from "../data/sessions";
@@ -99,9 +100,11 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
   }
   async function end(part: SessionPart, state: "done" | "skipped") {
     const seconds = state === "done" && mine?.partId === part.id && part.kind !== "strength" ? secondsSince(mine.since) : null;
+    // Done means all of it was done: what isn't ticked yet is taken as planned.
+    if (state === "done" && part.kind === "strength") await completePart(db, workout, part.id);
     // A rest from the last set has no place in the next part.
     await clearTimer(db);
-    await patchPart(db, workout.id, part.id, { state, ...(seconds ? { seconds } : {}) });
+    await patchPart(db, workout.id, part.id, { state, ...(seconds ? { seconds } : {}), ...(state === "done" && part.items ? { ticked: part.items.map((_, i) => i) } : {}) });
     await go(part.id);
   }
 
@@ -206,7 +209,7 @@ export function SessionWorkout({ workout, session }: { workout: Workout; session
             </section>
           );
         })}
-        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} exercisesToo={!parts.some((p) => p.kind === "strength" && unfolded.has(p.id))} />
+        <AddToWorkout workout={workout} exerciseIds={exercises.map((e) => e.exerciseId)} />
         <Button variant="ghost" onClick={() => void discard()} className="mt-4 text-danger">Discard workout</Button>
       </div>
     </main>

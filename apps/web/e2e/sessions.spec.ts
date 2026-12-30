@@ -76,8 +76,10 @@ test("a session follows its routines: build it, change a routine, do it and see 
 
   await page.getByLabel("Weight in kg").first().fill("80");
   await page.getByLabel("Reps", { exact: true }).first().fill("5");
-  await button(page, "Complete set 1").click();
+  await page.getByLabel("Reps", { exact: true }).nth(1).fill("6");
   await button(page, /^Done, next: Circuit/).click();
+  // Done ticks what was left, with the numbers in the fields.
+  await expect.poll(() => rowsOf(store, "workoutSets").filter((s) => s.completedAt && !s.deletedAt).map((s) => s.reps)).toEqual(expect.arrayContaining([5, 6]));
   await button(page, "Start circuit").click();
   await button(page, /Tap when done/).click();
   await button(page, "Stop circuit").click();
@@ -182,6 +184,15 @@ test("an empty workout becomes strength, takes another part and can be kept as a
   await page.getByRole("menuitemradio", { name: "Handstand" }).click();
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { level: 1, name: "Strength + Handstand" })).toBeVisible();
+  // Exercises are added inside a part, so there is nothing to add them with while all are closed.
+  const strength = page.getByRole("region", { name: "Strength", exact: true });
+  await button(page, "Open all").click();
+  await button(page, "Close all").click();
+  await expect(button(page, "+ Add a part")).toBeVisible();
+  await expect(button(page, "+ Add exercises")).toHaveCount(0);
+  await strength.getByRole("button", { expanded: false }).click();
+  await addExercise(page, /^Barbell Bench Press/);
+  await expect(strength).toContainText("Barbell Bench Press");
   await button(page, "Finish").click();
   await page.getByRole("dialog", { name: "Workout complete" }).getByRole("button", { name: "Done" }).click();
   await page.getByRole("region", { name: "Recent workouts" }).getByRole("button", { name: /Strength \+ Handstand/ }).click();
