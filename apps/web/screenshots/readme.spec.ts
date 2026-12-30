@@ -404,6 +404,19 @@ test("a skier's year", async ({ page }) => {
   await shot(page, "training-year");
 });
 
+test("training for a race, and what the plan is based on", async ({ page }) => {
+  const id = "00000000-0000-4000-8000-0000000c1001";
+  await open(page, `/goals/${id}`, { training: { sports: ["running", "strength"], goals: [{ id, sport: "running", distanceM: 21_098, name: "Spring half", date: "2027-05-15", targetSeconds: 7200, createdOn: "2026-12-14", startM: 6000 }] } });
+  await page.getByRole("region", { name: "Countdown" }).waitFor();
+  await settle(page);
+  await shot(page, "race-goal");
+  await page.goto("/training");
+  await page.getByRole("button", { name: /^What the plan is based on/ }).click();
+  await settle(page);
+  await page.waitForTimeout(500);
+  await shot(page, "plan-evidence");
+});
+
 test("a strength plan at home", async ({ page }) => {
   await open(page, "/", { noPlaces: true, training: null });
   await page.getByRole("button", { name: /^Get a training plan/ }).click();

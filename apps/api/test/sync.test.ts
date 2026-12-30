@@ -182,7 +182,7 @@ describe("sync round trip", () => {
     exerciseGoals: { id: id(9), exerciseId: SQUAT_ID, pace: "faster", kg: 140, startKg: 127.5, startedAt: "2026-12-18T07:00:00.000Z", reachedAt: "2026-12-18T08:30:00.000Z", ...ts },
     places: { id: id(10), name: "Home", kind: "home", gear: ["barbell", "dumbbells"], dumbbells: [8, 12.5], kettlebells: null, barKg: 17.5, platesKg: [10, 1.25], maxBarKg: 60, ...ts },
     wods: { id: id(11), wod: WOD, ...ts },
-    trainingProfiles: { id: id(12), profile: { sports: ["skiing", "strength"], focus: "general", aim: "faster", yogaAim: null, levels: { skiing: "advanced", strength: "beginner" }, season: { from: 11, to: 3 }, days: 5, routines: { "strength/general/2/0": id(1) } }, ...ts },
+    trainingProfiles: { id: id(12), profile: { sports: ["skiing", "strength"], focus: "general", aim: "faster", yogaAim: null, levels: { skiing: "advanced", strength: "beginner" }, season: { from: 11, to: 3 }, days: 5, routines: { "strength/general/2/0": id(1) }, mainByMonth: Array.from({ length: 12 }, (_, m) => (m < 4 ? "skiing" : "strength")), goals: [{ id: id(13), sport: "skiing", distanceM: 90_000, name: "Long ski race", date: "2027-03-07", targetSeconds: null, createdOn: "2026-12-18", startM: 24_500, result: { seconds: null } }] }, ...ts },
   };
 
   it("every synced table comes back exactly as pushed, timestamps included", async () => {

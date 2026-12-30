@@ -1,5 +1,8 @@
-import type { Aim, Exercise, Focus, Gear, Level, Sport, TargetSet, TrainingProfile, YogaAim } from "@liftlog/shared";
+import type { Aim, Exercise, Focus, Gear, Level, RaceGoal, Sport, TargetSet, TrainingProfile, YogaAim } from "@liftlog/shared";
 import type { Activity } from "./activities";
+import type { WorkoutFacts } from "./profile-stats";
+import { addDays, daysBetween, longestBefore, type GoalWeek } from "./goal-plan";
+import { goalSessions } from "./goal-week";
 import { CLASS_NAME } from "./class-plan";
 import { NO_EQUIPMENT, placeOr, type Place } from "./places";
 import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type Move, type ProgramDays } from "./programs";
@@ -33,6 +36,8 @@ export interface Session {
   name: string;
   weekday: number;
   minutes: number | null;
+  /** The day trained for. */
+  race?: true;
   plan: { kind: "routine"; entries: PlannedExercise[]; place: Place } | { kind: "activity"; activity: Activity; about: string; steps: Step[] } | { kind: "wod"; /** Which of the week's, so that the lift and the skill change. */ index: number };
 }
 export interface TrainingWeek {
@@ -100,7 +105,7 @@ const PL: Record<"all" | "squat" | "bench" | "deadlift" | "bench2" | "squat2" | 
   bench2: { name: "Bench volume", slots: [volume(BENCH), slot(3, [6, 8], 150, ["Standing_Military_Press", "barbell"]), slot(3, [8, 10], 90, ...PULLDOWN), slot(3, [10, 12], 60, ["Triceps_Pushdown", "cables"], ["Dips_-_Triceps_Version", "dipBars"], ["Push-Ups_-_Close_Triceps_Position"])] },
   squat2: { name: "Squat volume", slots: [volume(SQUAT), slot(3, [6, 8], 150, ["Good_Morning", "barbell"]), slot(3, [10, 12], 90, ["Lying_Leg_Curls", "machines"], ["Barbell_Lunge", "barbell", "rack"]), slot(3, [30, 45], 60, PLANK)] },
 };
-const PL_WEEKS: Plan[][] = [[PL.all], [PL.sb, PL.db], [PL.squat, PL.bench, PL.deadlift], [PL.squat, PL.bench, PL.deadlift, PL.bench2], [PL.squat, PL.bench, PL.deadlift, PL.bench2, PL.squat2]];
+const PL_WEEKS: Plan[][] = [[PL.all], [PL.sb, PL.db], [PL.squat, PL.bench, { ...PL.db, name: "Deadlift day" }], [PL.squat, PL.bench, PL.deadlift, PL.bench2], [PL.squat, PL.bench, PL.deadlift, PL.bench2, PL.squat2]];
 
 const lift = (sets: number, ...of: string[]) => slot(sets, [2, 3], 150, ...of.map((s): Pick => [s, "barbell"]));
 function olympic(n: number, level: Level): Plan[] {
@@ -178,22 +183,43 @@ const NOUN: Record<EnduranceSport, string> = { running: "run", cycling: "ride", 
 const LONGER: Record<EnduranceSport, number> = { running: 1, cycling: 1.6, swimming: 1, skiing: 1.25 };
 const TALK = "Easy enough to talk in whole sentences";
 
-function endurance(sport: EnduranceSport, kind: Kind, level: Level): { name: string; about: string; minutes: number; steps: Step[] } {
+/** The longest lately in a sport, that the long session goes on from. */
+export interface Lately {
+  minutes: number;
+  meters: number;
+}
+/** The longest of the 30 days before `monday`, or half of the months before after a break, as on the way to a goal. */
+export function latelyOf(facts: readonly WorkoutFacts[], monday: string): Map<Sport, Lately> {
+  const day = addDays(monday, -1);
+  const of = (sport: EnduranceSport, what: "distanceM" | "durationSeconds") => Math.max(longestBefore(facts, sport, day, 30, what), longestBefore(facts, sport, day, 100, what) / 2);
+  return new Map((["running", "cycling", "swimming", "skiing"] as const).map((s) => [s, { minutes: of(s, "durationSeconds") / 60, meters: of(s, "distanceM") }] as const).filter(([, l]) => l.minutes > 0));
+}
+/** A session never grows more than this past the longest of the last 30 days (see goal-plan.ts). */
+const GROWTH = 1.1;
+/** "Go further" stops growing here; longer than this is for a goal with a date. */
+const LONGEST_MIN = 150, LONGEST_SWIM_M = 4000;
+/** Whole minutes while it is short, so that it can grow at all. */
+const tidy = (m: number) => Math.max(10, m < 60 ? Math.floor(m) : Math.floor(m / 5) * 5);
+
+function endurance(sport: EnduranceSport, kind: Kind, level: Level, aim: Aim, lately?: Lately): { name: string; about: string; minutes: number; steps: Step[] } {
   const l = level === "beginner" ? 0 : level === "intermediate" ? 1 : 2;
   const noun = NOUN[sport];
-  if (sport === "swimming") return swim(kind, l);
+  if (sport === "swimming") return swim(kind, l, aim, lately);
   const min = (n: number) => Math.round((n * LONGER[sport]) / 5) * 5;
+  const usual = min([40, 60, 85][l]!), room = lately ? lately.minutes * GROWTH : usual;
+  const longMin = tidy(aim === "further" && lately ? Math.min(room, Math.max(usual, LONGEST_MIN * LONGER[sport])) : Math.min(usual, room));
   const warm = 10, cool = 5;
   const around = (about: string, name: string, main: Step, minutes: number) => ({ name, about, minutes: Math.round((warm + minutes + cool) / 5) * 5, steps: [{ amount: `${warm} min`, text: "Warm up, easy" }, main, { amount: `${cool} min`, text: "Cool down, easy" }] });
   switch (kind) {
     case "runWalk":
       return around("Short runs with walking in between, so you can keep going", "Run and walk", { amount: "8 ×", text: "1 min run, then 2 min walk" }, 24);
     case "easy": {
-      const m = min([25, 35, 45][l]!);
+      // Never past the long one.
+      const m = Math.min(min([25, 35, 45][l]!), longMin);
       return { name: `Easy ${noun}`, about: "Builds your base without wearing you out", minutes: m, steps: [{ amount: `${m} min`, text: TALK }] };
     }
     case "long": {
-      const m = min([40, 60, 85][l]!);
+      const m = longMin;
       return { name: `Long ${noun}`, about: "The longest of the week, at an easy pace", minutes: m, steps: [{ amount: `${m} min`, text: `${TALK}, all the way` }] };
     }
     case "steady": {
@@ -201,14 +227,20 @@ function endurance(sport: EnduranceSport, kind: Kind, level: Level): { name: str
       return around("A pace you could hold for about an hour", `Steady ${noun}`, { amount: `${m} min`, text: "Steady, a few words at a time" }, m);
     }
     case "intervals": {
-      const [n, fast, easy] = ([[6, 1, 2], [6, 2, 2], [5, 4, 2]] as const)[l]!;
+      const [n, fast, easy] = ([[6, 1, 2], [8, 2, 2], [5, 4, 2]] as const)[l]!;
       return around("Short and fast, with easy minutes in between", "Intervals", { amount: `${n} ×`, text: `${fast} min fast, then ${easy} min easy` }, n * (fast + easy));
     }
   }
 }
-function swim(kind: Kind, l: number) {
+function swim(kind: Kind, l: number, aim: Aim, lately?: Lately) {
   const steps = (main: Step) => [{ amount: "100 m", text: "Warm up, easy" }, main, { amount: "50 m", text: "Cool down, any stroke" }];
   const pick = <T>(...of: [T, T, T]) => of[l]!;
+  const usual = pick(450, 1350, 2550), room = lately?.meters ? lately.meters * GROWTH : usual;
+  if (kind === "long" && lately?.meters && (aim === "further" || room < usual)) {
+    const meters = Math.min(room, LONGEST_SWIM_M) - 150;
+    const piece = meters < 1000 ? 50 : 100, times = Math.max(2, Math.floor(meters / piece));
+    return { name: "Long swim", about: "Goes on from your longest lately, at an easy pace", minutes: Math.max(10, Math.round(((times * piece + 150) / 1000) * pick(30, 24, 20) + times * 0.33)), steps: steps({ amount: `${times} × ${piece} m`, text: "Easy, rest 20 s between" }) };
+  }
   if (kind === "long") return { name: "Long swim", about: "Longer pieces at an easy pace", minutes: pick(30, 45, 60), steps: steps({ amount: pick("6 × 50 m", "3 × 400 m", "3 × 800 m"), text: "Easy, rest 30 s between" }) };
   if (kind === "intervals") return { name: "Intervals", about: "Short and fast, with rest at the wall", minutes: pick(25, 35, 45), steps: steps({ amount: pick("8 × 25 m", "10 × 50 m", "12 × 100 m"), text: "Fast, rest 30 s between" }) };
   if (kind === "steady") return { name: "Steady swim", about: "An even pace you can keep to the end", minutes: pick(25, 35, 45), steps: steps({ amount: pick("4 × 50 m", "4 × 200 m", "5 × 300 m"), text: "Steady, rest 20 s between" }) };
@@ -223,17 +255,38 @@ export interface WeekInput {
   bySlug: ReadonlyMap<string, Exercise>;
   /** Best estimated one-rep max by exercise id. */
   bests: ReadonlyMap<string, number>;
+  /** What the long sessions go on from, by sport. Without it they follow the level. */
+  lately?: ReadonlyMap<Sport, Lately>;
   /** 0–11, for sports with a season. */
   month: number;
+  /** What is trained for this week. */
+  goal?: { goal: RaceGoal; week: GoalWeek } | null;
 }
 
-export function buildWeek({ profile, place, places = [], bySlug, bests, month }: WeekInput): TrainingWeek {
+/** What comes first now: the goal's sport on the way to it, else the month's, else the usual one. */
+export function sportsNow(profile: { sports: Sport[]; mainByMonth?: Sport[] }, month: number, goal?: WeekInput["goal"]): Sport[] {
+  const { sports } = profile;
+  const first = goal && goal.week.phase !== "wait" ? goal.goal.sport : (profile.mainByMonth?.[month] ?? sports[0]!);
+  return goal || sports.includes(first) ? [first, ...sports.filter((s) => s !== first)] : [...sports];
+}
+
+export function buildWeek({ profile: answers, place, places = [], bySlug, bests, lately, month, goal: aimed = null }: WeekInput): TrainingWeek {
+  const profile = { ...answers, sports: sportsNow(answers, month, aimed) };
+  const phase = aimed?.week.phase;
   const part = profile.sports.includes("skiing") ? partOf(seasonOf(profile), month) : null;
   // A day less to recover when skiing is what matters most.
-  const total = part === "recovery" && profile.sports[0] === "skiing" ? Math.max(2, profile.days - 1) : profile.days;
-  const shares = shareDays(profile.sports, total);
+  const raceDay = phase === "race" ? daysBetween(aimed!.week.monday, aimed!.goal.date) : null;
+  const rested = phase === "after" || (!phase && part === "recovery" && profile.sports[0] === "skiing");
+  const total = rested ? Math.max(2, profile.days - 1) : profile.days;
+  // Nothing but the day and a few short ones before it, that week.
+  const shares: Map<Sport, number> = raceDay === null ? shareDays(profile.sports, total) : new Map([[aimed!.goal.sport, 1 + Math.min(total >= 5 ? 3 : 2, Math.floor(raceDay / 1.6))]]);
   const order = mix(shares);
-  const days = WEEKDAYS[order.length] ?? WEEKDAYS[6]!;
+  if (aimed && order.at(-1) !== aimed.goal.sport) {
+    // The long one last, on the weekend.
+    order.splice(order.lastIndexOf(aimed.goal.sport), 1);
+    order.push(aimed.goal.sport);
+  }
+  const days = raceDay === null ? (WEEKDAYS[order.length] ?? WEEKDAYS[6]!) : [...([[], [2], [5, 2], [5, 3, 1]][order.length - 1]!).map((d) => Math.max(0, raceDay - d)), raceDay];
   let noBack = false;
   const placeAt = (key: string) => (profile.elsewhere?.[key] ? placeOr([...places, place], profile.elsewhere[key]) : place);
   /** The exercise picked by hand for a row, else the suggested one. */
@@ -250,11 +303,12 @@ export function buildWeek({ profile, place, places = [], bySlug, bests, month }:
   function sessionsOf(sport: Sport, n: number): Omit<Session, "weekday">[] {
     const level = profile.levels[sport] ?? "beginner";
     const keyed = (list: Omit<Session, "weekday" | "key" | "sport">[], variant: string) => list.map((s, i) => ({ ...s, sport, key: [sport, variant, n, i].join("/") }));
+    if (aimed && sport === aimed.goal.sport) return towards(sport as EnduranceSport, n, level);
     if (sport === "skiing") return skiing(n, level, part!);
     if (isEndurance(sport)) {
       const aim = profile.aim ?? "start";
       return keyed(kinds(aim, sport, level, n).map((k) => {
-        const { name, about, minutes, steps } = endurance(sport, k, level);
+        const { name, about, minutes, steps } = endurance(sport, k, level, aim, lately?.get(sport));
         return { name, minutes, plan: { kind: "activity", activity: activitiesOf(sport)[0]!, about, steps } };
       }), aim);
     }
@@ -270,12 +324,25 @@ export function buildWeek({ profile, place, places = [], bySlug, bests, month }:
     return keyed(strength(profile.focus ?? "general", n, level), profile.focus ?? "general");
   }
 
+  /** The sessions on the way to the goal. */
+  function towards(sport: EnduranceSport, n: number, level: Level): Omit<Session, "weekday">[] {
+    const { goal, week } = aimed!;
+    const ways = activitiesOf(sport);
+    const offSnow = sport === "skiing" && part !== "season" && week.phase !== "race";
+    const activity = goal.sport === "swimming" && week.phase === "race" ? ways[1]! : offSnow ? ways[1]! : ways[0]!;
+    // Someone who only skis still needs to be strong for it.
+    const gym = sport === "skiing" && n >= 4 && !profile.sports.includes("strength") && (week.phase === "build" || week.phase === "close");
+    const list = goalSessions(goal, week, level, gym ? n - 1 : n).map((s): Omit<Session, "weekday" | "key" | "sport"> => ({ name: offSnow ? s.name.replace(/ ski$/, " roller ski") : s.name, minutes: s.minutes, race: s.race, plan: { kind: "activity", activity, about: s.about, steps: s.steps } }));
+    if (gym) list.splice(1, 0, { ...fromPlan(SKI_STRENGTH, level), as: "strength" });
+    return list.map((s, i) => ({ ...s, sport, key: [sport, "goal", week.phase, n, i].join("/") }));
+  }
+
   /** On snow in the season, else roller skis and SkiErg, with running and strength for skiing beside them. */
   function skiing(n: number, level: Level, part: YearPart): Omit<Session, "weekday">[] {
     const aim = profile.aim ?? "start";
     const [snow, roller, erg] = activitiesOf("skiing") as [Activity, Activity, Activity];
     const go = (k: Kind, activity: Activity, sport: EnduranceSport = "skiing") => {
-      const { name, about, minutes, steps } = endurance(sport, k, level);
+      const { name, about, minutes, steps } = endurance(sport, k, level, aim, lately?.get(sport));
       const title = activity === erg ? (k === "intervals" ? "SkiErg intervals" : "Steady SkiErg") : activity !== roller ? name : k === "intervals" ? "Roller ski intervals" : name.replace(/ ski$/, " roller ski");
       return { name: title, minutes, plan: { kind: "activity" as const, activity, about, steps }, ...(sport === "running" ? { as: "running" as const } : {}) };
     };
@@ -309,7 +376,7 @@ export function buildWeek({ profile, place, places = [], bySlug, bests, month }:
       const entries = day.exercises.flatMap((x, row): PlannedExercise[] => {
         const swap = { key: [key, day.place.id, row].join("/"), options: x.options, move: x.move };
         const exercise = picked(swap.key, x.slug);
-        return exercise ? [{ exercise, swap, ...doseFor(goal, x.role, exercise, bests.get(exercise.id), day.place) }] : [];
+        return exercise ? [{ exercise, swap, ...withMore(doseFor(goal, x.role, exercise, bests.get(exercise.id), day.place), x.more) }] : [];
       });
       return routine(day.name, lighter(entries, level), day.place);
     });
@@ -345,10 +412,14 @@ export function buildWeek({ profile, place, places = [], bySlug, bests, month }:
     return { name: flow.name, minutes: Math.max(5, Math.round(seconds / 300) * 5), plan: { kind: "routine" as const, entries, place: NO_EQUIPMENT } };
   }
 
-  function routine(name: string, entries: PlannedExercise[], at: Place) {
+  function routine(name: string, all: PlannedExercise[], at: Place) {
+    // Strength keeps what it has built close to the day, with fewer sets.
+    const entries = phase === "ease" || phase === "after" ? all.map((e) => ({ ...e, list: e.list.slice(-2) })) : all;
     return { name, minutes: minutesFor(entries), plan: { kind: "routine" as const, entries, place: at } };
   }
 }
+
+const withMore = <T extends { list: TargetSet[] }>(dose: T, more = 0): T => ({ ...dose, list: [...dose.list, ...Array.from({ length: more }, () => ({ ...dose.list.at(-1)! }))] });
 
 /** A beginner gets a set less of everything that has more than two. */
 const lighter = (entries: PlannedExercise[], level: Level): PlannedExercise[] => (level === "beginner" ? entries.map((e) => ({ ...e, list: e.list.length > 2 ? e.list.slice(1) : e.list })) : entries);

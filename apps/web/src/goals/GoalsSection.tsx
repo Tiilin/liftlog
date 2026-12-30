@@ -3,7 +3,14 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../data/db";
 import { goalSteps, lastKg, useProgression } from "../data/progression";
-import { CheckIcon, ChevronRight } from "../icons";
+import { currentGoal } from "../data/goal-plan";
+import { goalDistance } from "../data/goal-week";
+import { useToday } from "../data/today";
+import { useTrainingProfile } from "../data/training-profile";
+import { CheckIcon, ChevronRight, DumbbellIcon, RunIcon } from "../icons";
+import { navigate } from "../router";
+import { GoalRow } from "./GoalPage";
+import { dayText } from "./GoalWay";
 import { ExerciseThumb } from "../library/ExerciseImage";
 import { Sheet } from "../sheet";
 import { Button } from "../ui";
@@ -19,24 +26,35 @@ export function GoalsSection({ userId }: { userId: string }) {
     const exercises = await db.exercises.bulkGet(steps.map(([id]) => id));
     return steps.flatMap(([, step], i): Item[] => (exercises[i] ? [{ exercise: exercises[i], step }] : [])).sort((a, b) => a.exercise.name.localeCompare(b.exercise.name));
   }, [userId]);
+  const today = useToday();
+  const profile = useTrainingProfile(userId);
+  const [kinds, setKinds] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [editing, setEditing] = useState<Item[] | null>(null);
-  if (!on || !items) return null;
-  const set = items.filter((i) => i.step.goal);
-  const free = items.filter((i) => !i.step.goal);
+  if (!items || profile === undefined) return null;
+  const set = on ? items.filter((i) => i.step.goal) : [];
+  const free = on ? items.filter((i) => !i.step.goal) : [];
+  const current = currentGoal(profile, today);
+  const races = [...(profile?.goals ?? [])].sort((a, b) => Number(!!a.result) - Number(!!b.result) || Number(b.id === current?.id) - Number(a.id === current?.id) || a.date.localeCompare(b.date));
+  const newGoal = () => (free.length ? setKinds(true) : navigate("/goals/new/sport"));
 
   return (
     <section aria-label="Goals">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-xl font-bold">Goals</h2>
-        {set.length > 0 && free.length > 0 && <button onClick={() => setChoosing(true)} className="text-sm font-semibold text-accent">Set a goal</button>}
+        {(set.length > 0 || races.length > 0) && <button onClick={newGoal} className="text-sm font-semibold text-accent">Set a goal</button>}
       </div>
-      {set.length === 0 ? (
+      {races.length > 0 && (
+        <ul aria-label="Races and distances" className="mb-3 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
+          {races.map((g) => <li key={g.id}><GoalRow goal={g} today={today} note={g.result ? goalDistance(g) : g.id === current?.id ? `Your plan is for this · ${dayText(g.date)}` : `Waiting · ${dayText(g.date)}`} /></li>)}
+        </ul>
+      )}
+      {set.length === 0 && races.length === 0 ? (
         <div className="rounded-2xl bg-surface p-5 text-center text-muted">
-          <p>{free.length ? "Pick what you want to get stronger in, and get a plan at a pace that lasts." : "Do a routine with weights once, and you can set goals for it here."}</p>
-          {free.length > 0 && <Button onClick={() => setChoosing(true)} className="mt-4">Set a goal</Button>}
+          <p>Something to train for: a race, a distance, or a weight you want to lift.</p>
+          <Button onClick={newGoal} className="mt-4">Set a goal</Button>
         </div>
-      ) : (
+      ) : set.length > 0 && (
         <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
           {set.map((item) => {
             const goal = item.step.goal!;
@@ -60,6 +78,19 @@ export function GoalsSection({ userId }: { userId: string }) {
             );
           })}
         </ul>
+      )}
+      {kinds && (
+        <Sheet label="New goal" title="What kind of goal?" onClose={() => setKinds(false)}>
+          <div className="flex flex-col gap-2.5 pb-1">
+            {([["A race or a distance", "On a day, with a plan that builds up to it", <RunIcon key="r" />, () => navigate("/goals/new/sport")], ["A weight in an exercise", "Get stronger at a pace that lasts", <DumbbellIcon key="d" />, () => { setKinds(false); setChoosing(true); }]] as const).map(([title, about, icon, run]) => (
+              <button key={title} onClick={run} className="flex min-h-18 items-center gap-3.5 rounded-2xl bg-surface-2 px-4 py-3.5 text-left active:bg-border">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">{icon}</span>
+                <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-sm text-muted">{about}</span></span>
+                <span className="text-muted"><ChevronRight /></span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
       )}
       {choosing && <ChooseExercises items={free} onClose={() => setChoosing(false)} onNext={(picked) => { setChoosing(false); setEditing(picked); }} />}
       {editing && <GoalSheet userId={userId} items={editing} onClose={() => setEditing(null)} />}

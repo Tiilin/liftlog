@@ -141,7 +141,7 @@ const FULL: DayPlan[] = [
 const UPPER_A: DayPlan = { name: "Upper A", slots: [["bench", "main"], ["row", "main"], ["press", "support"], ["pull", "support"], ["biceps", "extra"], ["triceps", "extra"]] };
 const LOWER_A: DayPlan = { name: "Lower A", slots: [["squat", "main"], ["legCurl", "support"], ["lunge", "support"], ["calves", "extra"], ["core", "core"]] };
 const UPPER_B: DayPlan = { name: "Upper B", slots: [["incline", "main"], ["pull", "main", 1], ["row", "support", 1], ["press", "support", 1], ["sideDelt", "extra"], ["rearDelt", "extra"]] };
-const LOWER_B: DayPlan = { name: "Lower B", slots: [["hinge", "main", 1], ["squat", "main", 1], ["lunge", "support", 1], ["calves", "extra", 1], ["core", "core", 1]] };
+const LOWER_B: DayPlan = { name: "Lower B", slots: [["hinge", "main", 1], ["squat", "main", 1], ["legCurl", "support", 1], ["calves", "extra", 1], ["core", "core", 1]] };
 const PUSH: DayPlan = { name: "Push", slots: [["press", "main", 1], ["incline", "main"], ["bench", "support", 1], ["sideDelt", "extra"], ["triceps", "extra", 1]] };
 const PULL: DayPlan = { name: "Pull", slots: [["pull", "main", 1], ["row", "main", 1], ["rearDelt", "extra"], ["biceps", "extra", 1], ["core", "core", 1]] };
 
@@ -156,7 +156,7 @@ const WEEKS: Record<ProgramDays, { title: string; why: string; weekdays: number[
 export type Dose = { sets: number; reps: [number, number]; rest: number };
 const DOSES: Record<ProgramGoal, Record<Exclude<Role, "core">, Dose>> = {
   strength: { main: { sets: 4, reps: [4, 6], rest: 180 }, support: { sets: 3, reps: [6, 8], rest: 120 }, extra: { sets: 2, reps: [8, 12], rest: 90 } },
-  muscle: { main: { sets: 4, reps: [8, 10], rest: 120 }, support: { sets: 3, reps: [8, 12], rest: 90 }, extra: { sets: 3, reps: [10, 15], rest: 60 } },
+  muscle: { main: { sets: 4, reps: [8, 10], rest: 120 }, support: { sets: 3, reps: [8, 12], rest: 90 }, extra: { sets: 3, reps: [10, 15], rest: 90 } },
   fitness: { main: { sets: 3, reps: [8, 12], rest: 90 }, support: { sets: 2, reps: [10, 12], rest: 60 }, extra: { sets: 2, reps: [12, 15], rest: 60 } },
 };
 /** Without weights to add, the range is wider. */
@@ -169,6 +169,8 @@ export interface ProgramExercise {
   /** The best ones for the job, itself included, first choice first. `moreFor()` has the rest. */
   options: string[];
   role: Role;
+  /** Sets on top of the usual, so the muscle gets enough over the week. */
+  more?: number;
 }
 export interface ProgramDay {
   name: string;
@@ -191,10 +193,26 @@ const FILL: Slot[] = [["core", "core", 2], ["bench", "support", 1], ["lunge", "s
 
 const trainsBack = (place: Place) => optionsAt(place, "row").length > 0 || optionsAt(place, "pull").length > 0;
 
+/** Muscle grows more from ten sets a week and up (ACSM 2026). */
+const ENOUGH_SETS = 10;
+const MOST_SETS = 5;
+const BIG: Move[][] = [["bench", "incline"], ["row", "pull"], ["squat", "lunge"], ["hinge", "legCurl"]];
+function topUp(days: ProgramDay[]) {
+  for (const moves of BIG) {
+    const all = days.flatMap((d) => d.exercises).filter((e) => moves.includes(e.move) && e.role !== "core");
+    const sets = (e: ProgramExercise) => DOSES.muscle[e.role as Exclude<Role, "core">].sets + (e.more ?? 0);
+    for (let total = all.reduce((n, e) => n + sets(e), 0); total < ENOUGH_SETS; total++) {
+      const least = all.filter((e) => sets(e) < MOST_SETS).sort((a, b) => sets(a) - sets(b))[0];
+      if (!least) break;
+      least.more = (least.more ?? 0) + 1;
+    }
+  }
+}
+
 /** `placeAt` gives where each day is trained. */
 export function buildProgram({ goal, days }: Answers, placeAt: (day: number) => Place): Program {
   const week = WEEKS[days];
-  return {
+  const program: Program = {
     title: week.title,
     why: week.why,
     goal,
@@ -214,10 +232,14 @@ export function buildProgram({ goal, days }: Answers, placeAt: (day: number) => 
         exercises.push({ slug, move, options, role });
       };
       plan.slots.filter(([, role]) => role !== "extra" || goal !== "fitness").forEach(add);
+      // The only other shoulder day of a short week is day B. Last, so that the rows before it keep their places.
+      if (goal === "fitness" && plan === FULL[0] && days < 4) add(["sideDelt", "extra"]);
       for (const slot of FILL) if (exercises.length < FEWEST) add(slot);
       return { name: plan.name, weekday: week.weekdays[d]!, place, exercises };
     }),
   };
+  if (goal === "muscle") topUp(program.days);
+  return program;
 }
 
 export const programSlugs = (): string[] => [...new Set(Object.values(MOVES).flatMap((m) => m.map(([slug]) => slug)))];

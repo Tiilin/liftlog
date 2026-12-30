@@ -35,6 +35,7 @@ import { RoutineEditor } from "./routines/RoutineEditor";
 import { RoutinesPage } from "./routines/RoutinesPage";
 import { PlacesPage } from "./places/PlacesPage";
 import { usePath } from "./router";
+import { GoalsPage } from "./goals/GoalPage";
 import { TrainingPage } from "./training/TrainingPage";
 import { SessionsPage } from "./session/SessionBuilder";
 import { TabBar } from "./TabBar";
@@ -151,6 +152,8 @@ function SignedIn({ userId, email, name }: { userId: string; email: string; name
         <SessionsPage userId={userId} path={path} />
       ) : path.startsWith("/sessions") ? (
         <RoutinesPage key="session" userId={userId} of="session" />
+      ) : path.startsWith("/goals/") ? (
+        <GoalsPage userId={userId} path={path} />
       ) : path.startsWith("/training") ? (
         <TrainingPage userId={userId} path={path} />
       ) : path.startsWith("/routines") ? (
