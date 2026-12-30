@@ -11,11 +11,12 @@ export const SQUAT_ID = "11111111-1111-5111-8111-111111111111";
 export async function setup(allowedEmails = "tim@example.com, Friend@Example.com", adminEmails = "", extra: (db: Awaited<ReturnType<typeof migratedDb>>) => Partial<AppOptions> = () => ({})) {
   const codes: { to: string; code: string }[] = [];
   const invitesSent: string[] = [];
+  const invitations: { to: string; token: string; code: string }[] = [];
   const changesSent: { to: string; newEmail: string }[] = [];
   const mailer: Mailer = {
     async sendCode(to, code) { codes.push({ to, code }); },
     async sendEmailChanged(to, newEmail) { changesSent.push({ to, newEmail }); },
-    async sendInvite(to) { invitesSent.push(to); return true; },
+    async sendInvite(to, _inviter, { joinUrl, code }) { invitesSent.push(to); invitations.push({ to, token: joinUrl.split("/join/")[1]!, code }); return true; },
   };
   const db = await migratedDb();
   await upsertLibraryExercises(db, [
@@ -46,5 +47,5 @@ export async function setup(allowedEmails = "tim@example.com, Friend@Example.com
     });
     return codes[before]?.code ?? null;
   }
-  return { app, db, auth, access, signIn, getCode, codes, invitesSent, changesSent };
+  return { app, db, auth, access, signIn, getCode, codes, invitesSent, invitations, changesSent };
 }

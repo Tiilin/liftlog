@@ -51,19 +51,30 @@ export async function addPasskey(): Promise<PasskeyResult> {
 }
 
 /** Who an invitation is from and for, or null when it has been used or removed. */
-export const fetchInvitation = (token: string): Promise<Invitation | null> => api.get(`/api/invitations/${encodeURIComponent(token)}`, invitationSchema.nullable());
+export const fetchInvitation = (token: string): Promise<Invitation | null> => api.get(`/api/auth/invitation?token=${encodeURIComponent(token)}`, invitationSchema.nullable());
 
-/** Creates the account with Face ID right away: the invitation, mailed to this address, stands in for the code. */
-export async function joinWithPasskey(token: string): Promise<{ error: string | null }> {
-  const res = await authClient.passkey.addPasskey({ name: `${deviceName()} · ${location.hostname}`, context: token, createSession: true });
-  if (!res?.error) return { error: null };
-  return { error: authErrorMessage(res.error, "That didn't work. Try again.") };
+/** Signs in with an invitation, by its link's token or the code in the same email, and creates the account the first time. */
+const acceptInvitation = (key: string) => authClient.$fetch("/invitation/join", { method: "POST", body: { key } });
+/** The app shows itself once it knows about the new session. */
+const showSignedIn = () => authClient.$store.notify("$sessionSignal");
+
+/** Why it didn't work, or null. The app then offers Face ID, except when the user has just said no to it. */
+export async function joinWithInvitation(key: string, offer: boolean): Promise<string | null> {
+  const { error } = await acceptInvitation(key);
+  if (error) return authErrorMessage(error, "That didn't work. Try again.");
+  if (offer) offerPasskey();
+  showSignedIn();
+  return null;
 }
 
-/** The same without Face ID, with the link's token or the code from the same email. Either is proof enough. */
-export async function joinWithLink(token: string): Promise<void> {
-  await api.send("POST", `/api/invitations/${encodeURIComponent(token)}/join`);
-  authClient.$store.notify("$sessionSignal");
+/** The same with Face ID in one go. If only Face ID fails the account is there, and the app offers it once more. */
+export async function joinWithPasskey(token: string): Promise<string | null> {
+  const { error } = await acceptInvitation(token);
+  if (error) return authErrorMessage(error, "That didn't work. Try again.");
+  offerPasskey();
+  if ((await addPasskey()).status === "added") forgetPasskeyOffer();
+  showSignedIn();
+  return null;
 }
 
 const OFFER_KEY = "liftlog.offerPasskey";

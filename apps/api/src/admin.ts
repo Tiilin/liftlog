@@ -12,6 +12,7 @@ import {
 import { and, desc, eq, gt, isNull, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono, type Context } from "hono";
+import { inviteKeys } from "./invitations";
 import type { Access } from "./access";
 import type { AnyDb } from "./auth";
 import { createLimiter } from "./limit";
@@ -48,7 +49,7 @@ const toOwnJson = (r: Row): Invite => toJson(r.joinedAt && r.joinedAt < r.create
 type Refusal = { status: 403 | 409 | 429; error: string };
 
 /** Everyone invites through the same handlers; admins without the limits, and they can remove anyone's invite. */
-function inviteHandlers(db: AnyDb, access: Access, mailer: Mailer, appUrl: string) {
+function inviteHandlers(db: AnyDb, access: Access, mailer: Mailer, appUrl: string, secret: string) {
   // Refused tries count too, so nobody can go through a list of addresses to see who is invited.
   const mayTry = createLimiter(20, DAY_MS);
 
@@ -85,13 +86,15 @@ function inviteHandlers(db: AnyDb, access: Access, mailer: Mailer, appUrl: strin
       const refused = await save(me, email, admin);
       if (refused) return c.json({ error: refused.error }, refused.status);
 
+      const [row] = await listInvites(db, eq(invites.email, email));
+      // Only the mail has these: whoever sees them can become the invited person.
+      const { token, code } = inviteKeys(secret, row!);
       let emailed = false;
       try {
-        emailed = (await mailer.sendInvite?.(email, displayName(c.get("name"), c.get("email")), appUrl)) ?? false;
+        emailed = (await mailer.sendInvite?.(email, displayName(c.get("name"), c.get("email")), { joinUrl: `${appUrl.replace(/\/$/, "")}/join/${token}`, code })) ?? false;
       } catch (e) {
         console.error("Invite email failed", e);
       }
-      const [row] = await listInvites(db, eq(invites.email, email));
       return c.json(createInviteResponseSchema.parse({ invite: (admin ? toJson : toOwnJson)(row!), emailed, appUrl }), 201);
     },
 
@@ -105,9 +108,9 @@ function inviteHandlers(db: AnyDb, access: Access, mailer: Mailer, appUrl: strin
 }
 
 /** Invites for everyone (issue #186): only your own, a few unanswered at a time. */
-export function createInviteRoutes(db: AnyDb, access: Access, mailer: Mailer, appUrl: string) {
+export function createInviteRoutes(db: AnyDb, access: Access, mailer: Mailer, appUrl: string, secret: string) {
   const app = new Hono<Vars>();
-  const { create, remove } = inviteHandlers(db, access, mailer, appUrl);
+  const { create, remove } = inviteHandlers(db, access, mailer, appUrl, secret);
 
   app.get("/", async (c) => {
     const admin = access.isAdmin(c.get("email"));

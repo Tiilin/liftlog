@@ -1,8 +1,7 @@
 import type { Invitation } from "@liftlog/shared";
 import { useEffect, useState, type ReactNode } from "react";
-import { fetchInvitation, joinWithLink, joinWithPasskey } from "./data/account";
+import { fetchInvitation, joinWithInvitation, joinWithPasskey } from "./data/account";
 import { authClient } from "./auth-client";
-import { apiErrorText } from "./data/api";
 import { platform, unlockName } from "./device";
 import { CircleCheckIcon, ShareIcon, SquarePlusIcon } from "./icons";
 import { isInstalled, promptInstall, useCanInstall } from "./install";
@@ -30,23 +29,14 @@ export function Join({ token }: { token: string }) {
   if (!invitation) return <Login notice="This invitation has already been used. If it was you, sign in below." />;
   const { email, inviterName } = invitation;
 
-  async function join() {
+  async function join(withPasskey: boolean) {
     setBusy(true);
     setError(null);
-    const res = await joinWithPasskey(token);
+    const problem = withPasskey ? await joinWithPasskey(token) : await joinWithInvitation(token, false);
+    // When it worked, the app takes over from this page.
+    if (!problem) return;
+    setError(problem);
     setBusy(false);
-    if (res.error) setError(`${unlock} wasn't set up. Try again, or start without it.`);
-  }
-
-  async function skip() {
-    setBusy(true);
-    setError(null);
-    try {
-      await joinWithLink(token);
-    } catch (e) {
-      setError(apiErrorText(e, "That didn't work. Try again.", "Can't reach Crosscut right now. Try again in a minute."));
-      setBusy(false);
-    }
   }
 
   return (
@@ -54,12 +44,12 @@ export function Join({ token }: { token: string }) {
       <Brand line="Every week leaves a ring." />
       <Card className="flex flex-col gap-3">
             <span className="mx-auto text-accent"><UnlockIcon size={56} /></span>
-            <h2 className="text-center text-lg font-semibold">{inviterName} invited you</h2>
+            <h2 className="text-center text-lg font-semibold">{inviterName ? `${inviterName} invited you` : "You're invited"}</h2>
             <p className="text-center text-sm text-muted">
               Your account is for <strong className="text-fg">{email}</strong>. Use {unlock} to create it. No password, no code.
             </p>
-            <Button onClick={() => void join()} disabled={busy}>Start with {unlock}</Button>
-            <Button variant="ghost" onClick={() => void skip()} disabled={busy}>Start without {unlock}</Button>
+            <Button onClick={() => void join(true)} disabled={busy}>Start with {unlock}</Button>
+            <Button variant="ghost" onClick={() => void join(false)} disabled={busy}>Start without {unlock}</Button>
         {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
       </Card>
     </main>

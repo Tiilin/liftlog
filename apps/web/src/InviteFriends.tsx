@@ -110,7 +110,7 @@ export function InviteFriends({ userId }: { userId: string }) {
   }
 
   const shareText = result
-    ? `You're invited to Crosscut! Open ${result.appUrl} on your phone, enter ${result.invite.email} and tap "Email me a code".`
+    ? `You're invited to Crosscut! Open ${result.appUrl} on your phone, tap "I have an invitation", then "I can't find my invitation", and enter ${result.invite.email}.`
     : "";
 
   return (

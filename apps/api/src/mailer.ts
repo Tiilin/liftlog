@@ -5,7 +5,7 @@ export interface Mailer {
   /** Tells the old address that the account has a new one. */
   sendEmailChanged(to: string, newEmail: string): Promise<void>;
   /** Returns false when no mail service is configured (the admin shares the link instead). */
-  sendInvite?(to: string, inviter: string, appUrl: string): Promise<boolean>;
+  sendInvite?(to: string, inviter: string, invitation: { joinUrl: string; code: string }): Promise<boolean>;
 }
 
 /**
@@ -15,7 +15,7 @@ export interface Mailer {
  */
 export const TEMPLATES = {
   code: "liftlog-code",
-  invite: "liftlog-invite",
+  invite: "liftlog-invitation",
 } as const;
 
 export const CODE_MINUTES = 15;
@@ -77,13 +77,13 @@ export function createMailer(apiKey: string | undefined, from: string, client?: 
       });
       if (res.error) throw new Error(`Resend: ${res.error.message}`);
     },
-    async sendInvite(to, name, appUrl) {
+    async sendInvite(to, name, { joinUrl, code }) {
       const inviter = nameForEmail(name);
       await sendWithFallback(
-        { id: TEMPLATES.invite, variables: { INVITER_NAME: inviter, APP_URL: appUrl, INVITEE_EMAIL: to } },
+        { id: TEMPLATES.invite, variables: { INVITER_NAME: inviter, JOIN_URL: joinUrl, CODE: code, INVITEE_EMAIL: to } },
         {
           subject: `${inviter} invited you to Crosscut`,
-          text: `${inviter} invited you to Crosscut, a simple workout tracker.\n\nOpen ${appUrl} on your phone and add it to your Home Screen. Open it from there, enter this email address (${to}) and tap "Email me a code".\n\nIf you weren't expecting this, you can ignore this email.`,
+          text: `${inviter} invited you to Crosscut, a simple workout tracker.\n\nOpen this link on your phone to get started:\n${joinUrl}\n\nAlready have Crosscut open? Tap "I have an invitation" and enter this code: ${code}\n\nThe link and the code are only for ${to}, so don't pass this email on.\n\nIf you weren't expecting this, you can ignore this email.`,
         },
         to,
       );

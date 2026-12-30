@@ -1,16 +1,13 @@
+import { asInviteCode, INVITE_CODE_LENGTH } from "@liftlog/shared";
 import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client";
 import { CodeForm } from "./CodeForm";
-import { accountWasDeleted, codeErrorMessage, codeSentTo, forgetCodeSent, forgetDeleted, forgetPasskeyOffer, joinWithLink, offerPasskey, rememberCodeSent, sendCode, signInWithCode } from "./data/account";
-import { apiErrorText } from "./data/api";
+import { accountWasDeleted, codeErrorMessage, codeSentTo, forgetCodeSent, forgetDeleted, joinWithInvitation, offerPasskey, rememberCodeSent, sendCode, signInWithCode } from "./data/account";
 import { followRedirect } from "./oauth/flow";
 import { capitalized, unlockName } from "./device";
 import { authErrorMessage, usedBefore } from "./session";
 import { Button, Card } from "./ui";
 
-/** "k7qfm2xd" → "K7QF-M2XD". Long enough to stand on its own, without the email. */
-const INVITE_CODE_LENGTH = 9;
-const asInviteCode = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8).replace(/^(.{4})(?=.)/, "$1-");
 const FIELD = "rounded-xl border border-border bg-surface-2 px-4 py-3.5 text-base outline-none focus:border-accent";
 
 export function Brand({ line }: { line: string }) {
@@ -66,12 +63,9 @@ export function Login({ oauth = false, unreachable = false, notice }: { oauth?: 
     if (busy) return;
     setError(null);
     setBusy(true);
-    try {
-      offerPasskey();
-      await joinWithLink(code);
-    } catch (e) {
-      forgetPasskeyOffer();
-      setError(apiErrorText(e, "That code isn't right. Try again.", "Can't reach Crosscut right now. Try again in a minute."));
+    const problem = await joinWithInvitation(code, true);
+    if (problem) {
+      setError(problem);
       setInviteCode("");
     }
     setBusy(false);
