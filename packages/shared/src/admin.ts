@@ -55,3 +55,7 @@ export const createInviteResponseSchema = z.object({
   appUrl: z.url(),
 });
 export type CreateInviteResponse = z.infer<typeof createInviteResponseSchema>;
+
+/** What an invitation link shows before the account exists. */
+export const invitationSchema = z.object({ email: z.string(), inviterName: z.string() });
+export type Invitation = z.infer<typeof invitationSchema>;

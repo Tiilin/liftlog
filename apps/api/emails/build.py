@@ -74,21 +74,28 @@ invite = shell(
     + p("<strong style=\"color:#2a1c12;\">{{{INVITER_NAME}}}</strong> invited you to Crosscut, a simple workout tracker: log your sets, follow your progress and run routines with heavy and light days.")
     + p("Getting started takes a minute:", top=20)
     + steps([
-        "Open Crosscut on your phone.",
-        "Share → <em>Add to Home Screen</em>, then open it from there.",
-        "Enter <strong style=\"color:#2a1c12;\">{{{INVITEE_EMAIL}}}</strong> and tap <em>Email me a code</em>.",
+        "Tap the button below on your phone.",
+        "Say yes to Face ID or fingerprint. That's your account, no password and no code.",
+        "Add Crosscut to your Home Screen, like any other app.",
     ])
-    + button("Open Crosscut", "{{{APP_URL}}}")
-    + fallback("{{{APP_URL}}}")
+    + button("Get started", "{{{JOIN_URL}}}")
+    + p("Already have Crosscut open? Tap <em>I'm new here</em> and enter this code:", top=26)
+    + code_box("{{{CODE}}}")
+    + p("The button and the code are only for <strong style=\"color:#2a1c12;\">{{{INVITEE_EMAIL}}}</strong>, so don't pass this email on.", color="#6f5f4f", size=13, top=20)
+    + fallback("{{{JOIN_URL}}}")
     + p("Weren't expecting this? You can safely ignore this email.", color="#8a7866", size=13, top=20),
 )
 invite_text = """You're invited to Crosscut
 
 {{{INVITER_NAME}}} invited you to Crosscut, a simple workout tracker.
 
-1. Open {{{APP_URL}}} on your phone.
-2. Share -> Add to Home Screen, then open it from there.
-3. Enter {{{INVITEE_EMAIL}}} and tap "Email me a code".
+1. Open {{{JOIN_URL}}} on your phone.
+2. Say yes to Face ID or fingerprint. That's your account, no password and no code.
+3. Add Crosscut to your Home Screen, like any other app.
+
+Already have Crosscut open? Tap "I'm new here" and enter this code: {{{CODE}}}
+
+The link and the code are only for {{{INVITEE_EMAIL}}}, so don't pass this email on.
 
 Weren't expecting this? You can safely ignore this email."""
 
@@ -96,6 +103,6 @@ for name, html, txt in [("code", code, code_text), ("invite", invite, invite_tex
     open(f"{name}.html", "w").write(html)
     open(f"{name}.txt", "w").write(txt)
     sample = (html.replace("{{{CODE}}}", "482913").replace("{{{USER_EMAIL_ADDRESS}}}", "tim@example.com").replace("{{{EXPIRES_MINUTES}}}", "15")
-        .replace("{{{INVITER_NAME}}}", "Timothy").replace("{{{APP_URL}}}", "https://liftlog.lindb.se").replace("{{{INVITEE_EMAIL}}}", "anna@example.com"))
+        .replace("{{{INVITER_NAME}}}", "Timothy").replace("{{{JOIN_URL}}}", "https://liftlog.lindb.se/join/example").replace("{{{INVITEE_EMAIL}}}", "anna@example.com"))
     open(f"{name}-preview.html", "w").write(sample)
 print(len(code), len(invite))

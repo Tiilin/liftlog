@@ -1,6 +1,7 @@
 import { authClient } from "../auth-client";
 import { deviceName } from "../device";
 import { authErrorMessage } from "../session";
+import { invitationSchema, type Invitation } from "@liftlog/shared";
 import { api } from "./api";
 import type { LiftlogDB } from "./db";
 
@@ -48,6 +49,28 @@ export async function addPasskey(): Promise<PasskeyResult> {
   if ("code" in res.error && res.error.code === "SESSION_NOT_FRESH") return { status: "confirm" };
   return { status: "failed", message: res.error.message ?? null };
 }
+
+/** Who an invitation is from and for, or null when it has been used or removed. */
+export const fetchInvitation = (token: string): Promise<Invitation | null> => api.get(`/api/invitations/${encodeURIComponent(token)}`, invitationSchema.nullable());
+
+/** Creates the account with Face ID right away: the invitation, mailed to this address, stands in for the code. */
+export async function joinWithPasskey(token: string): Promise<{ error: string | null }> {
+  const res = await authClient.passkey.addPasskey({ name: `${deviceName()} · ${location.hostname}`, context: token, createSession: true });
+  if (!res?.error) return { error: null };
+  return { error: authErrorMessage(res.error, "That didn't work. Try again.") };
+}
+
+/** The same without Face ID: the link is proof enough, so nobody has to wait for a code. */
+export async function joinWithLink(token: string): Promise<void> {
+  await api.send("POST", `/api/invitations/${encodeURIComponent(token)}/join`);
+  authClient.$store.notify("$sessionSignal");
+}
+
+const OFFER_KEY = "liftlog.offerPasskey";
+/** After signing in with a code, the app offers Face ID once before anything else. */
+export const offerPasskey = () => sessionStorage.setItem(OFFER_KEY, "1");
+export const passkeyOffered = () => sessionStorage.getItem(OFFER_KEY) !== null;
+export const forgetPasskeyOffer = () => sessionStorage.removeItem(OFFER_KEY);
 
 /** Deletes the account for good, then everything about it on this device. */
 export async function deleteAccount(db: LiftlogDB, code: string): Promise<void> {

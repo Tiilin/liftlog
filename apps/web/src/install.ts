@@ -47,3 +47,7 @@ export async function promptInstall(): Promise<"accepted" | "dismissed" | "unava
   await e.prompt();
   return (await e.userChoice).outcome;
 }
+
+/** Opened from the Home Screen rather than in a browser tab. */
+export const isInstalled = (): boolean =>
+  (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia("(display-mode: standalone)").matches;
