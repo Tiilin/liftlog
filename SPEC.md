@@ -293,6 +293,18 @@ An exercise can be planned as one heavy set and lighter sets after it (issue #26
 - **Effort instead of percent of the max:** studies find about the same strength from both, and effort needs no max test
 - Working sets count as any others for muscles, records and total lifted. The sources, and what isn't studied (variations for weak points, heavy sets for beginners), are in `data/plan-evidence.ts`
 
+### Blocks and meets
+
+For powerlifting (issue #277): blocks of weeks for the heavy sets, and a meet as a goal with a date. Rules in `data/block-plan.ts`, screens `goals/BlockPage.tsx`, `MeetPage.tsx`, `MeetDay.tsx` and `LiftWay.tsx`. Stored in the training profile (`profile.block`, `profile.meets`); the weeks are worked out from the start day or the day of the meet, never stored.
+
+- **Blocks** (`/training/block`) are optional: 4, 6 or 8 weeks with a heavy set of 5, then 3, then 1, and a lighter week without back-off sets. When one ends the next begins, and after a meet a new one starts. Offered with powerlifting as the kind of strength, except to beginners, since studies show no clear gain for them
+- **A meet** (`/goals/meet/...`) is set where races are, for all three lifts or only the bench press. Counted backwards: at most 12 weeks of building, a week to ease off with the last heavy set, the meet week with two light days, and an easy week after it. Strength comes first on the way there, whatever the main sport is
+- **One day at a time:** of a race and a meet, the one that comes first has the plan and the other waits
+- **Attempts:** how strong someone is now comes from the heavy sets of the last six weeks (weight, reps and reps left; the middle of Epley and Brzycki). That is the third attempt, the opener is 91 % of it and the second 95.5 %, or 88 and 94 % at a first meet. Always steps of 2.5 kg. An opener picked by hand is kept
+- **On the day** each attempt is a good lift or no lift. The next weight follows the plan, 2.5 kg more after an easy one and half the step after a hard one. After a miss the same weight is suggested, never a lighter one, as in the rules of the IPF. The good lifts are saved as a finished workout, so they count for records
+- **Weights** in weeks to come are shown for the strength of today, without guessing how much stronger someone gets. The lighter weeks suggest less than last time on purpose, and a heavy set below RPE 7 is no base for the next one
+- **A routine of one's own** on a heavy day keeps its own reps. The start sheet says what the week is about
+
 ### Guided yoga
 
 A yoga session that moves on by itself (issue #264), so that nothing has to be tapped. It is a part of its own (`SessionPart.yoga`): alone from *Ready-made* on the Routines page, inside a session, saved as a routine, or as the yoga day of a training plan. Screens `session/YogaOptions.tsx` and `YogaPlayer.tsx`, rules in `data/yoga-plan.ts` and `yoga-run.ts`.
@@ -502,7 +514,7 @@ A race or a distance on a day to train for (issue #219), in running, cycling, sw
 - **Stored** in the training profile (`profile.goals`, `raceGoalSchema`), so they sync with it and friends never see them. The way there is worked out from the goal and what has been logged, never stored: after a missed week, or one with more than planned, the rest is made again from there without catching up
 - **The way there** is counted backwards from the day: build up, *Closer to the day* (at most 5 weeks), ease off (0 to 2 weeks), the last week, and 1 or 2 easy weeks after it. The long session starts from the longest of the last 30 days (or what the user says it was, when nothing is logged) and grows by at most 10 % at a time, with an easier week every fourth. Someone who already goes far enough keeps their level. Easing off halves the amount but keeps the speed
 - **Too close:** when the longest session can't get far enough by the day, a shorter distance or a later day is offered (`kinder()`); a ski race only moves to a day in the season. The user can keep the goal as it is
-- **One at a time:** the week is made for the first goal in the list, the others wait. Its sport comes first in the week for as long as the plan lasts, also before the main sport of the month. A goal far off waits, and the week is the usual one until its plan starts
+- **One at a time:** the week is made for the first goal in the list, the others wait, also for a [meet](#blocks-and-meets) that comes before it. Its sport comes first in the week for as long as the plan lasts, also before the main sport of the month. A goal far off waits, and the week is the usual one until its plan starts
 - **A time is optional.** For running up to a half marathon one is suggested from recent runs (Riegel's formula); longer than that the guess is too often wrong
 - **On the day and after it** the Workout page asks how it went. A logged session of the sport on that day, at least 90 % of the distance, is taken as the result. A goal that didn't happen can get a new day or be let go, without a word about failing
 

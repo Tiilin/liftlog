@@ -20,6 +20,9 @@ import { SPORT_TEXT } from "../training/text";
 import { Button } from "../ui";
 import { GoalSetup } from "./GoalSetup";
 import { dayText, GoalWay, longDay, PHASE_TEXT, phaseText, Phases } from "./GoalWay";
+import { liftPlanNow } from "../data/block-plan";
+import { meetName } from "./LiftWay";
+import { MeetPages } from "./MeetPage";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
 const ART: Record<RaceGoal["sport"], BadgeArtKey> = { running: "shoe", cycling: "bike", swimming: "goggles", skiing: "trophy" };
@@ -31,7 +34,7 @@ export const saveGoalList = async (userId: string, profile: TrainingProfile, goa
 const put = (userId: string, profile: TrainingProfile, goal: RaceGoal) => saveGoalList(userId, profile, (profile.goals ?? []).map((g) => (g.id === goal.id ? goal : g)));
 
 /** "20 weeks left", "4 days left", "Today" */
-export function leftText(goal: RaceGoal, today: string): string {
+export function leftText(goal: Pick<RaceGoal, "date">, today: string): string {
   const days = daysBetween(today, goal.date);
   if (days < 0) return dayText(goal.date);
   if (days === 0) return "Today";
@@ -44,6 +47,7 @@ export function GoalsPage({ userId, path }: { userId: string; path: string }) {
   const profile = useTrainingProfile(userId);
   const [, , id, step, edit] = path.split("/");
   if (profile === undefined) return null;
+  if (id === "meet") return <MeetPages userId={userId} profile={profile} path={path} />;
   if (id === "new") return <GoalSetup key={path} userId={userId} profile={profile} step={(step ?? "sport") as "sport"} editing={null} />;
   const goal = profile?.goals?.find((g) => g.id === id);
   if (!profile || !goal) return <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-4"><PageHeader title="Goal" /><p className="text-muted">This goal isn't here any more.</p></main>;
@@ -58,7 +62,9 @@ function GoalView({ userId, profile, goal }: { userId: string; profile: Training
   const plan = goalPlan(goal, today, footing(facts, goal.sport, mondayOf(today)));
   const week = weekOf(plan, today);
   const current = currentGoal(profile, today);
-  const waits = !goal.result && goal.date > today && current !== null && current.id !== goal.id;
+  // A meet that comes before the race has the plan until it is over.
+  const meet = liftPlanNow(profile, today)?.meet ?? null;
+  const waits = !goal.result && goal.date > today && (meet !== null || (current !== null && current.id !== goal.id));
   const seconds = goal.result?.seconds;
   const since = facts.filter((f) => sportOf(f) === goal.sport && dayKey(new Date(f.workout.startedAt)) >= goal.createdOn && dayKey(new Date(f.workout.startedAt)) <= goal.date);
   const total = since.reduce((n, f) => n + (f.logged?.set.distanceM ?? 0), 0);
@@ -81,8 +87,8 @@ function GoalView({ userId, profile, goal }: { userId: string; profile: Training
       ) : (
         <section aria-label="Countdown" className="rounded-2xl bg-surface p-4">
           <p className="text-3xl font-bold">{leftText(goal, today)}</p>
-          <p className="mt-1 text-muted"><span className="font-semibold text-fg">{waits ? "Waiting for its turn" : week ? (week.easy ? "Easier week" : phaseText(plan, week.phase).label) : `The plan starts ${dayText(plan.startsOn, true)}`}.</span> {waits ? `Your plan is for ${goalName(current)} now.` : week ? (week.easy ? "Less than last week, so your body can catch up." : phaseText(plan, week.phase).about) : PHASE_TEXT.wait.about}</p>
-          {waits && <Button variant="secondary" className="mt-3" onClick={() => void saveGoalList(userId, profile, withGoal(profile.goals, goal, true))}>Train for this one instead</Button>}
+          <p className="mt-1 text-muted"><span className="font-semibold text-fg">{waits ? "Waiting for its turn" : week ? (week.easy ? "Easier week" : phaseText(plan, week.phase).label) : `The plan starts ${dayText(plan.startsOn, true)}`}.</span> {waits ? `Your plan is for ${meet ? meetName(meet) : goalName(current!)} now.${meet ? " This one is next, when that is done." : ""}` : week ? (week.easy ? "Less than last week, so your body can catch up." : phaseText(plan, week.phase).about) : PHASE_TEXT.wait.about}</p>
+          {waits && !meet && <Button variant="secondary" className="mt-3" onClick={() => void saveGoalList(userId, profile, withGoal(profile.goals, goal, true))}>Train for this one instead</Button>}
         </section>
       )}
       {!plan.enough && !goal.result && goal.date > today && !waits && (

@@ -8,9 +8,12 @@ import { useToday } from "../data/today";
 import { db } from "../data/db";
 import { HowDidItGo, leftText } from "../goals/GoalPage";
 import { phaseText } from "../goals/GoalWay";
+import { BlockLine, MeetLine } from "../goals/LiftWay";
+import { MeetToday } from "../goals/MeetPage";
+import { meetToAsk } from "../data/block-plan";
 import { useLiveQuery } from "dexie-react-hooks";
 import { sessionLine } from "../data/training-week";
-import { CheckIcon, ChevronRight, SparklesIcon } from "../icons";
+import { CheckIcon, ChevronRight, SparklesIcon, TrophyIcon } from "../icons";
 import { navigate } from "../router";
 import { ActivityIcon } from "../workout/ActivityIcon";
 import { SessionSheet } from "./SessionSheet";
@@ -19,7 +22,7 @@ import { sessionTitle, useMyWeek, type PlannedSession } from "./useWeek";
 
 /** A small tile with the sport's icon, or a tick once the session is done. */
 export function SessionIcon({ session }: { session: PlannedSession }) {
-  return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${session.done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{session.done ? <CheckIcon /> : session.plan.kind === "activity" ? <ActivityIcon activity={session.plan.activity} /> : SPORT_TEXT[session.as ?? session.sport].icon}</span>;
+  return <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${session.done ? "bg-good/15 text-good" : "bg-accent/15 text-accent"}`}>{session.done ? <CheckIcon /> : session.plan.kind === "meet" ? <TrophyIcon size={24} /> : session.plan.kind === "activity" ? <ActivityIcon activity={session.plan.activity} /> : SPORT_TEXT[session.as ?? session.sport].icon}</span>;
 }
 
 /** On the Workout page: the next session of the week, for those with a plan. */
@@ -31,6 +34,9 @@ export function NextSession({ userId }: { userId: string }) {
   if (!week) return null;
   const { next, sessions, month, goal, main } = week;
   const ask = askAbout(week.profile, today);
+  const meet = meetToAsk(week.profile, today);
+  const { lift } = week;
+  const see = (s: PlannedSession) => (s.plan.kind === "meet" ? navigate(`/goals/meet/${s.plan.meet.id}`) : setOpen(s.key));
   // The parts of the skier's year follow the goal instead, once there is one.
   const part = goal?.week || (week.profile.mainByMonth && main !== "skiing") ? null : week.part;
   const years = week.profile.mainByMonth;
@@ -38,10 +44,13 @@ export function NextSession({ userId }: { userId: string }) {
   // Never a new kind of week without a word about it.
   const isNew = part !== null && partOf(seasonOf(week.profile), (month + 11) % 12) !== part;
   const done = sessions.filter((s) => s.done).length;
+  // The day itself is all there is to say.
+  if (meet && lift?.meet?.id === meet.id) return <MeetToday meet={meet} />;
   const shown = sessions.find((s) => s.key === open);
   return (
     <>
     {ask && facts && <HowDidItGo userId={userId} profile={week.profile} goal={ask} facts={facts} />}
+    {meet && <MeetToday meet={meet} />}
     <section aria-label="Up next" className="rounded-2xl bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-accent">{next ? "Up next" : "This week is done"}</h2>
@@ -57,6 +66,7 @@ export function NextSession({ userId }: { userId: string }) {
           <span className="mt-1.5 block text-sm text-muted">{goal.week ? <><span className="font-semibold text-fg">{goal.week.easy ? "Easier week" : phaseText(goal.plan, goal.week.phase).label}.</span> {goal.week.phase === "race" || goal.week.phase === "after" ? phaseText(goal.plan, goal.week.phase).about : `Longest this week: ${km(goal.week.longM)}`}</> : "It is a while off, so you train as usual for now."}</span>
         </button>
       )}
+      {lift?.meet ? <MeetLine plan={lift} meet={lift.meet} today={today} /> : lift && <BlockLine plan={lift} today={today} />}
       {changed && <p className="mt-1 text-sm text-muted"><span className="font-semibold text-fg">{SPORT_TEXT[main].label}</span> comes first from this month.</p>}
       {part && (
         <button onClick={() => navigate("/training")} className="mt-1 block text-left text-sm text-muted">
@@ -65,7 +75,7 @@ export function NextSession({ userId }: { userId: string }) {
       )}
       {next ? (
         <>
-          <button onClick={() => setOpen(next.key)} className="mt-3 flex w-full items-center gap-3 text-left">
+          <button onClick={() => see(next)} className="mt-3 flex w-full items-center gap-3 text-left">
             <SessionIcon session={next} />
             <span className="min-w-0 flex-1">
               <span className="block text-xl font-bold leading-tight">{sessionTitle(next)}</span>
@@ -74,11 +84,11 @@ export function NextSession({ userId }: { userId: string }) {
           </button>
           <div className="mt-4 flex items-center gap-3">
             <Dots done={done} of={sessions.length} />
-            <button onClick={() => setOpen(next.key)} className="rounded-xl bg-accent px-6 py-2.5 font-semibold text-white active:bg-accent-strong">See and start</button>
+            <button onClick={() => see(next)} className="rounded-xl bg-accent px-6 py-2.5 font-semibold text-white active:bg-accent-strong">See and start</button>
           </div>
         </>
       ) : (
-        <p className="mt-2 text-lg font-bold">{goal?.week?.phase === "race" ? "You did it. Now rest." : `All ${sessions.length} sessions done. Nice work.`}</p>
+        <p className="mt-2 text-lg font-bold">{goal?.week?.phase === "race" || lift?.week?.phase === "meet" ? "You did it. Now rest." : `All ${sessions.length} sessions done. Nice work.`}</p>
       )}
       {shown && <SessionSheet session={shown} week={week} userId={userId} onClose={() => setOpen(null)} />}
     </section>

@@ -6,12 +6,13 @@ import { addDays, daysBetween, DISTANCES, goalPlan, kinder, likelySeconds, footi
 import { goalDistance, goalName, goalPace, km } from "../data/goal-week";
 import { evidenceFor } from "../data/plan-evidence";
 import { workoutFacts } from "../data/profile-stats";
+import { currentMeet } from "../data/block-plan";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
 import { saveTrainingProfile, seasonOf } from "../data/training-profile";
 import { partOf, SKI_SEASON } from "../data/season";
 import { dayChoices, shareDays, sportsNow } from "../data/training-week";
-import { ChevronLeft } from "../icons";
+import { ChevronLeft, DumbbellIcon } from "../icons";
 import { navigate } from "../router";
 import { goalForSetup, Row } from "../training/SetupPage";
 import { PlanEvidence } from "../training/PlanEvidence";
@@ -20,6 +21,7 @@ import { Button } from "../ui";
 import { Segments } from "../wod/parts";
 import { parseDecimal } from "../workout/format";
 import { dayText, GoalWay, longDay, Phases } from "./GoalWay";
+import { meetName } from "./LiftWay";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
 const STEPS = ["sport", "distance", "day", "time", "way"] as const;
@@ -81,9 +83,9 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   const { sport } = draft;
   const missing = (step !== "sport" && !sport) || (at > 1 && !draft.distanceM) || (at > 2 && !draft.date);
   if (step === "sport" || missing || !sport)
-    return frame("What do you want to train for?", "A race, or a distance of your own on a day you choose.", GOAL_SPORTS.map((s) => (
+    return frame("What do you want to train for?", editing || goalForSetup.waiting() ? "A race, or a distance of your own on a day you choose." : "A race, a meet, or a distance of your own on a day you choose.", GOAL_SPORTS.map((s) => (
       <Row key={s} label={SPORT_TEXT[s].label} about={{ running: "From 5 km to a marathon", cycling: "A long ride or a race", swimming: "In the pool or open water", skiing: "Classic, skating or double poling" }[s]} icon={SPORT_TEXT[s].icon} on={sport === s} onClick={() => { set({ sport: s, ...(s === sport ? {} : { distanceM: undefined, name: "" }) }); go("distance"); }} />
-    )));
+    )).concat(editing || goalForSetup.waiting() ? [] : [<Row key="meet" label="Powerlifting meet" about="Squat, bench press and deadlift, or only the bench" icon={<DumbbellIcon />} on={false} onClick={() => navigate("/goals/meet/new/lifts")} />]));
 
   if (step === "distance") {
     const typedKm = parseDecimal(own);
@@ -148,6 +150,8 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   const plan = goalPlan(goal, today, logged);
   const snow = (date: string) => sport !== "skiing" || partOf(profile ? seasonOf(profile) : SKI_SEASON, Number(date.slice(5, 7)) - 1) === "season";
   const better = plan.enough ? null : kinder(goal, today, snow);
+  const soonest = currentMeet(profile, today);
+  const meet = soonest && soonest.date < goal.date ? soonest : null;
   const other = profile && (profile.goals ?? []).find((g) => g.id !== goal.id && !g.result && g.date >= today);
   const inSetup = goalForSetup.waiting();
   const useDays = Math.max(days ?? profile?.days ?? 4, 2);
@@ -209,6 +213,7 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
           <Segments label="Which goal first" options={[["new", goalName(goal)], ["old", goalName(other)]]} value={first ? "new" : "old"} onPick={(v) => setFirst(v === "new")} />
         </section>
       )}
+      {meet && !inSetup && <p role="note" className="px-1 text-sm text-muted">One day at a time: your plan is for {meetName(meet)} first, since it comes first.</p>}
       {noSnow && <p role="note" className="rounded-2xl bg-warn/15 px-4 py-3 text-sm text-warn">That day is outside your ski season, so the sessions are on roller skis.</p>}
     </>
   ), { label: inSetup || !profile ? "Next, the rest of your training" : editing ? "Save" : "Train for this", ok: true, run: () => void save() });

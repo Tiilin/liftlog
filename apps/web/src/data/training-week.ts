@@ -1,10 +1,11 @@
-import type { Aim, Exercise, Focus, Gear, Level, RaceGoal, Sport, TargetSet, TrainingProfile, YogaAim } from "@liftlog/shared";
+import type { Aim, Exercise, Focus, Gear, Level, Meet, RaceGoal, Sport, TargetSet, TrainingProfile, YogaAim } from "@liftlog/shared";
 import type { Activity } from "./activities";
 import type { WorkoutFacts } from "./profile-stats";
 import { addDays, daysBetween, longestBefore, type GoalWeek } from "./goal-plan";
 import { goalSessions } from "./goal-week";
 import { CLASS_NAME } from "./class-plan";
-import { heavySets, isHeavyPlan } from "./heavy-plan";
+import { heavySets, isHeavyPlan, loadable } from "./heavy-plan";
+import { heavyOf, isLight, type LiftWeek } from "./block-plan";
 import { HEAVY_FOR, heavyFor, heavyRest } from "./powerlifting";
 import { NO_EQUIPMENT, placeOr, type Place } from "./places";
 import { buildProgram, doseFor, minutesFor, setsFor, type Dose, type Move, type ProgramDays } from "./programs";
@@ -40,7 +41,7 @@ export interface Session {
   minutes: number | null;
   /** The day trained for. */
   race?: true;
-  plan: { kind: "routine"; entries: PlannedExercise[]; place: Place } | { kind: "activity"; activity: Activity; about: string; steps: Step[] } | { kind: "wod"; /** Which of the week's, so that the lift and the skill change. */ index: number };
+  plan: { kind: "routine"; entries: PlannedExercise[]; place: Place } | { kind: "activity"; activity: Activity; about: string; steps: Step[] } | { kind: "wod"; /** Which of the week's, so that the lift and the skill change. */ index: number } | { kind: "meet"; meet: Meet };
 }
 export interface TrainingWeek {
   sessions: Session[];
@@ -263,6 +264,8 @@ export interface WeekInput {
   month: number;
   /** What is trained for this week. */
   goal?: { goal: RaceGoal; week: GoalWeek } | null;
+  /** Where in a block, or on the way to a meet, the heavy sets are. */
+  lift?: { week: LiftWeek; meet: Meet | null } | null;
 }
 
 /** What comes first now: the goal's sport on the way to it, else the month's, else the usual one. */
@@ -272,7 +275,7 @@ export function sportsNow(profile: { sports: Sport[]; mainByMonth?: Sport[] }, m
   return goal || sports.includes(first) ? [first, ...sports.filter((s) => s !== first)] : [...sports];
 }
 
-export function buildWeek({ profile: answers, place, places = [], bySlug, bests, lately, month, goal: aimed = null }: WeekInput): TrainingWeek {
+export function buildWeek({ profile: answers, place, places = [], bySlug, bests, lately, month, goal: aimed = null, lift = null }: WeekInput): TrainingWeek {
   const profile = { ...answers, sports: sportsNow(answers, month, aimed) };
   const phase = aimed?.week.phase;
   const part = profile.sports.includes("skiing") ? partOf(seasonOf(profile), month) : null;
@@ -293,6 +296,7 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
   const placeAt = (key: string) => (profile.elsewhere?.[key] ? placeOr([...places, place], profile.elsewhere[key]) : place);
   /** The exercise picked by hand for a row, else the suggested one. */
   const picked = (key: string, slug: string) => bySlug.get(profile.swaps?.[key] ?? slug) ?? bySlug.get(slug);
+  if (lift?.meet && lift.week.phase === "meet") return { sessions: meetWeek(lift.meet, lift.week), leftOut: [], part, noBack: false };
   const ready = new Map([...shares].map(([sport, n]) => [sport, sessionsOf(sport, n)]));
   const seen = new Map<Sport, number>();
   const sessions = order.map((sport, i): Session => {
@@ -301,6 +305,25 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
     return { ...ready.get(sport)![at]!, weekday: days[i]! };
   });
   return { sessions, leftOut: profile.sports.filter((s) => !shares.has(s)), part, noBack };
+
+  /** Two light days and the meet: the last session is usually three to six days before. */
+  function meetWeek(meet: Meet, week: LiftWeek): Session[] {
+    const day = daysBetween(week.monday, meet.date);
+    const bench = meet.lifts === "bench";
+    const light = (name: string, weekday: number, ...lifts: [Pick, sets: number, share: number][]): Session => {
+      const entries = lifts.flatMap(([[slug], sets, share]): PlannedExercise[] => {
+        const exercise = bySlug.get(slug), best = exercise && bests.get(exercise.id);
+        const set: TargetSet = { setType: "normal", reps: 2, repsMax: null, weightKg: best ? loadable(best * share, null) : null, durationSeconds: null, distanceM: null };
+        return exercise ? [{ exercise, rest: 150, note: null, list: Array.from({ length: sets }, () => ({ ...set })) }] : [];
+      });
+      return { key: ["strength", "meet", weekday].join("/"), sport: "strength", weekday, name, minutes: minutesFor(entries), plan: { kind: "routine", entries, place } };
+    };
+    return [
+      ...(day >= 5 ? [bench ? light("Light bench", day - 5, [BENCH, 3, 0.75]) : light("Light deadlift and bench", day - 5, [DEADLIFT, 2, 0.7], [BENCH, 3, 0.75])] : []),
+      ...(day >= 3 ? [bench ? light("Last light bench", day - 3, [BENCH, 2, 0.7]) : light("Light squat and bench", day - 3, [SQUAT, 3, 0.75], [BENCH, 2, 0.7])] : []),
+      { key: `strength/meet/${meet.id}`, sport: "strength", name: meet.name.trim() || "The meet", weekday: day, minutes: null, race: true, plan: { kind: "meet", meet } },
+    ];
+  }
 
   function sessionsOf(sport: Sport, n: number): Omit<Session, "weekday">[] {
     const level = profile.levels[sport] ?? "beginner";
@@ -395,7 +418,7 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
       used.add(slug);
       const swap = key ? { key: [key, at.id, row].join("/"), options } : undefined;
       const exercise = swap ? picked(swap.key, slug)! : bySlug.get(slug)!;
-      if (heavy) return [{ exercise, swap, note: null, rest: heavyRest(level), list: heavySets(heavyFor(HEAVY_FOR[level], level)) }];
+      if (heavy) return [{ exercise, swap, note: null, rest: heavyRest(level), list: heavySets(lift ? heavyOf(lift.week, level) : heavyFor(HEAVY_FOR[level], level)) }];
       return [{ exercise, swap, ...setsFor(dose, exercise, bests.get(exercise.id), at, "exact") }];
     });
     return routine(plan.name, lighter(entries, level), at);
@@ -417,7 +440,7 @@ export function buildWeek({ profile: answers, place, places = [], bySlug, bests,
 
   function routine(name: string, all: PlannedExercise[], at: Place) {
     // Strength keeps what it has built close to the day, with fewer sets.
-    const entries = phase === "ease" || phase === "after" ? all.map((e) => ({ ...e, list: isHeavyPlan(e.list) ? e.list.filter((s) => s.share == null || s.setType === "warmup") : e.list.slice(-2) })) : all;
+    const entries = lift && isLight(lift.week) ? all.map((e) => ({ ...e, list: isHeavyPlan(e.list) ? e.list : e.list.slice(-2) })) : phase === "ease" || phase === "after" ? all.map((e) => ({ ...e, list: isHeavyPlan(e.list) ? e.list.filter((s) => s.share == null || s.setType === "warmup") : e.list.slice(-2) })) : all;
     return { name, minutes: minutesFor(entries), plan: { kind: "routine" as const, entries, place: at } };
   }
 }
@@ -431,5 +454,6 @@ const lighter = (entries: PlannedExercise[], level: Level): PlannedExercise[] =>
 export function sessionLine(s: Session): string {
   if (s.plan.kind === "routine") return s.plan.entries.map((e) => e.exercise.name.replace(/ \(.*\)$/, "")).join(", ");
   if (s.plan.kind === "activity") return s.plan.about;
+  if (s.plan.kind === "meet") return s.plan.meet.lifts === "bench" ? "Three attempts in the bench press" : "Three attempts in each lift";
   return "Warm-up, skill, strength, the WOD of the day and a cool-down";
 }

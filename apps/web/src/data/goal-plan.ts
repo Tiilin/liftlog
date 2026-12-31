@@ -180,7 +180,7 @@ export function goalPlan(goal: RaceGoal, today: string, loggedM = 0): GoalPlan {
 }
 
 export const weekOf = (plan: GoalPlan, today: string): GoalWeek | null => plan.weeks.find((w) => w.monday === mondayOf(today)) ?? null;
-export const weeksLeft = (goal: RaceGoal, today: string) => Math.max(0, weeksBetween(mondayOf(today), mondayOf(goal.date)));
+export const weeksLeft = (goal: Pick<RaceGoal, "date">, today: string) => Math.max(0, weeksBetween(mondayOf(today), mondayOf(goal.date)));
 
 /** What to do about a day that is too close: a distance that can be done by then, and when this one could be. */
 export function kinder(goal: RaceGoal, today: string, fits: (date: string) => boolean = () => true): { shorter: { m: number; label: string } | null; later: string | null } {

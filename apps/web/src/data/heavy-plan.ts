@@ -87,6 +87,9 @@ export interface Basis {
 }
 export interface HeavySuggestion { kg: number; why: string }
 export function suggestHeavy(plan: HeavyPlan, { last, best, step, weights }: Basis): HeavySuggestion | null {
+  // The light week and the last heavy day before a meet: meant to be easier than last time, so not a step up from it.
+  const lighter = plan.back.sets < 2 && plan.left > DEFAULT_HEAVY[plan.reps as 1 | 3 | 5]?.left;
+  if (lighter && best) return { kg: loadable(best / (1 + (plan.reps + plan.left) / 30), weights), why: "Lighter on purpose this week." };
   if (last?.weightKg && last.rpe != null) {
     const spare = (last.reps ?? 0) + (10 - last.rpe) - (plan.reps + plan.left);
     if (spare === 0 || spare === 1) return { kg: loadable(last.weightKg + step, weights), why: "Last time went as planned, so a little more." };
