@@ -39,6 +39,13 @@ export function blockWeeks(block: LiftBlock, today: string): LiftWeek[] {
   return row(addDays(block.from, 7 * round * block.weeks), BLOCKS[block.weeks]);
 }
 
+/** The block as it is now. After a meet a new one begins, instead of going on in the middle. */
+export function blockNow(p: Pick<TrainingProfile, "block" | "meets">, today: string): LiftWeek[] | null {
+  if (!p.block) return null;
+  const starts = (p.meets ?? []).filter((m) => m.done).map((m) => addDays(mondayOf(m.date), 14)).filter((d) => d <= today);
+  return blockWeeks({ ...p.block, from: [p.block.from, ...starts].sort().at(-1)! }, today);
+}
+
 /** A plan longer than this only adds more of the same. */
 const MOST_BUILD = 12;
 export function meetWeeks(meet: Pick<Meet, "date" | "createdOn">, level: Level): LiftWeek[] {
@@ -64,7 +71,7 @@ export function liftPlanNow(p: TrainingProfile, today: string): LiftPlan | null 
   const level = p.levels.strength ?? "beginner";
   const goal = currentGoal(p, today), next = currentMeet(p, today);
   const meet = next && (!goal || next.date < goal.date) ? next : null;
-  const block = () => { const weeks = p.block && p.focus === "powerlifting" && p.sports.includes("strength") ? blockWeeks(p.block, today) : null; return weeks && { weeks, week: liftWeekOf(weeks, today) }; };
+  const block = () => { const weeks = p.focus === "powerlifting" && p.sports.includes("strength") ? blockNow(p, today) : null; return weeks && { weeks, week: liftWeekOf(weeks, today) }; };
   if (!meet) { const b = block(); return b && { ...b, meet: null }; }
   const weeks = meetWeeks(meet, level);
   const week = liftWeekOf(weeks, today);

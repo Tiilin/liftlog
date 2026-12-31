@@ -31,6 +31,7 @@ import { Button } from "../ui";
 import { Segments } from "../wod/parts";
 import { ReadySheet } from "../workout/StartActivity";
 import type { MyWeek, PlannedSession } from "./useWeek";
+import { LIFT_PHASE, weekLine } from "../goals/LiftWay";
 
 const WAYS_TO_SKI = [["Cross_Country_Skiing", "Snow"], ["Roller_Skiing", "Roller skis"], ["SkiErg", "SkiErg"]] as const;
 const WAY_NAME: Record<string, string> = { Cross_Country_Skiing: "Skiing on snow", Roller_Skiing: "Roller ski session", SkiErg: "SkiErg session" };
@@ -136,9 +137,13 @@ export function SessionSheet({ session, week, userId, onClose }: { session: Plan
       {session.own ? "Your routine" : "Suggested"}<ChevronDown />
     </SheetSelect>
   );
+  // A routine of one's own is never changed by the block, so say what the week is about.
+  const block = week.lift?.week && plan.kind === "routine" && plan.entries.some((e) => isHeavyPlan(e.list)) && (
+    <p className="mt-3 text-sm text-muted"><span className="font-semibold text-fg">{LIFT_PHASE[week.lift.week.phase].label} this week.</span> {weekLine(week.lift.week, week.profile.levels.strength ?? "beginner")}. Your routine keeps its own reps, so change them if you like, or pick the suggested day.</p>
+  );
   const own = made ?? session.own?.full;
   if (own)
-    return <StartRoutineSheet full={own} suggested={session.own?.suggested ?? "heavy"} userId={userId} onClose={onClose} onStarted={started} onEdit={() => edit(own.routine.id)} extra={!made && swap} />;
+    return <StartRoutineSheet full={own} suggested={session.own?.suggested ?? "heavy"} userId={userId} onClose={onClose} onStarted={started} onEdit={() => edit(own.routine.id)} extra={<>{!made && swap}{block}</>} />;
 
   if (plan.kind === "meet") return null;
 

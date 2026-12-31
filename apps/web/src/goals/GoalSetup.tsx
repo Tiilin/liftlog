@@ -6,6 +6,7 @@ import { addDays, daysBetween, DISTANCES, goalPlan, kinder, likelySeconds, footi
 import { goalDistance, goalName, goalPace, km } from "../data/goal-week";
 import { evidenceFor } from "../data/plan-evidence";
 import { workoutFacts } from "../data/profile-stats";
+import { currentMeet } from "../data/block-plan";
 import { requestSync } from "../data/sync";
 import { useToday } from "../data/today";
 import { saveTrainingProfile, seasonOf } from "../data/training-profile";
@@ -20,6 +21,7 @@ import { Button } from "../ui";
 import { Segments } from "../wod/parts";
 import { parseDecimal } from "../workout/format";
 import { dayText, GoalWay, longDay, Phases } from "./GoalWay";
+import { meetName } from "./LiftWay";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
 const STEPS = ["sport", "distance", "day", "time", "way"] as const;
@@ -148,6 +150,8 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
   const plan = goalPlan(goal, today, logged);
   const snow = (date: string) => sport !== "skiing" || partOf(profile ? seasonOf(profile) : SKI_SEASON, Number(date.slice(5, 7)) - 1) === "season";
   const better = plan.enough ? null : kinder(goal, today, snow);
+  const soonest = currentMeet(profile, today);
+  const meet = soonest && soonest.date < goal.date ? soonest : null;
   const other = profile && (profile.goals ?? []).find((g) => g.id !== goal.id && !g.result && g.date >= today);
   const inSetup = goalForSetup.waiting();
   const useDays = Math.max(days ?? profile?.days ?? 4, 2);
@@ -209,6 +213,7 @@ export function GoalSetup({ userId, profile, step, editing }: { userId: string; 
           <Segments label="Which goal first" options={[["new", goalName(goal)], ["old", goalName(other)]]} value={first ? "new" : "old"} onPick={(v) => setFirst(v === "new")} />
         </section>
       )}
+      {meet && !inSetup && <p role="note" className="px-1 text-sm text-muted">One day at a time: your plan is for {meetName(meet)} first, since it comes first.</p>}
       {noSnow && <p role="note" className="rounded-2xl bg-warn/15 px-4 py-3 text-sm text-warn">That day is outside your ski season, so the sessions are on roller skis.</p>}
     </>
   ), { label: inSetup || !profile ? "Next, the rest of your training" : editing ? "Save" : "Train for this", ok: true, run: () => void save() });

@@ -50,7 +50,7 @@ export function GoalsSection({ userId }: { userId: string }) {
       </div>
       {races.length > 0 && (
         <ul aria-label="Races and distances" className="mb-3 flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
-          {races.map((g) => <li key={g.id}><GoalRow goal={g} today={today} note={g.result ? goalDistance(g) : g.id === current?.id ? `Your plan is for this · ${dayText(g.date)}` : `Waiting · ${dayText(g.date)}`} /></li>)}
+          {races.map((g) => <li key={g.id}><GoalRow goal={g} today={today} note={g.result ? goalDistance(g) : !lift?.meet && g.id === current?.id ? `Your plan is for this · ${dayText(g.date)}` : `Waiting · ${dayText(g.date)}`} /></li>)}
         </ul>
       )}
       {meets.length > 0 && (

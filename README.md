@@ -74,6 +74,8 @@ Short on ideas? *Functional fitness* is a new session every day, around the WOD,
 
 **Powerlifting** has a session of its own: pick squat, bench press or deadlift and where it gets hard. Work up to one heavy set, say how many more reps you had in you, and the lighter back-off sets get their weight from it. Then a variation for your weak point and some supporting exercises. Routines can use the same heavy set and back-off sets. As with the training plan, you can read which parts are studied and which are not.
 
+**Train in blocks, or for a meet.** Blocks take the heavy sets from five reps to three to one over 4, 6 or 8 weeks, then a lighter week. Have a powerlifting meet, or want a day to test your lifts? Pick the date and the plan counts backwards from it, eases off before the day and suggests an opener, second and third attempt from your recent heavy sets. On the day, say how each lift felt and get the next weight to hand in.
+
 **Guided yoga** moves on by itself, so the phone can stay on the floor. Pick flow, hatha, yin or rest, 10 to 45 minutes and what to focus on, and a calm recorded voice says each pose in good time while a drawn figure shows it. Prefer quiet? Use only bells, or no sound at all. The poses you do are saved, so they count for your week, your muscles and the yoga badges.
 
 <p align="center">
@@ -81,6 +83,8 @@ Short on ideas? *Functional fitness* is a new session every day, around the WOD,
   <img src="docs/screenshots/session.png" width="250" alt="A session under way: the warm-up is done, strength is open and the rest are folded">
   <img src="docs/screenshots/powerlifting.png" width="250" alt="Starting a squat session: the lift, reps in the heavy set, where it gets hard and today's weights">
   <img src="docs/screenshots/back-off-sets.png" width="250" alt="A heavy set of squats done, asked how many more reps were possible, and the back-off sets with their weight">
+  <img src="docs/screenshots/meet.png" width="250" alt="A meet in March: weeks left, three attempts for each lift and the heavy set week by week">
+  <img src="docs/screenshots/meet-day.png" width="250" alt="The day of the meet: two squats done, how the last one felt and the next weight on the bar">
   <img src="docs/screenshots/circuit.png" width="250" alt="A circuit on the clock: seconds left of the exercise and what comes next">
   <img src="docs/screenshots/yoga-options.png" width="250" alt="Starting guided yoga: style, length, focus, level and guide">
   <img src="docs/screenshots/guided-yoga.png" width="250" alt="Guided yoga under way: a drawn figure in Triangle Pose, what to do and the time left">

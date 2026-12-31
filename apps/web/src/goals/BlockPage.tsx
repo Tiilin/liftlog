@@ -1,6 +1,6 @@
 import { BLOCK_WEEKS, MEET_LIFTS, type LiftBlock, type TrainingProfile } from "@liftlog/shared";
 import { useState } from "react";
-import { blockWeeks, liftWeekOf } from "../data/block-plan";
+import { blockNow, blockWeeks, liftWeekOf } from "../data/block-plan";
 import { db } from "../data/db";
 import { addDays, mondayOf } from "../data/goal-plan";
 import { blockEvidence } from "../data/plan-evidence";
@@ -24,7 +24,7 @@ export function BlockPage({ userId, profile }: { userId: string; profile: Traini
   const strength = useStrength(userId);
   const on = profile.block;
   const block = on ?? { weeks: length, from: monday };
-  const weeks = blockWeeks(block, today);
+  const weeks = blockNow(profile, today) ?? blockWeeks(block, today);
   const week = liftWeekOf(weeks, today)!;
   const level = profile.levels.strength ?? "beginner";
   const save = async (next: LiftBlock | undefined) => {

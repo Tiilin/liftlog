@@ -20,6 +20,8 @@ import { SPORT_TEXT } from "../training/text";
 import { Button } from "../ui";
 import { GoalSetup } from "./GoalSetup";
 import { dayText, GoalWay, longDay, PHASE_TEXT, phaseText, Phases } from "./GoalWay";
+import { liftPlanNow } from "../data/block-plan";
+import { meetName } from "./LiftWay";
 import { MeetPages } from "./MeetPage";
 import { secondsOf, TimeFields, typed } from "./TimeFields";
 
@@ -60,7 +62,9 @@ function GoalView({ userId, profile, goal }: { userId: string; profile: Training
   const plan = goalPlan(goal, today, footing(facts, goal.sport, mondayOf(today)));
   const week = weekOf(plan, today);
   const current = currentGoal(profile, today);
-  const waits = !goal.result && goal.date > today && current !== null && current.id !== goal.id;
+  // A meet that comes before the race has the plan until it is over.
+  const meet = liftPlanNow(profile, today)?.meet ?? null;
+  const waits = !goal.result && goal.date > today && (meet !== null || (current !== null && current.id !== goal.id));
   const seconds = goal.result?.seconds;
   const since = facts.filter((f) => sportOf(f) === goal.sport && dayKey(new Date(f.workout.startedAt)) >= goal.createdOn && dayKey(new Date(f.workout.startedAt)) <= goal.date);
   const total = since.reduce((n, f) => n + (f.logged?.set.distanceM ?? 0), 0);
@@ -83,8 +87,8 @@ function GoalView({ userId, profile, goal }: { userId: string; profile: Training
       ) : (
         <section aria-label="Countdown" className="rounded-2xl bg-surface p-4">
           <p className="text-3xl font-bold">{leftText(goal, today)}</p>
-          <p className="mt-1 text-muted"><span className="font-semibold text-fg">{waits ? "Waiting for its turn" : week ? (week.easy ? "Easier week" : phaseText(plan, week.phase).label) : `The plan starts ${dayText(plan.startsOn, true)}`}.</span> {waits ? `Your plan is for ${goalName(current)} now.` : week ? (week.easy ? "Less than last week, so your body can catch up." : phaseText(plan, week.phase).about) : PHASE_TEXT.wait.about}</p>
-          {waits && <Button variant="secondary" className="mt-3" onClick={() => void saveGoalList(userId, profile, withGoal(profile.goals, goal, true))}>Train for this one instead</Button>}
+          <p className="mt-1 text-muted"><span className="font-semibold text-fg">{waits ? "Waiting for its turn" : week ? (week.easy ? "Easier week" : phaseText(plan, week.phase).label) : `The plan starts ${dayText(plan.startsOn, true)}`}.</span> {waits ? `Your plan is for ${meet ? meetName(meet) : goalName(current!)} now.${meet ? " This one is next, when that is done." : ""}` : week ? (week.easy ? "Less than last week, so your body can catch up." : phaseText(plan, week.phase).about) : PHASE_TEXT.wait.about}</p>
+          {waits && !meet && <Button variant="secondary" className="mt-3" onClick={() => void saveGoalList(userId, profile, withGoal(profile.goals, goal, true))}>Train for this one instead</Button>}
         </section>
       )}
       {!plan.enough && !goal.result && goal.date > today && !waits && (

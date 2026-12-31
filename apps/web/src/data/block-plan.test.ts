@@ -1,6 +1,6 @@
 import type { Meet, TrainingProfile } from "@liftlog/shared";
 import { describe, expect, it } from "vitest";
-import { attemptsFor, blockWeeks, currentMeet, expectedKg, liftPlanNow, meetTotal, meetWeeks, nextAttempt, strengthFrom } from "./block-plan";
+import { attemptsFor, blockNow, blockWeeks, currentMeet, expectedKg, liftPlanNow, meetTotal, meetWeeks, nextAttempt, strengthFrom } from "./block-plan";
 
 const phases = (w: { phase: string }[]) => w.map((x) => x.phase).join(" ");
 const meet = (over: Partial<Meet> = {}): Meet => ({ id: "00000000-0000-4000-8000-000000000001", name: "", date: "2027-03-13", lifts: "all", first: false, createdOn: "2026-12-30", ...over });
@@ -10,6 +10,12 @@ describe("blocks", () => {
     const block = { weeks: 6, from: "2026-12-28" } as const;
     expect(phases(blockWeeks(block, "2027-01-20"))).toBe("fives fives threes threes singles easy");
     expect(blockWeeks(block, "2027-02-10")[0]!.monday).toBe("2027-02-08");
+  });
+  it("begins anew after a meet", () => {
+    const block = { weeks: 6, from: "2026-12-28" } as const;
+    expect(blockNow({ block, meets: [meet({ done: true })] }, "2027-03-24")![0]!.monday).toBe("2027-03-22");
+    expect(blockNow({ block, meets: [meet({ done: true })] }, "2027-03-17")![0]!.monday).toBe("2027-02-08");
+    expect(blockNow({}, "2027-03-17")).toBeNull();
   });
   it("counts back from a meet, whatever time there is", () => {
     expect(phases(meetWeeks(meet(), "advanced"))).toBe("fives fives easy threes threes threes singles singles singles ease meet after");
