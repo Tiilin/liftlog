@@ -59,8 +59,10 @@ test("the offer can be passed by, and turned off in Settings", async ({ page }) 
   await expect(finish.getByRole("region", { name: "Stretching" })).toBeVisible();
   await button(page, "Done").click();
   await expect(finish).toBeHidden();
-  await page.goto("/settings/workout");
-  await page.getByRole("switch", { name: "Offer stretching" }).uncheck();
+  await page.goto("/settings/workouts");
+  const offered = page.getByRole("switch", { name: "Offer stretching" });
+  await offered.click();
+  await expect(offered).not.toBeChecked();
   await page.goto("/");
   await logSquatWorkout(page, [["100", "5"]], { keepFinishPage: true });
   await expect(finish.getByRole("region", { name: "Muscles trained" })).toBeVisible();

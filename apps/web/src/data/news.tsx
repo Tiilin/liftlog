@@ -18,7 +18,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
-  { id: "stretching", date: "2026-12-31", icon: <YogaIcon />, title: "Stretch what you trained", text: "Finish a workout and get a few minutes of stretching for the muscles you just used, with a voice that guides you. Not today? Tap Done as usual. You can turn it off under Workout in Settings." },
+  { id: "stretching", date: "2026-12-31", icon: <YogaIcon />, title: "Stretch what you trained", text: "Finish a workout and get a few minutes of stretching for the muscles you just used, with a voice that guides you. Not today? Tap Done as usual. You can turn it off under Workouts in Settings." },
   { id: "meets", date: "2026-12-31", icon: <TrophyIcon size={24} />, title: "Train for a powerlifting meet", text: "Pick the day, and your plan leads up to it with a first attempt for each lift. At the meet it suggests the next weight from how the last one felt. No meet? Train in blocks, from sets of five to heavy singles. Both are under Your plan." },
   { id: "invite-face-id", date: "2026-12-31", icon: <UsersIcon />, title: "Easier for friends to join", text: "Invite a friend, and one tap in the email plus Face ID is all they need. No code to wait for. Send invites under Friends & privacy in Settings." },
   { id: "guided-yoga", date: "2026-12-30", icon: <YogaIcon />, title: "Guided yoga", text: "A calm voice takes you from pose to pose, so you can leave the phone on the floor. Pick a style, 10 to 45 minutes and what to focus on. Find it under Start workout, then Routines." },

@@ -476,6 +476,7 @@ test("stretching after a workout", async ({ page }) => {
   await openRoutines(page);
   await page.getByRole("button", { name: /^Lower, suggested/ }).click();
   await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
+  await page.getByRole("table", { name: "Barbell Squat sets" }).waitFor();
   const timer = page.getByRole("timer", { name: "Rest timer" });
   for (let i = 0; i < 40 && (await page.getByRole("button", { name: /^Complete set/ }).count()); i++) {
     await page.getByRole("button", { name: /^Complete set/ }).first().click();
@@ -483,6 +484,7 @@ test("stretching after a workout", async ({ page }) => {
     if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
   }
   await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByRole("dialog", { name: "Workout complete" }).waitFor();
   await page.getByRole("button", { name: "See the stretches" }).click();
   await page.getByRole("button", { name: "Start stretching" }).click();
   await page.getByRole("button", { name: "Start now" }).click();
