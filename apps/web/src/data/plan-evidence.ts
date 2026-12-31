@@ -146,6 +146,59 @@ export function powerliftingEvidence(): Evidence[] {
   ];
 }
 
+/** Blocks of weeks and the way to a meet (block-plan.ts). */
+const PERIODS: Evidence[] = [
+  {
+    grade: "partly", rule: "The weeks are not all the same",
+    why: "In 35 studies together, planned changes in sets and weight gave a little more strength than the same thing every week, when the work was equal. It helped people used to lifting and showed no clear gain for beginners. The steps from five reps to three to one are common, but not tested against others.",
+    links: [pubmed("Moesgaard 2022", "35044672")],
+  },
+  {
+    grade: "studied", rule: "Heavy and lighter days in the same week",
+    why: "Among those used to lifting, changing from day to day or week to week gave more than only going heavier for months. That is why a day with more reps stays beside the heavy one, when you train four days or more.",
+    links: [pubmed("Moesgaard 2022", "35044672")],
+  },
+];
+const EASY_WEEK: Evidence = { grade: "judgement", rule: "How long a block is, and the lighter week", why: "Four, six or eight weeks, with a lighter one at the end, is what many coaches do. We found no studies on which is best.", links: [] };
+export const blockEvidence = (): Evidence[] => [...PERIODS, EASY_WEEK, ...powerliftingEvidence().slice(1, 3)];
+
+const TRAVIS_TAPER = pubmed("Travis 2021", "34846328");
+export function meetEvidence(): Evidence[] {
+  return [
+    {
+      grade: "partly", rule: "Half as much in the last 7 to 10 days",
+      why: "That is what most of 364 lifters in the US and Canada said they do, and Croatian champions cut about as much. They were asked what they do, it isn't a test of what works best.",
+      links: [TRAVIS_TAPER, { label: "Grgic 2017", url: "https://www.bib.irb.hr/859294" }],
+    },
+    {
+      grade: "partly", rule: "When the last heavy and last light days are",
+      why: "Most did their last heavy squat and deadlift 7 to 10 days before, and rested from the deadlift for about six days and from squat and bench for about four. The plan follows that as well as the weekdays allow.",
+      links: [TRAVIS_TAPER],
+    },
+    {
+      grade: "partly", rule: "Opener at 91 %, second at about 96 %",
+      why: "The usual choice of 109 lifters who made all their lifts at world championships, counted from their third attempt. For a first meet we go down to 88 %, which is our own judgement.",
+      links: [{ label: "Travis 2021, attempts", url: "https://dc.etsu.edu/etsu-works/9651" }],
+    },
+    {
+      grade: "partly", rule: "Small steps between attempts",
+      why: "Among 93,333 lifters, third attempts were missed more often than second ones, and big jumps made that worse, most of all in the bench press. How a good lift felt changes the next weight here, and that part is our own judgement.",
+      links: [{ label: "Darragh 2025", url: "https://doras.dcu.ie/31743/" }],
+    },
+    {
+      grade: "judgement", rule: "What you can lift today",
+      why: "Worked out from your heavy sets of the last six weeks and how many reps you had left, with the middle of two common formulas. It can be off by some kilos, so trust the day more than the number.",
+      links: [],
+    },
+    {
+      grade: "studied", rule: "The rules of the meet",
+      why: "Three attempts, steps of 2.5 kg, never a lighter bar, and a minute to hand in the next weight: from the International Powerlifting Federation's rules of March 2026. Other federations can differ, so check with yours.",
+      links: [{ label: "IPF rules 2026", url: "https://www.irishpowerliftingfederation.com/wp-content/uploads/2026/03/2026-IPF-Technical-Rulebook-effective-01-March-2026-v3.pdf" }],
+    },
+    ...PERIODS, EASY_WEEK,
+  ];
+}
+
 /** The usual week, without a race: only what has to do with what is trained. */
 export function weekEvidenceFor(p: TrainingProfile): Evidence[] {
   const has = (...sports: TrainingProfile["sports"]) => sports.some((s) => p.sports.includes(s));

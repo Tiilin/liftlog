@@ -35,6 +35,33 @@ export const raceGoalSchema = z.object({
 });
 export type RaceGoal = z.infer<typeof raceGoalSchema>;
 
+/** One attempt at a meet, and how it felt when it went up. */
+export const meetTrySchema = z.object({ kg: z.number().positive().max(700), good: z.boolean(), feel: z.enum(["easy", "right", "hard"]).optional() });
+export type MeetTry = z.infer<typeof meetTrySchema>;
+export const MEET_LIFTS = ["squat", "bench", "deadlift"] as const;
+export type MeetLift = (typeof MEET_LIFTS)[number];
+
+/** A powerlifting meet to train for (issue #277). */
+export const meetSchema = z.object({
+  id: z.uuid(),
+  name: z.string().max(80),
+  date: day,
+  lifts: z.enum(["all", "bench"]),
+  /** Lighter openers for someone who hasn't been to one before. */
+  first: z.boolean(),
+  createdOn: day,
+  /** Openers picked by hand instead of the suggested ones. */
+  openers: z.partialRecord(z.enum(MEET_LIFTS), z.number().positive().max(700)).optional(),
+  tries: z.partialRecord(z.enum(MEET_LIFTS), z.array(meetTrySchema).max(3)).optional(),
+  done: z.boolean().optional(),
+});
+export type Meet = z.infer<typeof meetSchema>;
+
+/** Strength in blocks of weeks: from five reps down to one, then an easier week, and again. */
+export const BLOCK_WEEKS = [4, 6, 8] as const;
+export const blockSchema = z.object({ weeks: z.union([z.literal(4), z.literal(6), z.literal(8)]), from: day });
+export type LiftBlock = z.infer<typeof blockSchema>;
+
 /** What the user trains and how (issue #216): the answers that the week is made from. */
 export const trainingProfileSchema = z.object({
   /** The main one first. */
@@ -58,6 +85,8 @@ export const trainingProfileSchema = z.object({
   mainByMonth: z.array(z.enum(SPORTS)).length(12).optional(),
   /** The one trained for is first among those that haven't been. */
   goals: z.array(raceGoalSchema).max(50).optional(),
+  meets: z.array(meetSchema).max(50).optional(),
+  block: blockSchema.optional(),
 });
 export type TrainingProfile = z.infer<typeof trainingProfileSchema>;
 

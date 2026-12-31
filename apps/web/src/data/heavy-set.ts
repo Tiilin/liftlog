@@ -29,7 +29,7 @@ export async function heavyBasis(db: LiftlogDB, userId: string, exerciseId: stri
   const exercise = await db.exercises.get(exerciseId);
   const history = (await exerciseHistory(db, userId, exerciseId)).filter((h) => Date.parse(h.workout.startedAt) > Date.now() - LATELY);
   const best = (await recentBests(db, userId, [exerciseId])).get(exerciseId) ?? null;
-  const last = history.map((h) => hardest(h.sets)).filter((s) => s?.rpe != null && s.reps === plan.reps);
+  const last = history.map((h) => hardest(h.sets)).filter((s) => s?.rpe != null && s.rpe >= 7 && s.reps === plan.reps);
   const at = Math.max(best ?? 0, 60);
   return { last: last.at(-1) ?? null, best, step: weightStep(exercise, at), weights: weightsAt(await placeOfRoutine(db, userId, routineId), exercise) };
 }

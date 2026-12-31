@@ -12,6 +12,9 @@ import { Button } from "../ui";
 import { contentOf, saveSessions, SessionSheet } from "./SessionSheet";
 import { SetupPage, stepsFor, type StepId } from "./SetupPage";
 import { AIM_TEXT, FOCUS_TEXT, LEVEL_TEXT, profileTitle, seasonText, SPORT_TEXT, yearText, YOGA_TEXT } from "./text";
+import { BlockPage } from "../goals/BlockPage";
+import { BlockCard } from "../goals/LiftWay";
+import { MeetRow } from "../goals/MeetPage";
 import { GoalRow } from "../goals/GoalPage";
 import { weekEvidenceFor } from "../data/plan-evidence";
 import { PlanEvidence } from "./PlanEvidence";
@@ -38,6 +41,7 @@ export function TrainingPage({ userId, path }: { userId: string; path: string })
         <PlanOffer userId={userId} />
       </main>
     );
+  if (mode === "block") return <BlockPage userId={userId} profile={profile} />;
   return <Overview userId={userId} fresh={mode === "new"} />;
 }
 
@@ -47,7 +51,7 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (!week) return null;
-  const { goal, main, profile: p, sessions, leftOut, part, month, place, noBack } = week;
+  const { goal, lift, main, profile: p, sessions, leftOut, part, month, place, noBack } = week;
   const suggested = sessions.filter((s) => !s.own && s.plan.kind === "routine");
   const toKeep = [...new Map(suggested.map((s) => [contentOf(s), s.name])).values()];
   const lifts = suggested.flatMap((s) => (s.plan.kind === "routine" && s.sport !== "yoga" ? s.plan.entries : []));
@@ -72,19 +76,22 @@ function Overview({ userId, fresh }: { userId: string; fresh: boolean }) {
         <section aria-label="Your goal" className="overflow-hidden rounded-2xl bg-surface">
           <GoalRow goal={goal.plan.goal} today={today} note={goal.week ? (goal.week.easy ? "Easier week" : phaseText(goal.plan, goal.week.phase).label) : "The plan starts later"} />
         </section>
+      ) : lift?.meet ? (
+        <section aria-label="Your goal" className="overflow-hidden rounded-2xl bg-surface"><MeetRow meet={lift.meet} today={today} plan={lift} /></section>
       ) : (
         <button onClick={() => navigate("/goals/new/sport")} className="flex items-center gap-3 rounded-2xl bg-accent/15 px-4 py-4 text-left active:bg-accent/25">
           <span className="flex shrink-0 text-accent"><TargetIcon /></span>
-          <span className="min-w-0 flex-1"><span className="block font-semibold">Train for something</span><span className="block text-sm text-muted">A race or a distance, and the plan builds up to the day</span></span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Train for something</span><span className="block text-sm text-muted">A race, a distance or a powerlifting meet, and the plan builds up to the day</span></span>
           <span className="shrink-0 text-muted"><ChevronRight /></span>
         </button>
       )}
       {part && !goal?.week && (!p.mainByMonth || main === "skiing") && <YearCard season={seasonOf(p)} month={month} part={part} />}
+      {!lift?.meet && p.focus === "powerlifting" && p.sports.includes("strength") && <BlockCard profile={p} plan={lift} today={today} />}
       <section aria-label="Your week">
         <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-surface">
           {sessions.map((s) => (
             <li key={s.key}>
-              <button onClick={() => setOpen(s.key)} aria-label={`${sessionTitle(s)}${s.done ? ", done" : ""}`} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-2">
+              <button onClick={() => (s.plan.kind === "meet" ? navigate(`/goals/meet/${s.plan.meet.id}`) : setOpen(s.key))} aria-label={`${sessionTitle(s)}${s.done ? ", done" : ""}`} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-2">
                 <SessionIcon session={s} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">

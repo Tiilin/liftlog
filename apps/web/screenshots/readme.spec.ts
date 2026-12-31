@@ -519,6 +519,24 @@ test("a powerlifting session", async ({ page }) => {
   await shot(page, "back-off-sets");
 });
 
+const MEET = { id: "00000000-0000-4000-8000-0000000c2001", name: "Spring Open", lifts: "all" as const, first: false };
+const LIFTER = { sports: ["strength" as const], focus: "powerlifting" as const, levels: { strength: "advanced" as const } };
+
+test("training for a powerlifting meet", async ({ page }) => {
+  await open(page, `/goals/meet/${MEET.id}`, { training: { ...LIFTER, meets: [{ ...MEET, date: "2027-03-06", createdOn: "2026-12-07" }] } });
+  await page.getByRole("region", { name: "Your attempts" }).waitFor();
+  await settle(page);
+  await page.waitForTimeout(500);
+  await shot(page, "meet");
+});
+
+test("the day of a powerlifting meet", async ({ page }) => {
+  await open(page, `/goals/meet/${MEET.id}`, { training: { ...LIFTER, meets: [{ ...MEET, date: "2026-12-17", createdOn: "2026-10-05", tries: { squat: [{ kg: 140, good: true, feel: "right" }, { kg: 147.5, good: true, feel: "right" }] } }] } });
+  await page.getByRole("region", { name: "Next attempt" }).waitFor();
+  await settle(page);
+  await shot(page, "meet-day");
+});
+
 test("a session around the WOD, and a circuit", async ({ page }) => {
   await open(page);
   const openSessions = () => page.getByRole("main").getByRole("button", { name: "Sessions", exact: true }).click();
