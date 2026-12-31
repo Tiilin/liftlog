@@ -6,7 +6,7 @@ import { bool, json, localSetting } from "./local-setting";
 import { stretchPlan, trainedLoad, workingSets, type StretchPlan } from "./stretch-plan";
 import { GET_READY_S, guideCodec, type GuideBy } from "./yoga-run";
 
-/** The stretch offered on the finish page (issue #220). It belongs to the workout that was just finished, and is never a workout or a set of its own. */
+/** The stretch offered on the finish page (issue #284). It belongs to the workout that was just finished, and is never a workout or a set of its own. */
 
 const runSchema = z.object({ workoutId: z.string(), steps: z.array(yogaStepSchema), startedAt: z.number(), startsAt: z.number(), pausedAt: z.number().nullable(), skipped: z.array(z.number()) });
 export type StretchRun = z.infer<typeof runSchema>;

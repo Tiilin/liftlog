@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The guide in yoga: a voice recorded beforehand with Kokoro (an open speech model, Apache 2.0), so it is the same calm
- * voice on every phone, and a singing bowl. Played by ordinary media elements and not Web Audio, because an iPhone
+ * The guide in yoga and stretching: voices recorded beforehand with Kokoro (an open speech model, Apache 2.0), so it is
+ * the same voice on every phone, and a singing bowl. Played by ordinary media elements and not Web Audio, because an iPhone
  * plays those also when it is on silent. The files (apps/web/voice) hold MP3 clips in base64 by the line they say, and
  * come from jsDelivr at a fixed commit. New recordings need a new commit here, see apps/web/voice/README.md.
  */
@@ -11,13 +11,16 @@ type Sounds = "voice" | "bell";
 export type Lines = "voice" | "stretch";
 type Clips = Record<string, string>;
 
-const BASE = "https://cdn.jsdelivr.net/gh/Tiilin/liftlog@ff5a64b9296bed745f7ed455b3fe6df5e1f7578d/apps/web/voice/";
+/** Each file has a commit of its own, so that a new recording of one doesn't make phones fetch the others again. */
+const YOGA = "ff5a64b9296bed745f7ed455b3fe6df5e1f7578d";
+const COMMIT: Record<Sounds | Lines, string> = { voice: YOGA, bell: YOGA, stretch: "7fa007441eb375e4e884cdd27055e63a60b4129d" };
+const urlFor = (name: Sounds | Lines) => `https://cdn.jsdelivr.net/gh/Tiilin/liftlog@${COMMIT[name]}/apps/web/voice/${name}.json`;
 
 const loaded = new Map<string, Promise<Clips>>();
 export function loadClips(name: Sounds | Lines): Promise<Clips> {
   let clips = loaded.get(name);
   if (!clips) {
-    clips = fetch(`${BASE}${name}.json`).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() as Promise<Clips>; });
+    clips = fetch(urlFor(name)).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() as Promise<Clips>; });
     // Tried again the next time it is needed.
     clips.catch(() => loaded.delete(name));
     loaded.set(name, clips);

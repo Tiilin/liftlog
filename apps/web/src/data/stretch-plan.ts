@@ -2,7 +2,7 @@ import { isMuscleGroup, isWorkingSet, type Exercise, type MuscleGroup, type Yoga
 import { LISTEN } from "./yoga-plan";
 
 /**
- * About five minutes of stretching for what a workout trained (issue #220). Each stretch says which muscles it is for;
+ * About five minutes of stretching for what a workout trained (issue #284). Each stretch says which muscles it is for;
  * the ones that did the most sets come first. Which stretches is our own choice, what is studied is in plan-evidence.ts.
  */
 

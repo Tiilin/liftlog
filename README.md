@@ -21,6 +21,7 @@ Crosscut is a hobby project for personal use and a few friends. It is not publis
 - **Rewards while logging:** a set that beats last time gets a chip, and a new all-time best gets a *New PR* badge
 - **Finish page:** finishing a workout opens a full-screen recap: a headline such as *Weekly goal reached* or *2 new PRs*, time, total lifted and sets, what you lifted compared with a real object (about a hippo, say), how much more than last time on the same routine and day, this week's ring growing on your tree, and any badge you just unlocked. It only ever shows what went well
 - **Past workouts at a glance:** each exercise in a finished workout is one line (4 sets, 8 reps, 72.5 kg); tap it for every set. A trophy marks the sets that were personal records, for weight, volume or estimated 1RM
+- **Stretch what you trained:** the finish page offers 2 to 5 minutes of stretching for the muscles you just used. A drawn figure and a voice guide you through it, or only bells, or nothing. Don't feel like it? Just tap Done
 - **Muscle map:** a front and back figure on the finish page and on every past workout shows which muscles you trained, main ones in full colour and the ones that helped in a lighter tint
 - **Swipe to delete:** swipe a set to the left to remove it, during a workout or when planning a routine. *Undo* stays for a few seconds
 - **Rest timer** starts when you complete a set and stays correct when the screen sleeps. A loud chime tells you rest is over, and a short lower beep warns you when 10 seconds are left (can be turned off in Settings → Workouts). Each exercise card has a *Rest* chip to change it in one tap, next to a *Note* chip for adding a note
@@ -35,6 +36,8 @@ Crosscut is a hobby project for personal use and a few friends. It is not publis
   <img src="docs/screenshots/goals.png" width="250" alt="Goals on the Profile: bench press 97.5 of 105 kg and squat 130 of 140 kg, with when to expect them">
   <img src="docs/screenshots/finish.png" width="250" alt="Finish page: Weekly goal reached, 52 min, 4,350 kg, 8 sets, about a camper van, two PRs and sets that beat last time">
   <img src="docs/screenshots/muscle-map.png" width="250" alt="Finish page scrolled to the muscle map: a front and back figure with the trained muscles coloured and named">
+  <img src="docs/screenshots/stretch-offer.png" width="250" alt="Finish page offering five minutes of stretching for the muscles just trained">
+  <img src="docs/screenshots/stretching.png" width="250" alt="Guided stretching: a drawn figure leaning against a wall in a calf stretch, with the time left">
   <img src="docs/screenshots/plates.png" width="250" alt="Plate calculator drawing a bar with a 25 and a 15 kg plate per side for 100 kg, with plate and bar choices below">
   <img src="docs/screenshots/exercise-menu.png" width="250" alt="Exercise menu sheet with Log as choices, Superset with next and Remove exercise">
 </p>
@@ -296,4 +299,4 @@ They are written to `docs/screenshots/`.
 - Exercises and photos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense)
 - Interface icons partly from [Lucide](https://lucide.dev) (ISC)
 - Yoga poses: [Yoga API](https://github.com/alexcumplido/yoga-api/) by Alexandre C. (MIT)
-- The voice in guided yoga: made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0)
+- The voices in guided yoga and stretching: made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0)

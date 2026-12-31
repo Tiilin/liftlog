@@ -138,6 +138,18 @@ describe("sync", () => {
     expect(await laptop.routines.get(id)).toMatchObject({ type: "session", parts: [part] });
   });
 
+  it("keeps the stretching after a workout while the API doesn't know about it (#284)", async () => {
+    const server = fakeServer({ unknown: ["stretch"] });
+    const id = crypto.randomUUID(), at = clock().toISOString(), stretch = { seconds: 275, names: ["Calf stretch"] };
+    await phone.workouts.add({ id, userId: U, routineId: null, variant: null, startedAt: at, finishedAt: at, notes: null, stretch, createdAt: at, updatedAt: at, deletedAt: null });
+    await syncNow(phone, U, server.fetchFn);
+    expect(await phone.workouts.get(id)).toMatchObject({ stretch });
+    server.unknown.length = 0;
+    await syncNow(phone, U, server.fetchFn);
+    await syncNow(laptop, U, server.fetchFn);
+    expect(await laptop.workouts.get(id)).toMatchObject({ stretch });
+  });
+
   it("keeps the plan's place while the API cuts it out, but takes a newer plan without one (#217)", async () => {
     const plan = { sports: ["strength" as const], focus: "muscle" as const, aim: null, yogaAim: null, levels: {}, season: null, days: 3, routines: {} };
     const server = fakeServer();

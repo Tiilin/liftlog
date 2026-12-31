@@ -128,8 +128,8 @@ export async function push(db: LiftlogDB, userId: string, fetchFn: FetchLike): P
   return sent;
 }
 
-/** Fields the API got with sessions (issue #217). */
-const NEW_FIELDS = ["parts", "type", "partId", "session"] as const;
+/** Fields the API got with sessions (issue #217) and with stretching (issue #284). */
+const NEW_FIELDS = ["parts", "type", "partId", "session", "stretch"] as const;
 /**
  * Right after a release the app can be newer than the API for a few minutes, and what the API doesn't know comes back
  * without it (one that knows sends null). Then this phone's fields are kept, and sent again as a newer version.

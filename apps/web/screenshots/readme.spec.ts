@@ -359,6 +359,9 @@ test("finish page after a workout", async ({ page }) => {
   await page.getByRole("dialog", { name: "Workout complete" }).getByRole("region", { name: "Muscles trained" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await settle(page);
   await shot(page, "muscle-map");
+  await page.getByRole("button", { name: "Done", exact: true }).evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await settle(page);
+  await shot(page, "stretch-offer");
 });
 
 test("routine editor with heavy and light days", async ({ page }) => {
@@ -465,6 +468,27 @@ test("guided yoga", async ({ page }) => {
   // Past the way in, and settled in the pose.
   await page.clock.runFor(30_000);
   await shot(page, "guided-yoga");
+});
+
+test("stretching after a workout", async ({ page }) => {
+  await open(page);
+  await page.route("https://cdn.jsdelivr.net/gh/Tiilin/liftlog@*/apps/web/voice/*", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: readFileSync(new URL(`../voice/${r.request().url().split("/").at(-1)}`, import.meta.url)) }));
+  await openRoutines(page);
+  await page.getByRole("button", { name: /^Lower, suggested/ }).click();
+  await page.getByRole("button", { name: /^Start (heavy|light) workout/ }).click();
+  const timer = page.getByRole("timer", { name: "Rest timer" });
+  for (let i = 0; i < 40 && (await page.getByRole("button", { name: /^Complete set/ }).count()); i++) {
+    await page.getByRole("button", { name: /^Complete set/ }).first().click();
+    await page.waitForTimeout(100);
+    if (await timer.count()) await timer.getByRole("button", { name: /Skip|Close/ }).click();
+  }
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByRole("button", { name: "See the stretches" }).click();
+  await page.getByRole("button", { name: "Start stretching" }).click();
+  await page.getByRole("button", { name: "Start now" }).click();
+  await page.getByRole("heading", { level: 1, name: "Calf stretch" }).waitFor();
+  await page.clock.runFor(20_000);
+  await shot(page, "stretching");
 });
 
 test("a powerlifting session", async ({ page }) => {

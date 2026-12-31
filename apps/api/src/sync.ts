@@ -74,8 +74,8 @@ function visibleTo(name: SyncTable, userId: string): SQL {
   }
 }
 
-/** Newer columns an older app doesn't send: a row without them leaves what is stored (issues #132, #171, #192, #203, #211, #217). */
-const KEPT_WHEN_MISSING = new Set(["morePartners", "morePartnerSets", "placeId", "garminActivityId", "avgHeartRate", "climbM", "wod", "reachedAt", "parts", "type", "partId", "session"]);
+/** Newer columns an older app doesn't send: a row without them leaves what is stored (issues #132, #171, #192, #203, #211, #217, #284). */
+const KEPT_WHEN_MISSING = new Set(["morePartners", "morePartnerSets", "placeId", "garminActivityId", "avgHeartRate", "climbM", "wod", "reachedAt", "parts", "type", "partId", "session", "stretch"]);
 
 /** Child rows may only be added under the user's own routine or routine exercise, never under a shared one. */
 const PARENTS: Partial<Record<SyncTable, { key: string; table: typeof schema.routines | typeof schema.routineExercises }>> = {
