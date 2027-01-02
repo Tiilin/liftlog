@@ -10,7 +10,7 @@ type LegKey = { to: XY; foot: number } | { d: XY; foot: number };
 /** An arm by where the hand is (the wrist, for a hand flat on the floor), or by the angles of the upper arm and the forearm. */
 type ArmKey = { to: XY } | { d: XY };
 interface Key { /** How far the fingers are laced, 0 to 1. */ lace?: number; /** Hips, or the shoulders when those are what stays put. */ h?: XY; s?: XY; /** Lean: 0 upright, 90 face down, -90 on the back. */ t: number; /** Rounded back, minus is arched. */ c?: number; /** The head bent forward. */ n?: number; l: LegKey; f?: LegKey; a: ArmKey; g?: ArmKey }
-export interface SidePose extends Timed { slug: string; keys: [number, Key][]; hand?: "flat" | "open" | "grip" | "clasp"; /** The near arm goes in behind the near leg. */ armUnder?: boolean; /** The far hand, when it does something else. */ hand2?: "flat" | "open" | "grip"; elbow?: 1 | -1; fingers?: 1 | -1; /** Elbows out to the sides, 0 to 1, at the start and in the pose. */ out?: XY; /** The near knee falls out towards us. */ open?: XY; /** How much the breath moves the back. */ breath?: number; fix?: (k: Key & { h: XY }, b: Body, S: XY) => void }
+export interface SidePose extends Timed { slug: string; keys: [number, Key][]; hand?: "flat" | "open" | "grip" | "clasp"; /** The near arm goes in behind the near leg. */ armUnder?: boolean; /** The far hand, when it does something else. */ hand2?: "flat" | "open" | "grip"; elbow?: 1 | -1; /** Which way they point on the floor, or up along a wall. */ fingers?: 1 | -1 | "up"; /** Where a wall stands. */ wall?: number; /** Elbows out to the sides, 0 to 1, at the start and in the pose. */ out?: XY; /** The near knee falls out towards us. */ open?: XY; /** How much the breath moves the back. */ breath?: number; fix?: (k: Key & { h: XY }, b: Body, S: XY) => void }
 
 const RAD = Math.PI / 180, at = (p: Point, x = 0): V => [x, p.y, p.x];
 const frameAt = (deg: number): Frame => ({ side: [1, 0, 0], up: [0, -Math.cos(deg * RAD), Math.sin(deg * RAD)], front: [0, Math.sin(deg * RAD), Math.cos(deg * RAD)] });
@@ -50,7 +50,7 @@ export function sideAt(p: SidePose, b: Body): Pose3 {
     const [u, f] = armAngles(key, from, side, flat), l = flat ? FORE : FORE + GRIP, e = limb(u, UPPER), w = limb(f, l);
     const hand: V = "to" in key ? at({ x: key.to[0], y: key.to[1] }, P0[0]) : add(P0, at({ x: e.x + w.x, y: e.y + w.y }));
     const mid = frameAt((u + f) / 2).front, wide = p.out ? lerp(p.out[0], p.out[1], b.k) : 0, pole: V = add([s * wide * 2, 0, 0], "to" in key ? at(e) : [0, -mid[1], -mid[2]], "to" in key ? 1 / UPPER : 1);
-    return { hand, elbow: unit(pole), kind, ...(now.lace === undefined ? {} : { lace: now.lace }), fingers: [0, 0, p.fingers ?? 1] };
+    return { hand, elbow: unit(pole), kind, ...(now.lace === undefined ? {} : { lace: now.lace }), fingers: p.fingers === "up" ? [0, -1, 0] : [0, 0, p.fingers ?? 1] };
   };
   const leg = (i: 0 | 1): Leg => {
     const key = i ? now.l : now.f!, s = i ? -1 : 1, x = s * 9.5, [th, sh] = angles(key, h, t), k = limb(th, THIGH), e = limb(sh, SHIN);

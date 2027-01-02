@@ -60,6 +60,8 @@ function renderYoga(ctx: CanvasRenderingContext2D, m: Move | Calm, ms: number, b
   const one = duration(m), t = ms % one, { k } = moment(m, t);
   mat(ctx, box, k, light, m.breathe && (m.breathe(ms) + 1) / 2);
   if (isCalm(m)) { drawCalm(ctx, m.pose(bodyAt(m, t)), 0.2 + 0.8 * k, scale, origin, { main, also }, YOGA_WEAR, !!m.alternate && ms % (2 * one) >= one); return; }
+  const wall = m.scene?.wall;
+  if (wall !== undefined) { ctx.fillStyle = light ? "#e3d5c9" : "#4a4650"; ctx.strokeStyle = EDGE; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.rect(wall, -205, 7, 205); ctx.fill(); ctx.stroke(); }
   const { pose, effort } = frame(m, ms);
   drawSide(ctx, pose, m.view, effort, scale, origin, { main, also, floor: true, wear: YOGA_WEAR, armUnder: m.yoga?.armUnder });
 }

@@ -323,6 +323,13 @@
       "when": 1798626051930,
       "tag": "0045_paused_lifts",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798721356094,
+      "tag": "0046_stretch",
+      "breakpoints": true
     }
   ]
 }

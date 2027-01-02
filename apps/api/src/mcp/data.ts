@@ -216,6 +216,8 @@ const wodInfo = (w: LoggedWod | null) =>
     ? { wod: { name: w.name, format: wodFormatLine(w), ...(w.level ? { level: w.level } : {}), moves: w.moves.map((m) => wodMoveLine(w, m)), result: formatWodResult(w, w.result) } }
     : {};
 
+/** Stretching right after the workout. It isn't part of its sets or its time. */
+const stretchInfo = (w: Pick<typeof workouts.$inferSelect, "stretch">) => (w.stretch ? { stretchedAfter: { seconds: w.stretch.seconds, stretches: w.stretch.names } } : {});
 /** A session is made of parts: the exercises say which one they were in, and here is how each went. */
 const sessionInfo = (w: Pick<typeof workouts.$inferSelect, "session" | "wod">, done: { we: Pick<typeof workoutExercises.$inferSelect, "partId">; sets: SetLike[] }[]) =>
   w.session
@@ -247,6 +249,7 @@ export async function listWorkouts(db: AnyDb, userId: string, input: z.infer<typ
     ...withNames(w),
     ...wodInfo(w.wod),
     ...sessionInfo(w, ex),
+    ...stretchInfo(w),
     volumeKg: Math.round(workoutVolume(ex.flatMap((e) => e.sets))),
     exercises: ex.map((e) => ({ name: e.name, ...inPart(w.session?.parts, e.we.partId), sets: e.sets.map((s) => setLabel(s, e.tracking)) })),
   }));
@@ -264,6 +267,7 @@ export async function getWorkout(db: AnyDb, userId: string, workoutId: string) {
     ...withNames(w.workout),
     ...wodInfo(w.workout.wod),
     ...sessionInfo(w.workout, w.exercises),
+    ...stretchInfo(w.workout),
     notes: w.workout.notes,
     exercises: w.exercises.map((e) => ({
       exerciseId: e.we.exerciseId,

@@ -33,6 +33,8 @@ export const workoutSchema = z.object({
   wod: loggedWodSchema.nullish(),
   /** The parts, for a workout made of several (issue #217). Its WOD is in `wod` and its sets are ordinary rows. */
   session: workoutSessionSchema.nullish(),
+  /** Stretching done right after it (issue #284): how long, and which ones. Never counted as sets or as a workout. */
+  stretch: z.object({ seconds: z.number().int().positive(), names: z.array(z.string().max(200)).max(30) }).nullish(),
   /** Where it was done, or `NOWHERE`. Without it the routine's place counts. Missing from older apps. */
   placeId: z.uuid().nullish(),
   ...syncFields,

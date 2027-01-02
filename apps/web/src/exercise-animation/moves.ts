@@ -1,6 +1,7 @@
 import { type Body, bodyAt, duration, moment, type Timed } from "./animations";
 import { mirror, type Pose3, type V, type View } from "./body";
 import { FRONT_MOVES } from "./front";
+import { STRETCH_FRONT } from "./stretch";
 import type { Rod } from "./ink-side";
 import { SIDE_MOVES } from "./side";
 import { type Lift, LIFTS } from "./strength";
@@ -47,7 +48,7 @@ export const isCalm = (m: Drawn): m is Calm => !("seen" in m) && !isLift(m);
 export interface Feel extends Body { late: (ms: number) => number; spring: (hz: number, damping: number, delay?: number) => number }
 
 export const MOVES: readonly Move[] = [...SIDE_MOVES, ...FRONT_MOVES, ...YOGA_MOVES];
-export const DRAWN: readonly Drawn[] = [...MOVES, ...YOGA_FRONT, ...LIFTS];
+export const DRAWN: readonly Drawn[] = [...MOVES, ...YOGA_FRONT, ...STRETCH_FRONT, ...LIFTS];
 const BY_SLUG = new Map(DRAWN.map((m) => [m.slug, m]));
 /** The animation for a library exercise. It is shown instead of pictures. */
 export const animationFor = (e: { slug: string } | undefined) => e && BY_SLUG.get(e.slug);

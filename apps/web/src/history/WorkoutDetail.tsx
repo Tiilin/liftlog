@@ -7,6 +7,7 @@ import { workoutDetail } from "../data/history";
 import { workoutFacts } from "../data/profile-stats";
 import { recordsBySet } from "../data/records";
 import { trainedMuscles } from "../data/muscles";
+import { stretchMinutes } from "../data/stretch-plan";
 import { setWorkoutPartners } from "../data/partners";
 import { requestSync } from "../data/sync";
 import { trackingOverrides } from "../data/tracking";
@@ -121,6 +122,12 @@ export function WorkoutDetail({ id, userId }: { id: string; userId: string }) {
         className="mt-4"
       />}
       {workout.session ? <SessionLogged workout={workout} session={workout.session} exercises={exercises} overrides={overrides} records={records} /> : <LoggedExercises exercises={exercises} overrides={overrides} records={records} />}
+      {workout.stretch && (
+        <section aria-label="Stretching" className="mt-4 rounded-2xl bg-surface p-4">
+          <p className="flex justify-between gap-3 font-semibold"><span>Stretched afterwards</span><span className="shrink-0 tabular-nums text-muted">{stretchMinutes(workout.stretch.seconds)}</span></p>
+          <p className="mt-1 text-sm text-muted">{workout.stretch.names.join(", ")}</p>
+        </section>
+      )}
       {workout.session && !saved && !block && <Button variant="secondary" onClick={() => void sessionFromWorkout(db, workout).then((d) => d && changeFirst(d))} className="mt-4">
         Save as session
       </Button>}

@@ -83,6 +83,28 @@ export function yogaEvidence(): Evidence[] {
   ];
 }
 
+/** Stretching after a workout (stretch-plan.ts). */
+export function stretchEvidence(): Evidence[] {
+  return [
+    {
+      grade: "studied", rule: "It is for flexibility, not against sore muscles",
+      why: "Stretching after training took one point off soreness on a scale of 100 the day after, which is next to nothing, and didn't bring strength back faster. So skip it with a good conscience when you don't feel like it.",
+      links: [pubmed("Herbert 2011", "21735398"), pmc("Afonso 2021", "PMC8133317")],
+    },
+    {
+      grade: "studied", rule: "Stretching makes you more flexible",
+      why: "That is clear from 189 studies together, and it builds up when you keep doing it.",
+      links: [pubmed("Ingram 2024", "39614059")],
+    },
+    {
+      grade: "partly", rule: "Half a minute or a little more in each",
+      why: "Guidelines from the American College of Sports Medicine say 10 to 30 seconds at a time, and about a minute in all for a muscle. Five minutes don't reach that for everything, so what you trained the most comes first.",
+      links: [{ label: "ACSM guidelines", url: "https://www.acsm.org/blog-detail/acsm-certified-blog/2021/03/18/stretching-and-flexibility-guidelines-update" }],
+    },
+    { grade: "judgement", rule: "Which stretches", why: "One or two common stretches for each muscle, standing ones first and lying ones last. Which ones is our own choice.", links: [] },
+  ];
+}
+
 /** A session with a heavy set and back-off sets (heavy-plan.ts, powerlifting.ts). */
 export function powerliftingEvidence(): Evidence[] {
   return [

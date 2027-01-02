@@ -272,6 +272,8 @@ export const workouts = pgTable(
     wod: jsonb("wod").$type<LoggedWod>(),
     /** Its parts and how they went, for a workout made of several (issue #217). A WOD in it is in `wod`. */
     session: jsonb("session").$type<WorkoutSession>(),
+    /** Stretching done right after it: how long, and which ones (issue #284). */
+    stretch: jsonb("stretch").$type<NonNullable<Workout["stretch"]>>(),
     /** Where it was done; `NOWHERE` when the user would rather not say, null counts as the routine's place. No foreign key, like on routines. */
     placeId: uuid("place_id"),
     ...timestamps,
